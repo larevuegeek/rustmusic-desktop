@@ -26,6 +26,7 @@ pub struct CpalSymphoniaOutput {
     pending: Option<(cpal::Device, cpal::StreamConfig, super::shared_engine::RenderFn)>,
     /// Partagé : la piste branchée, débranchée au Drop.
     track: Option<u64>,
+    playback: PlaybackAtomics,
     sample_rate: u32,
     channels: u16,
     device_name: String,
@@ -54,13 +55,14 @@ impl CpalSymphoniaOutput {
     {
         let sample_rate = config.sample_rate;
         let channels = config.channels;
-        let render = render_fn(consumer, atomics, shared, margin, sample_rate);
+        let render = render_fn(consumer, atomics.clone(), shared, margin, sample_rate);
 
         if persistent {
             return Ok(Self {
                 stream: None,
                 pending: Some((device, config.clone(), Box::new(render))),
                 track: None,
+                playback: atomics,
                 sample_rate,
                 channels,
                 device_name,
@@ -91,6 +93,7 @@ impl CpalSymphoniaOutput {
             stream: Some(stream),
             pending: None,
             track: None,
+            playback: atomics,
             sample_rate,
             channels,
             device_name,
@@ -101,7 +104,13 @@ impl CpalSymphoniaOutput {
 impl AudioOutput for CpalSymphoniaOutput {
     fn start(&mut self) -> Result<(), AudioOutputError> {
         if let Some((device, config, render)) = self.pending.take() {
-            self.track = Some(super::shared_engine::attach(&device, &config, &self.device_name, render)?);
+            self.track = Some(super::shared_engine::attach(
+                &device,
+                &config,
+                &self.device_name,
+                render,
+                self.playback.clone(),
+            )?);
             return Ok(());
         }
         match &self.stream {

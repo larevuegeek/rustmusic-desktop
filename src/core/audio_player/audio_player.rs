@@ -77,11 +77,13 @@ impl AudioPlayer {
 
     pub fn pause(&self) {
         self.is_paused.store(true, Ordering::SeqCst);
+        crate::core::audio_player::output::shared_engine::pause(&self.is_paused);
         log::debug!("⏸️ Lecture mise en pause");
     }
 
     pub fn resume(&self) {
         self.is_paused.store(false, Ordering::SeqCst);
+        crate::core::audio_player::output::shared_engine::resume(&self.is_paused);
         log::debug!("▶️ Lecture reprise");
     }
 
