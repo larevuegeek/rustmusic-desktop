@@ -6,8 +6,11 @@
 //! up on the next track.
 
 use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::Mutex;
 use crate::app::State;
 
+use crate::commands::playback::playback;
 use crate::core::audio_player::replay_gain::{self, ReplayGainMode};
 use crate::core::audio_player::audio_quality::{
     self, AudioQualityProfile, AudioQualitySetting,
@@ -21,6 +24,13 @@ const KEY: &str = "audio_quality_profile";
 const RG_MODE_KEY: &str = "replay_gain_mode";
 const RG_PREAMP_KEY: &str = "replay_gain_preamp";
 const GAPLESS_KEY: &str = "gapless";
+
+// La préparation attend le réseau : une ancienne demande ne doit pas remplacer
+// une suite plus récente. Le verrou sérialise l'invalidation et la publication.
+static NEXT_REQUEST: Mutex<u64> = Mutex::new(0);
+
+#[cfg(test)]
+mod gapless_tests;
 
 /// Status payload returned to the frontend. Bundles everything the UI needs
 /// in one round-trip.
@@ -88,17 +98,53 @@ pub async fn init_from_settings(state: &AppState) {
 /// lecture, réordonnancement, shuffle, repeat, ajout ou retrait. `None`
 /// signifie « rien après » (fin de file, minuterie de fin de morceau).
 pub async fn set_next_track(state: crate::app::State<'_, AppState>, path: Option<String>) -> Result<(), AppError> {
-    let path = path.map(std::path::PathBuf::from);
-    // Suivant distant : son téléchargement commence dès maintenant, l'enchaînement le trouvera prêt.
-    // Un lecteur réseau, lui, le reçoit entier.
-    if let Some(p) = &path {
-        use crate::service::external_server::track_service::{prepare, Wait};
-        let upnp = crate::commands::playback::playback::target() == crate::commands::playback::playback::Target::Upnp;
-        if let Err(e) = prepare(&state.pool, p, if upnp { Wait::Whole } else { Wait::Nothing }).await {
-            log::warn!("☁️  Morceau suivant indisponible : {e}");
+    prepare_next_track(&state.pool, path.map(PathBuf::from)).await
+}
+
+async fn prepare_next_track(pool: &sqlx::SqlitePool, path: Option<PathBuf>) -> Result<(), AppError> {
+    let target = playback::target();
+    let request = {
+        let mut current = NEXT_REQUEST.lock().unwrap_or_else(|e| e.into_inner());
+        *current = current.wrapping_add(1);
+        // Avant le premier await : play_file peut déjà démarrer et annuler les
+        // autres téléchargements, mais il doit garder celui de cette piste.
+        crate::core::subsonic::stream::protect_next(path.clone());
+        // La précédente réserve locale n'est plus valable pendant cette préparation.
+        // UPnP gère sa suite dans une tâche : ne lui envoyer qu'une seule mise à
+        // jour finale, pour qu'un effacement retardé ne supprime pas la nouvelle.
+        if target == playback::Target::Local {
+            playback::set_next(None);
         }
+        *current
+    };
+
+    // Le décodeur doit trouver un fichier lisible, pas un téléchargement dont
+    // le .part n'existe pas encore. Le reste continue d'arriver pendant le décodage.
+    let result = if let Some(p) = &path {
+        use crate::service::external_server::track_service::{prepare, Wait};
+        prepare(
+            pool,
+            p,
+            if target == playback::Target::Upnp {
+                Wait::Whole
+            } else {
+                Wait::Start
+            },
+        )
+        .await
+    } else {
+        Ok(())
+    };
+    let current = NEXT_REQUEST.lock().unwrap_or_else(|e| e.into_inner());
+    if *current != request || playback::target() != target {
+        return Ok(());
     }
-    crate::commands::playback::playback::set_next(path);
+    if let Err(e) = result {
+        playback::set_next(None);
+        log::warn!("☁️  Morceau suivant indisponible : {e}");
+        return Ok(());
+    }
+    playback::set_next(path);
     Ok(())
 }
 

@@ -427,13 +427,14 @@ fn decode_track(
             return Ok(None);
         }
 
-        let packet = match reader.next_packet() {
-            Ok(Some(p)) => p,
-            Ok(None) => break, // fin du fichier
-            Err(e) => {
-                log::debug!("📦 Préchargement interrompu (lecture packet) : {e:?}");
-                break;
-            }
+        // Une coupure réseau n'est pas une fin de piste : ne jamais promouvoir
+        // le début seul d'un téléchargement interrompu.
+        let packet = match reader
+            .next_packet()
+            .map_err(|e| format!("lecture packet : {e}"))?
+        {
+            Some(p) => p,
+            None => break,
         };
         if packet.track_id != track_id {
             continue;

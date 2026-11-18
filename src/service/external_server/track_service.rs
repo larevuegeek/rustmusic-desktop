@@ -45,8 +45,6 @@ pub(crate) fn parse(path: &str) -> Option<(i64, &str)> {
 
 /// Ce que la préparation attend avant de rendre la main.
 pub enum Wait {
-    /// Rien : le téléchargement prend de l'avance (morceau suivant).
-    Nothing,
     /// Le début du flux : la lecture commence pendant le téléchargement.
     Start,
     /// Le fichier entier : un lecteur réseau (UPnP) le reçoit d'un bloc.
@@ -153,7 +151,6 @@ pub async fn prepare(pool: &SqlitePool, path: &Path, wait: Wait) -> Result<(), S
     .await?;
     stream::register(path, file);
     let (min, timeout) = match wait {
-        Wait::Nothing => return Ok(()),
         Wait::Start => (PREBUFFER, Duration::from_secs(30)),
         Wait::Whole => (u64::MAX, Duration::from_secs(600)),
     };

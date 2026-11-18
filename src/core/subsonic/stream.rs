@@ -19,6 +19,7 @@ pub fn is_remote(path: &Path) -> bool {
 }
 
 /// Dossier du cache des morceaux distants.
+#[cfg(not(test))]
 pub fn cache_dir() -> PathBuf {
     let mut dir = crate::app::platform::paths::data_root().unwrap_or_default();
     dir.push("com.larevuegeek.rustmusic");
@@ -26,12 +27,24 @@ pub fn cache_dir() -> PathBuf {
     dir
 }
 
+// Les tests de téléchargement ne doivent jamais remplir ni purger le cache de l'utilisateur.
+#[cfg(test)]
+pub fn cache_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("rustmusic-test-cache-{}", std::process::id()))
+}
+
 /// Dossier des morceaux gardés hors ligne : jamais vidé par la limite du cache.
+#[cfg(not(test))]
 pub fn offline_dir() -> PathBuf {
     let mut dir = crate::app::platform::paths::data_root().unwrap_or_default();
     dir.push("com.larevuegeek.rustmusic");
     dir.push("servers-offline");
     dir
+}
+
+#[cfg(test)]
+pub fn offline_dir() -> PathBuf {
+    std::env::temp_dir().join(format!("rustmusic-test-offline-{}", std::process::id()))
 }
 
 /// Chemin distant → fichier du cache, rempli par la préparation.
@@ -46,6 +59,13 @@ fn recent() -> &'static Mutex<VecDeque<PathBuf>> {
     RECENT.get_or_init(Default::default)
 }
 
+/// Suite choisie, même si sa préparation n'a pas encore enregistré le fichier.
+static NEXT_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+pub fn protect_next(path: Option<PathBuf>) {
+    *NEXT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = path;
+}
+
 pub fn register(path: &Path, file: PathBuf) {
     let mut recent = recent().lock().unwrap_or_else(|e| e.into_inner());
     recent.retain(|f| f != &file);
@@ -56,11 +76,16 @@ pub fn register(path: &Path, file: PathBuf) {
     prepared().lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_path_buf(), file);
 }
 
-/// Morceau lancé par l'utilisateur : les autres téléchargements du cache s'arrêtent et libèrent le débit.
+/// Garde le morceau lancé et sa suite ; les téléchargements devenus inutiles libèrent le débit.
 pub fn play_only(path: &Path) {
     let cache = cache_dir();
+    let next = NEXT_PATH.lock().unwrap_or_else(|e| e.into_inner());
     for (logical, f) in prepared().lock().unwrap_or_else(|e| e.into_inner()).iter() {
-        if logical != path && f.starts_with(&cache) && download::get(f).is_some() {
+        if logical != path
+            && next.as_ref() != Some(logical)
+            && f.starts_with(&cache)
+            && download::get(f).is_some()
+        {
             log::debug!("☁️  Téléchargement abandonné : {}", f.display());
             download::cancel(f);
         }
