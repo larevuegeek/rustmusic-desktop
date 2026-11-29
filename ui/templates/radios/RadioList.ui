@@ -114,7 +114,7 @@
                                     <div class="truncate text-[12.5px] text-(--rg-mu)">{r.sub}</div>
                                 </div>
                                 <button class="w-8.5 h-8.5 shrink-0 flex items-center justify-center rounded-lg cursor-pointer transition-all text-(--rg-mu) opacity-0 group-hover:opacity-100 hover:bg-(--rg-s2) hover:text-(--rg-tx)"
-                                        title={t("radios.titles_copy")} aria-label={t("radios.titles_copy")} onclick={Msg::Noop}>
+                                        title={t("radios.titles_copy")} aria-label={t("radios.titles_copy")} onclick={Msg::CopyText(r.title.clone())}>
                                     <Icon icon="material-symbols:content-copy-outline-rounded" width={17} />
                                 </button>
                             </div>

@@ -64,6 +64,8 @@ impl MusicApp {
             }
             SettingsMsg::Storage(task) => return self.settings_storage_update(task),
             SettingsMsg::Server(m) => return self.settings_server_update(m),
+            SettingsMsg::BackupReplace => return self.backup_replace(),
+            SettingsMsg::BackupConfirm => return self.backup_confirm(),
             m @ (SettingsMsg::AmpSearch | SettingsMsg::AmpSelect(_)) => return self.settings_remote_update(m),
             m @ (SettingsMsg::DlnaToggle | SettingsMsg::DlnaName(_) | SettingsMsg::DlnaPort(_) | SettingsMsg::DlnaSave) => {
                 return self.settings_network_update(m);
@@ -96,6 +98,15 @@ impl MusicApp {
             });
         }
         self.data.settings.insert(key.to_string(), value.clone());
+        // Réglages lus par le moteur : appliqués tout de suite, pas au prochain lancement.
+        match key {
+            "gapless" => crate::commands::audio::audio_command::set_gapless(value == "true"),
+            "system_media_controls" => {
+                self.data.player.media_unavailable = false;
+                self.media_controls_sync();
+            }
+            _ => {}
+        }
         let app = self.backend.app.clone();
         let key = key.to_string();
         self.backend.fire(async move {

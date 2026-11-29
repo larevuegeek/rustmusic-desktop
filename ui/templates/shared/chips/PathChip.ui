@@ -5,7 +5,7 @@
     </button>
     <div class="font-mono text-xs truncate min-w-0 text-(--rg-tx2)" title={self.path.as_str()}>{self.path}</div>
     <button class="w-6 h-6 shrink-0 flex items-center justify-center rounded-md cursor-pointer transition-colors text-(--rg-mu2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
-            title={t("album_view.copy_path")} aria-label={t("album_view.copy_path")} onclick={Msg::Noop}>
+            title={t("album_view.copy_path")} aria-label={t("album_view.copy_path")} onclick={Msg::CopyText(self.path.clone())}>
         <Icon icon="material-symbols:content-copy-outline-rounded" width={15} />
     </button>
 </div>

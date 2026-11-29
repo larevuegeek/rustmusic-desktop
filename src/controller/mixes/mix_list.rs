@@ -13,6 +13,12 @@ use crate::commands::playlist::{playlist_command, playlist_view_command};
 pub(crate) const SIZE: i64 = 50;
 
 impl MusicApp {
+    /// Clé du mix de « Pour vous » au rang `index`.
+    pub(crate) fn mix_key(&self, index: usize) -> Option<String> {
+        let vm = crate::models::home::ViewModel::build(&self.data, self.route(), self.source, Utc::now());
+        vm.mixes.get(index).map(|m| m.key.clone())
+    }
+
     /// Tire les mix qui n'ont pas encore leur liste du jour.
     pub(crate) fn mixes_open(&mut self) {
         let Some(library) = self.data.library_id else { return };

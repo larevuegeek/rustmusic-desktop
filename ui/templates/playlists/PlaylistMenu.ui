@@ -26,6 +26,23 @@
                 <div class="flex opacity-60"><Icon icon="material-symbols:download-rounded" width={15} /></div><div>{t("playlist.export_m3u")}</div>
             </button>
         {/if}
+        {#if let Some(on) = m.auto_export}
+            {#if on}
+                <button role="menuitemcheckbox" aria-checked="true" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
+                        onclick={Msg::AutoExport(AutoExportMsg::Toggle(m.id))}>
+                    <div class="flex opacity-60"><Icon icon="material-symbols:sync-saved-locally-outline-rounded" width={15} /></div>
+                    <div class="flex-1 min-w-0 truncate">{t("playlist_export.menu")}</div>
+                    <div class="relative w-7.5 h-4.5 shrink-0 rounded-full bg-(--rg-g)"><div class="absolute top-0.5 left-3.5 w-3.5 h-3.5 rounded-full bg-white shadow"></div></div>
+                </button>
+            {:else}
+                <button role="menuitemcheckbox" aria-checked="false" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
+                        onclick={Msg::AutoExport(AutoExportMsg::Toggle(m.id))}>
+                    <div class="flex opacity-60"><Icon icon="material-symbols:sync-saved-locally-outline-rounded" width={15} /></div>
+                    <div class="flex-1 min-w-0 truncate">{t("playlist_export.menu")}</div>
+                    <div class="relative w-7.5 h-4.5 shrink-0 rounded-full bg-(--rg-off)"><div class="absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-white shadow"></div></div>
+                </button>
+            {/if}
+        {/if}
         <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
                 onclick={Msg::PlaylistMenu(PlaylistMenuMsg::Pin)}>
             {#if m.pinned}
@@ -34,7 +51,7 @@
                 <div class="flex opacity-60"><Icon icon="material-symbols:keep-outline-rounded" width={15} /></div><div>{t("sidebar.pin")}</div>
             {/if}
         </button>
-        <div class="h-px mx-2 my-1 bg-white/8"></div>
+        <div class="h-px mx-2 my-1 bg-(--rg-bd) dark:bg-white/8"></div>
         {#if m.confirm}
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-red-400 hover:bg-red-500/10 bg-red-500/10 font-semibold"
                     onclick={Msg::PlaylistMenu(PlaylistMenuMsg::Delete)}>

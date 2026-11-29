@@ -7,6 +7,17 @@ impl MusicApp {
     /// Morceau courant, lecture et avancement (au centième : le lecteur n'est prévenu que
     /// quand la barre bouge à l'œil).
     pub(crate) fn tray_snapshot(&self) -> TraySnapshot {
+        // Radio : la station et le titre annoncé, sans avancement.
+        if let Some(radio) = &self.data.player.radio {
+            return TraySnapshot {
+                has_track: true,
+                title: radio.station.name.clone(),
+                artist: radio.subtitle(),
+                cover: radio.logo.clone(),
+                playing: radio.playing(),
+                progress: 0.,
+            };
+        }
         let Some(track) = self.data.current_track() else {
             return TraySnapshot::default();
         };

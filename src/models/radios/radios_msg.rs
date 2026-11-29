@@ -12,6 +12,9 @@ pub enum RadiosMsg {
     /// Lecture : (liste, rang) — `r` résultats, `p` populaires, `f` favorites, `h` récentes.
     Play(char, usize),
     Favorite(char, usize),
+    /// La station en cours : favorite ou non ; retour au direct.
+    FavoriteNow,
+    GoLive,
     TitlesAll,
     TitlesClear,
     /// Menu d'une station (liste, rang, position), puis ses actions.

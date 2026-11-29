@@ -81,6 +81,10 @@ impl MusicApp {
                         self.data.player.position = 0.;
                         self.data.player.audio = None;
                         self.restore_current_track();
+                        // Enchaîné sans blanc : une écoute comme une autre (historique, compteurs).
+                        self.listen_started();
+                    } else {
+                        log::warn!("⏭  Morceau enchaîné absent de la file : {path}");
                     }
                 }
                 true
@@ -145,19 +149,13 @@ impl MusicApp {
                     assets.covers.forget_failures();
                 }
                 self.load_profile_data();
+                // Réglages › Stockage : les noms douteux arrivés avec le scan, vérifiés en arrière-plan.
+                if self.data.flag("artist_check_auto") {
+                    self.artist_check_start();
+                }
                 true
             }
-            "smtc-command" | "cli-command" => {
-                let msg = match payload.as_str().unwrap_or("") {
-                    "play" | "pause" | "toggle" => Some(Msg::TogglePlay),
-                    "next" => Some(Msg::Next),
-                    "previous" => Some(Msg::Previous),
-                    "stop" => Some(Msg::Stop),
-                    "quit" => Some(Msg::Quit),
-                    _ => None,
-                };
-                msg.is_some_and(|m| self.update(m))
-            }
+            "smtc-command" | "cli-command" => self.remote_command(payload.as_str().unwrap_or("")),
             "amp-remote-state" => self.amp_remote_refresh(),
             "amp-remote-cover" => self.amp_remote_cover(),
             "systeme-veille" => {
@@ -166,7 +164,28 @@ impl MusicApp {
                 }
                 true
             }
-            "podcasts-updated" | "radios-recent-updated" | "offline-changed" => {
+            "library-dirs-unavailable" => self.library_unavailable(&payload),
+            "artist-image-ready" => {
+                let id = payload["artist_id"].as_str().unwrap_or_default().to_string();
+                let path = payload["image_url"].as_str().unwrap_or_default().to_string();
+                self.artist_portrait_ready(&id, &path);
+                if let Some(f) = self.data.fetches.iter_mut().find(|f| f.kind == crate::models::library::FetchKind::Portraits) {
+                    f.found += 1;
+                }
+                true
+            }
+            "album-cover-progress" | "album-cover-ready" | "album-cover-complete" | "artist-image-progress" | "artist-image-complete" => {
+                self.fetch_event(name, &payload)
+            }
+            "radio-titles-updated" => {
+                self.radio_titles_reload();
+                false
+            }
+            "offline-changed" => {
+                self.offline_load();
+                false
+            }
+            "podcasts-updated" | "radios-recent-updated" => {
                 self.load_profile_data();
                 true
             }
@@ -176,5 +195,20 @@ impl MusicApp {
                 false
             }
         }
+    }
+
+    /// Commande venue des touches multimédia du système ou de la ligne de commande.
+    pub(crate) fn remote_command(&mut self, command: &str) -> bool {
+        let msg = match command {
+            "play" if !self.playing() => Msg::TogglePlay,
+            "pause" if self.playing() => Msg::TogglePlay,
+            "toggle" => Msg::TogglePlay,
+            "next" => Msg::Next,
+            "previous" => Msg::Previous,
+            "stop" => Msg::Stop,
+            "quit" => Msg::Quit,
+            _ => return false,
+        };
+        self.update(msg)
     }
 }

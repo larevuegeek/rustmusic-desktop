@@ -1,0 +1,30 @@
+{#each self.fetch_views() as (_n, f) (f.task.clone())}
+    <div class="flex items-center gap-2.5 min-w-0">
+        <div class="h-3 w-px shrink-0 bg-neutral-300/50 dark:bg-neutral-700/40" aria-hidden="true"></div>
+        <div class="group/task min-w-0 flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-lg bg-sky-500/8 dark:bg-sky-400/8 ring-1 ring-sky-500/15 dark:ring-sky-400/10"
+             title={f.detail.as_str()}>
+            <div class="relative shrink-0 flex items-center justify-center w-4 h-4">
+                <div class="absolute inset-0 rounded-full bg-sky-500/15 dark:bg-sky-400/15 animate-pulse" aria-hidden="true"></div>
+                <div class="relative flex text-sky-700 dark:text-sky-300"><Icon icon={f.icon} width={12} /></div>
+            </div>
+            <div class="min-w-0 flex items-center gap-1.5">
+                <div class="shrink-0 text-[10px] font-medium whitespace-nowrap text-sky-800 dark:text-sky-200">{f.task}</div>
+                <div class="shrink-0 text-[10px] font-semibold tabular-nums whitespace-nowrap text-sky-700/90 dark:text-sky-300/80">{f.counter}</div>
+                {#if f.percent > 0.}
+                    <div class="shrink-0 w-16 h-1.5 rounded-full bg-sky-900/12 dark:bg-white/8 overflow-hidden">
+                        <div class="h-full rounded-full transition-[width] duration-500 ease-out bg-linear-to-r from-sky-500 to-sky-400 dark:from-sky-400 dark:to-sky-300" style:width={Length::Percent(f.percent)}></div>
+                    </div>
+                {/if}
+                {#if !f.detail.is_empty()}
+                    <div class="min-w-0 shrink-[999] text-[9px] text-neutral-500 dark:text-neutral-400 truncate max-w-32">{f.detail}</div>
+                {/if}
+            </div>
+            {#if !f.stopping}
+                <button class="shrink-0 flex opacity-0 group-hover/task:opacity-100 transition-opacity duration-200 p-0.5 rounded hover:bg-red-500/15 text-neutral-400 hover:text-red-500 dark:text-neutral-500 dark:hover:text-red-400 cursor-pointer"
+                        onclick={Msg::StopFetch(f.kind)} title={t("common.cancel")} aria-label={t("common.cancel")}>
+                    <Icon icon="lucide:x" width={10} />
+                </button>
+            {/if}
+        </div>
+    </div>
+{/each}

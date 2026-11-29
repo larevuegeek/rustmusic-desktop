@@ -77,6 +77,7 @@ impl MusicApp {
             ItemMsg::Open => return self.handle(Msg::Go(MusicApp::sidebar_pin_route(m.kind.key(), &m.id))),
             ItemMsg::Pin => set_pinned(self, m.kind, m.library_id, m.id, !m.pinned, m.title),
             ItemMsg::Check => return self.artist_check_update(ArtistCheckMsg::One(m.title)),
+            ItemMsg::Portrait => return self.portrait_open(m.id, m.title),
             ItemMsg::Close => {}
         }
         true

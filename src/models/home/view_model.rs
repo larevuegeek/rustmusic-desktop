@@ -75,6 +75,8 @@ pub struct ViewModel {
     pub radio_logo: Option<String>,
     pub exclusive: bool,
     pub dop: bool,
+    /// DoP possible : sous Windows, il passe par la sortie exclusive.
+    pub dop_available: bool,
     pub network: [bool; 3],
     pub open_buttons: bool,
     pub shortcuts: [bool; 2],

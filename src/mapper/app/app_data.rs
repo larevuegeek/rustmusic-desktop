@@ -24,6 +24,15 @@ impl Default for PlayerState {
             stale_output: false,
             volume_before_mute: 80,
             announced_next: None,
+            media_sent: None,
+            notified: None,
+            media_unavailable: false,
+            saved_position: 0.,
+            counted: false,
+            scrobbled: false,
+            listen_started_at: 0,
+            resumed_once: false,
+            radio: None,
         }
     }
 }
@@ -63,6 +72,7 @@ pub(crate) fn page_route(p: &str) -> Route {
         "subscriptions" => Route::PodcastSubscriptions,
         "downloads" => Route::PodcastDownloads,
         "radios" => Route::Radios,
+        "audit" => Route::Tags(None),
         other => match other.split_once(':') {
             Some(("search", q)) => Route::Search(q.to_string()),
             Some(("album", id)) => Route::Album(id.to_string()),

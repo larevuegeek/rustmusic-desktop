@@ -23,6 +23,8 @@ pub enum PopinBody {
     LibraryForm(Box<crate::models::library::LibraryForm>),
     /// Vérification des noms d'artistes (état dans `views.artist_check`).
     ArtistCheck,
+    /// Portrait d'un artiste.
+    Portrait(Box<crate::models::artists::PortraitEditor>),
     /// Nettoyage des tags.
     Clean(Box<crate::models::tags::CleanState>),
     /// Historique des modifications en lot.
@@ -33,4 +35,6 @@ pub enum PopinBody {
     BatchEdit(Box<crate::models::tags::BatchEditor>),
     /// Tags complétés depuis une source en ligne.
     Source(Box<crate::models::tags::SourceState>),
+    /// Aperçu d'un import de sauvegarde.
+    ImportPreview(Box<crate::models::settings::ImportPreview>),
 }

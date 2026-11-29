@@ -14,7 +14,7 @@ impl MusicApp {
             PlaylistMenuMsg::Open(at, id) => {
                 let Some(p) = self.data.playlists.iter().find(|p| p.id == id) else { return false };
                 self.menu = None;
-                self.views.playlist_menu = Some(PlaylistMenu { at, id, name: p.name.clone(), smart: p.is_smart, pinned: p.pinned, server: p.server_id.is_some(), remote: p.source_id != 0, confirm: false });
+                self.views.playlist_menu = Some(PlaylistMenu { at, id, name: p.name.clone(), smart: p.is_smart, pinned: p.pinned, server: p.server_id.is_some(), remote: p.source_id != 0, confirm: false, auto_export: (p.server_id.is_none() && p.source_id == 0 && !p.is_mix).then_some(p.auto_export) });
             }
             PlaylistMenuMsg::Delete => {
                 let Some(m) = self.views.playlist_menu.as_mut() else { return false };
@@ -84,7 +84,11 @@ impl MusicApp {
                     },
                 );
             }
-            PlaylistMenuMsg::Export | PlaylistMenuMsg::Close => self.views.playlist_menu = None,
+            PlaylistMenuMsg::Export => {
+                let Some(m) = self.views.playlist_menu.take() else { return false };
+                self.ask(crate::models::layout::Choice::M3uExport(m.id));
+            }
+            PlaylistMenuMsg::Close => self.views.playlist_menu = None,
         }
         true
     }

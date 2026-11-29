@@ -1,12 +1,10 @@
 //! Messages de lecture : file, morceau, volume, aléatoire, répétition, minuteur.
 
 use std::time::Instant;
-use chrono::Utc;
 use karbon_ui::ui::prelude::*;
 use crate::helper::string::string::display_title;
 use crate::models::app::SleepTimer;
 use crate::models::app::Msg;
-use crate::models::home::ViewModel;
 use crate::commands::playback::queue_command;
 use crate::commands::playlist::playlist_command;
 use crate::entity::queue::queue_track::QueueTrack;
@@ -24,6 +22,12 @@ impl MusicApp {
             Msg::SeekBy(delta) => self.seek(self.data.player.position + delta),
             Msg::Volume(value) => self.set_volume(value.round().clamp(0., 100.) as u8),
             Msg::Mute => self.toggle_mute(),
+            Msg::EpisodeSpeed(speed) => self.episode_speed(speed),
+            Msg::Chapter(i) => self.episode_chapter(i),
+            Msg::OpenUrl(url) => {
+                crate::controller::settings::open_url(&url);
+                return false;
+            }
             Msg::Like(path) => {
                 let Some(profile) = self.data.profile_id() else {
                     return false;
@@ -40,16 +44,7 @@ impl MusicApp {
                     });
                 }
             }
-            Msg::Shuffle => {
-                self.data.queue.is_shuffled = !self.data.queue.is_shuffled;
-                if let Some(profile) = self.data.profile_id() {
-                    let app = self.backend.app.clone();
-                    let on = self.data.queue.is_shuffled;
-                    self.backend.fire(async move {
-                        let _ = queue_command::update_queue_state_shuffled(app.state(), profile, on).await;
-                    });
-                }
-            }
+            Msg::Shuffle => self.toggle_shuffle(),
             Msg::Repeat => {
                 self.data.queue.repeat_mode = match self.data.queue.repeat_mode.as_str() {
                     "off" => "all",
@@ -119,18 +114,24 @@ impl MusicApp {
             Msg::PlayAlbum(id) => self.play_album(id),
             Msg::PlayAlbumOf(path, from_start) => self.play_album_of(path, from_start),
             Msg::PlayMix(i) => {
-                let vm = ViewModel::build(&self.data, self.route(), self.source, Utc::now());
-                let Some(mix) = vm.mixes.get(i) else {
+                let Some(tracks) = self.mix_key(i).and_then(|k| self.data.mixes.get(&k)).map(|d| d.tracks.clone()) else {
                     return false;
                 };
-                let Some(draw) = self.data.mixes.get(&mix.key) else {
-                    return false;
-                };
-                let tracks = draw.tracks.clone();
                 if let Some(first) = tracks.first().map(|t| t.path.clone()) {
                     self.menu = None;
                     self.play_tracks_view(tracks, &first);
                 }
+            }
+            Msg::EnqueueMix(i) => {
+                self.menu = None;
+                let Some(tracks) = self.mix_key(i).and_then(|k| self.data.mixes.get(&k)).map(|d| d.tracks.clone()) else {
+                    return true;
+                };
+                self.enqueue_views(&tracks);
+            }
+            Msg::KeepMix(i) => {
+                let Some(key) = self.mix_key(i) else { return false };
+                return self.mixes_update(crate::models::mixes::MixesMsg::Keep(key));
             }
             Msg::PlayRandom(path) => {
                 let tracks = self.data.random.clone();

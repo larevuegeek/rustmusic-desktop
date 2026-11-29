@@ -71,7 +71,16 @@ impl MusicApp {
                 b.form = b.common.iter().map(|c| c.clone().unwrap_or_default()).collect();
                 b.touched.clear();
                 b.numbering = false;
+                b.cover = None;
             }
+            BatchEditorMsg::PickCover => {
+                if b.busy {
+                    return false;
+                }
+                self.ask(crate::models::layout::Choice::BatchCover);
+                return false;
+            }
+            BatchEditorMsg::RemoveCover => b.cover = None,
             BatchEditorMsg::Numbering => {
                 b.numbering = !b.numbering;
                 // Index de `total_tracks` dans EDITOR_FIELDS.
@@ -94,6 +103,25 @@ impl MusicApp {
             BatchEditorMsg::Open(_) => {}
         }
         true
+    }
+
+    /// La pochette commune, préparée telle qu'elle sera écrite dans chaque fichier.
+    pub(crate) fn batch_cover(&mut self, image: String) {
+        let source = image.clone();
+        self.backend.call(
+            async move { crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source)).await.unwrap_or_else(|e| Err(e.to_string())) },
+            move |me, r| {
+                let Some(b) = me.batch_editor() else { return false };
+                match r {
+                    Ok(p) => {
+                        b.cover = Some(Slot { id: None, path: Some(image), src: p.src, picture_type: crate::mapper::tags::COVER, description: String::new(), mime: p.mime_type, bytes: p.bytes });
+                        b.error = None;
+                    }
+                    Err(err) => b.error = Some(err),
+                }
+                true
+            },
+        );
     }
 
     pub(crate) fn batch_editor_submit(&mut self) -> bool {

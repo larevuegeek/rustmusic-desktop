@@ -48,11 +48,17 @@
             {#if let Some(f) = &popin.smart()}
                 <div class="min-h-0 flex flex-col">{@include "../playlists/PlaylistSmart.ui"}</div>
             {/if}
+            {#if let Some(pe) = &popin.portrait()}
+                <div class="min-h-0 flex flex-col">{@include "../artists/ArtistPortrait.ui"}</div>
+            {/if}
             {#if let Some(pp) = &popin.podcast_preview()}
                 <div class="min-h-0 flex flex-col">{@include "../podcasts/PodcastPreview.ui"}</div>
             {/if}
             {#if popin.is_whats_new()}
                 <div class="min-h-0 flex flex-col">{@include "../updates/WhatsNewPopin.ui"}</div>
+            {/if}
+            {#if let Some(ip) = &popin.import_preview()}
+                {@include "../settings/storage/ImportPreview.ui"}
             {/if}
             {#if !popin.flush}
             <div class="min-h-0 overflow-y-auto scrollbar-none px-6 pb-6 pt-4">

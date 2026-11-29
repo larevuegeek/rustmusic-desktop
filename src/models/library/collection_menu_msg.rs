@@ -9,6 +9,10 @@ pub enum CollectionMenuMsg {
     Pin,
     FetchCover,
     SearchCover,
+    /// Pochette choisie sur le disque.
+    PickCover,
     EditTags,
+    /// Bibliothèque d'un serveur : tous les morceaux gardés hors ligne.
+    KeepOffline,
     Close,
 }

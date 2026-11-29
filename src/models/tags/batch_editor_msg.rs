@@ -5,6 +5,8 @@ pub enum BatchEditorMsg {
     Revert(usize),
     RevertAll,
     Numbering,
+    PickCover,
+    RemoveCover,
     Submit,
     Close,
     Discard,

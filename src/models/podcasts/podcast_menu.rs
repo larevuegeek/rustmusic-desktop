@@ -7,4 +7,6 @@ pub struct PodcastMenu {
     pub followed: Option<(i64, bool)>,
     pub directory: Option<(char, usize)>,
     pub confirm: bool,
+    /// Carte « À écouter » : l'épisode.
+    pub episode: Option<i64>,
 }

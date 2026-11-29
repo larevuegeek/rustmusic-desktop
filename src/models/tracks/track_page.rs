@@ -10,4 +10,6 @@ pub struct TrackPage {
     pub credits: Vec<TrackArtistRow>,
     /// Les titres de son album, dans l'ordre du disque.
     pub album: Vec<TrackListRow>,
+    /// Format réinscriptible : le bouton « Modifier » des tags est proposé.
+    pub writable: bool,
 }

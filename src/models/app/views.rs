@@ -3,6 +3,8 @@
 pub struct Views {
     /// Dialogue de fichiers ouvert et ce que deviendra son choix.
     pub dialog: Option<crate::models::layout::Choice>,
+    /// Ordre de la file avant l'aléatoire, rendu en le quittant.
+    pub queue_before_shuffle: Option<Vec<crate::entity::queue::queue_track::QueueTrack>>,
     pub tracks: Option<crate::models::tracks::TracksPage>,
     pub albums: Option<crate::models::albums::AlbumsPage>,
     pub album: Option<crate::models::albums::AlbumPage>,
@@ -75,6 +77,8 @@ pub struct Views {
     pub track: Option<crate::models::tracks::TrackPage>,
     /// L'atelier de tags.
     pub tags: Option<crate::models::tags::WorkshopPage>,
+    /// L'inventaire « À corriger » de l'atelier vide.
+    pub tag_audit: crate::models::tags::TagAudit,
     /// Pochette du morceau en cours agrandie (clic sur celle du lecteur).
     pub cover_zoom: bool,
     /// Menu du clic droit sur la pochette agrandie.
@@ -97,6 +101,8 @@ pub struct Views {
     pub sidebar: crate::models::sidebar::SidebarState,
     /// Le panneau des paroles.
     pub lyrics: crate::models::player::LyricsState,
+    /// L'épisode de podcast en cours : chapitres, vitesse.
+    pub episode: crate::models::podcasts::EpisodePlayback,
     /// Le lot en cours (écriture de tags).
     pub batch: Option<crate::models::layout::BatchState>,
     /// Le mini-lecteur et le micro-lecteur.

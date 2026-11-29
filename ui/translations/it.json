@@ -1533,6 +1533,7 @@
     "expand": "Espandi la barra",
     "change_library": "Cambia libreria",
     "library_options": "Opzioni della libreria",
+    "audit": "Tag da correggere",
     "libraries_n": "{n} libr.",
     "pinned_albums": "Album fissati",
     "pinned_artists": "Artisti fissati",
@@ -1672,6 +1673,10 @@
     "artist_images": "Immagini degli artisti",
     "artist_images_desc": "Ritratti di artisti e compositori, da Deezer",
     "artist_images_done": "{n} immagini recuperate",
+    "covers_none": "Nessuna copertina trovata",
+    "artist_images_none": "Nessuna immagine trovata",
+    "fetch_running": "In corso: {n} / {t}",
+    "fetch_stopped": "interrotta",
     "import_export": "Importa / esporta",
     "import_export_desc": "Impostazioni, playlist e brani preferiti",
     "delete": "Elimina la libreria",
@@ -2318,7 +2323,8 @@
     "time_left": "~{time} rimanenti",
     "tracks_added_n": "{n} brani aggiunti",
     "tracks_added_one": "{n} brano aggiunto",
-    "task_album_covers": "Copertine degli album"
+    "task_album_covers": "Copertine degli album",
+    "task_artist_images": "Immagini degli artisti"
   },
   "genre_view": {
     "back": "Generi",

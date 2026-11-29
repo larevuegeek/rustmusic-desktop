@@ -18,7 +18,7 @@
     </div>
     <div class="text-right text-[13px] tabular-nums text-(--rg-mu)">{r.duration}</div>
     <button class="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2)"
-            aria-label={t("tracks_view.more")} onclick={Msg::Noop}>
+            id={ElementId::named(&r.more_id())} aria-label={t("tracks_view.more")} onclick={Msg::SearchPage(SearchMsg::Menu(r.n))}>
         <Icon icon="material-symbols:more-horiz" width={20} />
     </button>
 </div>

@@ -243,6 +243,13 @@ pub fn resolve(keys: &[String]) -> Vec<TableColumn> {
         .collect()
 }
 
+/// Le tag compositeur en liens, découpé comme la liste des compositeurs (décisions des
+/// artistes multiples, mentions écartées, « , ; / »).
+pub fn composer_links(raw: &str) -> Vec<(String, crate::models::app::Route)> {
+    let rules = crate::service::library::artist_split::rules();
+    crate::service::library::composer::split(raw, &rules).into_iter().map(|n| (n.clone(), crate::models::app::Route::Composer(n))).collect()
+}
+
 /// La cellule d'une colonne de tag.
 pub fn tag_cell(track: &TrackListRow, key: &str) -> Option<String> {
     key.strip_prefix("tag:").and_then(|k| tag_value(track, k))

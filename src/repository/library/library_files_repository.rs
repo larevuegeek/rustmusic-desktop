@@ -229,8 +229,8 @@ impl LibraryFilesRepository {
             "SELECT lf.path, lf.size, CAST(lf.modified_at AS TEXT) AS modified_at,
                     lc.title, lc.artist, COALESCE(lt.duration, lc.duration) AS duration, lt.library_album_id
              FROM library_files lf
-             LEFT JOIN library_cache lc ON lc.id = lf.cache_id
              LEFT JOIN library_tracks lt ON lt.file_id = lf.id
+             LEFT JOIN library_cache lc ON lc.id = COALESCE(lt.cache_id, lf.cache_id)
              WHERE lf.library_id = ? AND lf.status = 'indexed'",
         )
         .bind(library_id)

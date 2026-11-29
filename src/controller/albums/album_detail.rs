@@ -119,9 +119,7 @@ impl MusicApp {
                     // La lecture suit l'ordre du disque, pas le tri affiché.
                     let page = self.views.album.as_ref().unwrap();
                     tracks = page.tracks.clone();
-                    if !tracks.iter().all(|x| x.track_number.is_some()) {
-                        tracks.sort_by(disc_order);
-                    }
+                    tracks.sort_by(disc_order);
                 }
                 if msg == AlbumMsg::Shuffle {
                     tracks = random_sample(&tracks, tracks.len());

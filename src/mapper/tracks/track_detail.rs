@@ -116,7 +116,7 @@ impl MusicApp {
             Some(c) => format!("{c} ch"),
             None => "—".into(),
         };
-        let line = |l: &str, v: String| InfoRow { label: t(l), value: v, route: None, extra: None, subtle: false, ruled: true };
+        let line = |l: &str, v: String| InfoRow { label: t(l), value: v, route: None, extra: None, subtle: false, ruled: true, links: Vec::new() };
         let mut audio = vec![
             line("track_view.duration", track.duration.map(intl::clock).unwrap_or_else(|| "—".into())),
             line("track_view.format", format_.clone()),
@@ -153,14 +153,19 @@ impl MusicApp {
                 extra: None,
                 subtle: false,
                 ruled: true,
+                links: Vec::new(),
             },
-            InfoRow { label: t("track_view.genre"), value: track.genre.clone().unwrap_or_else(|| "—".into()), route: track.genre.clone().map(Route::Genre), extra: None, subtle: false, ruled: true },
+            InfoRow { label: t("track_view.genre"), value: track.genre.clone().unwrap_or_else(|| "—".into()), route: track.genre.clone().map(Route::Genre), extra: None, subtle: false, ruled: true, links: Vec::new() },
             line("track_view.year", track.year.clone().filter(|y| !y.is_empty()).unwrap_or_else(|| "—".into())),
-            InfoRow { label: t("track_view.track"), value: track.track_number.map(|n| n.to_string()).unwrap_or_else(|| "—".into()), route: None, extra: total_tracks.map(|n| format!(" / {n}")), subtle: false, ruled: true },
-            InfoRow { label: t("track_view.disc"), value: track.disc_number.max(1).to_string(), route: None, extra: total_discs.map(|n| format!(" / {n}")), subtle: false, ruled: true },
+            InfoRow { label: t("track_view.track"), value: track.track_number.map(|n| n.to_string()).unwrap_or_else(|| "—".into()), route: None, extra: total_tracks.map(|n| format!(" / {n}")), subtle: false, ruled: true, links: Vec::new() },
+            InfoRow { label: t("track_view.disc"), value: track.disc_number.max(1).to_string(), route: None, extra: total_discs.map(|n| format!(" / {n}")), subtle: false, ruled: true, links: Vec::new() },
         ];
         if let Some(c) = composer {
-            tags.push(InfoRow { label: t("track_view.composer"), route: Some(Route::Composer(c.clone())), value: c, extra: None, subtle: false, ruled: true });
+            // Découpé comme la liste des compositeurs : « Lennon/McCartney » donne deux liens.
+            let links = crate::mapper::tracks::composer_links(&c);
+            let route = (links.len() == 1).then(|| links[0].1.clone());
+            let links = if links.len() > 1 { links } else { Vec::new() };
+            tags.push(InfoRow { label: t("track_view.composer"), route, value: c, extra: None, subtle: false, ruled: true, links });
         }
         if let Some(l) = label {
             tags.push(line("album_view.label", l));
@@ -220,6 +225,8 @@ impl MusicApp {
                 duration: x.duration.map(intl::clock).unwrap_or_default(),
                 liked: self.data.liked.contains(&x.path),
                 in_progress: playing == Some(x.path.as_str()),
+                cloud: self.cloud_mark(&x.path),
+                unreachable: self.track_unreachable(&x.path),
                 artwork: false,
                 mark: x.id == track.id,
             })
@@ -264,6 +271,7 @@ impl MusicApp {
             audio,
             tags,
             remote: crate::service::external_server::track_service::is_remote(&track.path),
+            editable: page.writable,
             cards,
             folder,
             file,

@@ -1,3 +1,4 @@
+pub(crate) mod listening;
 pub(crate) mod lyrics;
 pub(crate) mod mini;
 pub(crate) mod outputs;

@@ -11,6 +11,8 @@ pub struct AlbumTrack {
     pub duration: String,
     pub liked: bool,
     pub in_progress: bool,
+    pub cloud: Option<crate::models::servers::CloudMark>,
+    pub unreachable: bool,
     /// Jaquette affichée (bouton « Jaquettes »).
     pub artwork: bool,
     /// Le morceau de la fiche ouverte (`mark`).

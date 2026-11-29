@@ -65,6 +65,7 @@ pub mod audio_decoder {
     pub mod dsd {
         pub mod dsd_container;
         pub mod dsd_converter;
+        pub mod dsd_remodulator;
         pub mod dsd_player;
         pub mod dff_decoder;
         pub mod dsf_decoder;
@@ -206,6 +207,7 @@ pub mod system {
     pub mod autostart;
     pub mod clipboard;
     pub mod crash_report;
+    pub mod desktop_notification;
     pub mod detect;
     #[cfg(target_os = "linux")]
     pub mod fontconfig_cache;

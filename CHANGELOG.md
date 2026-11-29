@@ -36,6 +36,125 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
 
+### Depuis la bêta 9
+- **Compilations** : les pistes d'un album suivent l'ordre du disque, et non plus celui
+  de leurs artistes ; vaut aussi pour la lecture de l'album et le serveur DLNA (#43).
+- **Lecture aléatoire** : le bouton mélange de nouveau la file (le morceau en cours en tête)
+  et rend l'ordre d'origine quand on le coupe ; une liste lancée en aléatoire part mélangée
+  (#44).
+- **Reprise et historique** : la position de lecture est de nouveau enregistrée ; « Reprendre
+  la lecture » repart où l'on s'était arrêté, et un épisode de podcast reprend à sa position.
+- **Compteur d'écoutes** : un morceau compte au seuil choisi (« Compter un morceau comme
+  écouté »), et non plus dès qu'il démarre ; les morceaux enchaînés sans blanc entrent aussi
+  dans l'historique et les compteurs.
+- **ListenBrainz et Last.fm** : « en cours d'écoute » et écoutes de nouveau envoyés.
+- **Contrôles multimédia du système** (panneau Windows, MPRIS, À l'écoute de macOS) et
+  touches multimédia de nouveau actifs ; le réglage s'applique sans redémarrer.
+- **Lancement** : « Lancer la lecture au démarrage » et les commandes `/play`, `/pause`,
+  `/next`… passées au premier lancement fonctionnent ; `/pause` ne relance plus une lecture
+  en pause.
+- **Lecture sans blanc** : le réglage s'applique tout de suite, sans redémarrer.
+- **Boutons rebranchés**, qui ne faisaient plus rien depuis la 0.5 :
+  - abonnements aux podcasts : import et export OPML ;
+  - sauvegarde des réglages et playlists : export, et import précédé de son aperçu (morceaux
+    retrouvés, introuvables, remplacement des playlists du même nom) ;
+  - playlists : import de listes .m3u et export d'une playlist en .m3u8 ;
+  - pochette d'album choisie sur le disque ;
+  - éditeur de tags : ajouter ou remplacer une image ; pochette commune de l'édition
+    multiple ;
+  - « Ajouter à la file » et « Enregistrer en playlist » des mix de « Pour vous » ;
+  - « … » d'un morceau dans les résultats de recherche ;
+  - copie du chemin (lecteur, album, fiche du morceau), de l'adresse du serveur DLNA et
+    d'un titre passé à la radio ;
+  - « Redémarrer maintenant » (Réglages › Apparence) retrouve son icône.
+- **Radio dans le lecteur** : la barre du lecteur, le mini-lecteur et le lecteur de la zone
+  de notification montrent de nouveau la station, le titre annoncé et le direct ; après une
+  pause, « Revenir au direct » rattrape le retard. Précédent et Suivant passent d'une radio
+  favorite à l'autre, l'étoile l'ajoute ou la retire des favorites, et le panneau multimédia
+  du système affiche la station. Les titres passés à l'antenne sont de nouveau notés dans
+  l'historique. Un flux perdu ne lance plus la file musicale.
+- **Podcasts** :
+  - vitesse de lecture réglable pendant l'écoute, retenue pour l'émission, avec le temps
+    restant et le temps gagné ;
+  - chapitres : la liste, le chapitre en cours sous le nom de l'émission, chapitre
+    précédent et suivant ;
+  - les cartes « À écouter » retrouvent leur menu (clic droit ou « … ») : retirer
+    l'émission de la liste, marquer comme écouté, ouvrir l'émission.
+- **Menus** : les séparateurs des menus des morceaux, playlists, podcasts et radios se voient
+  de nouveau en thème clair.
+- **Portrait d'un artiste** : « Changer de portrait… » revient dans le menu « … » de la fiche
+  et le clic droit d'un artiste : une image du disque, un portrait trouvé sur Deezer ou
+  Wikipédia, ou retirer le portrait. Les portraits téléchargés en lot apparaissent au fur et
+  à mesure, sans recharger la page.
+- **Hors ligne (serveurs)** :
+  - « Garder hors ligne » / « Ne plus garder hors ligne » reviennent dans le menu d'un morceau
+    de serveur, et « Garder hors ligne » dans le menu d'un album, d'un genre ou d'un
+    compositeur d'une bibliothèque de serveur ;
+  - les morceaux de serveur retrouvent leur nuage : gardé hors ligne, en attente, ou rouge
+    quand le serveur ne répond pas ; un morceau qui ne se lira pas, serveur éteint, est grisé ;
+  - Réglages › Serveurs : l'espace pris hors ligne et « Tout retirer » ;
+  - les téléchargements en attente reprennent au lancement, et chaque morceau téléchargé ne
+    recharge plus toutes les données du profil ;
+  - « Modifier les tags » n'est plus proposé sur un morceau ou un album de serveur.
+- **Export automatique des playlists** : le groupe revient dans Réglages › Stockage (dossier,
+  format .m3u8 ou .m3u, chemins relatifs, playlists exportées, « Exporter maintenant » et son
+  bilan), ainsi que l'interrupteur « Export auto » du menu d'une playlist. Les playlists
+  cochées se réécrivent de nouveau d'elles-mêmes : au lancement, après une modification,
+  après un scan.
+- **Tags à corriger** : l'inventaire de la bibliothèque revient, depuis le menu « … » de la
+  barre latérale. Morceaux introuvables (sans titre, artiste ou album), incohérences
+  d'album, doublons, champs incomplets et formats non réinscriptibles, rangés par gravité ;
+  un clic verse les fichiers concernés dans l'atelier, et en sortir ramène à l'inventaire.
+  - L'analyse ne trouvait plus aucun morceau depuis le passage à la nouvelle base.
+  - Les M4A ne sont plus comptés parmi les formats non réinscriptibles.
+- **Récupération des pochettes et des portraits** : l'avancement s'affiche dans la barre
+  d'état (compteur, barre, album ou artiste en cours, bouton pour arrêter) et dans le menu
+  « Gérer ». Les pochettes apparaissent au fil de l'eau, et un avis donne le bilan à la fin
+  (ou dit qu'il n'y avait rien à chercher). Rien ne se voyait jusqu'au rechargement final.
+- **SACD multicanal en DoP sur un DAC stéréo** : un DSD à plus de deux canaux (5.0, 4.1,
+  5.1…) passe de nouveau en DSD natif quand le DAC ne prend que la stéréo. Converti en PCM,
+  mélangé en stéréo puis réencodé en DSD au même débit par un modulateur sigma-delta
+  d'ordre 5, il part en DoP au lieu de tomber en PCM 48 kHz. Le lecteur l'indique : ce
+  n'est plus du bit-perfect, le flux étant recalculé.
+- **DSD au format DFF en DoP** : l'ordre des bits de chaque octet était inversé (aigus
+  bruités) ; il est rétabli.
+- **Ouvrir le dossier du morceau (Windows)** : l'icône de dossier de la barre du lecteur
+  ouvre de nouveau l'Explorateur sur le fichier quand son chemin contient des espaces.
+- **Fenêtre « Colonnes affichées »** : ses deux listes défilent de nouveau ; on ne
+  pouvait plus atteindre les colonnes du bas.
+- **Bit-perfect sous Linux (DAC USB)** : quand PipeWire met quelques secondes à rendre la
+  carte, la lecture attend qu'elle se libère au lieu d'échouer au bout de 0,6 s.
+- **Notifications de bureau** : le réglage Réglages › Général › Notifications agit de
+  nouveau. Chaque nouveau morceau s'annonce (titre, artiste, pochette) dans le centre de
+  notifications de Windows, de Linux ou de macOS, la notification suivante remplaçant la
+  précédente.
+- **DoP sous Linux et macOS** : l'interrupteur DoP de la fenêtre de son du lecteur n'exige
+  plus la sortie exclusive, qui n'est nécessaire que sous Windows.
+- **Fonds flous** : le réglage « Pré-calculés / En direct » disparaît d'Apparence ; le flou
+  est désormais rendu par la carte graphique et ce choix n'avait plus d'effet.
+- **Formats non réinscriptibles (WAV, AIFF, Opus…)** : « Modifier les tags » n'est plus
+  proposé sur ces morceaux (menu « … », fiche du morceau). La sélection et les dossiers
+  n'envoient plus que les fichiers réinscriptibles vers l'éditeur et l'atelier, et
+  indiquent combien ont été écartés.
+- **Retirer un morceau d'une playlist ou de l'historique** : le menu « … » d'un morceau
+  propose de nouveau « Retirer de la playlist » (hors playlist intelligente) et, dans
+  Récemment joués, « Retirer de l'historique ». Aucune des deux actions n'était plus possible.
+- **Artistes multiples vérifiés après chaque scan** : le réglage de Réglages › Stockage agit
+  de nouveau. À la fin d'un scan ou d'un import, les nouveaux noms douteux sont vérifiés en
+  arrière-plan, et le bilan ne s'ouvre que s'il y a des noms à revoir. Après une
+  vérification, les artistes séparés apparaissent tout de suite dans la bibliothèque.
+- **Compositeurs en liens** : sur la fiche d'un morceau et dans la colonne « Compositeur »
+  du tableau, un tag à plusieurs noms (« Steven Tyler, Joe Perry ») donne de nouveau un
+  lien par compositeur, découpé comme la liste des compositeurs. La fiche menait jusque-là
+  vers une page « Steven Tyler, Joe Perry » vide, et la colonne n'était pas cliquable.
+- **Dossier inaccessible au scan** : l'application le dit de nouveau, au lieu de le sauter
+  en silence (partage réseau non monté ou disque débranché ; ses morceaux sont conservés).
+  Sous Linux, si le partage a été remonté sous un autre nom, elle propose de suivre le
+  nouveau montage et rescanne, sans perdre morceaux, playlists ni favoris.
+- **Fichiers renommés au rescan** : le titre et l'artiste servent de nouveau à confirmer qu'un
+  fichier disparu et un nouveau fichier sont bien le même morceau (seule la durée était
+  encore comparée).
+
 ### Depuis la bêta 8
 - **Lecture sans blanc de retour** : depuis la 0.5, le morceau suivant n'était plus annoncé
   au moteur ; il est de nouveau préchargé pour un enchaînement sans coupure, et mis en

@@ -1,11 +1,11 @@
 <div class="px-5 py-4 flex flex-col gap-3">
     <div class="flex items-center gap-3.5">
         {#if s.server.enabled}
-            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-300">
+            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-600 dark:text-sky-300">
                 <Icon icon="material-symbols:cloud-outline-rounded" width={22} />
             </div>
         {:else}
-            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-300 opacity-45">
+            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-600 dark:text-sky-300 opacity-45">
                 <Icon icon="material-symbols:cloud-outline-rounded" width={22} />
             </div>
         {/if}
@@ -62,6 +62,14 @@
             <div class="shrink-0 flex cursor-pointer" onclick={Msg::Settings(SettingsMsg::Server(ServerMsg::PinPlaylists(s.server.id)))}>
                 <ToggleSwitch on={s.server.pin_playlists} />
             </div>
+        </div>
+    {/if}
+    {#if let Some(summary) = self.offline_summary(s.server.id)}
+        <div class="flex flex-wrap items-center gap-2 pl-13.5 text-[12.5px] text-(--rg-tx2)">
+            <div class="flex text-sky-600 dark:text-sky-400"><Icon icon="material-symbols:cloud-done-outline-rounded" width={16} /></div>
+            <div>{summary}</div>
+            <div class="flex-1"></div>
+            <GhostButton g={Some(Ghost::new("material-symbols:cloud-off-outline-rounded", t("servers.offline_clear"), Msg::Settings(SettingsMsg::Server(ServerMsg::ClearOffline(s.server.id)))))} />
         </div>
     {/if}
 </div>

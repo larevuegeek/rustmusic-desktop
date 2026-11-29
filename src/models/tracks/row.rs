@@ -20,6 +20,10 @@ pub struct Row {
     pub cover: Option<String>,
     pub number: String,
     pub in_progress: bool,
+    /// Morceau d'un serveur : son nuage.
+    pub cloud: Option<crate::models::servers::CloudMark>,
+    /// Serveur injoignable et morceau pas téléchargé : grisé.
+    pub unreachable: bool,
     pub played: bool,
     pub liked: bool,
     pub tier: Tier,

@@ -50,23 +50,13 @@ impl MusicApp {
                 station.bitrate = v.bitrate;
                 station.reduced_quality = v.reduced_quality;
                 let favorite = self.data.radios.iter().find(|f| f.name == m.name).map(|f| f.id);
-                let profile = self.data.profile_id().unwrap_or(0);
-                self.data.player.path = Some(crate::core::radio::live::LIVE_PATH.to_string());
-                let app = self.backend.app.clone();
-                self.backend.call(
-                    async move {
-                        if let Some(f) = favorite {
-                            let _ = radio_command::radio_set_stream(app.state(), f, v).await;
-                        }
-                        radio_command::radio_play(app.clone(), app.state(), profile, station, id.or(favorite)).await
-                    },
-                    |_, r| {
-                        if let Err(e) = r {
-                            log::warn!("Radio : {e}");
-                        }
-                        true
-                    },
-                );
+                if let Some(f) = favorite {
+                    let app = self.backend.app.clone();
+                    self.backend.fire(async move {
+                        let _ = radio_command::radio_set_stream(app.state(), f, v).await;
+                    });
+                }
+                self.radio_start(station, id.or(favorite), None);
             }
             _ => return false,
         }

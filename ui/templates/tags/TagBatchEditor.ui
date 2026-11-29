@@ -2,10 +2,24 @@
     <div class="min-h-0 flex max-h-[calc(88vh_-_138px)]">
         <div class="shrink-0 w-64 flex flex-col gap-3.5 p-4 overflow-y-auto scrollbar-none border-r border-(--rg-bd) bg-(--rg-creux)">
             <div class="relative aspect-square rounded-2xl overflow-hidden shrink-0 border border-(--rg-bd) bg-(--rg-s2)">
-                <div class="w-full h-full flex flex-col items-center justify-center gap-2 px-3 cursor-pointer transition-colors text-center text-(--rg-mu) hover:text-(--rg-g) hover:bg-(--rg-gbg)" onclick={Msg::Noop}>
-                    <Icon icon="lucide:image-plus" width={26} /><div class="text-[11px] font-semibold leading-tight">{t("tags.common_cover")}</div>
-                </div>
+                {#if let Some(cv) = &b.cover}
+                    <img class="w-full h-full object-cover" src={cx.resources.cover(&cv.src)} alt="">
+                    <div class="absolute top-2 left-2 pointer-events-none flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-(--rg-g) text-(--rg-on-g) shadow-md shadow-black/30">
+                        <Icon icon="lucide:star" width={9} /><div>{t("tags.cover")}</div>
+                    </div>
+                    <button class="absolute top-2 right-2 w-6 h-6 rounded-lg cursor-pointer flex items-center justify-center bg-black/70 text-white hover:bg-red-500 transition-colors"
+                            title={t("tags.remove_image")} aria-label={t("tags.remove_image")} onclick={Msg::BatchEditor(BatchEditorMsg::RemoveCover)}>
+                        <Icon icon="lucide:x" width={12} />
+                    </button>
+                {:else}
+                    <div class="w-full h-full flex flex-col items-center justify-center gap-2 px-3 cursor-pointer transition-colors text-center text-(--rg-mu) hover:text-(--rg-g) hover:bg-(--rg-gbg)" onclick={Msg::BatchEditor(BatchEditorMsg::PickCover)}>
+                        <Icon icon="lucide:image-plus" width={26} /><div class="text-[11px] font-semibold leading-tight">{t("tags.common_cover")}</div>
+                    </div>
+                {/if}
             </div>
+            {#if let Some(cv) = &b.cover}
+                <div class="shrink-0 flex flex-col text-[10.5px] text-(--rg-mu)"><div>{cv.summary()}</div><div>{t("tags.cover_keeps_others")}</div></div>
+            {/if}
             <div class="shrink-0">
                 <div class="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">
                     <div>{t("tags.selection")}</div><div class="px-1.5 rounded-md font-mono text-[10px] tracking-normal tabular-nums bg-(--rg-s2) text-(--rg-tx2)">{b.file_count()}</div>

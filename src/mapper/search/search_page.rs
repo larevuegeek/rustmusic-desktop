@@ -103,3 +103,14 @@ impl MusicApp {
         paths
     }
 }
+
+/// Ancre du menu « … » du résultat de rang `n`.
+pub fn hit_more_id(n: usize) -> String {
+    format!("search.more.{n}")
+}
+
+impl Hit {
+    pub fn more_id(&self) -> String {
+        hit_more_id(self.n)
+    }
+}

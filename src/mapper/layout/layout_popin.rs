@@ -36,6 +36,13 @@ impl Popin {
         }
     }
 
+    pub fn portrait(&self) -> Option<&crate::models::artists::PortraitEditor> {
+        match &self.body {
+            PopinBody::Portrait(p) => Some(p),
+            _ => None,
+        }
+    }
+
     pub fn is_whats_new(&self) -> bool {
         matches!(self.body, PopinBody::WhatsNew)
     }
@@ -68,6 +75,11 @@ impl MusicApp {
                     out.extend(e.lookup.as_ref().and_then(|l| l.cover.as_ref()).map(|c| c.src.clone()));
                 }
                 PopinBody::PodcastPreview(pp) => out.extend(pp.image.clone()),
+                PopinBody::Portrait(pe) => {
+                    out.extend(pe.current.clone());
+                    out.extend(pe.hits.iter().filter_map(|h| h.thumb.clone()));
+                }
+                PopinBody::BatchEdit(b) => out.extend(b.cover.as_ref().map(|c| c.src.clone())),
                 PopinBody::ArtistCheck => out.extend(self.views.artist_check.images.values().cloned()),
                 _ => {}
             }

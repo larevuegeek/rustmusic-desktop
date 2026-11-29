@@ -16,7 +16,7 @@
         <div class="flex flex-wrap items-center gap-2.5">
             {#if !pv.remote}
                 <button class="h-10 px-4 inline-flex items-center gap-2 rounded-xl border cursor-pointer text-sm font-semibold transition-colors border-(--rg-bd2) text-(--rg-tx) hover:border-(--rg-gbd) hover:text-(--rg-gtx)"
-                        title={t("playlists_view.import_m3u_hint")} onclick={Msg::Noop}>
+                        title={t("playlists_view.import_m3u_hint")} onclick={Msg::Ask(crate::models::layout::Choice::M3uImport)}>
                     <Icon icon="material-symbols:upload-file-outline-rounded" width={18} /><div>{t("playlists_view.import_m3u_short")}</div>
                 </button>
             {/if}

@@ -7,6 +7,30 @@ use crate::models::player::{QueueNowPlayingView, QueuePanelView, QueueRowView};
 use crate::query::queue::queue_state_row::QueueStateRow;
 use crate::models::shared::ListWindow;
 
+/// File mélangée, la piste `keep` (s'il y en a une) en tête. Positions renumérotées.
+pub fn shuffled(tracks: &[QueueTrack], keep: Option<usize>) -> Vec<QueueTrack> {
+    let first = keep.and_then(|i| tracks.get(i)).cloned();
+    let others: Vec<QueueTrack> = tracks.iter().enumerate().filter(|(i, _)| Some(*i) != keep).map(|(_, t)| t.clone()).collect();
+    let mut list: Vec<QueueTrack> = first.into_iter().collect();
+    list.extend(crate::helper::random::random_sample(&others, others.len()));
+    renumbered(list)
+}
+
+/// L'ordre d'avant l'aléatoire, pour les pistes encore dans la file ; celles ajoutées
+/// depuis suivent, dans l'ordre où elles sont.
+pub fn unshuffled(original: &[QueueTrack], current: &[QueueTrack]) -> Vec<QueueTrack> {
+    let kept = original.iter().filter(|o| current.iter().any(|c| c.queue_id == o.queue_id));
+    let added = current.iter().filter(|c| !original.iter().any(|o| o.queue_id == c.queue_id));
+    renumbered(kept.chain(added).cloned().collect())
+}
+
+fn renumbered(mut tracks: Vec<QueueTrack>) -> Vec<QueueTrack> {
+    for (i, t) in tracks.iter_mut().enumerate() {
+        t.position = i as i32;
+    }
+    tracks
+}
+
 /// La pastille d'état : libellé, en lecture.
 fn status_label(s: &Status) -> (String, bool) {
     match s {

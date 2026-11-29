@@ -11,7 +11,13 @@ impl MusicApp {
     /// Ouvre le menu d'un morceau.
     pub(crate) fn track_menu_open(&mut self, at: TrackMenuAt, track: TrackListRow, nav: bool) -> bool {
         self.menu = None;
-        self.views.track_menu = Some(TrackMenu { at, track, sub: false, nav });
+        let path = track.path.clone();
+        self.views.track_menu = Some(TrackMenu { at, track, sub: false, nav, remove: None, writable: false });
+        self.check_writable(path.clone(), move |me, ok| {
+            let Some(m) = me.views.track_menu.as_mut().filter(|m| m.track.path == path) else { return false };
+            m.writable = ok;
+            ok
+        });
         true
     }
 
@@ -68,6 +74,14 @@ impl MusicApp {
             }
             TrackMenuMsg::NewPlaylist => return self.playlist_form_update(crate::models::playlists::PlaylistFormMsg::New(Some((x.id, x.path)))),
             TrackMenuMsg::Tags => return self.tag_editor_update(crate::models::tags::TagEditorMsg::Open(x.path)),
+            TrackMenuMsg::Offline => {
+                if self.offline_held(&x.path) {
+                    self.offline_drop(vec![x.path]);
+                } else {
+                    self.offline_keep(vec![x.path], Some(x.title));
+                }
+            }
+            TrackMenuMsg::Remove => return self.playlist_remove_track(x),
             TrackMenuMsg::Close | TrackMenuMsg::Sub => {}
         }
         true

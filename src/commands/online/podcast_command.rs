@@ -120,9 +120,9 @@ pub async fn podcast_chapters(state: State<'_, AppState>, path: String) -> Resul
     Ok(podcast_service::chapters(&state.pool, std::path::Path::new(&path)).await)
 }
 
-/// Vitesse de lecture en vigueur.
-pub fn playback_speed() -> f32 {
-    crate::core::audio_player::time_stretch::speed()
+/// Vitesse retenue pour l'émission de l'épisode `path` (sinon la vitesse par défaut).
+pub async fn podcast_speed(state: State<'_, AppState>, path: String) -> Option<f32> {
+    podcast_service::speed_for(&state.pool, std::path::Path::new(&path)).await
 }
 
 /// Retire une émission de « À écouter » jusqu'à son prochain épisode.

@@ -14,7 +14,7 @@ impl MusicApp {
         let guard = self.views.track.take().filter(|p| p.track.is_some());
         let album = guard.as_ref().map(|p| p.album.clone()).unwrap_or_default();
         let album_id = guard.as_ref().and_then(|p| p.track.as_ref()).and_then(|t| t.album_id.clone());
-        self.views.track = Some(TrackPage { id: id.clone(), loading_state: true, track: None, credits: Vec::new(), album });
+        self.views.track = Some(TrackPage { id: id.clone(), loading_state: true, track: None, credits: Vec::new(), album, writable: false });
         let app = self.backend.app.clone();
         let library = self.data.library_id.unwrap_or(0);
         self.backend.call(
@@ -34,8 +34,16 @@ impl MusicApp {
                 if m.as_ref().and_then(|m| m.album_id.clone()) != album_id || !tracks_list.is_empty() {
                     page.album = tracks_list;
                 }
+                let path = m.as_ref().map(|m| m.path.clone());
                 page.track = m;
                 page.credits = c;
+                if let Some(path) = path {
+                    me.check_writable(path.clone(), move |me, ok| {
+                        let Some(page) = me.views.track.as_mut().filter(|p| p.track.as_ref().is_some_and(|t| t.path == path)) else { return false };
+                        page.writable = ok;
+                        ok
+                    });
+                }
                 true
             },
         );

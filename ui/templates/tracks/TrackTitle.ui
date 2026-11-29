@@ -1,12 +1,15 @@
-{#if row.in_progress && table.detailed}
-    <p class="truncate font-semibold text-base text-(--rg-g) m-0" title={row.title.as_str()}>{row.title}</p>
-{:else if row.in_progress}
-    <p class="truncate font-semibold text-[15px] text-(--rg-g) m-0" title={row.title.as_str()}>{row.title}</p>
-{:else if table.detailed}
-    <p class="truncate font-semibold text-base text-(--rg-tx) m-0" title={row.title.as_str()}>{row.title}</p>
-{:else}
-    <p class="truncate font-semibold text-[15px] text-(--rg-tx) m-0" title={row.title.as_str()}>{row.title}</p>
-{/if}
+<div class="flex items-center gap-1.5 min-w-0">
+    {@const cloud = &row.cloud}{@include "../servers/CloudMark.ui"}
+    {#if row.in_progress && table.detailed}
+        <p class="min-w-0 truncate font-semibold text-base text-(--rg-g) m-0" title={row.title.as_str()}>{row.title}</p>
+    {:else if row.in_progress}
+        <p class="min-w-0 truncate font-semibold text-[15px] text-(--rg-g) m-0" title={row.title.as_str()}>{row.title}</p>
+    {:else if table.detailed}
+        <p class="min-w-0 truncate font-semibold text-base text-(--rg-tx) m-0" title={row.title.as_str()}>{row.title}</p>
+    {:else}
+        <p class="min-w-0 truncate font-semibold text-[15px] text-(--rg-tx) m-0" title={row.title.as_str()}>{row.title}</p>
+    {/if}
+</div>
 {#if !row.artist.is_empty()}
     {#if let Some(route) = &row.artist_route}
         <div class="mt-0.5 truncate text-[13px] text-(--rg-tx2) hover:text-(--rg-tx) hover:underline underline-offset-2 cursor-pointer w-auto self-start"

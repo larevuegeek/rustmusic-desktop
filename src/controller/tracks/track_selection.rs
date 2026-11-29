@@ -128,7 +128,7 @@ impl MusicApp {
                     return false;
                 }
                 self.views.selection = None;
-                return self.batch_editor_update(crate::models::tags::BatchEditorMsg::Open(paths));
+                self.with_writable(paths, t("tags.edit"), |me, paths| me.batch_editor_update(crate::models::tags::BatchEditorMsg::Open(paths)));
             }
             SelectionMsg::Workshop => {
                 let paths: Vec<String> = self.selection_tracks().into_iter().map(|t| t.path).collect();
@@ -136,8 +136,10 @@ impl MusicApp {
                     return false;
                 }
                 self.views.selection = None;
-                self.views.workshop_paths = Some(paths);
-                return self.handle(crate::models::app::Msg::Go(Route::Tags(None)));
+                self.with_writable(paths, t("workshop.title"), |me, paths| {
+                    me.views.workshop_paths = Some(paths);
+                    me.handle(crate::models::app::Msg::Go(Route::Tags(None)))
+                });
             }
         }
         true

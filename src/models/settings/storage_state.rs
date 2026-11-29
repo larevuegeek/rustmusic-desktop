@@ -6,4 +6,10 @@ pub struct StorageState {
     pub covers: bool,
     pub cleaning: bool,
     pub repairing: bool,
+    /// Export automatique des playlists : passe en cours, dernier compte rendu, dernière
+    /// erreur montrée, rang de la dernière relance demandée.
+    pub exporting: bool,
+    pub export_report: Option<crate::service::playlist::auto_export::ExportReport>,
+    pub export_error: String,
+    pub export_seq: u64,
 }

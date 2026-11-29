@@ -1,5 +1,6 @@
 pub(crate) mod settings_appearance;
 pub(crate) mod settings_audio;
+pub(crate) mod settings_backup;
 pub(crate) mod settings_device_details;
 pub(crate) mod settings_help;
 pub(crate) mod settings_network;

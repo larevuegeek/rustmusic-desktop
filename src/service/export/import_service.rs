@@ -56,7 +56,7 @@ impl Default for ImportOptions {
 }
 
 /// Ce que l'import a fait, ou ferait.
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct ImportReport {
     pub app_version: String,
     pub exported_at: String,

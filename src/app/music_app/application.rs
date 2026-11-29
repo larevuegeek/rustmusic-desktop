@@ -130,6 +130,10 @@ use crate::mapper::tags::summary as tag_editor_summary;
 use crate::mapper::tags::type_label as tag_editor_type;
 use crate::models::tags::TagEditorMsg;
 use crate::models::albums::CoverMsg;
+use crate::service::external_server::track_service::is_remote as is_remote_path;
+use crate::models::artists::PortraitMsg;
+use crate::models::playlists::AutoExportMsg;
+use crate::models::library::FetchKind;
 use crate::models::library::LibraryFormMsg;
 use crate::models::tracks::SelectionMsg;
 use crate::models::layout::BannerMsg;
@@ -163,6 +167,7 @@ use crate::models::player::MiniTab;
 use crate::models::player::PlayingLink;
 use crate::models::player::StepTone;
 use crate::mapper::radios::variant_label as radio_variant_label;
+use crate::mapper::podcasts::{speed_label as podcast_speed_label, SPEEDS as PODCAST_SPEEDS, SPEED_STEP as PODCAST_SPEED_STEP};
 use karbon_ui::ui::popover::ContextMenuRequest;
 use karbon_ui::ui::scroll::ScrollMetrics;
 use crate::models::shared::CarouselGeometry;
@@ -206,6 +211,17 @@ impl Application for MusicApp {
             }
             for msg in std::mem::take(&mut self.export_msgs) {
                 self.update(msg);
+                self.settle(std::time::Duration::from_secs(20));
+            }
+            for (choice, path) in std::mem::take(&mut self.export_picks) {
+                self.dialog_picked(choice, vec![path]);
+                self.settle(std::time::Duration::from_secs(20));
+            }
+            if let Some(kind) = self.export_radio.take() {
+                self.radio_preview(&kind);
+            }
+            if let Some(path) = self.export_episode.take() {
+                self.episode_preview(path);
                 self.settle(std::time::Duration::from_secs(20));
             }
             if let Some(query) = self.export_search.take() {

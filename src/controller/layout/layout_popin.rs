@@ -27,6 +27,14 @@ impl MusicApp {
                 return self.clean_update(crate::models::tags::CleanMsg::Apply);
             }
             body @ PopinBody::PodcastPreview(_) => self.views.popin = Some(Popin { body, ..popin }),
+            body @ PopinBody::Portrait(_) => {
+                self.views.popin = Some(Popin { body, ..popin });
+                return self.portrait_update(crate::models::artists::PortraitMsg::Apply);
+            }
+            body @ PopinBody::ImportPreview(_) => {
+                self.views.popin = Some(Popin { body, ..popin });
+                return self.backup_confirm();
+            }
             body @ PopinBody::LibraryForm(_) => {
                 self.views.popin = Some(Popin { body, ..popin });
                 return self.library_form_update(crate::models::library::LibraryFormMsg::Submit);

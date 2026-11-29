@@ -29,6 +29,9 @@ pub enum SettingsMsg {
     /// Stockage : une tâche (rescan, portraits…), une action sur un serveur.
     Storage(crate::models::settings::StorageTask),
     Server(crate::models::settings::ServerMsg),
+    /// Aperçu d'import de sauvegarde : remplacer les playlists du même nom, importer.
+    BackupReplace,
+    BackupConfirm,
     /// Raccourcis : saisie d'une action, retour aux touches d'origine (une, toutes).
     ShortcutEdit(&'static str),
     ShortcutReset(&'static str),

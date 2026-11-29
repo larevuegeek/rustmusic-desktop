@@ -1,0 +1,7 @@
+{#if let Some(c) = &cloud}
+    {#if c.unreachable}
+        <div class="flex shrink-0 text-red-500" title={c.title.as_str()}><Icon icon={c.icon} width={14} /></div>
+    {:else}
+        <div class="flex shrink-0 text-sky-600 dark:text-sky-400" title={c.title.as_str()}><Icon icon={c.icon} width={14} /></div>
+    {/if}
+{/if}

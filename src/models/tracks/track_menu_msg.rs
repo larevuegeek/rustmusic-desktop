@@ -11,5 +11,9 @@ pub enum TrackMenuMsg {
     Album,
     Artist,
     Tags,
+    /// Morceau d'un serveur : gardé hors ligne, ou plus.
+    Offline,
+    /// Retirer de la playlist ou de l'historique ouverts.
+    Remove,
     Close,
 }

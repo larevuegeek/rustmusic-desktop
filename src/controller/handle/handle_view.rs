@@ -135,6 +135,10 @@ impl MusicApp {
                 if self.views.popin.as_ref().is_some_and(|p| p.batch_edit().is_some()) {
                     return self.batch_editor_update(crate::models::tags::BatchEditorMsg::Close);
                 }
+                // Un import en cours va jusqu'au bout.
+                if self.views.popin.as_ref().and_then(|p| p.import_preview()).is_some_and(|p| p.busy) {
+                    return false;
+                }
                 self.views.popin = None;
             }
             Msg::PopinConfirm => return self.popin_confirm(),
@@ -170,6 +174,9 @@ impl MusicApp {
             Msg::TagEditor(m) => return self.tag_editor_update(m),
             Msg::Lookup(m) => return self.lookup_update(m),
             Msg::Cover(m) => return self.cover_search_update(m),
+            Msg::Portrait(m) => return self.portrait_update(m),
+            Msg::AutoExport(m) => return self.auto_export_update(m),
+            Msg::Relocate(library, old, new) => return self.library_relocate(library, old, new),
             Msg::LibraryForm(m) => return self.library_form_update(m),
             Msg::Selection(m) => return self.selection_update(m),
             Msg::Banner(m) => return self.banners_update(m),

@@ -221,28 +221,47 @@ impl MusicApp {
                 });
             }
             PlaylistMsg::Remove(i) => {
-                let sorted = self.playlist_sorted();
-                let Some(track) = sorted.get(i).cloned() else { return false };
-                let Some(page) = self.views.playlist.as_mut() else { return false };
-                page.tracks.retain(|x| x.id != track.id);
-                match page.route {
-                    Route::Liked => return self.handle(crate::models::app::Msg::Like(track.path)),
-                    Route::Playlist(_) => {
-                        let Some(item) = page.items.iter().find(|(id, _)| *id == track.id).map(|(_, item)| *item) else { return true };
-                        let app = self.backend.app.clone();
-                        self.backend.call(
-                            async move {
-                                let _ = playlist_command::remove_track_from_playlist(app.state(), item).await;
-                            },
-                            |me, ()| {
-                                me.load_playlists();
-                                true
-                            },
-                        );
-                    }
-                    _ => {}
-                }
+                let Some(track) = self.playlist_sorted().get(i).cloned() else { return false };
+                return self.playlist_remove_track(track);
             }
+        }
+        true
+    }
+
+    /// Retire un morceau de la page ouverte : playlist, titres likés ou historique.
+    pub(crate) fn playlist_remove_track(&mut self, track: crate::query::track::track_list_row::TrackListRow) -> bool {
+        let Some(page) = self.views.playlist.as_mut() else { return false };
+        match page.route {
+            Route::Liked => {
+                page.tracks.retain(|x| x.id != track.id);
+                return self.handle(crate::models::app::Msg::Like(track.path));
+            }
+            Route::Playlist(_) => {
+                let Some(item) = page.items.iter().find(|(id, _)| *id == track.id).map(|(_, item)| *item) else { return false };
+                page.tracks.retain(|x| x.id != track.id);
+                let app = self.backend.app.clone();
+                self.backend.call(
+                    async move {
+                        let _ = playlist_command::remove_track_from_playlist(app.state(), item).await;
+                    },
+                    |me, ()| {
+                        me.load_playlists();
+                        true
+                    },
+                );
+            }
+            Route::Recent => {
+                let Some(profile) = self.data.profile_id() else { return false };
+                page.tracks.retain(|x| x.path != track.path);
+                self.data.recent.retain(|r| r.path != track.path);
+                let app = self.backend.app.clone();
+                let path = track.path;
+                self.backend.fire(async move {
+                    let _ = recent_command::remove_recent_file(app.state(), profile, path).await;
+                });
+                self.toast(crate::models::layout::ToastKind::Info, t("notify.recent_removed"), Some(t("notify.recent_removed_desc")));
+            }
+            _ => return false,
         }
         true
     }

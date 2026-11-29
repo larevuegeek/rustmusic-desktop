@@ -1,0 +1,119 @@
+<div class="min-h-0 flex flex-col">
+    <p class="m-0 px-6 pt-3 text-xs text-(--rg-mu) truncate">{ip.source()}</p>
+    <div class="min-h-0 overflow-y-auto scrollbar-none px-6 pt-4 pb-6 flex flex-col gap-4">
+        <div class="px-4 py-3 rounded-2xl flex flex-col gap-2 text-sm border border-(--rg-bd) bg-(--rg-creux) text-(--rg-tx2)">
+            <div class="flex justify-between gap-4">
+                <div>{t("settings.import_preview_settings")}</div>
+                <div class="tabular-nums font-semibold text-(--rg-tx)">{ip.report.settings}</div>
+            </div>
+            {#if ip.report.settings_skipped > 0}
+                <div class="flex justify-between gap-4 text-xs text-(--rg-mu)">
+                    <div>{t("settings.import_preview_settings_skipped")}</div>
+                    <div class="tabular-nums">{ip.report.settings_skipped}</div>
+                </div>
+            {/if}
+            {#if ip.report.profiles_created > 0}
+                <div class="flex justify-between gap-4">
+                    <div>{t("settings.import_preview_profils")}</div>
+                    <div class="tabular-nums font-semibold text-(--rg-tx)">{ip.report.profiles_created}</div>
+                </div>
+            {/if}
+            <div class="flex justify-between gap-4">
+                <div>{t("settings.import_preview_playlists_created")}</div>
+                <div class="tabular-nums font-semibold text-(--rg-tx)">{ip.report.playlists_created}</div>
+            </div>
+            {#if ip.report.playlists_replaced > 0}
+                <div class="flex justify-between gap-4 font-semibold text-(--rg-am)">
+                    <div>{t("settings.import_preview_playlists_replaced")}</div>
+                    <div class="tabular-nums">{ip.report.playlists_replaced}</div>
+                </div>
+            {/if}
+            {#if ip.report.playlists_skipped > 0}
+                <div class="flex justify-between gap-4 text-xs text-(--rg-mu)">
+                    <div>{t("settings.import_preview_playlists_skipped")}</div>
+                    <div class="tabular-nums">{ip.report.playlists_skipped}</div>
+                </div>
+            {/if}
+            <div class="flex justify-between gap-4">
+                <div>{t("settings.import_preview_liked")}</div>
+                <div class="tabular-nums font-semibold text-(--rg-tx)">{ip.report.liked}</div>
+            </div>
+        </div>
+
+        {#if ip.total() > 0}
+            <div class="p-4 rounded-2xl border border-(--rg-gbd) bg-(--rg-gbg)">
+                <div class="flex items-baseline justify-between gap-4">
+                    <div class="text-sm font-semibold text-(--rg-tx)">{t("settings.import_preview_matched")}</div>
+                    <div class="flex items-baseline gap-1 tabular-nums text-(--rg-tx)">
+                        <div class="text-[22px] font-extrabold leading-none">{ip.matched()}</div>
+                        <div class="text-sm font-semibold text-(--rg-mu)">/ {ip.total()}</div>
+                    </div>
+                </div>
+                <div class="mt-3 h-1.5 rounded-full overflow-hidden bg-(--rg-off)">
+                    <div class="h-full rounded-full bg-(--rg-g)" style:width={Length::Percent(ip.matched_share())}></div>
+                </div>
+                <div class="mt-3 flex flex-col gap-1 text-xs text-(--rg-mu)">
+                    <div class="flex justify-between gap-4">
+                        <div>{t("settings.import_preview_by_path")}</div>
+                        <div class="tabular-nums font-semibold text-(--rg-tx2)">{ip.report.tracks_matched_by_path}</div>
+                    </div>
+                    {#if ip.report.tracks_matched_by_tags > 0}
+                        <div class="flex justify-between gap-4">
+                            <div>{t("settings.import_preview_by_tags")}</div>
+                            <div class="tabular-nums font-semibold text-(--rg-tx2)">{ip.report.tracks_matched_by_tags}</div>
+                        </div>
+                    {/if}
+                </div>
+            </div>
+        {/if}
+
+        {#if ip.report.tracks_missing > 0}
+            <div class="p-4 rounded-2xl flex flex-col gap-2 bg-(--rg-ambg) border border-(--rg-ambd)">
+                <div class="flex items-start gap-2 text-sm font-semibold text-(--rg-amtx)">
+                    <div class="flex shrink-0 mt-px text-(--rg-am)"><Icon icon="material-symbols:warning-outline-rounded" width={17} /></div>
+                    <div>{ip.missing_label()}</div>
+                </div>
+                <div class="pl-6 flex flex-col gap-0.5">
+                    {#each ip.report.missing_samples as path (path.as_str())}
+                        <div class="text-[11px] font-mono truncate text-(--rg-amtx) opacity-75" title={path.as_str()}>{path}</div>
+                    {/each}
+                </div>
+                <p class="m-0 pl-6 text-xs text-(--rg-amtx) opacity-80">{t("settings.import_preview_missing_hint")}</p>
+            </div>
+        {/if}
+
+        {#if ip.replace}
+            <div class="flex items-center gap-4 p-4 rounded-2xl cursor-pointer transition-colors border border-(--rg-ambd) bg-(--rg-ambg)"
+                 role="switch" aria-checked="true" onclick={Msg::Settings(SettingsMsg::BackupReplace)}>
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm font-semibold text-(--rg-tx)">{t("settings.import_preview_replace")}</div>
+                    <div class="mt-0.5 text-xs text-(--rg-mu)">{t("settings.import_preview_replace_hint")}</div>
+                </div>
+                <div class="relative w-11 h-6.5 rounded-full shrink-0 transition-colors duration-150 bg-(--rg-am)">
+                    <div class="absolute top-0.75 left-0.75 w-5 h-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-150 translate-x-4.5"></div>
+                </div>
+            </div>
+        {:else}
+            <div class="flex items-center gap-4 p-4 rounded-2xl cursor-pointer transition-colors border border-(--rg-bd) hover:border-(--rg-bd2)"
+                 role="switch" aria-checked="false" onclick={Msg::Settings(SettingsMsg::BackupReplace)}>
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm font-semibold text-(--rg-tx)">{t("settings.import_preview_replace")}</div>
+                    <div class="mt-0.5 text-xs text-(--rg-mu)">{t("settings.import_preview_replace_hint")}</div>
+                </div>
+                <div class="relative w-11 h-6.5 rounded-full shrink-0 transition-colors duration-150 bg-(--rg-off)">
+                    <div class="absolute top-0.75 left-0.75 w-5 h-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-150"></div>
+                </div>
+            </div>
+        {/if}
+    </div>
+    <div class="shrink-0 flex items-center gap-3 px-6 py-3.5 border-t border-(--rg-bd) bg-(--rg-creux)">
+        <div class="flex-1 min-w-0"></div>
+        <button class="h-10 px-4 flex items-center rounded-xl text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-hover) hover:text-(--rg-tx)"
+                onclick={Msg::ClosePopin}><div>{t("common.cancel")}</div></button>
+        <button class="h-10 pl-4 pr-5 rounded-xl text-sm font-bold cursor-pointer flex items-center gap-2 transition hover:brightness-110 bg-(--rg-g) text-(--rg-on-g)"
+                onclick={Msg::Settings(SettingsMsg::BackupConfirm)}>
+            {#if ip.busy}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={17} /></div>{:else}<Icon icon="material-symbols:upload-rounded" width={17} />{/if}
+            <div>{t("settings.import_btn")}</div>
+        </button>
+    </div>
+</div>

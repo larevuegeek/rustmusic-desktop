@@ -20,7 +20,9 @@
                 <p class="m-0 mt-0.75 font-mono text-[13px] text-(--rg-mu) truncate" title={url.as_str()}>{url}</p>
             {/if}
         </div>
-        <GhostButton g={Some(Ghost::new("material-symbols:content-copy-outline-rounded", t("settings.dlna_copy_url"), Msg::Noop))} />
+        {#if let Some(url) = &self.views.settings.dlna.url}
+            <GhostButton g={Some(Ghost::new("material-symbols:content-copy-outline-rounded", t("settings.dlna_copy_url"), Msg::CopyText(url.clone())))} />
+        {/if}
     </div>
 {:else if r.custom().starts_with("lb-") || r.custom().starts_with("lf-")}
     {@include "online/Scrobble.ui"}

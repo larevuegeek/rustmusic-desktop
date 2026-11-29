@@ -52,9 +52,25 @@ impl MusicApp {
                 me.amp_remote_refresh();
                 me.amp_remote_cover();
                 system_command::notify_ui_ready(me.backend.app.state());
+                me.media_controls_sync();
                 true
             },
         );
+    }
+
+    /// Commandes passées au lancement (`RustMusic /play`, `/next`…), sinon « Lancer la lecture
+    /// au démarrage » : le morceau en cours de la file repart.
+    pub(crate) fn run_launch_commands(&mut self) {
+        let commands = crate::core::system::launch_args::take_launch_commands();
+        if commands.is_empty() {
+            if self.data.flag("play_on_start") && self.data.current_track().is_some() && !self.playing() {
+                self.toggle_play();
+            }
+            return;
+        }
+        for command in commands {
+            self.remote_command(&command);
+        }
     }
 
     /// Ce qui dépend du profil : bibliothèques, file, playlists, likés, récents, serveurs.
@@ -95,6 +111,9 @@ impl MusicApp {
                     Ok(q) => {
                         me.data.queue = q;
                         me.restore_current_track();
+                        if std::mem::take(&mut me.launch_play_pending) {
+                            me.run_launch_commands();
+                        }
                     }
                     Err(e) => log::error!("File : {e}"),
                 }
@@ -130,6 +149,7 @@ impl MusicApp {
                 true
             },
         );
+        self.offline_load();
         if self.data.flag("podcasts") {
             let app = self.backend.app.clone();
             self.backend.call(
@@ -166,6 +186,7 @@ impl MusicApp {
         }
         self.data.player.path = Some(track.path.clone());
         self.data.player.duration = track.duration.unwrap_or(0.);
+        self.media_controls_sync();
         let app = self.backend.app.clone();
         let path = track.path.clone();
         self.backend.call(
@@ -199,6 +220,7 @@ impl MusicApp {
                     Ok(p) => me.data.playlists = p,
                     Err(e) => log::error!("Playlists : {e}"),
                 }
+                me.auto_export_schedule(std::time::Duration::from_secs(3));
                 if let Ok(c) = covers {
                     me.data.covers = c.into_iter().map(|c| (c.key, c.covers)).collect();
                 }

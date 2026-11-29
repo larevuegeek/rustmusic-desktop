@@ -184,6 +184,8 @@ pub struct AlsaExclusiveOutput {
     is_stopped: Arc<AtomicBool>,
     /// Mis à `true` par le thread une fois le stream réellement ouvert.
     started: Arc<AtomicBool>,
+    /// Le thread a renoncé (carte toujours occupée, format refusé) : inutile d'attendre.
+    failed: Arc<AtomicBool>,
     device_name: String,
     sample_rate: u32,
     channels: u16,
@@ -211,6 +213,8 @@ impl AlsaExclusiveOutput {
         let is_stopped = atomics.is_stopped.clone();
         let started = Arc::new(AtomicBool::new(false));
         let started_thread = started.clone();
+        let failed = Arc::new(AtomicBool::new(false));
+        let failed_thread = failed.clone();
         let bits_exacts = if layout(negotiation.format).0 == 2 { 16 } else { 24 };
 
         let handle = std::thread::Builder::new()
@@ -227,6 +231,7 @@ impl AlsaExclusiveOutput {
                     started_thread,
                 ) {
                     log::error!("❌ [ALSA exclusive] {e}");
+                    failed_thread.store(true, Ordering::Relaxed);
                 }
             })
             .map_err(|e| AudioOutputError::BuildFailed(format!("spawn thread ALSA: {e}")))?;
@@ -235,6 +240,7 @@ impl AlsaExclusiveOutput {
             handle: Some(handle),
             is_stopped,
             started,
+            failed,
             device_name,
             sample_rate: rate,
             channels,
@@ -245,14 +251,17 @@ impl AlsaExclusiveOutput {
 
 impl AudioOutput for AlsaExclusiveOutput {
     fn start(&mut self) -> Result<(), AudioOutputError> {
-        // Le thread s'ouvre et joue tout seul ; on attend juste la confirmation
-        // que le stream est bien ouvert pour que l'appelant ne croie pas la
-        // lecture démarrée alors que la carte a été reprise entre-temps.
-        for _ in 0..30 {
+        // Le thread s'ouvre et joue tout seul ; on attend sa réponse pour que
+        // l'appelant ne croie pas la lecture démarrée alors que la carte a été
+        // reprise entre-temps. Jusqu'à 8 s : PipeWire peut mettre plusieurs
+        // secondes à rendre une carte USB, et `open_hw_pcm` réessaie ~6 s.
+        // N'attendre que 600 ms faisait échouer la lecture pendant que la carte
+        // se libérait.
+        for _ in 0..400 {
             if self.started.load(Ordering::Relaxed) {
                 return Ok(());
             }
-            if self.is_stopped.load(Ordering::Relaxed) {
+            if self.failed.load(Ordering::Relaxed) || self.is_stopped.load(Ordering::Relaxed) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(20));

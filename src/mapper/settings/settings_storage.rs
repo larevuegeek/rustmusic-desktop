@@ -2,6 +2,7 @@ use crate::models::settings::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::app::Msg;
+use crate::models::layout::Choice as DialogChoice;
 use crate::models::settings::Control;
 use crate::models::settings::Ghost;
 use crate::models::settings::OptionGroup;
@@ -11,6 +12,7 @@ use crate::models::settings::SettingsMsg;
 impl MusicApp {
     pub(crate) fn settings_storage(&self) -> Vec<OptionGroup> {
         let st = &self.views.settings.storage;
+        let busy = self.views.settings.file_busy;
         let task = |task: StorageTask| Msg::Settings(SettingsMsg::Storage(task));
         let button = |key: &str, title: &str, desc: &str, words: &str, g: Ghost| self.keep(OptionRow::new(key, t(title), t(desc), Control::Buttons(vec![g])), words);
         let fetch_label = |busy: bool| if busy { t("common.fetching") } else { t("common.fetch") };
@@ -70,6 +72,7 @@ impl MusicApp {
                 ],
             ),
         ];
+        groups.push(self.settings_auto_export());
         groups.push(self.settings_servers());
         groups.push(self.option_group(
             "backup",
@@ -77,8 +80,24 @@ impl MusicApp {
             Some(t("settings.backup_group_hint")),
             Some("settings.backup_group"),
             vec![
-                button("export", "settings.export_title", "settings.export_desc", "json sauvegarde", Ghost::new("material-symbols:download-rounded", t("settings.export_btn"), Msg::Noop)),
-                button("import", "settings.import_title", "settings.import_desc", "json restaurer", Ghost::new("material-symbols:upload-rounded", t("settings.import_btn"), Msg::Noop)),
+                button(
+                    "export",
+                    "settings.export_title",
+                    "settings.export_desc",
+                    "json sauvegarde",
+                    Ghost::new("material-symbols:download-rounded", t(if busy == Some("backup_export") { "settings.export_running" } else { "settings.export_btn" }), Msg::Ask(DialogChoice::BackupExport))
+                        .busy(busy == Some("backup_export"))
+                        .disabled(busy.is_some()),
+                ),
+                button(
+                    "import",
+                    "settings.import_title",
+                    "settings.import_desc",
+                    "json restaurer",
+                    Ghost::new("material-symbols:upload-rounded", t(if busy == Some("backup_import") { "settings.import_reading" } else { "settings.import_btn" }), Msg::Ask(DialogChoice::BackupImport))
+                        .busy(busy == Some("backup_import"))
+                        .disabled(busy.is_some()),
+                ),
             ],
         ));
         let folder = crate::app::platform::paths::app_data_dir().to_string_lossy().into_owned();

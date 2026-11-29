@@ -24,6 +24,13 @@
                 <div class="flex opacity-60"><Icon icon="material-symbols:keep-outline-rounded" width={15} /></div><div>{t("sidebar.pin")}</div>
             {/if}
         </button>
+        {#if m.kind == PinKind::Artist}
+            <div class="h-px mx-2 my-1 bg-(--rg-bd) dark:bg-white/8" role="separator"></div>
+            <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
+                    onclick={Msg::Sidebar(SidebarMsg::Item(ItemMsg::Portrait))}>
+                <div class="flex opacity-60"><Icon icon="material-symbols:add-photo-alternate-outline-rounded" width={15} /></div><div>{t("menu.change_portrait")}</div>
+            </button>
+        {/if}
         {#if m.doubtful}
             <div class="h-px mx-2 my-1 bg-(--rg-bd) dark:bg-white/8" role="separator"></div>
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"

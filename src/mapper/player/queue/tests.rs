@@ -76,3 +76,31 @@ fn the_following_track_obeys_the_repeat_mode() {
     assert_eq!(following_index(-1, 3, "off"), None, "rien en cours");
     assert_eq!(following_index(0, 0, "all"), None, "file vide");
 }
+
+#[test]
+fn shuffling_keeps_every_track_once_with_the_current_one_first() {
+    use super::shuffled;
+    let tracks = queue(50, 7).tracks;
+    let mixed = shuffled(&tracks, Some(7));
+    assert_eq!(mixed[0].queue_id, "q7", "le morceau en cours en tête");
+    let mut ids: Vec<_> = mixed.iter().map(|t| t.queue_id.clone()).collect();
+    assert_ne!(ids, tracks.iter().map(|t| t.queue_id.clone()).collect::<Vec<_>>(), "mélangée");
+    assert!(mixed.iter().enumerate().all(|(i, t)| t.position == i as i32), "positions renumérotées");
+    ids.sort();
+    let mut all: Vec<_> = tracks.iter().map(|t| t.queue_id.clone()).collect();
+    all.sort();
+    assert_eq!(ids, all, "aucune piste perdue ni doublée");
+}
+
+#[test]
+fn leaving_shuffle_restores_the_order_with_later_changes() {
+    use super::{shuffled, unshuffled};
+    let original = queue(5, 0).tracks;
+    let mut current = shuffled(&original, Some(2));
+    current.retain(|t| t.queue_id != "q4");
+    let mut added = original[0].clone();
+    added.queue_id = "q9".into();
+    current.push(added);
+    let back: Vec<_> = unshuffled(&original, &current).into_iter().map(|t| t.queue_id).collect();
+    assert_eq!(back, ["q0", "q1", "q2", "q3", "q9"]);
+}

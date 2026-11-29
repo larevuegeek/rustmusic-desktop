@@ -328,3 +328,10 @@ impl MusicApp {
         paths
     }
 }
+
+impl crate::models::podcasts::EpisodeCardItem {
+    /// Le bouton « … » de la carte, ancre de son menu.
+    pub fn more_id(&self) -> String {
+        format!("podcasts.latest.more.{}", self.id)
+    }
+}

@@ -1533,6 +1533,7 @@
     "expand": "Seitenleiste ausklappen",
     "change_library": "Bibliothek wechseln",
     "library_options": "Bibliotheksoptionen",
+    "audit": "Zu korrigierende Tags",
     "libraries_n": "{n} Bibl.",
     "pinned_albums": "Angeheftete Alben",
     "pinned_artists": "Angeheftete Künstler",
@@ -1672,6 +1673,10 @@
     "artist_images": "Künstlerbilder",
     "artist_images_desc": "Porträts von Künstlern und Komponisten, von Deezer",
     "artist_images_done": "{n} Bilder abgerufen",
+    "covers_none": "Keine Cover gefunden",
+    "artist_images_none": "Keine Bilder gefunden",
+    "fetch_running": "Läuft: {n} / {t}",
+    "fetch_stopped": "gestoppt",
     "import_export": "Importieren / exportieren",
     "import_export_desc": "Einstellungen, Playlists und Lieblingstitel",
     "delete": "Bibliothek löschen",
@@ -2318,7 +2323,8 @@
     "time_left": "noch ~{time}",
     "tracks_added_n": "{n} Titel hinzugefügt",
     "tracks_added_one": "{n} Titel hinzugefügt",
-    "task_album_covers": "Albumcover"
+    "task_album_covers": "Albumcover",
+    "task_artist_images": "Künstlerbilder"
   },
   "genre_view": {
     "back": "Genres",

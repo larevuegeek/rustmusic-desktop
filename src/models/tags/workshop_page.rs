@@ -23,4 +23,6 @@ pub struct WorkshopPage {
     pub launching: bool,
     pub error: Option<String>,
     pub confirm_leave: bool,
+    /// Fichiers versés depuis l'inventaire : en sortir y ramène.
+    pub from_audit: bool,
 }
