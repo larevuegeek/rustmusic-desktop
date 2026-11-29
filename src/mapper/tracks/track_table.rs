@@ -14,7 +14,7 @@ use crate::query::track::track_list_row::TrackListRow;
 impl std::hash::Hash for Cell {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         (&self.key, self.widget, self.flexible, self.min_width.to_bits()).hash(h);
-        (&self.text, self.right, self.numeric).hash(h);
+        (&self.text, self.right, self.numeric, &self.links).hash(h);
     }
 }
 
@@ -186,6 +186,7 @@ impl MusicApp {
                         },
                         right: c.right,
                         numeric: c.numeric,
+                        links: if c.key == "tag:composer" { tag_cell(track, &c.key).map(|raw| composer_links(&raw)).unwrap_or_default() } else { Vec::new() },
                     })
                     .collect();
                 Row {
@@ -205,6 +206,8 @@ impl MusicApp {
                         .or_else(|| positions.then(|| (n + 1).to_string()))
                         .unwrap_or_else(|| "—".into()),
                     in_progress,
+                    cloud: self.cloud_mark(&track.path),
+                    unreachable: self.track_unreachable(&track.path),
                     played: in_progress && self.playing(),
                     liked: self.data.liked.contains(&track.path),
                     tier: tier_of,

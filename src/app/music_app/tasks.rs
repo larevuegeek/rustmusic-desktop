@@ -86,8 +86,13 @@ pub(crate) fn reveal(path: &str) {
     if path.is_empty() {
         return;
     }
+    // L'Explorateur veut `/select,"chemin"` : avec `arg`, Rust entoure tout de guillemets
+    // dès qu'il y a une espace (`"/select,S:\Musique HD\…"`), forme qu'il ignore.
     #[cfg(target_os = "windows")]
-    let result = std::process::Command::new("explorer").arg(format!("/select,{path}")).spawn();
+    let result = {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer").raw_arg(format!("/select,\"{path}\"")).spawn()
+    };
     #[cfg(target_os = "macos")]
     let result = std::process::Command::new("open").args(["-R", path]).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]

@@ -38,6 +38,8 @@ pub(crate) mod tags_msg;
 pub(crate) mod workshop_file;
 pub(crate) mod workshop_page;
 pub(crate) mod workshop_view;
+pub(crate) mod tag_audit;
+pub(crate) mod audit_view;
 
 pub(crate) use association::*;
 pub(crate) use batch_editor_msg::*;
@@ -79,3 +81,5 @@ pub(crate) use tags_msg::*;
 pub(crate) use workshop_file::*;
 pub(crate) use workshop_page::*;
 pub(crate) use workshop_view::*;
+pub(crate) use tag_audit::*;
+pub(crate) use audit_view::*;

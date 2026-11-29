@@ -295,6 +295,7 @@ impl ViewModel {
             radio_logo,
             exclusive: data.flag("wasapi_exclusive"),
             dop: data.flag("dsd_dop"),
+            dop_available: !cfg!(target_os = "windows") || data.flag("wasapi_exclusive"),
             network: [
                 data.flag("network_players"),
                 data.flag("airplay"),

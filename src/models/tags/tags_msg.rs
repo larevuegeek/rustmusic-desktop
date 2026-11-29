@@ -25,6 +25,9 @@ pub enum TagsMsg {
     Number,
     FillAlbumArtist,
     Leave,
+    /// Inventaire : verser une catégorie dans l'atelier, relancer l'analyse.
+    AuditPick(usize),
+    AuditRefresh,
     KeepEditing,
     NoticeEnd(u64),
     /// Nettoyage appliqué : n valeurs (`workshop.cleaned`).

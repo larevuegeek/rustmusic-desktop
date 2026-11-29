@@ -153,6 +153,8 @@ impl MusicApp {
             duration: x.duration.map(intl::clock).unwrap_or_default(),
             liked: self.data.liked.contains(&x.path),
             in_progress: playing == Some(x.path.as_str()),
+            cloud: self.cloud_mark(&x.path),
+            unreachable: self.track_unreachable(&x.path),
             artwork: self.views.artist_artwork,
             mark: false,
         };

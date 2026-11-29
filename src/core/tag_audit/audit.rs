@@ -39,9 +39,9 @@ const DURATION_TOLERANCE: f64 = 2.0;
 
 /// Formats dont on sait réécrire les tags.
 ///
-/// Le reste — WAV, AIFF, Opus, AAC — se lit mais ne se corrige pas. Le dire
-/// évite qu'on charge dans l'atelier des fichiers qu'il refusera d'écrire.
-const WRITABLE: [&str; 4] = ["mp3", "flac", "dsf", "dff"];
+/// Le reste — WAV, AIFF, Opus, AAC brut — se lit mais ne se corrige pas. Le
+/// dire évite qu'on charge dans l'atelier des fichiers qu'il refusera d'écrire.
+const WRITABLE: [&str; 7] = ["mp3", "flac", "dsf", "dff", "m4a", "m4b", "mp4"];
 
 /// Un morceau tel que l'inventaire a besoin de le connaître.
 #[derive(Debug, Clone, Default)]
@@ -465,6 +465,15 @@ mod tests {
         let groups = analyse(&rows);
         let blocked = find(&groups, "not_writable").expect("format bloqué");
         assert_eq!(blocked.severity, Severity::Blocked);
+    }
+
+    #[test]
+    fn m4a_is_rewritable() {
+        let rows = vec![TrackRow {
+            extension: "m4a".into(),
+            ..track("/a.m4a", "Un", "Artiste", "Album")
+        }];
+        assert!(find(&analyse(&rows), "not_writable").is_none());
     }
 
     #[test]

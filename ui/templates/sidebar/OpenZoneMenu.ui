@@ -24,6 +24,19 @@
 
         <div class="h-px mx-2 mb-1.5 bg-neutral-200/80 dark:bg-white/8" role="separator"></div>
 
+        {#if !self.library_remote()}
+            <button class="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl cursor-pointer text-left transition-colors
+                           hover:bg-neutral-100 dark:hover:bg-white/5 dark:focus-visible:bg-white/5"
+                    onclick={Msg::Go(Route::Tags(None))}>
+                <div class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center
+                            bg-neutral-100 dark:bg-white/5 border border-neutral-200/80 dark:border-white/8
+                            text-neutral-500 dark:text-neutral-400">
+                    <Icon icon="material-symbols:sell-outline-rounded" width={14} />
+                </div>
+                <span class="flex-1 text-[13px] text-neutral-700 dark:text-neutral-200">{t("sidebar.audit")}</span>
+                <div class="flex text-neutral-300 dark:text-neutral-600 shrink-0"><Icon icon="lucide:chevron-right" width={13} /></div>
+            </button>
+        {/if}
         <button class="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl cursor-pointer text-left transition-colors
                        hover:bg-neutral-100 dark:hover:bg-white/5 dark:focus-visible:bg-white/5"
                 onclick={Msg::Go(Route::Settings(SettingsPage::Appearance))}>

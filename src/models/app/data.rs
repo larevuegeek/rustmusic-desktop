@@ -24,6 +24,8 @@ pub struct Data {
     pub library_id: Option<i64>,
     pub last_scan: Option<String>,
     pub scan: Option<ScanProgress>,
+    /// Récupérations de pochettes ou de portraits en cours (barre d'état).
+    pub fetches: Vec<crate::models::library::FetchProgress>,
 
     pub stats: Option<LibraryStats>,
     pub genres: Vec<GenreView>,
@@ -49,6 +51,8 @@ pub struct Data {
     pub servers: Vec<ServerEntry>,
     /// `servers_check` : serveur joignable ou non.
     pub server_online: HashMap<i64, bool>,
+    /// Morceaux de serveur gardés hors ligne.
+    pub offline: crate::models::servers::OfflineState,
     pub podcasts: Vec<PodcastView>,
     pub radios: Vec<RadioView>,
 

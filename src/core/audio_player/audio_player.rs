@@ -1272,20 +1272,21 @@ impl AudioPlayer {
                     })
                     .unwrap_or_else(|| "Périphérique audio".to_string());
 
-                let supported = crate::core::audio_player::audio_output_wasapi::dop_format_supported(
-                    carrier,
-                    channel_count as u16,
-                    Some(device_full_name.clone()),
-                );
+                // Source multicanale sur un DAC stéréo : réencodée en DSD stéréo.
+                let dop_ch = crate::core::audio_decoder::dsd::dsd_remodulator::dop_channels(channel_count, |ch| {
+                    crate::core::audio_player::audio_output_wasapi::dop_format_supported(carrier, ch, Some(device_full_name.clone()))
+                });
 
-                if supported {
+                if let Some(dop_ch) = dop_ch {
                     log::info!(
                         "🎚️  DSD natif (DoP) activé : {} → porteur {} Hz sur '{}'",
                         crate::helper::audio::dsd_label(dsd_rate),
                         carrier,
                         device_full_name
                     );
-                    let lsb_first = ext == "dsf";
+                    // Les lecteurs DSF et DFF rendent tous deux des octets LSB-first.
+                    let lsb_first = true;
+                    let decoder = crate::core::audio_decoder::dsd::dsd_remodulator::dop_source(decoder, dop_ch)?;
                     return Self::run_dsd_dop_thread(
                         app_handle,
                         output::dop_engine::DopTarget::Wasapi { device_name: device_full_name.clone() },
@@ -1294,6 +1295,7 @@ impl AudioPlayer {
                         file_path,
                         lsb_first,
                         dsd_rate,
+                        dop_ch,
                         channel_count,
                         carrier,
                         device_full_name,
@@ -1354,7 +1356,11 @@ impl AudioPlayer {
 
                 if let Some(hw_id) = hw_id {
                     // Moteur compatible : on l'enchaîne. Sinon on le ferme avant réservation et sonde (`hw:` occupé).
-                    let reused = output::dop_engine::engine_compatible(carrier, channel_count as u16, &device_full_name);
+                    let reused_ch = [channel_count, 2]
+                        .into_iter()
+                        .filter(|c| *c == channel_count || channel_count > 2)
+                        .find(|c| output::dop_engine::engine_compatible(carrier, *c as u16, &device_full_name));
+                    let reused = reused_ch.is_some();
                     if !reused {
                         output::dop_engine::teardown_engine();
                     }
@@ -1375,7 +1381,8 @@ impl AudioPlayer {
                         })
                     };
 
-                    if reused || output::dop_alsa::dop_format_supported(&hw_id, carrier, channel_count as u16) {
+                    let dop_ch = reused_ch.or_else(|| crate::core::audio_decoder::dsd::dsd_remodulator::dop_channels(channel_count, |ch| output::dop_alsa::dop_format_supported(&hw_id, carrier, ch)));
+                    if let Some(dop_ch) = dop_ch {
                         log::info!(
                             "🎚️  DSD natif (DoP) ALSA activé : {} → porteur {} Hz sur '{}' ({}){}",
                             crate::helper::audio::dsd_label(dsd_rate),
@@ -1384,7 +1391,9 @@ impl AudioPlayer {
                             hw_id,
                             if reused { " — moteur réutilisé" } else { "" }
                         );
-                        let lsb_first = ext == "dsf";
+                        // Les lecteurs DSF et DFF rendent tous deux des octets LSB-first.
+                        let lsb_first = true;
+                        let decoder = crate::core::audio_decoder::dsd::dsd_remodulator::dop_source(decoder, dop_ch)?;
                         return Self::run_dsd_dop_thread(
                             app_handle,
                             output::dop_engine::DopTarget::Alsa { hw_id, reservation },
@@ -1393,6 +1402,7 @@ impl AudioPlayer {
                             file_path,
                             lsb_first,
                             dsd_rate,
+                            dop_ch,
                             channel_count,
                             carrier,
                             device_full_name,
@@ -1466,15 +1476,16 @@ impl AudioPlayer {
                 if let Some(device_id) = device_id {
                     // Moteur vivant et compatible : on l'enchaîne (gapless). Sinon on le
                     // ferme avant de sonder le DAC (le hog mode est alors relâché).
-                    let reused = output::dop_engine::engine_compatible(carrier, channel_count as u16, &device_full_name);
+                    let reused_ch = [channel_count, 2]
+                        .into_iter()
+                        .filter(|c| *c == channel_count || channel_count > 2)
+                        .find(|c| output::dop_engine::engine_compatible(carrier, *c as u16, &device_full_name));
+                    let reused = reused_ch.is_some();
                     if !reused {
                         output::dop_engine::teardown_engine();
                     }
-                    if reused || output::dop_coreaudio::dop_format_supported(
-                        device_id,
-                        carrier,
-                        channel_count as u16,
-                    ) {
+                    let dop_ch = reused_ch.or_else(|| crate::core::audio_decoder::dsd::dsd_remodulator::dop_channels(channel_count, |ch| output::dop_coreaudio::dop_format_supported(device_id, carrier, ch)));
+                    if let Some(dop_ch) = dop_ch {
                         log::info!(
                             "🎚️  DSD natif (DoP) CoreAudio activé : {} → porteur {} Hz sur '{}' (device {}){}",
                             crate::helper::audio::dsd_label(dsd_rate),
@@ -1483,7 +1494,9 @@ impl AudioPlayer {
                             device_id,
                             if reused { " — moteur réutilisé" } else { "" }
                         );
-                        let lsb_first = ext == "dsf";
+                        // Les lecteurs DSF et DFF rendent tous deux des octets LSB-first.
+                        let lsb_first = true;
+                        let decoder = crate::core::audio_decoder::dsd::dsd_remodulator::dop_source(decoder, dop_ch)?;
                         return Self::run_dsd_dop_thread(
                             app_handle,
                             output::dop_engine::DopTarget::CoreAudio { device: device.clone(), device_id },
@@ -1492,6 +1505,7 @@ impl AudioPlayer {
                             file_path,
                             lsb_first,
                             dsd_rate,
+                            dop_ch,
                             channel_count,
                             carrier,
                             device_full_name,
@@ -2176,6 +2190,8 @@ impl AudioPlayer {
         lsb_first: bool,
         dsd_rate: u32,
         channel_count: u8,
+        // Canaux de la source : plus que `channel_count` quand elle a été réencodée en stéréo.
+        source_channels: u8,
         carrier_rate: u32,
         device_full_name: String,
         duration: f64,
@@ -2221,17 +2237,18 @@ impl AudioPlayer {
             source_format: crate::helper::audio::dsd_label(dsd_rate),
             source_sample_rate: dsd_rate,
             source_bits: 1,
-            source_channels: channel_count,
-            intermediate_pcm_rate: None,
+            source_channels,
+            // Réencodée : passée par du PCM au seizième du débit DSD, plus bit-perfect.
+            intermediate_pcm_rate: (source_channels > channel_count).then_some(dsd_rate / 16),
             dsd_filter_taps: None,
-            dsd_decimation: None,
+            dsd_decimation: (source_channels > channel_count).then_some(16),
             output_sample_rate: carrier_rate,
             output_channels: channel_count,
             device_name: device_full_name.clone(),
             resampler_active: false,
             quality_profile: format!("{:?}", profile).to_lowercase(),
             backend: backend.to_string(),
-            bit_perfect: true,
+            bit_perfect: source_channels == channel_count,
             fallback: None,
         }
         .emit(&app_handle);

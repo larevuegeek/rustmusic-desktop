@@ -1,6 +1,7 @@
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Choice;
+use crate::models::layout::Choice as DialogChoice;
 use crate::models::app::Msg;
 use crate::models::app::Route;
 use crate::mapper::radios::{country_name, COUNTRY_CODES};
@@ -32,6 +33,7 @@ impl MusicApp {
     pub(crate) fn settings_online(&self) -> Vec<OptionGroup> {
         let podcasts = self.data.flag("podcasts");
         let radios = self.data.flag("radios");
+        let busy = self.views.settings.file_busy;
         let mut pod = vec![self.keep(
             OptionRow::new("podcasts", t("podcasts.toggle"), t("podcasts.toggle_desc"), Control::Toggle(toggle_msg("podcasts"), podcasts)),
             "podcast podcasts rss flux épisodes abonnements apple",
@@ -103,8 +105,12 @@ impl MusicApp {
                         t("podcasts.opml"),
                         t("podcasts.opml_desc"),
                         Control::Buttons(vec![
-                            Ghost::new("material-symbols:upload-file-outline-rounded", t("podcasts.opml_import_short"), Msg::Noop),
-                            Ghost::new("material-symbols:download-rounded", t("podcasts.opml_export_short"), Msg::Noop),
+                            Ghost::new("material-symbols:upload-file-outline-rounded", t("podcasts.opml_import_short"), Msg::Ask(DialogChoice::OpmlImport))
+                                .busy(busy == Some("opml_import"))
+                                .disabled(busy.is_some()),
+                            Ghost::new("material-symbols:download-rounded", t("podcasts.opml_export_short"), Msg::Ask(DialogChoice::OpmlExport))
+                                .busy(busy == Some("opml_export"))
+                                .disabled(busy.is_some()),
                         ]),
                     ),
                     "podcast opml import export abonnements sauvegarde",

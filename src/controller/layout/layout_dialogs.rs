@@ -21,6 +21,16 @@ use crate::helper::files::audio_formats::AUDIO_EXTENSIONS;
 /// Images proposées pour l'avatar d'un profil (comme la 0.4).
 pub(crate) const AVATAR_IMAGES: [&str; 6] = ["jpg", "jpeg", "png", "webp", "gif", "bmp"];
 
+/// Pochettes d'album acceptées (comme la 0.4).
+const COVER_IMAGES: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
+
+const OPML: [&str; 2] = ["opml", "xml"];
+
+/// Nom de fichier proposé : sans les caractères refusés par les systèmes de fichiers.
+fn safe_file_name(name: &str) -> String {
+    name.chars().map(|c| if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c }).collect()
+}
+
 
 /// La piste de file d'un fichier lu (pochette intégrée en adresse `data:`).
 pub(crate) fn track(path_part: &str, audio: &AudioFile) -> QueueTrack {
@@ -68,7 +78,7 @@ impl MusicApp {
         if self.views.dialog.is_some() {
             return;
         }
-        let dialog = match choice {
+        let dialog = match &choice {
             Choice::PlayFile => FileDialog::open_file()
                 .title(t("home.open_file"))
                 .filter(t("actions.dialog_audio_files"), &AUDIO_EXTENSIONS),
@@ -81,7 +91,38 @@ impl MusicApp {
             Choice::ProfileAvatar => FileDialog::open_file()
                 .title(t("profil.avatar_choose"))
                 .filter(t("actions.dialog_images"), &AVATAR_IMAGES),
+            Choice::OpmlImport => FileDialog::open_file().title(t("podcasts.opml_import")).filter("OPML", &OPML),
+            Choice::OpmlExport => FileDialog::save_file()
+                .title(t("podcasts.opml_export"))
+                .filter("OPML", &OPML)
+                .file_name("rustmusic-podcasts.opml"),
+            Choice::BackupExport => FileDialog::save_file()
+                .title(t("settings.export_dialog_title"))
+                .filter(t("settings.export_file_type"), &["json"])
+                .file_name(format!("rustmusic-{}.json", chrono::Local::now().format("%Y-%m-%d"))),
+            Choice::BackupImport => FileDialog::open_file()
+                .title(t("settings.import_dialog_title"))
+                .filter(t("settings.export_file_type"), &["json"]),
+            Choice::M3uImport => FileDialog::open_files().title(t("playlists_view.import_m3u")).filter("M3U", &["m3u", "m3u8"]),
+            Choice::M3uExport(id) => {
+                let name = self.data.playlists.iter().find(|p| p.id == *id).map(|p| p.name.as_str()).unwrap_or("playlist");
+                FileDialog::save_file()
+                    .title(t("playlist.export_m3u"))
+                    .filter("M3U", &["m3u8", "m3u"])
+                    .file_name(format!("{}.m3u8", safe_file_name(name)))
+            }
+            Choice::AlbumCover(_) => FileDialog::open_file()
+                .title(t("actions.dialog_choose_cover"))
+                .filter(t("actions.dialog_images"), &COVER_IMAGES),
+            Choice::PlaylistExportDir(_) => FileDialog::pick_folder().title(t("playlist_export.choose_dir")),
+            Choice::ArtistPortrait => FileDialog::open_file()
+                .title(t("actions.dialog_choose_portrait"))
+                .filter(t("actions.dialog_images"), &COVER_IMAGES),
+            Choice::TagImage(_) | Choice::BatchCover => FileDialog::open_file()
+                .title(t("actions.dialog_choose_cover"))
+                .filter(t("actions.dialog_images"), &AVATAR_IMAGES),
         };
+        self.menu = None;
         self.views.dialog = Some(choice);
         self.window_commands.push(WindowCommand::FileDialog(WindowId::MAIN, DIALOG_TASK, dialog));
     }
@@ -96,6 +137,11 @@ impl MusicApp {
                 return false;
             }
         };
+        self.dialog_picked(choice, paths)
+    }
+
+    /// Les fichiers choisis, traités selon ce que le dialogue demandait.
+    pub(crate) fn dialog_picked(&mut self, choice: Choice, paths: Vec<String>) -> bool {
         // Annulé : l'écran reste tel quel.
         let Some(first) = paths.first().cloned() else { return false };
         match choice {
@@ -105,6 +151,17 @@ impl MusicApp {
             Choice::ImportFolder { library, redirect } => self.importer(library, redirect, paths, true),
             Choice::PageImport { folder } => self.import_new(paths, folder),
             Choice::ProfileAvatar => self.profile_avatar_import(first),
+            Choice::OpmlImport => self.opml_import(first),
+            Choice::OpmlExport => self.opml_export(first),
+            Choice::BackupExport => self.backup_export(first),
+            Choice::BackupImport => self.backup_preview(first),
+            Choice::M3uImport => self.m3u_import(paths),
+            Choice::M3uExport(id) => self.m3u_export(id, first),
+            Choice::AlbumCover(album) => self.album_cover_from_file(album, first),
+            Choice::TagImage(replace) => self.tag_editor_add_image(first, replace),
+            Choice::BatchCover => self.batch_cover(first),
+            Choice::ArtistPortrait => self.portrait_from_file(first),
+            Choice::PlaylistExportDir(pending) => self.auto_export_dir_chosen(pending, first),
         }
         true
     }

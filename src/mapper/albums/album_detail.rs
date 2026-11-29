@@ -216,10 +216,9 @@ impl MusicApp {
     /// Les titres dans l'ordre affiché.
     pub(crate) fn album_sorted(&self) -> Vec<TrackListRow> {
         let Some(page) = self.views.album.as_ref() else { return Vec::new() };
+        // Ordre du disque, quel que soit l'artiste de chaque piste (compilations).
         let mut tracks = page.tracks.clone();
-        if !tracks.iter().all(|x| x.track_number.is_some()) {
-            tracks.sort_by(disc_order);
-        }
+        tracks.sort_by(disc_order);
         if let Some(key) = page.sort.as_deref() {
             sort_tracks(&mut tracks, key, page.asc);
         }
@@ -264,6 +263,8 @@ impl MusicApp {
             duration: x.duration.map(intl::clock).unwrap_or_default(),
             liked: self.data.liked.contains(&x.path),
             in_progress: playing == Some(x.path.as_str()),
+            cloud: self.cloud_mark(&x.path),
+            unreachable: self.track_unreachable(&x.path),
             artwork: !self.views.without_artwork,
             mark: false,
         };

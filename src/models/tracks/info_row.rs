@@ -10,4 +10,6 @@ pub struct InfoRow {
     pub subtle: bool,
     /// Filet sous la ligne (pas sous la dernière rangée de la grille).
     pub ruled: bool,
+    /// Plusieurs liens à la place de la valeur (un par compositeur).
+    pub links: Vec<(String, Route)>,
 }

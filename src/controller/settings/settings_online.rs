@@ -1,5 +1,6 @@
 use crate::app::music_app::MusicApp;
-use karbon_ui::intl::t;
+use karbon_ui::intl::{t, t_with};
+use crate::models::layout::ToastKind;
 use crate::models::app::Msg;
 use crate::models::layout::Popin;
 use crate::models::settings::SettingsMsg;
@@ -17,6 +18,52 @@ impl MusicApp {
             });
         }
         self.settings_scrobble_load();
+    }
+
+    /// Abonne le profil aux flux d'un fichier OPML, puis recharge ses podcasts.
+    pub(crate) fn opml_import(&mut self, path: String) {
+        let Some(profile) = self.data.profile_id() else { return };
+        self.views.settings.file_busy = Some("opml_import");
+        let app = self.backend.app.clone();
+        self.backend.call(
+            async move {
+                let r = podcast_command::podcast_import_opml(app.state(), profile, path).await;
+                (r, podcast_command::get_podcasts(app.state(), profile).await)
+            },
+            |me, (r, podcasts)| {
+                me.views.settings.file_busy = None;
+                if let Ok(p) = podcasts {
+                    me.data.podcasts = p;
+                }
+                match r {
+                    Ok(r) => {
+                        let mut message = t_with("podcasts.opml_imported", &[("added", &r.added.to_string()), ("existing", &r.existing.to_string())]);
+                        if r.failed > 0 {
+                            message += &format!(" · {}", t("podcasts.opml_failed").replace("{n}", &r.failed.to_string()));
+                        }
+                        let kind = if r.added + r.existing > 0 { ToastKind::Success } else { ToastKind::Error };
+                        me.toast(kind, t("podcasts.opml_import"), Some(message));
+                    }
+                    Err(e) => me.toast(ToastKind::Error, t("podcasts.opml_import"), Some(e)),
+                }
+                true
+            },
+        );
+    }
+
+    /// Les abonnements du profil écrits en OPML.
+    pub(crate) fn opml_export(&mut self, path: String) {
+        let Some(profile) = self.data.profile_id() else { return };
+        self.views.settings.file_busy = Some("opml_export");
+        let app = self.backend.app.clone();
+        self.backend.call(async move { podcast_command::podcast_export_opml(app.state(), profile, path).await }, |me, r| {
+            me.views.settings.file_busy = None;
+            match r {
+                Ok(n) => me.toast(ToastKind::Success, t("podcasts.opml_export"), Some(t("podcasts.opml_exported").replace("{n}", &n.to_string()))),
+                Err(e) => me.toast(ToastKind::Error, t("podcasts.opml_export"), Some(e)),
+            }
+            true
+        });
     }
 
     /// La confirmation, puis l'effacement.

@@ -1,6 +1,15 @@
 <div class="lecteur group fixed inset-0 overflow-hidden select-none bg-black cursor-grab" data-drag-region
      onwheel={MiniMsg::wheel(self.mini_dop(), true)}>
-    {#if self.has_track()}
+    {#if let Some(radio) = &self.data.player.radio}
+        {#if radio.logo.is_some()}
+            <div class="absolute inset-0 bg-white pointer-events-none"></div>
+            <img class="absolute inset-[15%] w-[70%] h-[70%] object-contain pointer-events-none" src={cx.resources.cover_opt(&radio.logo)} alt="">
+        {:else}
+            <div class="absolute inset-0 bg-linear-140 from-rose-500 to-orange-500 flex items-center justify-center text-white/90 pointer-events-none">
+                <Icon icon="material-symbols:radio-rounded" width={40} />
+            </div>
+        {/if}
+    {:else if self.has_track()}
         <img class="absolute inset-0 w-full h-full object-cover pointer-events-none" src={cx.resources.cover_opt(&vm.details.cover_path)} alt="">
     {:else}
         <img class="absolute inset-0 w-full h-full object-cover pointer-events-none" src={cx.resources.cover_opt(&None)} alt="">
@@ -9,7 +18,9 @@
     <div class="absolute inset-0 flex flex-col opacity-0 group-hover:opacity-100 transition-opacity duration-200
                 bg-[linear-gradient(180deg,rgba(0,0,0,0.7),rgba(0,0,0,0.5)_35%,rgba(0,0,0,0.5)_65%,rgba(0,0,0,0.75))]">
         <div class="flex items-center gap-0.5 p-1.5">
-            {#if self.has_track()}
+            {#if let Some(radio) = &self.data.player.radio}
+                <div class="flex-1 pl-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/80 truncate">{if radio.delayed() {radio.delay_label()} else {t("radios.live")}}</div>
+            {:else if self.has_track()}
                 <div class="flex-1 pl-1.5 font-(--font-mono) text-[10px] tabular-nums text-white/80">{vm.position_label} / {vm.duration_label}</div>
             {:else}
                 <div class="flex-1"></div>

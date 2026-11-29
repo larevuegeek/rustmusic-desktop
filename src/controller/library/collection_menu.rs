@@ -16,6 +16,22 @@ pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
 }
 
 impl MusicApp {
+    /// La pochette de l'album remplacée par une image du disque.
+    pub(crate) fn album_cover_from_file(&mut self, album: String, image: String) {
+        let app = self.backend.app.clone();
+        self.backend.call(async move { library_command::set_album_cover(app.state(), album, image).await }, |me, r| {
+            match r {
+                Ok(_) => {
+                    me.toast(ToastKind::Success, t("tags.cover"), Some(t("notify.cover_updated")));
+                    me.load_library_data();
+                    me.load_page();
+                }
+                Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+            }
+            true
+        });
+    }
+
     pub(crate) fn collection_menu_open(&mut self, at: TrackMenuAt, title: String, source: CollectionSource) -> bool {
         self.menu = None;
         self.views.track_menu = None;
@@ -170,6 +186,16 @@ impl MusicApp {
                 };
                 return self.cover_search_update(crate::models::albums::CoverMsg::Open(id, query));
             }
+            CollectionMenuMsg::PickCover => {
+                if let CollectionSource::Album { id, .. } = m.source {
+                    self.ask(crate::models::layout::Choice::AlbumCover(id));
+                }
+            }
+            CollectionMenuMsg::KeepOffline => self.collection_with_tracks(m.source, |me, tracks_list| {
+                let paths = tracks_list.into_iter().map(|x| x.path).filter(|p| crate::service::external_server::track_service::is_remote(p)).collect();
+                me.offline_keep(paths, None);
+                false
+            }),
             CollectionMenuMsg::EditTags => {
                 if let CollectionSource::Album { id, .. } = m.source {
                     return self.handle(Msg::Go(Route::Tags(Some(id))));

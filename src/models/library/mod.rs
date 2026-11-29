@@ -15,6 +15,8 @@ pub(crate) mod played;
 pub(crate) mod segment;
 pub(crate) mod stat_tile;
 pub(crate) mod stats_view;
+pub(crate) mod fetch_progress;
+pub(crate) mod fetch_view;
 
 pub(crate) use bar::*;
 pub(crate) use collection_menu::*;
@@ -33,3 +35,5 @@ pub(crate) use played::*;
 pub(crate) use segment::*;
 pub(crate) use stat_tile::*;
 pub(crate) use stats_view::*;
+pub(crate) use fetch_progress::*;
+pub(crate) use fetch_view::*;

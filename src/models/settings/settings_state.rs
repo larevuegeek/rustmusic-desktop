@@ -17,4 +17,6 @@ pub struct SettingsState {
     pub shortcut_editing: Option<String>,
     pub guide: crate::models::settings::GuideState,
     pub license_open: bool,
+    /// Échange de fichier en cours (« opml_import », « backup_export »…) : son bouton tourne.
+    pub file_busy: Option<&'static str>,
 }

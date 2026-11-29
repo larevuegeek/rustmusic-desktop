@@ -53,9 +53,10 @@ impl LibraryAuditRepository {
                 lc.disc_number                    AS disc_number,
                 lc.duration                       AS duration,
                 lc.thumbnail_path                 AS thumbnail_path
-            FROM library_files lf
-            JOIN library_cache lc ON lc.id = lf.cache_id
-            WHERE lf.library_id = ? AND lf.is_available = 1
+            FROM library_tracks lt
+            JOIN library_files lf ON lf.id = lt.file_id
+            JOIN library_cache lc ON lc.id = lt.cache_id
+            WHERE lt.library_id = ? AND lf.is_available = 1
             "#,
         )
         .bind(library_id)

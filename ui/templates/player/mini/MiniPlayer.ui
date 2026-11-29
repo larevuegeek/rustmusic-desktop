@@ -33,15 +33,27 @@
         </div>
 
         <div class="flex items-center gap-3.5 px-4 pt-1">
-            <div class="lecteur-pochette w-21 h-21 shrink-0 rounded-[10px] overflow-hidden">
-                {#if self.has_track()}
+            <div class="lecteur-pochette relative w-21 h-21 shrink-0 rounded-[10px] overflow-hidden">
+                {#if let Some(radio) = &self.data.player.radio}
+                    {#if radio.logo.is_some()}
+                        <div class="absolute inset-0 bg-white"></div>
+                        <img class="absolute inset-[12%] w-[76%] h-[76%] object-contain" src={cx.resources.cover_opt(&radio.logo)} alt="">
+                    {:else}
+                        <div class="w-full h-full bg-linear-140 from-rose-500 to-orange-500 flex items-center justify-center text-white/90">
+                            <Icon icon="material-symbols:radio-rounded" width={30} />
+                        </div>
+                    {/if}
+                {:else if self.has_track()}
                     <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&vm.details.cover_path)} alt="">
                 {:else}
                     <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&None)} alt="">
                 {/if}
             </div>
             <div class="min-w-0 flex-1 flex flex-col gap-0.75">
-                {#if self.has_track()}
+                {#if let Some(radio) = &self.data.player.radio}
+                    <div class="truncate text-lg font-extrabold tracking-[-0.01em] text-(--lc-tx)" title={radio.station.name.as_str()}>{radio.station.name}</div>
+                    {#if let Some(title) = &radio.title}<div class="truncate text-sm font-medium text-(--lc-acc)" title={title.as_str()}>{title}</div>{/if}
+                {:else if self.has_track()}
                     <div class="truncate text-lg font-extrabold tracking-[-0.01em] text-(--lc-tx)" title={vm.details.title.as_str()}>{vm.details.title}</div>
                     {#if !vm.details.artist_name.is_empty()}<div class="truncate text-sm font-medium text-(--lc-acc)">{vm.details.artist_name}</div>{/if}
                     {@const fq = (self.mini_format(), self.mini_quality())}
@@ -61,7 +73,7 @@
                     <div class="truncate text-lg font-extrabold tracking-[-0.01em] text-(--lc-tx)">{t("player.no_track")}</div>
                 {/if}
             </div>
-            {#if self.has_track() && !self.mini_episode()}
+            {#if self.has_track() && !self.mini_episode() && self.data.player.radio.is_none()}
                 {#if self.mini_liked()}
                     <button class="self-start w-8 h-8 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--lc-survol) text-[#ff7a88]"
                             title={t("player.like")} aria-label={t("player.like")} aria-pressed="true" onclick={Msg::Like(vm.details.path.clone())}>
@@ -92,12 +104,34 @@
                     <Icon icon="material-symbols:skip-next-rounded" width={28} />
                 </button>
             </div>
-            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
-                {@include "../PlayerProgressBar.ui"}
-                <div class="flex justify-between font-(--font-mono) text-[10px] tabular-nums text-(--lc-mu)">
-                    <div>{vm.position_label}</div><div>{vm.duration_label}</div>
+            {#if let Some(radio) = &self.data.player.radio}
+                <div class="flex-1 min-w-0 flex items-center justify-center">
+                    {#if radio.delayed()}
+                        <button class="h-6 px-2.5 inline-flex items-center gap-1.5 rounded-full cursor-pointer text-[11.5px] font-bold transition-colors bg-rose-600 text-white hover:bg-rose-500"
+                                onclick={Msg::Radios(RadiosMsg::GoLive)}>
+                            <Icon icon="material-symbols:fast-forward-rounded" width={14} />
+                            <div>{t("radios.go_live")}</div>
+                            <div class="font-medium tabular-nums opacity-80">{radio.delay_label()}</div>
+                        </button>
+                    {:else}
+                        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-300">
+                            {#if radio.playing()}
+                                <div class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></div>
+                            {:else}
+                                <div class="w-1.5 h-1.5 rounded-full bg-current"></div>
+                            {/if}
+                            <div>{t("radios.live")}</div>
+                        </div>
+                    {/if}
                 </div>
-            </div>
+            {:else}
+                <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                    {@include "../PlayerProgressBar.ui"}
+                    <div class="flex justify-between font-(--font-mono) text-[10px] tabular-nums text-(--lc-mu)">
+                        <div>{vm.position_label}</div><div>{vm.duration_label}</div>
+                    </div>
+                </div>
+            {/if}
             {@const above = false}{@include "MiniVolume.ui"}
         </div>
 

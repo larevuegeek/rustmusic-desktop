@@ -160,9 +160,9 @@ pub fn mix_actions(index: usize) -> Vec<crate::models::app::Choice> {
     use crate::models::app::Msg;
     [
         ("material-symbols-light:play-arrow-rounded", "albums_view.play", Msg::PlayMix(index)),
-        ("material-symbols-light:playlist-add-rounded", "albums_view.enqueue", Msg::CloseMenu),
+        ("material-symbols-light:playlist-add-rounded", "albums_view.enqueue", Msg::EnqueueMix(index)),
         ("material-symbols-light:refresh-rounded", "mix_view.redraw", Msg::RenewMixes),
-        ("material-symbols-light:playlist-add-check-rounded", "mix_view.save_as_playlist", Msg::CloseMenu),
+        ("material-symbols-light:playlist-add-check-rounded", "mix_view.save_as_playlist", Msg::KeepMix(index)),
     ]
     .into_iter()
     .map(|(icon, key, msg)| crate::models::app::Choice {

@@ -99,9 +99,11 @@ impl MusicApp {
                     return false;
                 }
                 let folder = self.views.folders.as_ref().and_then(|p| p.breadcrumb.last().map(|(name, _)| name.clone()));
-                self.views.workshop_paths = Some(paths);
-                self.views.workshop_source = folder;
-                return self.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)));
+                self.with_writable(paths, karbon_ui::intl::t("workshop.title"), move |me, paths| {
+                    me.views.workshop_paths = Some(paths);
+                    me.views.workshop_source = folder;
+                    me.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)))
+                });
             }
             FoldersMsg::Scrolled(offset, max) => {
                 let (len, export) = (self.folders_visible().len(), self.export);

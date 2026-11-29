@@ -252,17 +252,25 @@ impl MusicApp {
                 n => t_with("library_head.covers_missing_n", &[("n", &intl::number(n as i64))]),
             };
             let mut covers = action("material-symbols:image-search-rounded", t("library_head.covers"), covers_sub, LibraryMsg::Covers(id));
-            if missing > 0 {
+            if let Some(running) = self.fetch_running(crate::models::library::FetchKind::Covers) {
+                covers.sub = running;
+                covers.busy = true;
+            } else if missing > 0 {
                 covers.count = Some(intl::number(missing as i64));
                 covers.alert = true;
             }
             first.push(covers);
-            first.push(action(
+            let mut portraits = action(
                 "material-symbols:person-outline-rounded",
                 t("library_head.artist_images"),
                 t("library_head.artist_images_desc"),
                 LibraryMsg::Portraits,
-            ));
+            );
+            if let Some(running) = self.fetch_running(crate::models::library::FetchKind::Portraits) {
+                portraits.sub = running;
+                portraits.busy = true;
+            }
+            first.push(portraits);
             first.push(action(
                 "material-symbols:group-search-rounded",
                 t("artist_split.check_now"),

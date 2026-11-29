@@ -64,6 +64,7 @@ impl MusicApp {
             ..Default::default()
         });
         if album.is_none() && paths.is_none() {
+            self.tags_audit_run();
             return;
         }
         let app = self.backend.app.clone();
@@ -117,6 +118,14 @@ impl MusicApp {
     }
 
     pub(crate) fn tags_update(&mut self, msg: TagsMsg) -> bool {
+        match msg {
+            TagsMsg::AuditPick(i) => return self.tags_audit_pick(i),
+            TagsMsg::AuditRefresh => {
+                self.tags_audit_run();
+                return true;
+            }
+            _ => {}
+        }
         let Some(p) = self.views.tags.as_mut() else { return false };
         match msg {
             TagsMsg::Pick(path) => {
@@ -253,12 +262,18 @@ impl MusicApp {
                     return true;
                 }
                 let album = p.album.clone();
+                let from_audit = p.from_audit;
                 self.views.tags = None;
+                if from_audit && album.is_none() {
+                    self.tags_open(None);
+                    return true;
+                }
                 return self.handle(match album {
                     Some(a) => Msg::Go(crate::models::app::Route::Album(a)),
                     None => Msg::Back,
                 });
             }
+            TagsMsg::AuditPick(_) | TagsMsg::AuditRefresh => {}
             TagsMsg::KeepEditing => p.confirm_leave = false,
             TagsMsg::Cleaned(n) => {
                 if n > 0 {

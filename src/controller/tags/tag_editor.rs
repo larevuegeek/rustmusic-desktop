@@ -69,6 +69,14 @@ impl MusicApp {
                     e.slots.remove(i);
                 }
             }
+            TagEditorMsg::AddImage => {
+                self.ask(crate::models::layout::Choice::TagImage(None));
+                return false;
+            }
+            TagEditorMsg::ReplaceImage(i) => {
+                self.ask(crate::models::layout::Choice::TagImage(Some(i)));
+                return false;
+            }
             TagEditorMsg::Zoom(z) => e.zoomed = z,
             TagEditorMsg::Fetch => {
                 let query = [e.value("artist"), e.value("title")].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
@@ -94,6 +102,32 @@ impl MusicApp {
             TagEditorMsg::Open(_) => {}
         }
         true
+    }
+
+    /// L'image préparée telle qu'elle sera écrite : à la place de l'image `replace` (rôle et
+    /// description gardés), sinon ajoutée ; la première d'un fichier sans image devient sa
+    /// pochette.
+    pub(crate) fn tag_editor_add_image(&mut self, image: String, replace: Option<usize>) {
+        let source = image.clone();
+        self.backend.call(
+            async move { crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source)).await.unwrap_or_else(|e| Err(e.to_string())) },
+            move |me, r| {
+                let Some(e) = me.tag_editor() else { return false };
+                match r {
+                    Ok(p) => {
+                        let picture_type = if e.slots.is_empty() { COVER } else { OTHER };
+                        let slot = Slot { id: None, path: Some(image), src: p.src, picture_type, description: String::new(), mime: p.mime_type, bytes: p.bytes };
+                        match replace.and_then(|i| e.slots.get_mut(i)) {
+                            Some(old) => *old = Slot { picture_type: old.picture_type, description: std::mem::take(&mut old.description), ..slot },
+                            None => e.slots.push(slot),
+                        }
+                        e.error = None;
+                    }
+                    Err(err) => e.error = Some(err),
+                }
+                true
+            },
+        );
     }
 
     pub(crate) fn tag_editor_open(&mut self, path: String) -> bool {

@@ -11,4 +11,6 @@ pub struct Cell {
     pub text: String,
     pub right: bool,
     pub numeric: bool,
+    /// Liens à la place du texte (colonne compositeur).
+    pub links: Vec<(String, crate::models::app::Route)>,
 }

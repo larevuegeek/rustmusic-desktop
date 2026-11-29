@@ -73,7 +73,17 @@ impl MusicApp {
             RowMsg::Menu(i, at) => {
                 let Some(track) = track(i).cloned() else { return false };
                 let nav = !matches!(self.route(), Route::Track(_));
-                return self.track_menu_open(at, track, nav);
+                // Sur une playlist (hors intelligente) ou l'historique : « Retirer ».
+                let remove = self.views.playlist.as_ref().filter(|p| p.route == *self.route()).and_then(|p| match p.route {
+                    Route::Playlist(_) if !p.smart => Some(karbon_ui::intl::t("playlist_page.remove_playlist")),
+                    Route::Recent => Some(karbon_ui::intl::t("home.remove_from_history")),
+                    _ => None,
+                });
+                self.track_menu_open(at, track, nav);
+                if let Some(m) = self.views.track_menu.as_mut() {
+                    m.remove = remove;
+                }
+                return true;
             }
             RowMsg::Sort(key) => {
                 return match self.route() {

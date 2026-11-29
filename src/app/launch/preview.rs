@@ -20,6 +20,8 @@ pub fn export(
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let mut music = MusicApp::new(app, events);
     music.export = true;
+    music.export_radio = value("--radio");
+    music.export_episode = value("--episode");
     music.export_open = value("--open").and_then(|m| match m.as_str() {
         "sleep" => Some(crate::models::app::Menu::Timer),
         "profile" => Some(crate::models::app::Menu::Profile),
@@ -46,6 +48,41 @@ pub fn export(
             "mini-player:volume" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::VolumeMenu(true))),
             _ => {}
         }
+    }
+    // Menu d'une carte « À écouter » (« --open listen-menu:<épisode> »).
+    if let Some(id) = value("--open").and_then(|o| o.strip_prefix("listen-menu:").and_then(|i| i.parse::<i64>().ok())) {
+        use crate::models::podcasts::PodcastMenuMsg;
+        let at = crate::models::tracks::TrackMenuAt::Named(format!("podcasts.latest.more.{id}"));
+        music.export_msgs.push(crate::models::app::Msg::PodcastMenu(PodcastMenuMsg::OpenEpisode(at, id)));
+    }
+    // Menu d'une playlist (« --open playlist-menu:<id> »), au milieu de la page.
+    if let Some(id) = value("--open").and_then(|o| o.strip_prefix("playlist-menu:").and_then(|i| i.parse::<i64>().ok())) {
+        use crate::models::playlists::PlaylistMenuMsg;
+        let at = crate::models::tracks::TrackMenuAt::Point(620., 300.);
+        music.export_msgs.push(crate::models::app::Msg::PlaylistMenu(PlaylistMenuMsg::Open(at, id)));
+    }
+    // Dossiers introuvables au scan (« --open unavailable » ou « --open remount » : partage
+    // GVFS remonté sous un autre nom).
+    if let Some(o) = value("--open").filter(|o| o == "unavailable" || o == "remount") {
+        let old = "/run/user/1000/gvfs/smb-share:server=10.0.0.170,share=music";
+        let new = "/run/user/1000/gvfs/smb-share:server=nas.local,share=music";
+        let remount = (o == "remount").then(|| serde_json::json!({ "old_root": old, "new_root": new }));
+        let payload = serde_json::json!({ "library_id": 4, "dirs": [{ "dir_id": "x", "path": format!("{old}/Flac"), "remount": remount }] });
+        // Après le chargement des traductions, comme l'événement réel.
+        music.backend.call(async { tokio::time::sleep(std::time::Duration::from_millis(300)).await }, move |me, ()| me.library_unavailable(&payload));
+    }
+    // Onglet d'une page genre ou compositeur (« --tab morceaux »).
+    if let Some(v) = value("--tab") {
+        music.export_msgs.push(crate::models::app::Msg::Genre(crate::models::genres::GenreMsg::View(Box::leak(v.into_boxed_str()))));
+    }
+    // Récupération de pochettes en cours (« --open fetch »).
+    if value("--open").as_deref() == Some("fetch") {
+        use crate::models::library::{FetchKind, FetchProgress};
+        music.data.fetches.push(FetchProgress { kind: FetchKind::Covers, current: 12, total: 85, name: "Greatest Hits".into(), found: 7, stopping: false });
+    }
+    // Inventaire « À corriger » : verse la catégorie n dans l'atelier (« --open audit-pick:<n> »).
+    if let Some(n) = value("--open").and_then(|o| o.strip_prefix("audit-pick:").and_then(|i| i.parse::<usize>().ok())) {
+        music.export_msgs.push(crate::models::app::Msg::Tags(crate::models::tags::TagsMsg::AuditPick(n)));
     }
     // Paroles : ouvertes par un message, qui lance aussi leur chargement.
     if value("--open").as_deref() == Some("lyrics") {
@@ -115,6 +152,10 @@ pub fn export(
     // Éditeur de tags d'un fichier (« --open tags-edit:<chemin> »).
     if let Some(p) = value("--open").and_then(|o| o.strip_prefix("tags-edit:").map(str::to_string)) {
         music.export_msgs.push(crate::models::app::Msg::TagEditor(crate::models::tags::TagEditorMsg::Open(p)));
+    }
+    // Édition de plusieurs fichiers (« --open batch-edit:<chemin>|<chemin> »).
+    if let Some(p) = value("--open").and_then(|o| o.strip_prefix("batch-edit:").map(str::to_string)) {
+        music.export_msgs.push(crate::models::app::Msg::BatchEditor(crate::models::tags::BatchEditorMsg::Open(p.split('|').map(str::to_string).collect())));
     }
     // Recherche de pochette (« --open cover-search:<album> »).
     if let Some(id) = value("--open").and_then(|o| o.strip_prefix("cover-search:").map(str::to_string)) {
@@ -253,6 +294,21 @@ pub fn export(
         music.export_msgs.push(crate::models::app::Msg::PlaylistForm(crate::models::playlists::PlaylistFormMsg::New(None)));
     }
     music.export_search = value("--search");
+    if let Some((kind, path)) = value("--pick").as_deref().and_then(|p| p.split_once(':')) {
+        use crate::models::layout::Choice;
+        let choice = match kind {
+            "backup-export" => Some(Choice::BackupExport),
+            "backup-import" => Some(Choice::BackupImport),
+            "opml-import" => Some(Choice::OpmlImport),
+            "m3u-import" => Some(Choice::M3uImport),
+            "tag-image" => Some(Choice::TagImage(None)),
+            "batch-cover" => Some(Choice::BatchCover),
+            "portrait" => Some(Choice::ArtistPortrait),
+            "export-dir" => Some(Choice::PlaylistExportDir(None)),
+            _ => None,
+        };
+        music.export_picks.extend(choice.map(|c| (c, path.to_string())));
+    }
     music.export_offset = value("--offset").and_then(|v| v.parse().ok()).unwrap_or(0.);
     // Menu `Menu::Popup(id)` ouvert dans l'aperçu (« tracks.sort »…).
     if let Some(id) = value("--popup") {
@@ -266,6 +322,10 @@ pub fn export(
         music.export_msgs.push(crate::models::app::Msg::Row(crate::models::tracks::RowMsg::Menu(n, crate::models::tracks::TrackMenuAt::Point(620., 300.))));
         if sub {
             music.export_msgs.push(crate::models::app::Msg::TrackMenu(crate::models::tracks::TrackMenuMsg::Sub));
+        }
+        // « --track-menu 0 --remove » : choisit « Retirer » (playlist ou historique).
+        if value("--remove").is_some() || std::env::args().any(|a| a == "--remove") {
+            music.export_msgs.push(crate::models::app::Msg::TrackMenu(crate::models::tracks::TrackMenuMsg::Remove));
         }
     }
     // Menu d'un album ouvert (« --album-menu <id> »), sous-listes dépliées.
@@ -297,6 +357,22 @@ pub fn export(
             "composer" => Msg::CollOpen(at, rest.into(), CollectionSource::Composer(rest.into())),
             _ => Msg::Track(crate::models::tracks::TrackMsg::Menu),
         });
+    }
+    // Bibliothèque ouverte (« --library <id> »), avant tout le reste.
+    if let Some(id) = value("--library").and_then(|v| v.parse().ok()) {
+        music.export_msgs.insert(0, crate::models::app::Msg::ChooseLibrary(id));
+    }
+    // Fenêtre du portrait d'un artiste (« --open portrait:<id>:<nom> »).
+    if let Some(o) = value("--open").and_then(|o| o.strip_prefix("portrait:").map(str::to_string)) {
+        use crate::models::sidebar::{ItemMsg, PinKind, SidebarMsg};
+        let (id, name) = o.split_once(':').unwrap_or((o.as_str(), o.as_str()));
+        let at = crate::models::tracks::TrackMenuAt::Named(crate::models::tracks::DETAIL_MORE.into());
+        music.export_msgs.push(crate::models::app::Msg::Sidebar(SidebarMsg::ItemOpen(at, PinKind::Artist, id.into(), name.into())));
+        music.export_msgs.push(crate::models::app::Msg::Sidebar(SidebarMsg::Item(ItemMsg::Portrait)));
+        // Un portrait trouvé, sélectionné (« --hit <n> »).
+        if let Some(n) = value("--hit").and_then(|n| n.parse().ok()) {
+            music.export_msgs.push(crate::models::app::Msg::Portrait(crate::models::artists::PortraitMsg::Select(n)));
+        }
     }
     if let Some(path) = value("--folder") {
         let name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string();

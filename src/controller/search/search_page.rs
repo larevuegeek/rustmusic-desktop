@@ -59,6 +59,14 @@ impl MusicApp {
                     _ => {}
                 }
             }
+            SearchMsg::Menu(n) => {
+                let page = &self.views.search;
+                let Some(track) = page.results.get(n).and_then(|r| r.path.as_ref()).and_then(|p| page.records.iter().find(|f| f.path == *p)).cloned() else {
+                    return false;
+                };
+                let at = crate::models::tracks::TrackMenuAt::Named(crate::mapper::search::search_page::hit_more_id(n));
+                return self.track_menu_open(at, track, true);
+            }
             SearchMsg::PlayAll => {
                 if let Some(path) = self.views.search.results.iter().find(|r| r.result_type == "track").and_then(|r| r.path.clone()) {
                     self.search_play(&path);

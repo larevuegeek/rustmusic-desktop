@@ -6,6 +6,8 @@ pub enum ServerMsg {
     /// Indice dans `QUALITIES`.
     Quality(i64, u64),
     Sync(i64),
+    /// Retire tous ses morceaux hors ligne.
+    ClearOffline(i64),
     AskRemove(i64),
     Remove(i64),
 }

@@ -17,8 +17,8 @@
             </button>
         </div>
 
-        <div class="min-h-0 grid grid-cols-[1fr_18rem] max-h-[calc(80vh_-_142px)]">
-            <div class="min-h-0 flex flex-col">
+        <div class="min-h-0 flex max-h-[calc(80vh_-_142px)]">
+            <div class="flex-1 min-w-0 min-h-0 flex flex-col">
                 <div class="px-5 pt-4 pb-3">
                     <div class="h-10 flex items-center gap-2 px-3.5 rounded-xl border bg-(--rg-champ) border-(--rg-bd) hover:border-(--rg-bd2)">
                         <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:search-rounded" width={18} /></div>
@@ -77,7 +77,7 @@
                 </div>
             </div>
 
-            <div class="min-h-0 flex flex-col border-l border-(--rg-bd) bg-(--rg-creux)">
+            <div class="w-72 shrink-0 min-h-0 flex flex-col border-l border-(--rg-bd) bg-(--rg-creux)">
                 <h3 class="m-0 px-5 pt-5 pb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{cp.shown()}</h3>
                 <div class="min-h-0 overflow-y-auto scrollbar-app px-3 pb-3 flex flex-col gap-1">
                     {#if cp.choice.is_empty()}<p class="m-0 text-xs text-(--rg-mu) px-2 py-3">{t("columns.none_shown")}</p>{/if}

@@ -4,5 +4,7 @@ pub enum ItemMsg {
     Open,
     Pin,
     Check,
+    /// La fenêtre du portrait (artiste).
+    Portrait,
     Close,
 }

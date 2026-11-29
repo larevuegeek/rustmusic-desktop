@@ -104,45 +104,18 @@ impl MusicApp {
             }
             RadiosMsg::ShowAll => self.views.radios.all = true,
             RadiosMsg::Play(l, i) => {
-                let Some((station, _logo, id)) = self.radio_at(l, i) else { return false };
-                let profile = self.data.profile_id().unwrap_or(0);
-                self.data.player.path = Some(crate::core::radio::live::LIVE_PATH.to_string());
-                self.data.player.audio = None;
-                self.data.player.duration = 0.;
-                let app = self.backend.app.clone();
-                self.backend.call(
-                    async move { radio_command::radio_play(app.clone(), app.state(), profile, station, id).await },
-                    |_, result| {
-                        if let Err(e) = result {
-                            log::warn!("Radio : {e}");
-                        }
-                        true
-                    },
-                );
+                let Some((station, logo, id)) = self.radio_at(l, i) else { return false };
+                self.radio_start(station, id, logo);
             }
             RadiosMsg::Favorite(l, i) => {
                 let Some((station, _, _)) = self.radio_at(l, i) else { return false };
-                let Some(profile) = self.data.profile_id() else { return false };
-                let existing = self.data.radios.iter().find(|f| (station.uuid.is_some() && f.uuid == station.uuid) || f.stream_url == station.stream_url).map(|f| f.id);
-                let app = self.backend.app.clone();
-                self.backend.call(
-                    async move {
-                        match existing {
-                            Some(id) => {
-                                let _ = radio_command::radio_remove(app.state(), id).await;
-                            }
-                            None => {
-                                let _ = radio_command::radio_add(app.state(), profile, station).await;
-                            }
-                        }
-                        radio_command::get_radios(app.state(), profile).await.unwrap_or_default()
-                    },
-                    |me, radios| {
-                        me.data.radios = radios;
-                        true
-                    },
-                );
+                self.radio_favorite_toggle(station);
             }
+            RadiosMsg::FavoriteNow => {
+                let Some(station) = self.data.player.radio.as_ref().map(|r| r.station.clone()) else { return false };
+                self.radio_favorite_toggle(station);
+            }
+            RadiosMsg::GoLive => self.radio_go_live(),
             RadiosMsg::TitlesAll => self.views.radios.all_tracks = !self.views.radios.all_tracks,
             RadiosMsg::TitlesClear => {
                 let Some(profile) = self.data.profile_id() else { return false };
@@ -180,35 +153,34 @@ impl MusicApp {
         }
     }
 
-    /// `radio_play` d'une radio favorite.
+    /// Une radio favorite lancée.
     pub(crate) fn play_radio(&mut self, id: i64) {
-        let Some(r) = self.data.radios.iter().find(|r| r.id == id).cloned() else {
+        let Some(r) = self.data.radios.iter().find(|r| r.id == id) else {
             return;
         };
-        let profile = self.data.profile_id().unwrap_or(0);
-        let station = crate::core::radio::directory::RadioResult {
-            uuid: r.uuid.clone(),
-            name: r.name.clone(),
-            stream_url: r.stream_url.clone(),
-            homepage: r.homepage.clone(),
-            favicon: r.favicon_url.clone(),
-            country_code: r.country_code.clone(),
-            tags: r.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
-            codec: r.codec.clone(),
-            bitrate: r.bitrate.and_then(|b| u32::try_from(b).ok()),
-            reduced_quality: r.reduced_quality,
-            variants: Vec::new(),
-        };
-        self.data.player.path = Some(crate::core::radio::live::LIVE_PATH.to_string());
-        self.data.player.audio = None;
-        self.data.player.duration = 0.;
+        let (station, logo) = (from_view(r), r.logo_path.clone());
+        self.radio_start(station, Some(id), logo);
+    }
+
+    /// La station ajoutée aux favorites, ou retirée si elle y est.
+    pub(crate) fn radio_favorite_toggle(&mut self, station: crate::core::radio::directory::RadioResult) {
+        let Some(profile) = self.data.profile_id() else { return };
+        let existing = favorite_of(&self.data.radios, &station).map(|f| f.id);
         let app = self.backend.app.clone();
         self.backend.call(
-            async move { radio_command::radio_play(app.clone(), app.state(), profile, station, Some(id)).await },
-            |_, result| {
-                if let Err(e) = result {
-                    log::warn!("Radio : {e}");
+            async move {
+                match existing {
+                    Some(id) => {
+                        let _ = radio_command::radio_remove(app.state(), id).await;
+                    }
+                    None => {
+                        let _ = radio_command::radio_add(app.state(), profile, station).await;
+                    }
                 }
+                radio_command::get_radios(app.state(), profile).await.unwrap_or_default()
+            },
+            |me, radios| {
+                me.data.radios = radios;
                 true
             },
         );

@@ -26,6 +26,8 @@ pub struct TrackView {
     pub audio: Vec<InfoRow>,
     pub tags: Vec<InfoRow>,
     pub remote: bool,
+    /// « Modifier » proposé : fichier de cet ordinateur au format réinscriptible.
+    pub editable: bool,
     pub cards: Vec<LinkCard>,
     pub folder: String,
     pub file: String,

@@ -7,6 +7,7 @@ pub(crate) mod tag_rename;
 pub(crate) mod tag_source;
 pub(crate) mod tag_source_view;
 pub(crate) mod tag_workshop;
+pub(crate) mod tag_audit;
 
 pub(crate) use tag_clean::*;
 pub(crate) use tag_editor::*;

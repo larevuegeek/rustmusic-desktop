@@ -28,7 +28,7 @@
         <div class="mb-4 flex items-center gap-2.5">
             <h3 class="m-0 text-xs font-bold tracking-widest uppercase text-(--rg-mu)">{t("track_view.tags")}</h3>
             <div class="flex-1"></div>
-            {#if !tv.remote}
+            {#if tv.editable}
                 <button class="h-7.5 pl-2 pr-2.5 flex items-center gap-1.5 rounded-lg border text-[12.5px] font-semibold cursor-pointer transition-colors border-(--rg-bd2) text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
                         onclick={Msg::TagEditor(TagEditorMsg::Open(tv.path()))}>
                     <Icon icon="material-symbols:edit-outline-rounded" width={16} />
@@ -80,7 +80,7 @@
                 <div class="text-(--rg-tx)">{tv.file}</div>
             </div>
             <button class="h-8 pl-2 pr-2.5 shrink-0 flex items-center gap-1.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
-                    onclick={Msg::Noop}>
+                    onclick={Msg::CopyText(tv.path())}>
                 <Icon icon="material-symbols:content-copy-outline-rounded" width={17} />
                 <div>{t("track_view.copy")}</div>
             </button>

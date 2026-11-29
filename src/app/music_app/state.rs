@@ -46,6 +46,8 @@ pub struct MusicApp {
     /// « Scanner au lancement » : une seule fois par session. Chaque fin de scan recharge
     /// les données du profil, qui relanceraient sinon un scan sans fin.
     pub(crate) launch_scan_pending: bool,
+    /// Commandes de lancement (`/play`…) et « Lancer la lecture au démarrage » pas encore traitées.
+    pub(crate) launch_play_pending: bool,
     pub search: String,
     /// Résultat en surbrillance.
     pub suggestion: Option<usize>,
@@ -75,6 +77,12 @@ pub struct MusicApp {
     /// Messages rejoués après la route (`--folder` : ouvrir ce dossier…).
     pub export_msgs: Vec<Msg>,
     pub export_popup: Option<&'static str>,
+    /// Export : réponses données aux dialogues de fichiers (« --pick backup-import:<chemin> »).
+    pub export_picks: Vec<(crate::models::layout::Choice, String)>,
+    /// Aperçu du lecteur en mode radio (`--radio live|delayed|connecting`).
+    pub export_radio: Option<String>,
+    /// Aperçu d'un épisode chargé en pause (`--episode <chemin>`).
+    pub export_episode: Option<String>,
     /// Aperçu : l'écran de chargement gardé affiché (« --open boot »).
     pub export_boot: bool,
     /// Aperçu : l'accueil en cours de chargement (« --open home-loading »).
@@ -111,6 +119,7 @@ impl MusicApp {
             sidebar_collapsed: false,
             booting: true,
             launch_scan_pending: true,
+            launch_play_pending: true,
             search: String::new(),
             suggestion: None,
             search_generation: 0,
@@ -130,6 +139,9 @@ impl MusicApp {
             export_offset: 0.,
             export_msgs: Vec::new(),
             export_popup: None,
+            export_picks: Vec::new(),
+            export_radio: None,
+            export_episode: None,
             export_boot: false,
             export_skeleton: false,
             tray_player: None,

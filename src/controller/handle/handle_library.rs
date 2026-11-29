@@ -86,6 +86,7 @@ impl MusicApp {
                 self.set_setting(key, if on { "false" } else { "true" });
             }
             Msg::Rescan => self.rescan(),
+            Msg::StopFetch(kind) => return self.fetch_cancel(kind),
             Msg::StopScan => {
                 let Some(scan) = self.data.scan.as_mut() else {
                     return false;
@@ -96,6 +97,7 @@ impl MusicApp {
             Msg::AddDirectory => self.ask(crate::models::layout::Choice::PageImport { folder: true }),
             Msg::AddFiles => self.ask(crate::models::layout::Choice::PageImport { folder: false }),
             Msg::OpenFile => self.ask(crate::models::layout::Choice::PlayFile),
+            Msg::Ask(choice) => self.ask(choice),
             Msg::OpenFolder => self.ask(crate::models::layout::Choice::PlayFolder),
             Msg::AddMusic => match self.data.library_id {
                 Some(library) => self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: true }),

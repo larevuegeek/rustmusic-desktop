@@ -12,6 +12,8 @@ pub(crate) mod entry;
 pub(crate) mod group;
 pub(crate) mod group_view;
 pub(crate) mod live_item;
+pub(crate) mod portrait_editor;
+pub(crate) mod portrait_msg;
 pub(crate) mod report;
 pub(crate) mod rule_view;
 
@@ -29,5 +31,7 @@ pub(crate) use entry::*;
 pub(crate) use group::*;
 pub(crate) use group_view::*;
 pub(crate) use live_item::*;
+pub(crate) use portrait_editor::*;
+pub(crate) use portrait_msg::*;
 pub(crate) use report::*;
 pub(crate) use rule_view::*;

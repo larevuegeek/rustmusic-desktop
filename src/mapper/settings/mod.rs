@@ -6,6 +6,7 @@ pub(crate) mod settings_device_details;
 pub(crate) mod settings_general;
 pub(crate) mod settings_help;
 pub(crate) mod settings_network;
+pub(crate) mod settings_import_preview;
 pub(crate) mod settings_online;
 pub(crate) mod settings_page;
 pub(crate) mod settings_remote;

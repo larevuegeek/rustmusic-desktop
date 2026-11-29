@@ -29,6 +29,8 @@ pub enum Msg {
     Menu(Menu),
     /// `onclose` du popover ouvert.
     CloseMenu,
+    /// Ouvre un dialogue de fichiers ; son choix sera traité selon ce qu'il demande.
+    Ask(crate::models::layout::Choice),
 
     // ─── Recherche ───
     Search(String),
@@ -96,6 +98,11 @@ pub enum Msg {
     Mute,
     /// Aime ou n'aime plus ce morceau (chemin).
     Like(String),
+    /// Épisode en cours : nouvelle vitesse ; début d'un chapitre.
+    EpisodeSpeed(f32),
+    Chapter(usize),
+    /// Ouvre un lien dans le navigateur.
+    OpenUrl(String),
     Shuffle,
     Repeat,
     /// Un morceau de la file, par index.
@@ -156,6 +163,13 @@ pub enum Msg {
     Lookup(crate::models::tags::LookupMsg),
     /// Recherche de pochette.
     Cover(crate::models::albums::CoverMsg),
+    /// Bibliothèque suivie vers le nouveau montage de son partage : bibliothèque, ancienne
+    /// racine, nouvelle.
+    Relocate(i64, String, String),
+    /// Export automatique des playlists.
+    AutoExport(crate::models::playlists::AutoExportMsg),
+    /// Fenêtre du portrait d'un artiste.
+    Portrait(crate::models::artists::PortraitMsg),
     /// Créer, renommer, supprimer une bibliothèque.
     LibraryForm(crate::models::library::LibraryFormMsg),
     /// Mode sélection.
@@ -188,6 +202,9 @@ pub enum Msg {
     PlayAlbumOf(String, bool),
     /// Le mix « Pour vous » numéro `n`.
     PlayMix(usize),
+    /// Mix de « Pour vous » (rang) : à la fin de la file, enregistré en playlist.
+    EnqueueMix(usize),
+    KeepMix(usize),
     /// Un morceau au hasard de « Ensuite » (chemin), la file devient le tirage.
     PlayRandom(String),
 
@@ -210,6 +227,8 @@ pub enum Msg {
     Rescan,
     /// Arrête l'import ou le scan en cours (ce qui est importé reste).
     StopScan,
+    /// Arrêter une récupération de pochettes ou de portraits.
+    StopFetch(crate::models::library::FetchKind),
     /// Page d'import : dossier ou fichiers à importer (`ImportWelcome.importer`).
     AddDirectory,
     AddFiles,

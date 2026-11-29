@@ -55,6 +55,7 @@ impl MusicApp {
                     },
                 );
             }
+            ServerMsg::ClearOffline(id) => self.offline_clear(id),
             ServerMsg::AskRemove(id) => return self.typed_update(crate::models::layout::TypedMsg::RemoveServer(id)),
             ServerMsg::Remove(id) => {
                 self.backend.call(async move { server_command::server_remove(app.state(), id).await }, error);

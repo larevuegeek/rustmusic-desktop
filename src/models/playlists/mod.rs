@@ -22,6 +22,7 @@ pub(crate) mod rule_view;
 pub(crate) mod smart_form;
 pub(crate) mod smart_msg;
 pub(crate) mod vocab;
+pub(crate) mod auto_export_msg;
 
 pub(crate) use field::*;
 pub(crate) use group::*;
@@ -47,3 +48,4 @@ pub(crate) use rule_view::*;
 pub(crate) use smart_form::*;
 pub(crate) use smart_msg::*;
 pub(crate) use vocab::*;
+pub(crate) use auto_export_msg::*;

@@ -25,24 +25,30 @@ impl MusicApp {
         });
     }
 
+    /// Toute la bibliothèque. Sans la fenêtre (après un scan), elle ne s'ouvre à la fin
+    /// que s'il y a des noms à revoir (`artist-check-done`).
+    pub(crate) fn artist_check_start(&mut self) {
+        if self.views.artist_check.running {
+            return;
+        }
+        self.views.artist_check = ArtistCheck { running: true, started: Some(std::time::Instant::now()), ..Default::default() };
+        let app = self.backend.app.clone();
+        self.backend.call(async move { artist_split_command::artist_check_start(app.clone(), app.state()).await }, |me, r| {
+            if let Err(e) = r {
+                if e != "busy" {
+                    me.views.artist_check.running = false;
+                    me.views.artist_check.error = Some(e);
+                }
+            }
+            true
+        });
+    }
+
     pub(crate) fn artist_check_update(&mut self, msg: ArtistCheckMsg) -> bool {
         match msg {
             ArtistCheckMsg::Start => {
                 self.artist_check_open();
-                if self.views.artist_check.running {
-                    return true;
-                }
-                self.views.artist_check = ArtistCheck { running: true, started: Some(std::time::Instant::now()), ..Default::default() };
-                let app = self.backend.app.clone();
-                self.backend.call(async move { artist_split_command::artist_check_start(app.clone(), app.state()).await }, |me, r| {
-                    if let Err(e) = r {
-                        if e != "busy" {
-                            me.views.artist_check.running = false;
-                            me.views.artist_check.error = Some(e);
-                        }
-                    }
-                    true
-                });
+                self.artist_check_start();
             }
             ArtistCheckMsg::One(name) => {
                 self.artist_check_open();
@@ -196,6 +202,10 @@ impl MusicApp {
                     self.artist_check_open();
                 }
                 self.artist_load_report(run);
+                // Des noms séparés : leurs pistes ont changé d'artistes.
+                if self.views.artist_check.live.iter().any(|x| x.decision == "split") {
+                    self.load_library_data();
+                }
                 true
             }
             _ => false,

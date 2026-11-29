@@ -82,22 +82,33 @@ impl MusicApp {
                 self.load_page();
             }
             LibraryMsg::Covers(id) => {
+                use crate::models::library::FetchKind;
+                if self.fetch_running(FetchKind::Covers).is_some() {
+                    return false;
+                }
+                self.fetch_started(FetchKind::Covers);
                 let app = self.backend.app.clone();
                 self.backend.call(
                     async move { library_command::fetch_all_album_covers(app.clone(), app.state(), id).await },
-                    move |me, _| {
-                        if me.data.library_id == Some(id) {
-                            me.load_library_data();
-                        }
+                    move |me, r| {
+                        me.fetch_returned(FetchKind::Covers, r.map(|_| ()));
                         true
                     },
                 );
             }
             LibraryMsg::Portraits => {
+                use crate::models::library::FetchKind;
+                if self.fetch_running(FetchKind::Portraits).is_some() {
+                    return false;
+                }
+                self.fetch_started(FetchKind::Portraits);
                 let app = self.backend.app.clone();
                 self.backend.call(
                     async move { library_command::fetch_all_artist_images(app.clone(), app.state(), None).await },
-                    |_, _| true,
+                    |me, r| {
+                        me.fetch_returned(FetchKind::Portraits, r.map(|_| ()));
+                        true
+                    },
                 );
             }
             LibraryMsg::CheckArtists => return self.artist_check_update(crate::models::artists::ArtistCheckMsg::Start),

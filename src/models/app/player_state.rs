@@ -20,4 +20,23 @@ pub struct PlayerState {
     pub volume_before_mute: u8,
     /// Morceau suivant annoncé au moteur (`Some(None)` : rien après) ; `None` : pas encore annoncé.
     pub announced_next: Option<Option<String>>,
+    /// Dernier morceau (`queue_id`) et état envoyés aux contrôles multimédia du système.
+    pub media_sent: Option<(Option<String>, Status)>,
+    /// Dernier morceau (`queue_id`) annoncé par une notification de bureau.
+    pub notified: Option<String>,
+    /// Les contrôles multimédia du système n'ont pas pu s'ouvrir : pas de nouvel essai avant
+    /// que le réglage change.
+    pub media_unavailable: bool,
+    /// Position enregistrée en dernier pour ce morceau (une écriture toutes les 5 s).
+    pub saved_position: f64,
+    /// L'écoute de ce morceau a été comptée (seuil `listen_threshold`).
+    pub counted: bool,
+    /// L'écoute est partie vers les services d'écoute.
+    pub scrobbled: bool,
+    /// Début de l'écoute en cours (secondes Unix), pour les services d'écoute.
+    pub listen_started_at: i64,
+    /// La reprise de session a déjà eu lieu : seule la première lecture reprend.
+    pub resumed_once: bool,
+    /// La radio écoutée, à la place du morceau.
+    pub radio: Option<crate::models::radios::RadioNow>,
 }

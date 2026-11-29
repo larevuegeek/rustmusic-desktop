@@ -1533,6 +1533,7 @@
     "expand": "Expand sidebar",
     "change_library": "Switch library",
     "library_options": "Library options",
+    "audit": "Tags to fix",
     "libraries_n": "{n} libraries",
     "pinned_albums": "Pinned albums",
     "pinned_artists": "Pinned artists",
@@ -1672,6 +1673,10 @@
     "artist_images": "Artist images",
     "artist_images_desc": "Artist and composer portraits, from Deezer",
     "artist_images_done": "{n} images fetched",
+    "covers_none": "No covers found",
+    "artist_images_none": "No images found",
+    "fetch_running": "Running: {n} / {t}",
+    "fetch_stopped": "stopped",
     "import_export": "Import / export",
     "import_export_desc": "Settings, playlists and liked tracks",
     "delete": "Delete library",
@@ -2318,7 +2323,8 @@
     "time_left": "~{time} left",
     "tracks_added_n": "{n} tracks added",
     "tracks_added_one": "{n} track added",
-    "task_album_covers": "Album covers"
+    "task_album_covers": "Album covers",
+    "task_artist_images": "Artist images"
   },
   "genre_view": {
     "back": "Genres",

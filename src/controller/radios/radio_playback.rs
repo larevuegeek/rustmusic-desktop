@@ -1,0 +1,213 @@
+//! La radio dans le lecteur : lancement, état du flux, retour au direct, favorites voisines.
+
+use std::time::{Duration, Instant};
+use karbon_ui::intl::t;
+use crate::app::music_app::MusicApp;
+use crate::commands::online::radio_command;
+use crate::commands::playback::player_command;
+use crate::core::radio::directory::RadioResult;
+use crate::core::radio::live::LIVE_PATH;
+use crate::mapper::radios::{favorite_of, is_station};
+use crate::models::app::Status;
+use crate::models::layout::ToastKind;
+use crate::models::radios::{RadioNow, RadioPhase};
+
+/// L'état du flux est relu chaque seconde.
+const POLL_EVERY: Duration = Duration::from_secs(1);
+
+impl MusicApp {
+    /// Lance une station ; la musique s'arrête, sa file reste intacte.
+    pub(crate) fn radio_start(&mut self, station: RadioResult, radio_id: Option<i64>, logo: Option<String>) {
+        let favorite = favorite_of(&self.data.radios, &station);
+        let radio_id = radio_id.or(favorite.map(|f| f.id));
+        let logo = logo
+            .or_else(|| favorite.and_then(|f| f.logo_path.clone()))
+            .or_else(|| station.favicon.as_ref().and_then(|f| self.views.radios.logos.get(f).cloned().flatten()));
+        let url = station.stream_url.clone();
+        self.data.player.radio = Some(RadioNow {
+            station: station.clone(),
+            radio_id,
+            logo,
+            phase: RadioPhase::Connecting,
+            title: None,
+            behind_secs: 0.,
+            bitrate: station.bitrate,
+            polled: None,
+        });
+        let player = &mut self.data.player;
+        player.path = Some(LIVE_PATH.to_string());
+        player.audio = None;
+        player.position = 0.;
+        player.duration = 0.;
+        player.preparing = false;
+        player.seek_when_ready = None;
+        player.stale_output = false;
+        player.announced_next = None;
+        self.set_status(Status::Playing);
+        let profile = self.data.profile_id().unwrap_or(0);
+        let app = self.backend.app.clone();
+        self.backend.call(
+            async move { radio_command::radio_play(app.clone(), app.state(), profile, station, radio_id).await },
+            move |me, result| {
+                // Une demande plus récente l'emporte sur celle-ci.
+                let Some(r) = me.data.player.radio.as_mut().filter(|r| r.station.stream_url == url) else {
+                    return false;
+                };
+                match result {
+                    Ok(()) => {
+                        if r.phase == RadioPhase::Connecting {
+                            r.phase = RadioPhase::Playing;
+                        }
+                    }
+                    Err(e) => {
+                        log::warn!("Radio : {e}");
+                        r.phase = RadioPhase::Error;
+                        me.set_status(Status::Ready);
+                        me.toast(ToastKind::Error, t("radios.error_play"), Some(e));
+                    }
+                }
+                true
+            },
+        );
+    }
+
+    /// La radio en cours relancée telle quelle (après une erreur).
+    fn radio_restart(&mut self) {
+        if let Some(r) = self.data.player.radio.clone() {
+            self.radio_start(r.station, r.radio_id, r.logo);
+        }
+    }
+
+    /// La musique reprend la main : le moteur a déjà coupé la radio.
+    pub(crate) fn radio_detach(&mut self) {
+        self.data.player.radio = None;
+    }
+
+    /// Bouton Stop en mode radio : le lecteur retrouve le morceau de la file.
+    pub(crate) fn radio_stop(&mut self) {
+        self.data.player.radio = None;
+        self.data.player.path = None;
+        self.data.player.audio = None;
+        self.data.player.position = 0.;
+        self.set_status(Status::Ready);
+        self.backend.fire(radio_command::radio_stop());
+        self.restore_current_track();
+    }
+
+    /// Lecture / pause ; après une erreur, une nouvelle tentative.
+    pub(crate) fn radio_toggle(&mut self) {
+        let Some(r) = self.data.player.radio.as_mut() else { return };
+        let next = match r.phase {
+            RadioPhase::Error => return self.radio_restart(),
+            RadioPhase::Connecting => return,
+            RadioPhase::Playing => RadioPhase::Paused,
+            RadioPhase::Paused => RadioPhase::Playing,
+        };
+        r.phase = next;
+        self.set_status(if next == RadioPhase::Playing { Status::Playing } else { Status::Paused });
+        self.backend.fire(async { player_command::pause_play().await });
+    }
+
+    /// Précédent / Suivant : la favorite d'avant ou d'après.
+    pub(crate) fn radio_step(&mut self, forward: bool) {
+        let n = self.data.radios.len();
+        if n < 2 {
+            return;
+        }
+        let current = self.data.player.radio.as_ref().and_then(|r| {
+            self.data.radios.iter().position(|f| is_station(f, &r.station))
+        });
+        let i = match (current, forward) {
+            (Some(i), true) => (i + 1) % n,
+            (Some(i), false) => (i + n - 1) % n,
+            (None, true) => 0,
+            (None, false) => n - 1,
+        };
+        let id = self.data.radios[i].id;
+        self.play_radio(id);
+    }
+
+    /// Abandonne le différé et repart du direct.
+    pub(crate) fn radio_go_live(&mut self) {
+        let Some(r) = self.data.player.radio.as_mut() else { return };
+        r.phase = RadioPhase::Playing;
+        r.behind_secs = 0.;
+        self.set_status(Status::Playing);
+        let app = self.backend.app.clone();
+        self.backend.call(async move { radio_command::radio_go_live(app).await }, |me, result| {
+            let Err(e) = result else { return false };
+            me.toast(ToastKind::Error, t("radios.error_play"), Some(e));
+            true
+        });
+    }
+
+    /// Le flux s'est arrêté de lui-même (perdu après les reconnexions) : la file musicale
+    /// n'enchaîne pas.
+    pub(crate) fn radio_lost(&mut self) {
+        let Some(r) = self.data.player.radio.as_mut() else { return };
+        r.phase = RadioPhase::Error;
+        self.set_status(Status::Ready);
+        self.toast(ToastKind::Error, t("radios.lost"), None);
+    }
+
+    /// Horloge du lecteur : titre annoncé, retard sur le direct, débit. Un nouveau titre
+    /// entendu est noté dans l'historique par le moteur.
+    pub(crate) fn radio_poll(&mut self) {
+        let Some(r) = self.data.player.radio.as_mut() else { return };
+        if !matches!(r.phase, RadioPhase::Playing | RadioPhase::Paused) || r.polled.is_some_and(|at| at.elapsed() < POLL_EVERY) {
+            return;
+        }
+        r.polled = Some(Instant::now());
+        let app = self.backend.app.clone();
+        self.backend.call(async move { radio_command::radio_status(app.clone(), app.state()).await.ok().flatten() }, |me, status| {
+            let Some(s) = status else { return false };
+            let Some(r) = me.data.player.radio.as_mut().filter(|r| matches!(r.phase, RadioPhase::Playing | RadioPhase::Paused)) else {
+                return false;
+            };
+            let before = (r.title.clone(), r.behind_secs.round(), r.bitrate, r.phase);
+            r.phase = if s.paused { RadioPhase::Paused } else { RadioPhase::Playing };
+            if s.title.is_some() {
+                r.title = s.title;
+            }
+            r.behind_secs = s.behind_secs;
+            if s.bitrate > 0 {
+                r.bitrate = Some(s.bitrate);
+            }
+            before != (r.title.clone(), r.behind_secs.round(), r.bitrate, r.phase)
+        });
+    }
+
+    /// Aperçu hors écran : la première favorite dans le lecteur, sans rien lancer.
+    pub(crate) fn radio_preview(&mut self, kind: &str) {
+        let Some(f) = self.data.radios.first() else { return };
+        let station = crate::mapper::radios::from_view(f);
+        let (phase, behind_secs) = match kind {
+            "connecting" => (RadioPhase::Connecting, 0.),
+            "delayed" => (RadioPhase::Paused, 42.),
+            _ => (RadioPhase::Playing, 0.),
+        };
+        self.data.player.radio = Some(RadioNow {
+            bitrate: station.bitrate,
+            station,
+            radio_id: Some(f.id),
+            logo: f.logo_path.clone(),
+            phase,
+            title: (phase != RadioPhase::Connecting).then(|| "Daft Punk - Around the World".to_string()),
+            behind_secs,
+            polled: None,
+        });
+        self.data.player.path = Some(LIVE_PATH.to_string());
+        self.data.player.audio = None;
+        self.data.player.status = if phase == RadioPhase::Paused { Status::Paused } else { Status::Playing };
+    }
+
+    /// `radio-titles-updated` : l'historique des titres passés à l'antenne relu.
+    pub(crate) fn radio_titles_reload(&mut self) {
+        let Some(profile) = self.data.profile_id() else { return };
+        let app = self.backend.app.clone();
+        self.backend.call(async move { radio_command::get_radio_titles(app.state(), profile).await.unwrap_or_default() }, |me, titles| {
+            me.views.radios.tracks_count = titles;
+            true
+        });
+    }
+}

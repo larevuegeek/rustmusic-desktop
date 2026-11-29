@@ -19,7 +19,7 @@ pub const RELATIVE_KEY: &str = "playlist_export_relative";
 /// Une passe à la fois : deux passes rapprochées écriraient les mêmes fichiers.
 static RUNNING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct ExportReport {
     /// Pas de dossier choisi : rien n'a été écrit.
     pub no_dir: bool,

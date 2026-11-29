@@ -54,7 +54,7 @@ pub fn actions(i: usize, len: usize, cover: bool) -> Vec<(&'static str, String, 
         ("lucide:star", t("tags.set_cover"), m(TagEditorMsg::SetCover(i)), cover, false),
         ("lucide:arrow-up", t("tags.move_up"), m(TagEditorMsg::Move(i, false)), i == 0, false),
         ("lucide:arrow-down", t("tags.move_down"), m(TagEditorMsg::Move(i, true)), i + 1 == len, false),
-        ("lucide:refresh-cw", t("tags.replace_image"), Msg::Noop, false, false),
+        ("lucide:refresh-cw", t("tags.replace_image"), m(TagEditorMsg::ReplaceImage(i)), false, false),
         ("lucide:trash-2", t("tags.remove_image"), m(TagEditorMsg::Remove(i)), false, true),
     ]
 }

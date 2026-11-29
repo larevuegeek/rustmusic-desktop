@@ -846,7 +846,7 @@ impl LibraryTrackRepository {
             LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
 
             WHERE lt.library_id = ? AND lt.library_album_id = ?
-            ORDER BY artist, album, disc_number, track_number
+            ORDER BY disc_number, track_number, lf.filename
             "#
         )
         .bind(library_id)
@@ -1483,5 +1483,31 @@ mod tests {
         assert!(genre.contains("library_cache lc") && !genre.contains("artists a"));
         assert!(joins(None, true, TrackFilters { quality: None, favorites: false, genre: None }).contains("library_cache lc"));
         assert_eq!(joins(None, false, TrackFilters { quality: None, favorites: true, genre: None }), "");
+    }
+
+    /// Compilation : l'ordre des pistes ne dépend pas de l'artiste de chacune (#43).
+    #[tokio::test]
+    async fn a_compilation_keeps_the_disc_order_whatever_its_artists() {
+        use sqlx::sqlite::SqlitePoolOptions;
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.expect("base mémoire");
+        sqlx::migrate!("./SQL/").run(&pool).await.expect("migrations");
+        for sql in [
+            "INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')",
+            "INSERT OR IGNORE INTO library (id, profil_id, name) VALUES (1, 1, 'test')",
+            "INSERT INTO artists (id, name, name_normalized, sort_name) VALUES ('va', 'Various Artists', 'various artists', 'Various Artists'), ('zz', 'Zappa', 'zappa', 'Zappa'), ('aa', 'Ambrosia', 'ambrosia', 'Ambrosia')",
+            "INSERT INTO library_albums (id, library_id, artist_id, title, title_normalized) VALUES ('alb', 1, 'va', 'Arthur', 'arthur')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        for (n, artist) in [(1, "zz"), (2, "aa"), (3, "zz")] {
+            let file = format!("f{n}");
+            sqlx::query("INSERT INTO library_files (id, library_id, path, filename, extension, size, status) VALUES (?, 1, ?, ?, 'flac', 1, 'indexed')")
+                .bind(&file).bind(format!("/a/{n}.flac")).bind(format!("{n}.flac")).execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO library_tracks (id, library_id, file_id, artist_id, library_album_id, title, title_normalized, track_number, disc_number) VALUES (?, 1, ?, ?, 'alb', ?, ?, ?, 1)")
+                .bind(format!("t{n}")).bind(&file).bind(artist).bind(format!("Piste {n}")).bind(format!("piste {n}")).bind(n).execute(&pool).await.unwrap();
+        }
+        let tracks = LibraryTrackRepository::find_all_tracks_album_by_library_id(&pool, 1, "alb".into()).await.unwrap();
+        let numbers: Vec<_> = tracks.iter().map(|t| t.track_number).collect();
+        assert_eq!(numbers, vec![Some(1), Some(2), Some(3)]);
     }
 }

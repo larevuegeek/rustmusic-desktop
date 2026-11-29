@@ -1533,6 +1533,7 @@
     "expand": "Expandir la barra",
     "change_library": "Cambiar de biblioteca",
     "library_options": "Opciones de la biblioteca",
+    "audit": "Etiquetas por corregir",
     "libraries_n": "{n} bibl.",
     "pinned_albums": "Álbumes fijados",
     "pinned_artists": "Artistas fijados",
@@ -1672,6 +1673,10 @@
     "artist_images": "Imágenes de artistas",
     "artist_images_desc": "Retratos de artistas y compositores, desde Deezer",
     "artist_images_done": "{n} imágenes obtenidas",
+    "covers_none": "No se encontraron portadas",
+    "artist_images_none": "No se encontraron imágenes",
+    "fetch_running": "En curso: {n} / {t}",
+    "fetch_stopped": "detenida",
     "import_export": "Importar / exportar",
     "import_export_desc": "Ajustes, listas y pistas favoritas",
     "delete": "Eliminar la biblioteca",
@@ -2318,7 +2323,8 @@
     "time_left": "~{time} restantes",
     "tracks_added_n": "{n} pistas añadidas",
     "tracks_added_one": "{n} pista añadida",
-    "task_album_covers": "Portadas de álbumes"
+    "task_album_covers": "Portadas de álbumes",
+    "task_artist_images": "Imágenes de artistas"
   },
   "genre_view": {
     "back": "Géneros",

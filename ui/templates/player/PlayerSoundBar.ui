@@ -125,24 +125,24 @@
                 {/if}
             </div>
             <div class="flex items-center gap-2.5 px-2.5 py-2">
-                <div class="min-w-0 flex-1 leading-[1.2]" class:opacity-60={!vm.exclusive}>
+                <div class="min-w-0 flex-1 leading-[1.2]" class:opacity-60={!vm.dop_available}>
                     <div class="block text-[13px] font-semibold">{t("settings.dsd_dop")}</div>
-                    <div class="block text-[11px] text-(--lc-mu)">{if !vm.exclusive {t("settings.dsd_dop_needs_exclusive")} else if vm.dop {t("player.dop_on_short")} else {t("player.dop_off_short")}}</div>
+                    <div class="block text-[11px] text-(--lc-mu)">{if !vm.dop_available {t("settings.dsd_dop_needs_exclusive")} else if vm.dop {t("player.dop_on_short")} else {t("player.dop_off_short")}}</div>
                 </div>
                 {#if vm.dop}
                     <button class="relative w-8.5 h-5 rounded-full cursor-pointer transition-colors duration-150 shrink-0
                                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rg-g)
                                    bg-(--rg-g) disabled:opacity-35 disabled:cursor-not-allowed"
-                            class:opacity-35={!vm.exclusive}
-                            role="switch" aria-checked="true" onclick={if vm.exclusive {Msg::ToggleDop} else {Msg::Noop}} aria-label={t("settings.dsd_dop")}>
+                            class:opacity-35={!vm.dop_available}
+                            role="switch" aria-checked="true" onclick={if vm.dop_available {Msg::ToggleDop} else {Msg::Noop}} aria-label={t("settings.dsd_dop")}>
                         <div class="absolute top-0.75 left-0.75 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-150 w-3.5 h-3.5 translate-x-3.5"></div>
                     </button>
                 {:else}
                     <button class="relative w-8.5 h-5 rounded-full cursor-pointer transition-colors duration-150 shrink-0
                                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--rg-g)
                                    bg-(--rg-off) disabled:opacity-35 disabled:cursor-not-allowed"
-                            class:opacity-35={!vm.exclusive}
-                            role="switch" aria-checked="false" onclick={if vm.exclusive {Msg::ToggleDop} else {Msg::Noop}} aria-label={t("settings.dsd_dop")}>
+                            class:opacity-35={!vm.dop_available}
+                            role="switch" aria-checked="false" onclick={if vm.dop_available {Msg::ToggleDop} else {Msg::Noop}} aria-label={t("settings.dsd_dop")}>
                         <div class="absolute top-0.75 left-0.75 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-150 w-3.5 h-3.5"></div>
                     </button>
                 {/if}

@@ -14,7 +14,7 @@
         {/if}
     {/if}
     {#if e.cover().is_none()}
-        <div class="w-full h-full flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-g) hover:bg-(--rg-gbg)" onclick={Msg::Noop}>
+        <div class="w-full h-full flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-g) hover:bg-(--rg-gbg)" onclick={Msg::TagEditor(TagEditorMsg::AddImage)}>
             <Icon icon="lucide:image-plus" width={26} /><div class="text-[11px] font-semibold">{t("tags.add_image")}</div>
         </div>
     {/if}
@@ -27,7 +27,7 @@
         <div class="flex-1"></div>
         {#if !e.slots.is_empty()}
             <button class="w-6 h-6 rounded-lg flex items-center justify-center cursor-pointer transition-colors text-(--rg-mu2) hover:text-(--rg-g) hover:bg-(--rg-gbg)"
-                    title={t("tags.add_image")} aria-label={t("tags.add_image")} onclick={Msg::Noop}><Icon icon="lucide:plus" width={13} /></button>
+                    title={t("tags.add_image")} aria-label={t("tags.add_image")} onclick={Msg::TagEditor(TagEditorMsg::AddImage)}><Icon icon="lucide:plus" width={13} /></button>
         {/if}
     </div>
     {#if e.slots.is_empty()}

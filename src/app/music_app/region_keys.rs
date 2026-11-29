@@ -110,7 +110,9 @@ impl MusicApp {
         let queue = &self.data.queue;
         let _ = write!(
             key,
-            "|{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            "|{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            self.data.player.radio.as_ref().map(|r| (&r.station.stream_url, &r.logo, r.phase, &r.title, r.behind_secs.round() as i64, r.bitrate)),
+            self.data.radios.iter().map(|f| f.id).collect::<Vec<_>>(),
             self.data.player.pipeline,
             vm.details,
             vm.statut,
@@ -125,7 +127,8 @@ impl MusicApp {
             self.data.player.position.to_bits(),
             self.data.player.status,
         );
-        Self::covers_key(assets, &mut key, std::iter::once(&vm.details.cover_path));
+        let logo = self.data.player.radio.as_ref().and_then(|r| r.logo.clone());
+        Self::covers_key(assets, &mut key, [&vm.details.cover_path, &logo].into_iter());
         key
     }
 

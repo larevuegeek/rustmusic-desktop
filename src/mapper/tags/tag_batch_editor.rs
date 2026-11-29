@@ -54,7 +54,7 @@ impl BatchEditor {
     }
 
     pub fn dirty(&self) -> bool {
-        self.changed() > 0 || self.numbering
+        self.changed() > 0 || self.numbering || self.cover.is_some()
     }
 
     pub fn placeholder(&self, i: usize) -> String {
@@ -75,6 +75,9 @@ impl BatchEditor {
             if self.is_dirty(i) {
                 edit.insert((*k).into(), json!(self.form[i]));
             }
+        }
+        if let Some(c) = &self.cover {
+            edit.insert("cover".into(), json!({ "id": null, "path": c.path, "picture_type": c.picture_type }));
         }
         edit
     }

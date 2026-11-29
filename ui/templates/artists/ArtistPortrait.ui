@@ -1,0 +1,123 @@
+<div class="flex flex-col min-h-0">
+    <div class="h-[min(500px,calc(88vh_-_150px))] flex min-h-0">
+        <div class="w-65 shrink-0 min-h-0 flex flex-col items-center gap-4 p-6 border-r border-(--rg-bd) bg-(--rg-creux)">
+            {#if pe.selected.is_some()}
+                <div class="self-start text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-gtx)">{t("portrait.preview")}</div>
+                <div class="w-52 h-52 shrink-0 p-1 rounded-full border-3 border-(--rg-g)">
+                    <div class="w-full h-full rounded-full overflow-hidden bg-(--rg-s2) shadow-[0_18px_40px_rgba(0,0,0,0.25)]">
+                        {#if let Some(src) = &pe.preview()}
+                            <img class="w-full h-full object-cover" src={cx.resources.cover(src)} alt="">
+                        {/if}
+                    </div>
+                </div>
+            {:else}
+                <div class="self-start text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("portrait.current")}</div>
+                <div class="w-52 h-52 shrink-0 p-1 rounded-full border-3 border-transparent">
+                    <div class="relative w-full h-full rounded-full overflow-hidden bg-(--rg-s2) shadow-[0_18px_40px_rgba(0,0,0,0.25)]">
+                        {#if let Some(src) = &pe.preview()}
+                            <img class="w-full h-full object-cover" src={cx.resources.cover(src)} alt={pe.name.as_str()}>
+                        {:else}
+                            <div class="w-full h-full flex items-center justify-center text-(--rg-mu)"><Icon icon="material-symbols:person-rounded" width={92} /></div>
+                        {/if}
+                        <div class="absolute inset-0 rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/6 pointer-events-none"></div>
+                    </div>
+                </div>
+            {/if}
+            <div class="w-full min-w-0 flex flex-col items-center text-center">
+                <div class="w-full text-[15px] font-bold truncate text-(--rg-tx)">{pe.preview_title()}</div>
+                <div class="h-4.5 text-[12.5px] text-(--rg-mu)">{pe.preview_note()}</div>
+            </div>
+            <div class="mt-auto w-full flex flex-col gap-2">
+                <button class="w-full h-9.5 px-3.5 flex items-center justify-center gap-2 rounded-[10px] border text-[13px] font-semibold cursor-pointer transition-colors border-(--rg-bd2) text-(--rg-tx) hover:bg-(--rg-s2) disabled:opacity-50 disabled:cursor-default"
+                        disabled={pe.busy} onclick={Msg::Portrait(PortraitMsg::File)}>
+                    <Icon icon="material-symbols:upload-file-outline-rounded" width={18} /><div>{t("portrait.choose_file")}</div>
+                </button>
+                {#if pe.current.is_some() && pe.selected.is_none()}
+                    <button class="w-full h-9.5 px-3.5 flex items-center justify-center gap-2 rounded-[10px] border border-transparent text-[13px] font-semibold cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) disabled:opacity-50 disabled:cursor-default"
+                            disabled={pe.busy} onclick={Msg::Portrait(PortraitMsg::Remove)}>
+                        <Icon icon="material-symbols:hide-image-outline-rounded" width={18} /><div>{t("menu.remove_portrait")}</div>
+                    </button>
+                {/if}
+            </div>
+        </div>
+
+        <div class="flex-1 min-w-0 min-h-0 flex flex-col gap-4 p-6">
+            <div class="shrink-0 flex items-center gap-2.5">
+                <div class="relative flex-1 min-w-0">
+                    <input class="w-full h-10 pl-10 pr-4 text-sm rounded-xl outline-none transition-colors bg-(--rg-champ) border border-(--rg-bd) text-(--rg-tx) placeholder:text-(--rg-ph) hover:border-(--rg-bd2)"
+                           type="text" value={pe.query.as_str()} placeholder={t("portrait.search_placeholder")} aria-label={t("portrait.search_placeholder")}
+                           oninput={|v: String| Msg::Portrait(PortraitMsg::Query(v))} onchange={Msg::Portrait(PortraitMsg::Search)}>
+                    <div class="absolute left-3.5 top-1/2 -translate-y-1/2 flex text-(--rg-mu)"><Icon icon="lucide:search" width={16} /></div>
+                </div>
+                <button class="h-10 min-w-24 px-4 shrink-0 flex items-center justify-center rounded-xl text-[13px] font-bold cursor-pointer bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 disabled:opacity-50 disabled:cursor-default"
+                        disabled={pe.searching || pe.query.trim().is_empty()} onclick={Msg::Portrait(PortraitMsg::Search)}>
+                    {#if pe.searching}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={16} /></div>{:else}<div>{t("portrait.search")}</div>{/if}
+                </button>
+            </div>
+            <div class="shrink-0 flex">
+                <SegmentedControl subtle label={t("portrait.sources")} options={pe.sources()} />
+            </div>
+            {@const shown = pe.shown()}
+            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app -mx-1 px-1 pb-1">
+                {#if pe.searching}
+                    <div class="h-full flex flex-col items-center justify-center gap-3">
+                        <div class="flex animate-spin text-(--rg-g)"><Icon icon="lucide:loader-2" width={24} /></div>
+                        <div class="text-[13px] text-(--rg-mu)">{t("popins.searching")}</div>
+                    </div>
+                {:else if shown.is_empty()}
+                    <div class="h-full flex flex-col items-center justify-center gap-2 text-center text-(--rg-mu)">
+                        {#if pe.failed}
+                            <Icon icon="material-symbols:wifi-off-rounded" width={34} />
+                            <div class="text-sm">{t("portrait.offline")}</div>
+                        {:else}
+                            <Icon icon="material-symbols:image-search-rounded" width={34} />
+                            <div class="text-sm">{t("portrait.empty")}</div>
+                        {/if}
+                    </div>
+                {:else}
+                    <div class="grid grid-cols-5 gap-x-3 gap-y-4">
+                        {#each shown as (_n, it) (it.0)}
+                            {@const i = &it.0}
+                            {@const h = it.1}
+                            {#if pe.selected == Some(*i)}
+                                <button class="min-w-0 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl text-center cursor-pointer bg-(--rg-gbg)"
+                                        title={h.detail_label()} aria-pressed="true" onclick={Msg::Portrait(PortraitMsg::Select(*i))}>
+                                    <div class="relative w-full aspect-square rounded-full overflow-hidden border-3 border-(--rg-g) bg-(--rg-s2)">
+                                        {#if let Some(th) = &h.thumb}<img class="w-full h-full object-cover" src={cx.resources.cover(th)} alt="">{/if}
+                                        <div class="absolute inset-0 flex items-center justify-center bg-black/35 text-white"><Icon icon="material-symbols:check-circle-rounded" width={30} /></div>
+                                        {#if pe.busy}<div class="absolute inset-0 flex items-center justify-center bg-black/50"><div class="flex animate-spin text-white"><Icon icon="lucide:loader-2" width={20} /></div></div>{/if}
+                                    </div>
+                                    <div class="w-full text-[12.5px] font-semibold truncate text-(--rg-gtx)">{h.title}</div>
+                                    <div class="w-full -mt-1 flex items-center justify-center gap-1 text-[11px] text-(--rg-mu)">
+                                        <div class="flex shrink-0"><Icon icon={h.source_icon()} width={12} /></div><div class="min-w-0 truncate">{h.detail_label()}</div>
+                                    </div>
+                                </button>
+                            {:else}
+                                <button class="group min-w-0 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl text-center cursor-pointer transition-colors hover:bg-(--rg-s2)"
+                                        title={h.detail_label()} aria-pressed="false" onclick={Msg::Portrait(PortraitMsg::Select(*i))}>
+                                    <div class="w-full aspect-square rounded-full overflow-hidden border-3 border-transparent bg-(--rg-s2)">
+                                        {#if let Some(th) = &h.thumb}<img class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" src={cx.resources.cover(th)} alt="">{/if}
+                                    </div>
+                                    <div class="w-full text-[12.5px] font-semibold truncate text-(--rg-tx)">{h.title}</div>
+                                    <div class="w-full -mt-1 flex items-center justify-center gap-1 text-[11px] text-(--rg-mu)">
+                                        <div class="flex shrink-0"><Icon icon={h.source_icon()} width={12} /></div><div class="min-w-0 truncate">{h.detail_label()}</div>
+                                    </div>
+                                </button>
+                            {/if}
+                        {/each}
+                    </div>
+                {/if}
+            </div>
+        </div>
+    </div>
+
+    <div class="shrink-0 flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-(--rg-bd) bg-(--rg-creux)">
+        <button class="h-10 px-4 rounded-xl border text-sm font-semibold cursor-pointer transition-colors border-(--rg-bd2) text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-s2)"
+                onclick={Msg::ClosePopin}><div>{t("batch.close")}</div></button>
+        <button class="h-10 pl-4 pr-5 rounded-xl text-sm font-bold cursor-pointer flex items-center gap-2 transition bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 disabled:opacity-40 disabled:cursor-default"
+                disabled={pe.selected.is_none() || pe.busy} onclick={Msg::Portrait(PortraitMsg::Apply)}>
+            {#if pe.busy}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={17} /></div>{:else}<Icon icon="material-symbols:check-rounded" width={17} />{/if}
+            <div>{t("portrait.use")}</div>
+        </button>
+    </div>
+</div>

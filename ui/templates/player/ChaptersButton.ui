@@ -1,0 +1,63 @@
+<div class="relative">
+    <button id="player.chapters" class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+            title={t("podcasts.chapters")} aria-label={t("podcasts.chapters")} aria-expanded={self.popup("player.chapters")}
+            onclick={Msg::Menu(Menu::Popup("player.chapters"))}>
+        <Icon icon="material-symbols-light:toc-rounded" width={24} />
+    </button>
+    {#if self.popup("player.chapters")}
+        <k-popover anchor="player.chapters" placement="top-end" offset="10" aria-label={t("podcasts.chapters")} onclose={Msg::CloseMenu}
+                   class="w-88 p-0 rounded-[18px] border overflow-hidden text-left bg-(--lc-menu) border-(--lc-menu-bd) text-(--lc-tx) shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+            <div class="flex items-center gap-2.5 px-4 pt-3.5 pb-3 border-b border-(--lc-menu-bd)">
+                <div class="w-8 h-8 shrink-0 flex items-center justify-center rounded-[10px] bg-(--lc-acc)/15 text-(--lc-acc)">
+                    <Icon icon="material-symbols-light:toc-rounded" width={20} />
+                </div>
+                <div class="flex-1 min-w-0 leading-[1.2]">
+                    <div class="text-[13px] font-bold">{t("podcasts.chapters")}</div>
+                    <div class="text-[11px] text-(--lc-mu) tabular-nums">{self.chapter_of()}</div>
+                </div>
+                {@const before = self.chapter_previous()}
+                {@const after = self.chapter_next()}
+                <button class="w-8 h-8 shrink-0 flex items-center justify-center rounded-full border border-(--lc-menu-bd) cursor-pointer transition-colors text-(--lc-tx) hover:bg-(--lc-survol) disabled:opacity-35 disabled:cursor-default"
+                        disabled={before.is_none()} title={t("podcasts.chapter_prev")} aria-label={t("podcasts.chapter_prev")}
+                        onclick={Msg::Chapter(before.unwrap_or(0))}>
+                    <Icon icon="material-symbols-light:skip-previous-rounded" width={20} />
+                </button>
+                <button class="w-8 h-8 shrink-0 flex items-center justify-center rounded-full border border-(--lc-menu-bd) cursor-pointer transition-colors text-(--lc-tx) hover:bg-(--lc-survol) disabled:opacity-35 disabled:cursor-default"
+                        disabled={after.is_none()} title={t("podcasts.chapter_next")} aria-label={t("podcasts.chapter_next")}
+                        onclick={Msg::Chapter(after.unwrap_or(0))}>
+                    <Icon icon="material-symbols-light:skip-next-rounded" width={20} />
+                </button>
+            </div>
+            {@const now = self.chapter_now()}
+            <div class="max-h-80 overflow-y-auto p-1.5">
+                {#each self.views.episode.chapters as (i, c) (i)}
+                    <div class="relative">
+                        {#if now == Some(i)}
+                            <button aria-current="true" class="w-full flex items-center gap-3 pl-3 pr-2.5 py-2.25 rounded-[11px] text-left cursor-pointer bg-(--lc-acc)/12"
+                                    onclick={Msg::Chapter(i)}>
+                                <div class="w-12 shrink-0 font-(--font-mono) text-[11.5px] tabular-nums text-(--lc-acc) font-semibold">{self.chapter_start(i)}</div>
+                                <div class="flex-1 min-w-0 truncate text-[13px] font-semibold text-(--lc-tx)">{self.chapter_title(i)}</div>
+                                <div class="flex shrink-0 text-(--lc-acc)"><Icon icon="material-symbols-light:graphic-eq-rounded" width={16} /></div>
+                            </button>
+                            <div class="absolute left-3 right-3 bottom-0.5 h-0.5 rounded-full bg-(--lc-acc)/15 overflow-hidden">
+                                <div class="h-full bg-(--lc-acc)" style:width={Length::Percent(self.chapter_progress())}></div>
+                            </div>
+                        {:else}
+                            <button aria-current="false" class="w-full flex items-center gap-3 pl-3 pr-2.5 py-2.25 rounded-[11px] text-left cursor-pointer transition-colors hover:bg-(--lc-survol)"
+                                    onclick={Msg::Chapter(i)}>
+                                <div class="w-12 shrink-0 font-(--font-mono) text-[11.5px] tabular-nums text-(--lc-mu)">{self.chapter_start(i)}</div>
+                                <div class="flex-1 min-w-0 truncate text-[13px] text-(--lc-tx2)">{self.chapter_title(i)}</div>
+                            </button>
+                        {/if}
+                        {#if let Some(url) = &c.url}
+                            <button class="absolute right-9 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-full cursor-pointer text-(--lc-mu) hover:text-(--lc-tx) hover:bg-(--lc-survol)"
+                                    title={t("podcasts.chapter_link")} aria-label={t("podcasts.chapter_link")} onclick={Msg::OpenUrl(url.clone())}>
+                                <Icon icon="material-symbols-light:open-in-new-rounded" width={15} />
+                            </button>
+                        {/if}
+                    </div>
+                {/each}
+            </div>
+        </k-popover>
+    {/if}
+</div>

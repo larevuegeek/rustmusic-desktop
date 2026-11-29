@@ -257,16 +257,6 @@ impl MusicApp {
         );
 
         // ─── Options expert ───
-        let blur = if s("blurred_backgrounds") == "live" { "live" } else { "precomputed" };
-        let blur_row = OptionRow::new(
-            "blurred_backgrounds",
-            t("settings.blurred_backgrounds"),
-            t("settings.blurred_backgrounds_desc"),
-            Control::Segmented(
-                segments("blurred_backgrounds", blur, &[("precomputed", t("settings.blurred_precomputed")), ("live", t("settings.blurred_live"))]),
-                false,
-            ),
-        );
         let effects = s("visual_effects");
         let effects = if effects == "full" || effects == "light" { effects } else { "auto".into() };
         let (light, reason) = light_effects();
@@ -326,7 +316,6 @@ impl MusicApp {
         if pending {
             expert.push(self.keep(restart_row, "relancer redémarrer"));
         }
-        expert.push(self.keep(blur_row, "flou blur pochette fond"));
         expert.push(self.keep(effects_row, "effets flou fondu lent performance vieux pc vm"));
 
         vec![

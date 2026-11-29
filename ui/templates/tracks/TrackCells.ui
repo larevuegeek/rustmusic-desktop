@@ -47,6 +47,17 @@
             {/if}
             {#if row.album_route.is_none()}<div class="truncate">{row.album}</div>{/if}
         </div>
+    {:else if !cell.links.is_empty()}
+        <div class="shrink-0 flex min-w-0 overflow-hidden whitespace-nowrap text-[13px] text-(--rg-mu)" style:width={crate::mapper::tracks::column_width(i, cell.width)} title={cell.text.as_str()}>
+            {#each cell.links as (j, l) (j)}
+                {#if j > 0}<div class="shrink-0 pr-1">,</div>{/if}
+                {#if j + 1 == cell.links.len()}
+                    <div class="min-w-0 truncate text-(--rg-tx2) hover:text-(--rg-tx) hover:underline underline-offset-2 cursor-pointer" onclick={Msg::Go(l.1.clone())}>{l.0}</div>
+                {:else}
+                    <div class="shrink-0 text-(--rg-tx2) hover:text-(--rg-tx) hover:underline underline-offset-2 cursor-pointer" onclick={Msg::Go(l.1.clone())}>{l.0}</div>
+                {/if}
+            {/each}
+        </div>
     {:else if cell.right}
         <div class="shrink-0 text-right text-[13px] tabular-nums text-(--rg-mu)" style:width={crate::mapper::tracks::column_width(i, cell.width)}>{cell.text}</div>
     {:else}

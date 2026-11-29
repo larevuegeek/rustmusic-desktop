@@ -1,0 +1,67 @@
+<div class="relative">
+    {#if self.speed_normal()}
+        <button id="player.speed" class="h-9.5 min-w-9.5 px-2 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors font-(--font-mono) text-[12.5px] font-bold tabular-nums hover:bg-(--lc-survol) text-(--lc-ic) hover:text-(--lc-ic-fort)"
+                title={t("podcasts.speed")} aria-label={self.speed_title()} aria-expanded={self.popup("player.speed")}
+                onclick={Msg::Menu(Menu::Popup("player.speed"))}>
+            <div>{podcast_speed_label(self.episode_speed_now())}</div>
+        </button>
+    {:else}
+        <button id="player.speed" class="h-9.5 min-w-9.5 px-2 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors font-(--font-mono) text-[12.5px] font-bold tabular-nums hover:bg-(--lc-survol) text-(--lc-acc)"
+                title={t("podcasts.speed")} aria-label={self.speed_title()} aria-expanded={self.popup("player.speed")}
+                onclick={Msg::Menu(Menu::Popup("player.speed"))}>
+            <div>{podcast_speed_label(self.episode_speed_now())}</div>
+        </button>
+    {/if}
+    {#if self.popup("player.speed")}
+        <k-popover anchor="player.speed" placement="top-end" offset="10" aria-label={t("podcasts.speed")} onclose={Msg::CloseMenu}
+                   class="w-76 p-0 rounded-[18px] border overflow-hidden text-left bg-(--lc-menu) border-(--lc-menu-bd) text-(--lc-tx) shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+            <div class="flex items-center gap-2.5 px-4 pt-3.5 pb-3 border-b border-(--lc-menu-bd)">
+                <div class="w-8 h-8 shrink-0 flex items-center justify-center rounded-[10px] bg-(--lc-acc)/15 text-(--lc-acc)">
+                    <Icon icon="material-symbols-light:speed-outline-rounded" width={20} />
+                </div>
+                <div class="min-w-0 leading-[1.2]">
+                    <div class="text-[13px] font-bold">{t("podcasts.speed")}</div>
+                    <div class="text-[11px] text-(--lc-mu)">{t("podcasts.speed_hint")}</div>
+                </div>
+            </div>
+            <div class="px-3.5 pt-4 pb-3.5">
+                <div class="flex items-center justify-between gap-3">
+                    <button class="w-9 h-9 shrink-0 flex items-center justify-center rounded-full border border-(--lc-menu-bd) cursor-pointer transition-colors text-(--lc-tx) hover:bg-(--lc-survol) disabled:opacity-35 disabled:cursor-default"
+                            disabled={!self.speed_can_slow()} title={t("podcasts.speed_slower")} aria-label={t("podcasts.speed_slower")}
+                            onclick={Msg::EpisodeSpeed(self.episode_speed_now() - PODCAST_SPEED_STEP)}>
+                        <Icon icon="material-symbols-light:remove-rounded" width={18} />
+                    </button>
+                    <div class="min-w-0 flex flex-col items-center">
+                        {#if self.speed_normal()}
+                            <div class="font-(--font-mono) text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums">{podcast_speed_label(self.episode_speed_now())}</div>
+                        {:else}
+                            <div class="font-(--font-mono) text-[34px] leading-none font-bold tracking-[-0.03em] tabular-nums text-(--lc-acc)">{podcast_speed_label(self.episode_speed_now())}</div>
+                        {/if}
+                        {#if let Some((left, saved)) = &self.speed_left()}
+                            <div class="mt-1.5 flex items-center gap-1 text-[11.5px] text-(--lc-mu) tabular-nums whitespace-nowrap">
+                                <div>{left}</div>
+                                {#if let Some(saved) = saved}<div>·</div><div class="font-semibold text-(--lc-acc)">{saved}</div>{/if}
+                            </div>
+                        {/if}
+                    </div>
+                    <button class="w-9 h-9 shrink-0 flex items-center justify-center rounded-full border border-(--lc-menu-bd) cursor-pointer transition-colors text-(--lc-tx) hover:bg-(--lc-survol) disabled:opacity-35 disabled:cursor-default"
+                            disabled={!self.speed_can_quicken()} title={t("podcasts.speed_faster")} aria-label={t("podcasts.speed_faster")}
+                            onclick={Msg::EpisodeSpeed(self.episode_speed_now() + PODCAST_SPEED_STEP)}>
+                        <Icon icon="material-symbols-light:add-rounded" width={18} />
+                    </button>
+                </div>
+                <div class="mt-4 grid grid-cols-6 gap-0.5 p-1 rounded-[12px] bg-(--lc-survol)" role="radiogroup" aria-label={t("podcasts.speed")}>
+                    {#each PODCAST_SPEEDS as v (podcast_speed_label(*v))}
+                        {#if self.speed_is(*v)}
+                            <button role="radio" aria-checked="true" class="h-8 flex items-center justify-center rounded-[9px] cursor-pointer font-(--font-mono) text-[11.5px] font-bold tabular-nums bg-(--lc-menu) border border-(--lc-acc)/45 text-(--lc-acc) shadow-[0_2px_8px_rgba(0,0,0,0.18)]"
+                                    onclick={Msg::EpisodeSpeed(*v)}><div>{podcast_speed_label(*v).trim_end_matches('×')}</div></button>
+                        {:else}
+                            <button role="radio" aria-checked="false" class="h-8 flex items-center justify-center rounded-[9px] cursor-pointer font-(--font-mono) text-[11.5px] font-bold tabular-nums transition-colors text-(--lc-mu) hover:text-(--lc-tx)"
+                                    onclick={Msg::EpisodeSpeed(*v)}><div>{podcast_speed_label(*v).trim_end_matches('×')}</div></button>
+                        {/if}
+                    {/each}
+                </div>
+            </div>
+        </k-popover>
+    {/if}
+</div>
