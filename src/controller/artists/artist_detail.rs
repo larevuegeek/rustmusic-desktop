@@ -140,7 +140,8 @@ impl MusicApp {
             }
             ArtistMsg::LikeAll => {
                 let paths: Vec<String> = self.views.artist.as_ref().map(|p| p.tracks.iter().map(|x| x.path.clone()).collect()).unwrap_or_default();
-                self.like_all(paths);
+                let name = self.views.artist.as_ref().and_then(|p| p.artist.as_ref()).map(|a| a.name.clone()).unwrap_or_default();
+                return self.ask_like_all(paths, name);
             }
         }
         true

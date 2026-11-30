@@ -1,6 +1,6 @@
 <div class="flex flex-col gap-5">
 {#if sf.probe.is_none()}
-    <div class="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label={t("servers.kind")}>
+    <div class="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label={t("servers.kind")}>
         {#each server_kinds() as (k, kd) (k)}
             {#if sf.kind == k}
                 <div class="min-w-0 flex flex-col gap-1.5 px-4 py-3.5 rounded-xl border text-left cursor-pointer transition-colors border-(--rg-g) bg-(--rg-creux-on)"

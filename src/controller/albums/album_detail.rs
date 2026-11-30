@@ -3,6 +3,9 @@
 use crate::models::albums::*;
 use crate::mapper::albums::album_detail::*;
 use crate::app::music_app::MusicApp;
+use karbon_ui::intl::t;
+use crate::models::app::Msg;
+use crate::models::layout::Popin;
 use crate::helper::random::random_sample;
 use crate::commands::library::library_command;
 use crate::query::album::album_list_row::AlbumListRow;
@@ -68,9 +71,28 @@ impl MusicApp {
         }
     }
 
-    /// `liked.toggleAll` : tous aimés, sinon aucun.
-    pub(crate) fn like_all(&mut self, paths: Vec<String>) {
-        let like = !paths.iter().all(|p| self.data.liked.contains(p));
+    /// Le cœur d'un album ou d'un artiste : ajoute les titres manquants, ou retire tous
+    /// les titres s'ils sont tous aimés, après confirmation. Un clic n'efface plus sans
+    /// prévenir les choix faits titre par titre (#45).
+    pub(crate) fn ask_like_all(&mut self, paths: Vec<String>, name: String) -> bool {
+        if paths.is_empty() {
+            return false;
+        }
+        let total = paths.len();
+        let liked = paths.iter().filter(|p| self.data.liked.contains(*p)).count();
+        let fill = |key: &str, n: usize| t(key).replace("{n}", &n.to_string()).replace("{total}", &total.to_string()).replace("{name}", &name);
+        let popin = if liked == total {
+            Popin::confirm(t("playlist_page.liked_title"), fill("album_view.fav_remove_confirm", total), t("album_view.fav_remove_button"), t("common.cancel"), true, Msg::LikeMany(paths, false))
+        } else {
+            let message = if liked == 0 { fill("album_view.fav_add_confirm", total) } else { fill("album_view.fav_add_partial", total - liked).replace("{liked}", &liked.to_string()) };
+            Popin::confirm(t("playlist_page.liked_title"), message, t("album_view.fav_add_button"), t("common.cancel"), false, Msg::LikeMany(paths, true))
+        };
+        self.open_popin(popin);
+        true
+    }
+
+    /// Aime ou retire ces titres ; ceux déjà dans l'état voulu ne bougent pas.
+    pub(crate) fn like_many(&mut self, paths: Vec<String>, like: bool) {
         let Some(profile) = self.data.profile_id() else { return };
         for path in paths {
             let already = self.data.liked.contains(&path);
@@ -80,7 +102,7 @@ impl MusicApp {
                 self.backend.fire(async move {
                     let _ = crate::commands::playlist::playlist_command::add_track_liked(app.state(), path, profile).await;
                 });
-            } else if !like {
+            } else if !like && already {
                 self.data.liked.remove(&path);
                 self.backend.fire(async move {
                     let _ = crate::commands::playlist::playlist_command::remove_track_liked(app.state(), path, profile).await;
@@ -130,7 +152,8 @@ impl MusicApp {
             }
             AlbumMsg::LikeAll => {
                 let paths: Vec<String> = self.views.album.as_ref().map(|p| p.tracks.iter().map(|x| x.path.clone()).collect()).unwrap_or_default();
-                self.like_all(paths);
+                let name = self.views.album.as_ref().and_then(|p| p.album.as_ref()).map(|a| a.title.clone()).unwrap_or_default();
+                return self.ask_like_all(paths, name);
             }
         }
         true

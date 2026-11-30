@@ -18,6 +18,8 @@ pub enum Kind {
     Subsonic,
     Jellyfin,
     Dlna,
+    /// Même API que Jellyfin, autre en-tête d'authentification.
+    Emby,
 }
 
 impl Kind {
@@ -26,6 +28,7 @@ impl Kind {
             Kind::Subsonic => "subsonic",
             Kind::Jellyfin => "jellyfin",
             Kind::Dlna => "dlna",
+            Kind::Emby => "emby",
         }
     }
 
@@ -33,6 +36,7 @@ impl Kind {
         match s.to_ascii_lowercase().as_str() {
             "jellyfin" => Kind::Jellyfin,
             "dlna" => Kind::Dlna,
+            "emby" => Kind::Emby,
             _ => Kind::Subsonic,
         }
     }

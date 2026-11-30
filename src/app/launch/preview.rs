@@ -75,6 +75,10 @@ pub fn export(
     if let Some(v) = value("--tab") {
         music.export_msgs.push(crate::models::app::Msg::Genre(crate::models::genres::GenreMsg::View(Box::leak(v.into_boxed_str()))));
     }
+    // Cœur de l'en-tête d'un album (« --open like-all ») : sa confirmation.
+    if value("--open").as_deref() == Some("like-all") {
+        music.export_msgs.push(crate::models::app::Msg::Album(crate::models::albums::AlbumMsg::LikeAll));
+    }
     // Récupération de pochettes en cours (« --open fetch »).
     if value("--open").as_deref() == Some("fetch") {
         use crate::models::library::{FetchKind, FetchProgress};
@@ -136,6 +140,10 @@ pub fn export(
     // Fenêtres de serveur (« --open add-server », « --open server-folders:<id> »).
     if value("--open").as_deref() == Some("add-server") {
         music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::OpenAdd));
+        // « --hit <n> » : la sorte de serveur choisie (0 Subsonic, 1 Jellyfin, 2 Emby, 3 DLNA).
+        if let Some(k) = value("--hit").and_then(|n| n.parse().ok()) {
+            music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::Kind(k)));
+        }
     }
     if let Some(id) = value("--open").and_then(|o| o.strip_prefix("server-folders:").and_then(|i| i.parse().ok())) {
         music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::OpenFolders(id)));
