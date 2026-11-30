@@ -98,6 +98,8 @@ pub enum Msg {
     Mute,
     /// Aime ou n'aime plus ce morceau (chemin).
     Like(String),
+    /// Titres confirmés : aimés (`true`) ou retirés des titres likés.
+    LikeMany(Vec<String>, bool),
     /// Épisode en cours : nouvelle vitesse ; début d'un chapitre.
     EpisodeSpeed(f32),
     Chapter(usize),

@@ -234,7 +234,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "réseau"]
     async fn real_demo_catalog() {
-        let (server, _) = Server::connect("demo.jellyfin.org/stable", "demo", Some(""), None).await.unwrap();
+        let (server, _) = Server::connect(crate::core::jellyfin::client::Flavor::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None).await.unwrap();
         let folder = server.music_folders().await.unwrap().remove(0);
         let songs = server.all_songs(&folder.id, |_| {}).await.unwrap();
         let s = &songs[0];

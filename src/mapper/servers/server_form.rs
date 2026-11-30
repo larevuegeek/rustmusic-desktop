@@ -13,6 +13,7 @@ pub fn kinds() -> Vec<(String, String)> {
         (t("servers.kind_subsonic"), t("servers.intro")),
         ("Jellyfin".into(), t("servers.intro_jellyfin")),
         ("DLNA".into(), t("servers.intro_dlna")),
+        ("Emby".into(), t("servers.intro_emby")),
     ]
 }
 
@@ -27,8 +28,13 @@ impl AddServer {
         self.kind == 2
     }
 
+    /// Jellyfin ou Emby : même formulaire (utilisateur, mot de passe ou clé d'API).
     pub fn jellyfin(&self) -> bool {
-        self.kind == 1
+        self.kind == 1 || self.emby()
+    }
+
+    pub fn emby(&self) -> bool {
+        self.kind == 3
     }
 
     /// Nombre de bibliothèques qui seront ajoutées.
@@ -42,7 +48,8 @@ impl AddServer {
 
     /// La note sous les identifiants.
     pub fn note(&self) -> String {
-        t(&format!("servers.{}{}", if self.with_key { "api_key_note" } else { "password_note" }, if self.jellyfin() { "_jellyfin" } else { "" }))
+        let flavor = if self.emby() { "_emby" } else if self.jellyfin() { "_jellyfin" } else { "" };
+        t(&format!("servers.{}{flavor}", if self.with_key { "api_key_note" } else { "password_note" }))
     }
 }
 

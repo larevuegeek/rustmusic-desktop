@@ -296,6 +296,42 @@ mod tests {
         assert_eq!(rewrites, 0);
     }
 
+    // Essai réel Emby (`RUSTMUSIC_EMBY_TEST` = « adresse|utilisateur|mot de passe ») : connexion,
+    // enregistrement, synchro, puis chaque morceau téléchargé en entier.
+    #[tokio::test]
+    #[ignore = "réseau"]
+    async fn real_emby_sync_and_stream() {
+        use crate::core::remote::{Backend, Kind};
+        use crate::entity::library::library::LibraryCreate;
+        use crate::service::external_server::track_service::{prepare, Wait};
+        use sqlx::sqlite::SqlitePoolOptions;
+        let target = std::env::var("RUSTMUSIC_EMBY_TEST").expect("RUSTMUSIC_EMBY_TEST");
+        let [url, user, password]: [&str; 3] = target.splitn(3, '|').collect::<Vec<_>>().try_into().expect("adresse|utilisateur|mot de passe");
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+        let (server, info) = Backend::connect(Kind::Emby, url, user, Some(password), None).await.unwrap();
+        assert_eq!(info.kind.as_deref(), Some("emby"));
+        let folder = server.music_folders().await.unwrap().remove(0);
+        let sid = ServerRepository::upsert(&pool, 1, "Emby", user, &server, &info).await.unwrap();
+        assert_eq!(ServerRepository::server(&pool, sid).await.unwrap().kind(), Kind::Emby);
+        let lib = LibraryRepository::insert_library(&pool, &LibraryCreate { profile_id: 1, name: "Emby".into(), description: None }).await.unwrap();
+        ServerRepository::attach_library(&pool, lib.id, sid, &folder.id).await.unwrap();
+
+        let covers = std::env::temp_dir().join("rustmusic-test-covers");
+        static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
+        let token = TASK.start().unwrap();
+        let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        assert!(total > 0);
+        let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ?").bind(lib.id).fetch_all(&pool).await.unwrap();
+        for path in &paths {
+            prepare(&pool, Path::new(path), Wait::Whole).await.unwrap();
+            let (_, ext) = crate::core::subsonic::stream::open(Path::new(path)).unwrap().unwrap();
+            println!("Emby {:?} : {path} prêt ({ext:?})", info.version);
+        }
+        assert_eq!(paths.len() as u64, total as u64);
+    }
+
     // Essai réel Jellyfin : connexion, enregistrement, synchro, puis un morceau téléchargé en entier.
     #[tokio::test]
     #[ignore = "réseau"]

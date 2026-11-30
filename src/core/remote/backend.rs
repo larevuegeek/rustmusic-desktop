@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::core::dlna_client::client::Server as Dlna;
-use crate::core::jellyfin::client::Server as Jellyfin;
+use crate::core::jellyfin::client::{Flavor, Server as Jellyfin};
 use crate::core::subsonic::client::{Auth, Server as Subsonic};
 
 /// Un serveur joint, quelle que soit sa sorte.
@@ -27,11 +27,13 @@ impl Backend {
                 let (s, info) = Subsonic::connect(url, auth).await?;
                 Ok((Backend::Subsonic(s), info))
             }
-            Kind::Jellyfin => {
+            // Emby : même client que Jellyfin, son propre en-tête.
+            Kind::Jellyfin | Kind::Emby => {
                 if username.trim().is_empty() {
                     return Err("nom d'utilisateur requis".into());
                 }
-                let (s, info) = Jellyfin::connect(url, username, password, api_key).await?;
+                let flavor = if kind == Kind::Emby { Flavor::Emby } else { Flavor::Jellyfin };
+                let (s, info) = Jellyfin::connect(flavor, url, username, password, api_key).await?;
                 Ok((Backend::Jellyfin(s), info))
             }
             // DLNA : ouvert au réseau local, sans identifiants.
@@ -54,11 +56,12 @@ impl Backend {
                     _ => return Err(missing()),
                 },
             }),
-            Kind::Jellyfin => {
+            Kind::Jellyfin | Kind::Emby => {
                 let user_id = stored.user_id.ok_or_else(missing)?;
+                let flavor = if kind == Kind::Emby { Flavor::Emby } else { Flavor::Jellyfin };
                 match (stored.api_key, stored.token) {
-                    (Some(key), _) => Backend::Jellyfin(Jellyfin { base: url, token: key, user_id, api_key: true }),
-                    (None, Some(token)) => Backend::Jellyfin(Jellyfin { base: url, token, user_id, api_key: false }),
+                    (Some(key), _) => Backend::Jellyfin(Jellyfin { base: url, token: key, user_id, api_key: true, flavor }),
+                    (None, Some(token)) => Backend::Jellyfin(Jellyfin { base: url, token, user_id, api_key: false, flavor }),
                     _ => return Err(missing()),
                 }
             }
@@ -86,6 +89,7 @@ impl Backend {
     pub fn kind(&self) -> Kind {
         match self {
             Backend::Subsonic(_) => Kind::Subsonic,
+            Backend::Jellyfin(j) if j.flavor == Flavor::Emby => Kind::Emby,
             Backend::Jellyfin(_) => Kind::Jellyfin,
             Backend::Dlna(_) => Kind::Dlna,
         }

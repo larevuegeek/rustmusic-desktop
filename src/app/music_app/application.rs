@@ -133,7 +133,6 @@ use crate::models::albums::CoverMsg;
 use crate::service::external_server::track_service::is_remote as is_remote_path;
 use crate::models::artists::PortraitMsg;
 use crate::models::playlists::AutoExportMsg;
-use crate::models::library::FetchKind;
 use crate::models::library::LibraryFormMsg;
 use crate::models::tracks::SelectionMsg;
 use crate::models::layout::BannerMsg;

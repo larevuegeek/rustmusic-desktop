@@ -36,6 +36,16 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
 
+### Depuis la bêta 10
+- **Serveurs Emby** : Emby rejoint Subsonic, Jellyfin et DLNA dans « Ajouter un serveur ».
+  Connexion par identifiant et mot de passe (seul le jeton de session est gardé) ou par clé
+  d'API ; bibliothèques, lecture, favoris, écoutes et playlists, comme pour Jellyfin. Merci
+  à 戴华荣, qui en a proposé une première version (#46).
+- **Cœur d'un album ou d'un artiste** : il demande confirmation, avec le nombre de titres
+  concernés. S'il reste des titres à aimer, seuls ceux-là sont ajoutés ; quand tout est
+  déjà aimé, il propose de tout retirer. Un clic n'efface plus sans prévenir les choix faits
+  titre par titre (#45).
+
 ### Depuis la bêta 9
 - **Compilations** : les pistes d'un album suivent l'ordre du disque, et non plus celui
   de leurs artistes ; vaut aussi pour la lecture de l'album et le serveur DLNA (#43).

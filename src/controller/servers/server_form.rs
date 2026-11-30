@@ -10,8 +10,8 @@ use crate::models::layout::PopinSize;
 use crate::models::layout::ToastKind;
 use crate::commands::network::server_command;
 
-/// Les trois sortes de serveur, dans l'ordre des tuiles.
-pub const KINDS: [&str; 3] = ["subsonic", "jellyfin", "dlna"];
+/// Les sortes de serveur, dans l'ordre des tuiles.
+pub const KINDS: [&str; 4] = ["subsonic", "jellyfin", "dlna", "emby"];
 
 pub(crate) fn type_label(kind: usize, info: &crate::core::subsonic::client::ServerInfo) -> String {
     let mut parts = Vec::new();

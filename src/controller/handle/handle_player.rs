@@ -44,6 +44,7 @@ impl MusicApp {
                     });
                 }
             }
+            Msg::LikeMany(paths, like) => self.like_many(paths, like),
             Msg::Shuffle => self.toggle_shuffle(),
             Msg::Repeat => {
                 self.data.queue.repeat_mode = match self.data.queue.repeat_mode.as_str() {
