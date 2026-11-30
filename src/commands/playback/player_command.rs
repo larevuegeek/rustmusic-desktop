@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::app::AppHandle;
+use crate::app::State;
 
 use crate::core::audio_analyser::audio_analyser::AudioAnalyser;
 use crate::core::audio_player::audio_player::AudioPlayer;
@@ -13,6 +14,9 @@ use crate::helper::files::reader::read_dir_deep;
 use crate::service::podcast::podcast_service;
 use crate::service::external_server::track_service;
 use crate::app::platform::app_state::AppState;
+use crate::core::emby::{catalog::TICKS_PER_SECOND, session};
+use crate::core::remote::Backend;
+use crate::repository::server::server_repository::ServerRepository;
 
 pub static AUDIO_PLAYER: OnceLock<Arc<Mutex<AudioPlayer>>> = OnceLock::new();
 /// Dernière demande de lecture : une préparation d'épisode dépassée ne lance plus rien.
@@ -114,9 +118,8 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
     if PLAY_REQUEST.load(Ordering::SeqCst) != request {
         return;
     }
-    // Morceau d'un serveur : il apprend ce qui joue (« en cours » de ses autres clients).
-    let state = app_handle.state::<AppState>();
-    crate::commands::playlist::playlist_command::send_feedback(&state, path_file.to_string_lossy().into_owned(), crate::service::external_server::feedback_service::Feedback::NowPlaying);
+    // « En cours » envoyé par `listen_started()` (voir controller/player/listening.rs),
+    // qui couvre aussi l'enchaînement sans blanc — `play_file` n'est pas rappelé alors.
     // Vitesse : celle de l'émission pour un épisode (en sortie partagée), normale sinon ou vers un lecteur réseau.
     let speed = if whole { None } else { podcast_service::speed_for(&pool, &path_file).await };
     crate::core::audio_player::output::set_shared_only(speed.is_some());
@@ -144,4 +147,41 @@ pub async fn get_progress() -> (f64, f64) {
 
 pub async fn seek_to(position: f64) {
     playback::seek(position).await;
+}
+
+/// Serveur Emby du morceau, s'il y en a un et qu'il est actif.
+async fn emby_of(state: &AppState, path: &str) -> Option<(i64, String, crate::core::emby::client::Server)> {
+    let (server_id, song_id) = track_service::parse(path)?;
+    let song_id = song_id.to_string();
+    let enabled = ServerRepository::find_one(&state.pool, server_id).await.ok().flatten()?.enabled;
+    if !enabled {
+        return None;
+    }
+    match ServerRepository::server(&state.pool, server_id).await.ok()? {
+        Backend::Emby(e) => Some((server_id, song_id, e)),
+        _ => None,
+    }
+}
+
+/// Position envoyée à Emby pendant la lecture. Muette pour les fichiers locaux et les autres serveurs.
+pub async fn report_playback_progress(state: State<'_, AppState>, path: String, position: f64) -> Result<(), String> {
+    let Some((server_id, song_id, server)) = emby_of(&state, &path).await else { return Ok(()) };
+    let Some(play_session_id) = session::current(server_id, &song_id) else { return Ok(()) };
+    let ticks = (position.max(0.0) * TICKS_PER_SECOND) as i64;
+    if let Err(e) = server.report_progress(&song_id, &play_session_id, ticks).await {
+        log::debug!("☁️  progression de lecture Emby non envoyée ({song_id}) : {e}");
+    }
+    Ok(())
+}
+
+/// Fin de lecture : la position transmise devient la durée comptée par le plugin Playback Reporting.
+/// La session est fermée, même si l'envoi échoue.
+pub async fn report_playback_stopped(state: State<'_, AppState>, path: String, position: f64) -> Result<(), String> {
+    let Some((server_id, song_id, server)) = emby_of(&state, &path).await else { return Ok(()) };
+    let Some(play_session_id) = session::finish(server_id, &song_id) else { return Ok(()) };
+    let ticks = (position.max(0.0) * TICKS_PER_SECOND) as i64;
+    if let Err(e) = server.report_stopped(&song_id, &play_session_id, ticks).await {
+        log::debug!("☁️  fin de lecture Emby non envoyée ({song_id}) : {e}");
+    }
+    Ok(())
 }

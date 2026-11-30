@@ -4,6 +4,7 @@
 use sqlx::SqlitePool;
 
 use crate::core::subsonic::catalog::RemoteSong;
+use crate::core::emby::session;
 use crate::core::remote::Backend;
 use crate::core::subsonic::client::{is_unreachable, Server};
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
@@ -116,7 +117,7 @@ pub(crate) async fn playlist_song_ids(pool: &SqlitePool, playlist_id: i64) -> Re
 }
 
 /// `target` : le morceau, ou la playlist côté serveur.
-async fn deliver(pool: &SqlitePool, server: &Backend, target: &str, feedback: &Feedback) -> Result<(), String> {
+async fn deliver(pool: &SqlitePool, server_id: i64, server: &Backend, target: &str, feedback: &Feedback) -> Result<(), String> {
     match server {
         Backend::Subsonic(s) => deliver_subsonic(pool, s, target, feedback).await,
         // Jellyfin : favoris, écoutes, « en cours », playlists ; pas de notes de 1 à 5.
@@ -135,6 +136,27 @@ async fn deliver(pool: &SqlitePool, server: &Backend, target: &str, feedback: &F
                 }
             }
             Feedback::PlaylistDelete => j.delete_item(target).await,
+            Feedback::Rating(_) => Ok(()),
+        },
+        // Emby : même surface que Jellyfin, avec son propre client et ses sessions.
+        Backend::Emby(e) => match feedback {
+            Feedback::Star(on) => e.set_favorite(target, *on).await,
+            Feedback::Scrobble(at) => e.mark_played(target, *at).await,
+            Feedback::NowPlaying => {
+                let play_session_id = session::begin(server_id, target);
+                e.now_playing(target, &play_session_id).await
+            }
+            Feedback::PlaylistSongs(local) => {
+                let Some(ids) = playlist_song_ids(pool, *local).await? else { return Ok(()) };
+                e.update_playlist(target, None, Some(&ids)).await
+            }
+            Feedback::PlaylistInfo(local) => {
+                match PlaylistRepository::find_by_id(pool, *local).await.map_err(|e| e.to_string())? {
+                    Some(p) => e.update_playlist(target, Some(&p.name), None).await,
+                    None => Ok(()),
+                }
+            }
+            Feedback::PlaylistDelete => e.delete_item(target).await,
             Feedback::Rating(_) => Ok(()),
         },
         // DLNA : rien ne remonte au serveur.
@@ -189,7 +211,7 @@ pub async fn send_to(pool: &SqlitePool, server_id: i64, song_id: &str, feedback:
         None => return,
         Some(false) => Err("serveur injoignable : désactivé".to_string()),
         Some(true) => match ServerRepository::server(pool, server_id).await {
-            Ok(server) => deliver(pool, &server, song_id, &feedback).await,
+            Ok(server) => deliver(pool, server_id, &server, song_id, &feedback).await,
             Err(e) => Err(e),
         },
     };
@@ -209,7 +231,7 @@ pub async fn flush(pool: &SqlitePool, server_id: i64, server: &Backend) -> Resul
     let mut sent = 0;
     for (id, action, song_id, value) in rows {
         if let Some(feedback) = Feedback::from_row(&action, value) {
-            match deliver(pool, server, &song_id, &feedback).await {
+            match deliver(pool, server_id, server, &song_id, &feedback).await {
                 Ok(()) => sent += 1,
                 Err(e) if is_unreachable(&e) => return Err(e),
                 Err(e) => log::warn!("☁️  {action} en attente refusé ({song_id}) : {e}"),
@@ -332,14 +354,14 @@ mod tests {
         };
         let pool = SqlitePoolOptions::new().connect("sqlite::memory:").await.unwrap();
         for f in [Feedback::Star(true), Feedback::Rating(4), Feedback::NowPlaying] {
-            deliver(&pool, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
+            deliver(&pool, 1, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
         }
         let after = state(server.clone(), id.clone()).await;
         println!("{id} : étoilé et noté → {after:?}");
         assert_eq!(after, (true, Some(4.0)));
-        deliver(&pool, &Backend::Subsonic(server.clone()), &id, &Feedback::Scrobble(chrono::Utc::now().timestamp_millis())).await.unwrap();
+        deliver(&pool, 1, &Backend::Subsonic(server.clone()), &id, &Feedback::Scrobble(chrono::Utc::now().timestamp_millis())).await.unwrap();
         for f in [Feedback::Star(false), Feedback::Rating(0)] {
-            deliver(&pool, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
+            deliver(&pool, 1, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
         }
         let back = state(server.clone(), id.clone()).await;
         assert_eq!(back, (false, None));

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::core::dlna_client::client::Server as Dlna;
+use crate::core::emby::client::Server as Emby;
 use crate::core::jellyfin::client::Server as Jellyfin;
 use crate::core::subsonic::client::{Auth, Server as Subsonic};
 
@@ -10,6 +11,7 @@ use crate::core::subsonic::client::{Auth, Server as Subsonic};
 pub enum Backend {
     Subsonic(Subsonic),
     Jellyfin(Jellyfin),
+    Emby(Emby),
     Dlna(Dlna),
 }
 
@@ -33,6 +35,16 @@ impl Backend {
                 }
                 let (s, info) = Jellyfin::connect(url, username, password, api_key).await?;
                 Ok((Backend::Jellyfin(s), info))
+            }
+            Kind::Emby => {
+                if username.trim().is_empty() || !password.is_some_and(|p| !p.is_empty()) {
+                    return Err("identifiant et mot de passe requis (la clé d'API n'est pas acceptée par Emby)".into());
+                }
+                if api_key.is_some() {
+                    return Err("la clé d'API n'est pas acceptée par Emby : connectez-vous avec votre compte".into());
+                }
+                let (s, info) = Emby::connect(url, username, password).await?;
+                Ok((Backend::Emby(s), info))
             }
             // DLNA : ouvert au réseau local, sans identifiants.
             Kind::Dlna => {
@@ -62,6 +74,11 @@ impl Backend {
                     _ => return Err(missing()),
                 }
             }
+            Kind::Emby => Backend::Emby(Emby {
+                base: url,
+                token: stored.token.ok_or_else(missing)?,
+                user_id: stored.user_id.ok_or_else(missing)?,
+            }),
             Kind::Dlna => Backend::Dlna(Dlna { location: url }),
         })
     }
@@ -79,6 +96,11 @@ impl Backend {
                 user_id: Some(j.user_id.clone()),
                 ..Default::default()
             },
+            Backend::Emby(e) => Stored {
+                token: Some(e.token.clone()),
+                user_id: Some(e.user_id.clone()),
+                ..Default::default()
+            },
             Backend::Dlna(_) => Stored::default(),
         }
     }
@@ -87,6 +109,7 @@ impl Backend {
         match self {
             Backend::Subsonic(_) => Kind::Subsonic,
             Backend::Jellyfin(_) => Kind::Jellyfin,
+            Backend::Emby(_) => Kind::Emby,
             Backend::Dlna(_) => Kind::Dlna,
         }
     }
@@ -95,6 +118,7 @@ impl Backend {
         match self {
             Backend::Subsonic(s) => &s.base,
             Backend::Jellyfin(j) => &j.base,
+            Backend::Emby(e) => &e.base,
             Backend::Dlna(d) => &d.location,
         }
     }
@@ -108,6 +132,7 @@ impl Backend {
         match self {
             Backend::Subsonic(s) => s.ping().await,
             Backend::Jellyfin(j) => j.ping().await,
+            Backend::Emby(e) => e.ping().await,
             Backend::Dlna(d) => d.ping().await,
         }
     }
@@ -116,6 +141,7 @@ impl Backend {
         match self {
             Backend::Subsonic(s) => s.music_folders().await,
             Backend::Jellyfin(j) => j.music_folders().await,
+            Backend::Emby(e) => e.music_folders().await,
             Backend::Dlna(d) => Ok(d.folders("0").await?.into_iter().map(|f| MusicFolder { id: f.id, name: f.name }).collect()),
         }
     }
@@ -138,6 +164,7 @@ impl Backend {
         match self {
             Backend::Subsonic(s) => s.all_songs(folder_id, progress).await,
             Backend::Jellyfin(j) => j.all_songs(folder_id, progress).await,
+            Backend::Emby(e) => e.all_songs(folder_id, progress).await,
             Backend::Dlna(d) => d.all_songs(folder_id, progress).await,
         }
     }
@@ -146,6 +173,7 @@ impl Backend {
         match self {
             Backend::Subsonic(s) => s.cover_art(id, size).await,
             Backend::Jellyfin(j) => j.cover_art(id, size).await,
+            Backend::Emby(e) => e.cover_art(id, size).await,
             Backend::Dlna(d) => d.cover_art(id).await,
         }
     }
@@ -162,6 +190,7 @@ impl Backend {
                 s.url("stream", &params)
             }
             Backend::Jellyfin(j) => j.stream_url(song_id, transcode),
+            Backend::Emby(e) => e.stream_url(song_id, transcode),
             Backend::Dlna(d) => d.stream_url(song_id).await,
         }
     }
@@ -171,6 +200,7 @@ impl Backend {
         match self {
             Backend::Subsonic(s) => s.lyrics(song_id, structured, artist, title).await,
             Backend::Jellyfin(j) => j.lyrics(song_id).await,
+            Backend::Emby(e) => e.lyrics(song_id).await,
             Backend::Dlna(_) => Ok(None),
         }
     }

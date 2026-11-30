@@ -178,6 +178,12 @@ pub mod jellyfin {
     pub mod catalog;
     pub mod client;
 }
+/// Serveurs Emby : bibliothèques distantes (client indépendant, sans clé d'API).
+pub mod emby {
+    pub mod catalog;
+    pub mod client;
+    pub mod session;
+}
 pub mod remote;
 /// Serveurs DLNA du réseau (UPnP ContentDirectory) comme bibliothèques distantes.
 pub mod dlna_client {

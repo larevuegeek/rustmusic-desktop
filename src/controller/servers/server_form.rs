@@ -10,8 +10,8 @@ use crate::models::layout::PopinSize;
 use crate::models::layout::ToastKind;
 use crate::commands::network::server_command;
 
-/// Les trois sortes de serveur, dans l'ordre des tuiles.
-pub const KINDS: [&str; 3] = ["subsonic", "jellyfin", "dlna"];
+/// Les quatre sortes de serveur, dans l'ordre des tuiles.
+pub const KINDS: [&str; 4] = ["subsonic", "jellyfin", "emby", "dlna"];
 
 pub(crate) fn type_label(kind: usize, info: &crate::core::subsonic::client::ServerInfo) -> String {
     let mut parts = Vec::new();
@@ -96,7 +96,12 @@ impl MusicApp {
                 }
                 f.kind = k;
                 f.error = None;
-                if k == 2 && !f.searching && f.found.is_empty() {
+                // Emby n'accepte que le compte utilisateur : jamais de clé d'API.
+                if k == 2 {
+                    f.with_key = false;
+                    f.api_key.clear();
+                }
+                if k == 3 && !f.searching && f.found.is_empty() {
                     return self.server_form_update(ServerFormMsg::Discover);
                 }
             }
@@ -117,6 +122,10 @@ impl MusicApp {
                 f.error = None;
             }
             ServerFormMsg::ToggleKey => {
+                // Emby refuse les clés d'API : pas d'entrée « utiliser une clé » pour lui.
+                if f.emby() {
+                    return false;
+                }
                 f.with_key = !f.with_key;
                 f.error = None;
             }

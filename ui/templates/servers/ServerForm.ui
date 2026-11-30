@@ -92,9 +92,11 @@
             <div class="flex-1 min-w-60 flex gap-2 text-xs leading-relaxed text-(--rg-mu)">
                 <div class="flex shrink-0 mt-0.5"><Icon icon="material-symbols:lock-outline" width={15} /></div><div class="min-w-0">{sf.note()}</div>
             </div>
-            <button class="text-xs font-semibold cursor-pointer text-(--rg-gtx) hover:underline underline-offset-2" onclick={Msg::ServerForm(ServerFormMsg::ToggleKey)}>
-                <div>{t(if sf.with_key { "servers.use_password" } else { "servers.use_api_key" })}</div>
-            </button>
+            {#if !sf.emby()}
+                <button class="text-xs font-semibold cursor-pointer text-(--rg-gtx) hover:underline underline-offset-2" onclick={Msg::ServerForm(ServerFormMsg::ToggleKey)}>
+                    <div>{t(if sf.with_key { "servers.use_password" } else { "servers.use_api_key" })}</div>
+                </button>
+            {/if}
         </div>
     {/if}
 {/if}

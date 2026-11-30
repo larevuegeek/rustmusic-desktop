@@ -17,6 +17,7 @@ pub struct RemotePlaylist {
 pub enum Kind {
     Subsonic,
     Jellyfin,
+    Emby,
     Dlna,
 }
 
@@ -25,6 +26,7 @@ impl Kind {
         match self {
             Kind::Subsonic => "subsonic",
             Kind::Jellyfin => "jellyfin",
+            Kind::Emby => "emby",
             Kind::Dlna => "dlna",
         }
     }
@@ -32,6 +34,7 @@ impl Kind {
     pub fn parse(s: &str) -> Kind {
         match s.to_ascii_lowercase().as_str() {
             "jellyfin" => Kind::Jellyfin,
+            "emby" => Kind::Emby,
             "dlna" => Kind::Dlna,
             _ => Kind::Subsonic,
         }
@@ -45,4 +48,16 @@ pub struct Stored {
     pub salt: Option<String>,
     pub api_key: Option<String>,
     pub user_id: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn emby_kind_round_trips() {
+        assert_eq!(Kind::Emby.as_str(), "emby");
+        assert_eq!(Kind::parse("emby"), Kind::Emby);
+        assert_eq!(Kind::parse("EMBY"), Kind::Emby);
+    }
 }

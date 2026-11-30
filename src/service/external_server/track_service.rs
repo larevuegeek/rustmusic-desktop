@@ -6,6 +6,7 @@ use std::time::Duration;
 use sqlx::SqlitePool;
 
 use crate::core::podcast::download;
+use crate::core::remote::Backend;
 use crate::core::subsonic::stream;
 use crate::repository::server::server_repository::ServerRepository;
 
@@ -98,8 +99,13 @@ pub(crate) async fn start_download(
         return Ok(dl);
     }
     let server = ServerRepository::server(pool, req.server_id).await?;
-    let url = server.stream_url(&req.song_id, req.transcode.as_ref().map(|(f, k)| (f.as_str(), *k))).await?;
-    let dl = download::start(url.as_str(), file.to_path_buf(), req.duration, on_done);
+    let transcode = req.transcode.as_ref().map(|(f, k)| (f.as_str(), *k));
+    // Emby s'authentifie uniquement par en-tête : aucune clé dans l'URL du flux.
+    let (url, headers) = match &server {
+        Backend::Emby(e) => (e.stream_url(&req.song_id, transcode)?, vec![("X-Emby-Authorization".to_string(), e.auth_header())]),
+        _ => (server.stream_url(&req.song_id, transcode).await?, Vec::new()),
+    };
+    let dl = download::start_with_headers(url.as_str(), file.to_path_buf(), req.duration, on_done, headers);
     if let Some(bytes) = req.size_hint {
         dl.set_size_hint(bytes);
     }

@@ -12,6 +12,7 @@ pub fn kinds() -> Vec<(String, String)> {
     vec![
         (t("servers.kind_subsonic"), t("servers.intro")),
         ("Jellyfin".into(), t("servers.intro_jellyfin")),
+        ("Emby".into(), t("servers.intro_emby")),
         ("DLNA".into(), t("servers.intro_dlna")),
     ]
 }
@@ -24,11 +25,15 @@ pub fn found_detail(s: &Found) -> String {
 
 impl AddServer {
     pub fn is_dlna(&self) -> bool {
-        self.kind == 2
+        self.kind == 3
     }
 
     pub fn jellyfin(&self) -> bool {
         self.kind == 1
+    }
+
+    pub fn emby(&self) -> bool {
+        self.kind == 2
     }
 
     /// Nombre de bibliothèques qui seront ajoutées.
@@ -42,6 +47,9 @@ impl AddServer {
 
     /// La note sous les identifiants.
     pub fn note(&self) -> String {
+        if self.emby() {
+            return t("servers.password_note_emby");
+        }
         t(&format!("servers.{}{}", if self.with_key { "api_key_note" } else { "password_note" }, if self.jellyfin() { "_jellyfin" } else { "" }))
     }
 }

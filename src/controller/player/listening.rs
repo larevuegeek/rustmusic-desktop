@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
 use crate::commands::online::{podcast_command, scrobble_command};
-use crate::commands::playback::recent_command;
+use crate::commands::playback::{player_command, recent_command};
 use crate::mapper::player::listening::{listen_threshold, resume_point, scrobble_threshold};
 
 /// Écart entre deux enregistrements de la position (une écriture disque).
@@ -28,7 +28,12 @@ impl MusicApp {
         self.backend.call(
             async move {
                 let _ = recent_command::insert_recent_file(app.state(), profile, path.clone()).await;
-                let _ = scrobble_command::scrobble_now_playing(app.state(), profile, path).await;
+                let _ = scrobble_command::scrobble_now_playing(app.state(), profile, path.clone()).await;
+                // Serveur distant : ouvre la session de lecture (PlaySessionId) utilisée
+                // ensuite par Progress/Stopped. Doit être ici, et non dans `play_file`,
+                // pour couvrir aussi l'enchaînement sans blanc (`track-advanced`).
+                let state: crate::app::State<'_, crate::app::platform::app_state::AppState> = app.state();
+                crate::service::external_server::feedback_service::send(&state.pool, &path, crate::service::external_server::feedback_service::Feedback::NowPlaying).await;
             },
             |me, ()| {
                 me.load_recent();
@@ -50,7 +55,9 @@ impl MusicApp {
             let (app, path) = (app.clone(), path.clone());
             let duration = (duration > 0.).then_some(duration);
             self.backend.fire(async move {
-                let _ = recent_command::save_playback_position(app.state(), profile.unwrap_or(0), path, position, duration).await;
+                let _ = recent_command::save_playback_position(app.state(), profile.unwrap_or(0), path.clone(), position, duration).await;
+                // Emby : le plugin Playback Reporting suit la progression avec le même PlaySessionId.
+                let _ = player_command::report_playback_progress(app.state(), path, position).await;
             });
         }
 

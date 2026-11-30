@@ -114,6 +114,8 @@ pub struct Download {
     pub duration_hint: Option<f64>,
     /// Taille estimée quand le serveur ne l'annonce pas (0 = inconnue) : le décodeur en a besoin pour sauter.
     size_hint: AtomicU64,
+    /// En-têtes à ajouter aux requêtes (Emby : `X-Emby-Authorization`, jamais `?api_key=`).
+    headers: Vec<(String, String)>,
     progress: Mutex<Progress>,
     changed: Condvar,
 }
@@ -160,10 +162,8 @@ impl Download {
         let url = self.url.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let (Some(url), Some(total)) = (url, self.progress().1) else { return Ok(None) };
         let start = index * BLOCK;
-        let resp = match client()
-            .get(&url)
-            .header(RANGE, format!("bytes={start}-{}", (start + BLOCK).min(total) - 1))
-            .timeout(Duration::from_secs(20))
+        let req = self.with_headers(client().get(&url)).header(RANGE, format!("bytes={start}-{}", (start + BLOCK).min(total) - 1)).timeout(Duration::from_secs(20));
+        let resp = match req
             .send()
             .await
         {
@@ -195,6 +195,15 @@ impl Download {
         }
         blocks.insert(index, bytes.clone());
         Ok(Some(bytes))
+    }
+
+    /// Ajoute les en-têtes propres au serveur (vide pour les flux podcast et Subsonic).
+    fn with_headers(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        let mut req = req;
+        for (name, value) in &self.headers {
+            req = req.header(name.as_str(), value.as_str());
+        }
+        req
     }
 
     fn update(&self, f: impl FnOnce(&mut Progress)) {
@@ -242,6 +251,17 @@ pub fn start(
     duration_hint: Option<f64>,
     on_done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
 ) -> Arc<Download> {
+    start_with_headers(url, path, duration_hint, on_done, Vec::new())
+}
+
+/// Comme [`start`], avec des en-têtes à ajouter (authentification Emby par en-tête).
+pub fn start_with_headers(
+    url: &str,
+    path: PathBuf,
+    duration_hint: Option<f64>,
+    on_done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
+    headers: Vec<(String, String)>,
+) -> Arc<Download> {
     let mut map = active().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(d) = map.get(&path) {
         return d.clone();
@@ -257,6 +277,7 @@ pub fn start(
         blocks: Mutex::new(HashMap::new()),
         duration_hint,
         size_hint: AtomicU64::new(0),
+        headers,
         progress: Mutex::new(Progress::default()),
         changed: Condvar::new(),
     });
@@ -286,8 +307,8 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
         tokio::fs::create_dir_all(dir).await.map_err(|e| e.to_string())?;
     }
     // Pas de délai global : un épisode de deux heures peut mettre longtemps à venir.
-    let mut resp = client()
-        .get(url)
+    let mut resp = dl
+        .with_headers(client().get(url))
         .timeout(Duration::from_secs(24 * 3600))
         .send()
         .await
@@ -480,6 +501,7 @@ mod tests {
             blocks: Mutex::new(HashMap::new()),
             duration_hint: None,
             size_hint: AtomicU64::new(0),
+            headers: Vec::new(),
             progress: Mutex::new(Progress { total, ..Default::default() }),
             changed: Condvar::new(),
         });
