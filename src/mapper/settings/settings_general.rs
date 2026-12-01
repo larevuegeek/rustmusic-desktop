@@ -23,7 +23,7 @@ impl MusicApp {
             Control::Select(
                 "language",
                 self.setting_or_default("language"),
-                [("fr", "Français"), ("en", "English"), ("es", "Español"), ("de", "Deutsch"), ("it", "Italiano")]
+                [("fr", "Français"), ("en", "English"), ("es", "Español"), ("de", "Deutsch"), ("it", "Italiano"), ("zh", "简体中文")]
                     .into_iter()
                     .map(|(v, l)| (v.to_string(), l.to_string()))
                     .collect(),
@@ -54,6 +54,8 @@ impl MusicApp {
                 vec![
                     row("auto_start", "autostart", "autostart_desc", ""),
                     row("check_updates", "check_updates", "check_updates_desc", "mise à jour update version"),
+                    row("beta_updates", "beta_updates", "beta_updates_desc", "bêta beta préversion mise à jour update")
+                        .map(|r| OptionRow { disabled: self.setting_or_default("check_updates") != "true", ..r }),
                     row("minimize_to_tray", "tray", "tray_desc", "tray"),
                     row("scan_on_startup", "scan_on_startup", "scan_on_startup_desc", "scan"),
                     row("play_on_start", "play_on_start", "play_on_start_desc", "lecture automatique autoplay /play"),

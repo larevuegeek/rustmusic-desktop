@@ -1,4 +1,4 @@
-<aside id="sidebar" memo={self.sidebar_key(&vm, cx.resources)}
+<aside id="sidebar" memo={self.sidebar_key(&vm, cx.resources)} class:pb-19={self.player_collapsed}
        class="sidebar h-full shrink-0 flex flex-col gap-3 overflow-y-auto overflow-x-hidden smart-scroll
               bg-(--sb-bg) border-r border-(--sb-sep) transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] pb-3"
        class:w-19={self.sidebar_collapsed} class:items-center={self.sidebar_collapsed} class:pt-3={self.sidebar_collapsed}

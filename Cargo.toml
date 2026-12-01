@@ -1,6 +1,6 @@
 [package]
 name = "rustmusic"
-version = "0.5.0-beta.11"
+version = "0.5.0-beta.12"
 description = "Audiophile-grade desktop music player with native DSD playback, multichannel SACD support, DLNA server, synced lyrics, and OS media controls."
 authors = ["LaRevueGeeK <contact@rustmusic.dev>"]
 edition = "2021"
@@ -24,9 +24,9 @@ crate-type = ["rlib"]
 #   karbon-ui = { path = "../karbon-ui" }
 #   karbon-ui-macros = { path = "../karbon-ui/crates/ui-macros" }
 #   karbon-updater = { path = "../karbon-ui/crates/updater" }
-karbon-ui = "0.3.34"
+karbon-ui = "0.3.35"
 # Mises à jour automatiques : même serveur, même clé et mêmes paquets que la 0.4.4.
-karbon-updater = "0.3.34"
+karbon-updater = "0.3.35"
 # Allocateur plus rapide que le tas de Windows : la construction des vues alloue beaucoup
 # de petits objets (essai de fluidité, accord du propriétaire le 2026-11-09).
 mimalloc = { version = "0.1", default-features = false }
@@ -96,7 +96,7 @@ arboard = { version = "3.7.0", features = ["wayland-data-control"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 wasapi = "0.27"
 # Même version que celle de `wasapi` : bus de l'adaptateur d'une sortie (USB, HDMI…).
-windows = { version = "0.62", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_System_Power", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Registry", "Win32_System_Threading", "Win32_Foundation", "UI_Notifications", "Data_Xml_Dom"] }
+windows = { version = "0.62", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_System_Power", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Registry", "Win32_System_Threading", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "UI_Notifications", "Data_Xml_Dom"] }
 
 # CoreAudio direct pour le DoP bit-perfect sur macOS. On ne réimplémente PAS
 # le stream (CPAL suffit : son unité HAL règle déjà le rate nominal du device et

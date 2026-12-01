@@ -1,5 +1,6 @@
-<button class="group w-full flex flex-col gap-2.5 min-w-0 text-left cursor-pointer" title={entry.name.as_str()} onclick={entry.open.clone()}>
+<button class="group w-full flex flex-col gap-2.5 min-w-0 text-left cursor-pointer" class:opacity-40={self.selecting() && entry.checked.is_none()} title={entry.name.as_str()} onclick={entry.open.clone()}>
     <div class="relative w-full aspect-square mt-2">
+        {#if let Some(checked) = entry.checked}<div class="absolute left-2 top-2 z-10">{@include "../tracks/TrackSelectionCheck.ui"}</div>{/if}
         {#if !entry.covers.is_empty() && entry.albums > 1}
             <div class="absolute inset-x-4 -top-2 h-6 rounded-t-[10px] bg-(--rg-s2) border border-(--rg-bd) opacity-70 transition-transform duration-300 group-hover:-translate-y-0.5"></div>
             <div class="absolute inset-x-2 -top-1 h-6 rounded-t-[11px] bg-(--rg-s2) border border-(--rg-bd) transition-transform duration-300 group-hover:-translate-y-px"></div>
@@ -24,6 +25,7 @@
                     {#if !entry.album_badge.is_empty()}<div>{entry.album_badge}</div>{/if}
                 </div>
             {/if}
+            {#if entry.checked == Some(true)}<div class="absolute inset-0 z-1 rounded-xl ring-3 ring-inset ring-(--rg-g) bg-(--rg-g)/15 pointer-events-none"></div>{/if}
         </div>
     </div>
     <div class="w-full min-w-0 px-0.5">

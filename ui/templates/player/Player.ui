@@ -1,5 +1,12 @@
-<div class="shrink-0 px-2.5 pt-1.5 pb-2.5" memo={self.player_key(&vm, cx.resources)}>
+{#if !self.player_collapsed}
+<div class="shrink-0" class:player-card-in={self.player_motion} data-exit="player-card-out 240ms cubic-bezier(0.4, 0, 1, 1)">
+<div class="px-2.5 pt-1.5 pb-2.5" memo={self.player_key(&vm, cx.resources)}>
     <div id="player.carte" class="lecteur relative rounded-[18px]">
+        <button class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors
+                       text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                title={t("player.collapse")} aria-label={t("player.collapse")} onclick={Msg::TogglePlayer}>
+            <Icon icon="lucide:minimize-2" width={15} />
+        </button>
         {#if let Some(radio) = &self.data.player.radio}
             {@include "RadioPlayerBar.ui"}
         {:else}
@@ -235,3 +242,5 @@
         </div>
     </div>
 </div>
+</div>
+{/if}

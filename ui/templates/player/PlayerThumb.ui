@@ -1,0 +1,22 @@
+<div class="lecteur absolute left-3 bottom-3 z-40 w-66 max-w-[calc(100vw-24px)] rounded-2xl overflow-hidden flex items-center gap-2.5 p-2 pr-1.5"
+     class:player-thumb-in={self.player_motion} data-exit="player-thumb-out 160ms ease-in">
+    <button class="lecteur-pochette w-11 h-11 shrink-0 rounded-lg overflow-hidden cursor-pointer"
+            title={t("player.expand")} aria-label={t("player.expand")} onclick={Msg::TogglePlayer}>
+        <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&vm.details.cover_path)} alt="">
+    </button>
+    <div class="min-w-0 flex-1 flex flex-col gap-0.5 leading-tight">
+        <div class="text-[14px] font-bold truncate text-(--lc-tx)" title={vm.details.title.as_str()}>{if vm.details.title.is_empty() {t("player.no_track_short")} else {vm.details.title.clone()}}</div>
+        <div class="text-[12.5px] font-medium truncate text-(--lc-acc)">{vm.details.artist_name}</div>
+    </div>
+    <button class="lecteur-lecture w-9 h-9 shrink-0 flex items-center justify-center rounded-full cursor-pointer bg-(--lc-play) text-(--lc-play-tx) transition-transform hover:scale-105 active:scale-95"
+            onclick={Msg::TogglePlay}
+            title={if self.playing() {t("player.pause")} else {t("player.play")}}
+            aria-label={if self.playing() {t("player.pause")} else {t("player.play")}}>
+        <Icon icon={if self.playing() {"material-symbols-light:pause-rounded"} else {"material-symbols-light:play-arrow-rounded"}} width={26} />
+    </button>
+    <button class="w-7 h-7 shrink-0 flex items-center justify-center rounded-md cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+            title={t("player.expand")} aria-label={t("player.expand")} onclick={Msg::TogglePlayer}>
+        <Icon icon="lucide:maximize-2" width={15} />
+    </button>
+    <div class="absolute left-0 bottom-0 h-0.5 bg-(--lc-acc)" style:width={Length::Percent(progress)}></div>
+</div>

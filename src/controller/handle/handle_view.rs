@@ -82,6 +82,11 @@ impl MusicApp {
                 self.set_setting("theme", if self.dark.get() { "light" } else { "dark" });
             }
             Msg::ToggleFooter => self.footer_collapsed = !self.footer_collapsed,
+            Msg::TogglePlayer => {
+                self.player_collapsed = !self.player_collapsed;
+                self.player_motion = true;
+                self.set_setting("player_collapsed", if self.player_collapsed { "true" } else { "false" });
+            }
             Msg::Menu(menu) => {
                 self.menu = if self.open(menu) { None } else { Some(menu) };
                 self.views.library_manage_nested = false;

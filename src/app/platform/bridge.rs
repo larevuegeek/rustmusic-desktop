@@ -90,9 +90,12 @@ impl Backend {
         runtime::spawn(async move {
             let value = future.await;
             inbox.post(move |app| {
+                let before = app.history.current().clone();
                 let changed = then(app, value);
                 app.tray_sync();
-                changed
+                // Navigation décidée à la réponse (l'atelier après la vérification des fichiers) :
+                // la page se charge comme après un clic.
+                app.follow_route(&before) || changed
             });
         });
     }

@@ -86,7 +86,15 @@ impl MusicApp {
         let letters = LETTERS.iter().map(|l| (*l, filtered.iter().any(|e| e.letter == *l))).collect();
         let range = page.window.range(total);
         let (start, end) = (range.start, range.end);
-        let items: Vec<ArtistItem> = filtered.into_iter().skip(start).take(end - start).map(|e| e.item).collect();
+        let items: Vec<ArtistItem> = filtered
+            .into_iter()
+            .skip(start)
+            .take(end - start)
+            .map(|e| {
+                let (open, checked) = self.pickable(e.item.source(), e.item.open.clone());
+                ArtistItem { open, checked, ..e.item }
+            })
+            .collect();
         let (sort_label, sort_icon) = SORTS
             .iter()
             .find(|(k, ..)| *k == page.sort)

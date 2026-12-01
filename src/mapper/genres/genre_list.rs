@@ -24,7 +24,7 @@ impl std::hash::Hash for GenreItem {
         let c = self.color;
         (&self.name, &self.label, &self.covers, [c.red, c.green, c.blue, c.alpha]).hash(h);
         (&self.albums_n, &self.albums_label, &self.tracks_n, &self.tracks_label, &self.artists, &self.part).hash(h);
-        (self.bar.to_bits(), self.special).hash(h);
+        (self.bar.to_bits(), self.special, self.checked).hash(h);
     }
 }
 
@@ -110,6 +110,8 @@ impl MusicApp {
         ];
         let part = g.total_tracks as f64 / total.max(1) as f64 * 100.;
         let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+        let open = if special { Msg::Genres(GenresMsg::OpenUntagged) } else { Msg::Go(Route::Genre(g.name.clone())) };
+        let (open, checked) = self.pickable((!special).then(|| crate::models::library::CollectionSource::Genre(g.name.clone())), open);
         GenreItem {
             name: g.name.clone(),
             label: if special { t("genres_view.untagged") } else { g.name.clone() },
@@ -125,11 +127,8 @@ impl MusicApp {
             part: t_with("genres_view.share", &[("p", &share(part))]),
             bar: (g.total_tracks as f32 / max.max(1) as f32 * 100.).clamp(0., 100.),
             special,
-            open: if special {
-                Msg::Genres(GenresMsg::OpenUntagged)
-            } else {
-                Msg::Go(Route::Genre(g.name.clone()))
-            },
+            open,
+            checked,
         }
     }
 

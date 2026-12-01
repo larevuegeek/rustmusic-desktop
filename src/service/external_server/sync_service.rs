@@ -330,6 +330,43 @@ mod tests {
             println!("Emby {:?} : {path} prêt ({ext:?})", info.version);
         }
         assert_eq!(paths.len() as u64, total as u64);
+
+        // Favori, écoute, paroles et écoute suivie, vérifiés côté serveur.
+        use crate::service::external_server::feedback_service::{send, Feedback};
+        use crate::service::external_server::session_service;
+        let Backend::Jellyfin(j) = ServerRepository::server(&pool, sid).await.unwrap() else { unreachable!() };
+        let path = paths.iter().find(|p| p.contains('/')).unwrap().clone();
+        let (_, song) = crate::service::external_server::track_service::parse(&path).unwrap();
+        let song = song.to_string();
+        let user_data = |j: crate::core::jellyfin::client::Server, song: String| async move {
+            j.get(&format!("/Users/{}/Items/{song}", j.user_id), &[]).await.unwrap()["UserData"].clone()
+        };
+        send(&pool, &path, Feedback::Star(true)).await;
+        assert_eq!(user_data(j.clone(), song.clone()).await["IsFavorite"], serde_json::json!(true));
+        send(&pool, &path, Feedback::Scrobble(chrono::Utc::now().timestamp_millis() - 60_000)).await;
+        assert_eq!(user_data(j.clone(), song.clone()).await["Played"], serde_json::json!(true));
+        send(&pool, &path, Feedback::Star(false)).await;
+        assert_eq!(user_data(j.clone(), song.clone()).await["IsFavorite"], serde_json::json!(false));
+
+        let mut with_lyrics = 0;
+        for p in &paths {
+            let (_, id) = crate::service::external_server::track_service::parse(p).unwrap();
+            if let Some(l) = j.lyrics(id).await.unwrap() {
+                println!("paroles de {id} : synchronisées {}, simples {}", l.synced.is_some(), l.plain.is_some());
+                with_lyrics += 1;
+            }
+        }
+        assert!(with_lyrics > 0, "aucune parole lue");
+
+        session_service::started(&pool, &path).await;
+        let sessions = j.get("/Sessions", &[]).await.unwrap();
+        let playing: Vec<String> = sessions.as_array().unwrap().iter().filter_map(|s| s.pointer("/NowPlayingItem/Id").and_then(|v| v.as_str()).map(str::to_string)).collect();
+        println!("en cours sur le serveur : {playing:?}");
+        assert!(playing.contains(&song), "le serveur ne voit pas l'écoute");
+        session_service::progress(&pool, &path, 3.0).await;
+        session_service::stopped(&pool).await;
+        let sessions = j.get("/Sessions", &[]).await.unwrap();
+        assert!(!sessions.as_array().unwrap().iter().any(|s| s.pointer("/NowPlayingItem/Id").and_then(|v| v.as_str()) == Some(song.as_str())), "écoute pas close");
     }
 
     // Essai réel Jellyfin : connexion, enregistrement, synchro, puis un morceau téléchargé en entier.

@@ -22,4 +22,6 @@ pub struct GenreItem {
     pub bar: f32,
     pub special: bool,
     pub open: Msg,
+    /// En sélection : coché ou non.
+    pub checked: Option<bool>,
 }

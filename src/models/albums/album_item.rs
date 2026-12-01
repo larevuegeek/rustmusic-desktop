@@ -16,4 +16,6 @@ pub struct AlbumItem {
     pub compilation: bool,
     /// Clic sur la carte : la page de l'album (la discographie d'un artiste ouvre son groupe).
     pub open: Msg,
+    /// En sélection : cochée ou non.
+    pub checked: Option<bool>,
 }

@@ -46,7 +46,10 @@ impl MusicApp {
         } else {
             format!("{genre} · {}", t_count(p.track_count, "home.track_one", "home.tracks_n"))
         };
+        let (open, checked) = self.pickable(Some(crate::models::library::CollectionSource::Playlist(p.id)), Msg::Go(Route::Playlist(p.id)));
         PlaylistTile {
+            open,
+            checked,
             key: format!("playlist:{}", p.id),
             name: p.name.clone(),
             subtitle,
@@ -59,19 +62,30 @@ impl MusicApp {
         }
     }
 
-    pub fn playlists_view(&self) -> PlaylistsView {
+    /// Les playlists filtrées et triées, celles de l'appli puis celles des serveurs.
+    pub(crate) fn playlists_visible(&self) -> Vec<&Playlist> {
         let page = &self.views.playlists;
-        let all_items: Vec<&Playlist> = self.data.playlists.iter().filter(|p| !p.is_mix).collect();
         let q = page.search.trim().to_lowercase();
-        let mut visible: Vec<&Playlist> = all_items
+        let mut visible: Vec<&Playlist> = self
+            .data
+            .playlists
             .iter()
-            .copied()
+            .filter(|p| !p.is_mix)
             .filter(|p| {
                 (q.is_empty() || format!("{} {}", p.name, p.description.clone().unwrap_or_default()).to_lowercase().contains(&q))
                     && (page.kind == "toutes" || (page.kind == "auto") == p.is_smart)
             })
             .collect();
         sort_playlists(&mut visible, page.sort);
+        visible.sort_by_key(|p| p.server_id.is_some());
+        visible
+    }
+
+    pub fn playlists_view(&self) -> PlaylistsView {
+        let page = &self.views.playlists;
+        let all_items: Vec<&Playlist> = self.data.playlists.iter().filter(|p| !p.is_mix).collect();
+        let q = page.search.trim().to_lowercase();
+        let visible = self.playlists_visible();
         let filtres = !q.is_empty() || page.kind != "toutes";
         let app: Vec<PlaylistTile> = visible.iter().filter(|p| p.server_id.is_none()).map(|p| self.playlist_tile(p)).collect();
         let server: Vec<PlaylistTile> = visible.iter().filter(|p| p.server_id.is_some()).map(|p| self.playlist_tile(p)).collect();
@@ -96,6 +110,8 @@ impl MusicApp {
                     covers: self.data.covers.get("liked").cloned().unwrap_or_default(),
                     route: Route::Liked,
                     pinned: None,
+                    open: self.pickable(None, Msg::Go(Route::Liked)).0,
+                    checked: None,
                 });
             }
             shortcuts.push(PlaylistTile {
@@ -108,6 +124,8 @@ impl MusicApp {
                 covers: self.data.covers.get("recent").cloned().unwrap_or_default(),
                 route: Route::Recent,
                 pinned: None,
+                open: self.pickable(None, Msg::Go(Route::Recent)).0,
+                checked: None,
             });
         }
         let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), t(if n == 1 { one } else { many }));

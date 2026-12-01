@@ -9,6 +9,9 @@ use crate::controller::tracks::track_rows::to_queue;
 use crate::models::layout::ToastKind;
 use crate::commands::playlist::playlist_command;
 use crate::query::track::track_list_row::TrackListRow;
+use crate::models::library::CollectionSource;
+use crate::controller::library::collection_menu::source_tracks;
+use crate::mapper::albums::album_list::album_source;
 
 /// « 1 morceau sélectionné » / « n morceaux sélectionnés ».
 pub fn count_label(n: usize, one: &str, many: &str) -> String {
@@ -28,9 +31,29 @@ impl MusicApp {
         true
     }
 
+    /// Les cartes de la page de liste (albums, artistes, genres, playlists), filtrées et
+    /// triées comme à l'écran.
+    pub(crate) fn selection_sources(&self) -> Option<Vec<CollectionSource>> {
+        match self.route() {
+            Route::Library(Section::Albums) => Some(self.albums_filtered().iter().map(|(a, _)| album_source(a)).collect()),
+            Route::Library(Section::Artists) => Some(self.artists_filtered().iter().filter_map(|e| e.item.source()).collect()),
+            Route::Library(Section::Genres) if self.views.genres.as_ref().is_some_and(|g| !g.without_genre) => {
+                Some(self.genres_visible().iter().map(|g| CollectionSource::Genre(g.name.clone())).collect())
+            }
+            Route::Playlists => Some(self.playlists_visible().iter().map(|p| CollectionSource::Playlist(p.id)).collect()),
+            _ => None,
+        }
+    }
+
     /// Coche toute la liste de la page. La page Morceaux ne tient qu'une fenêtre de lignes :
     /// toute la liste filtrée est lue d'abord.
     fn selection_select_all(&mut self) -> bool {
+        if let Some(sets) = self.selection_sources() {
+            let s = self.views.selection.get_or_insert_with(Selection::default);
+            s.sets = sets;
+            s.all = true;
+            return true;
+        }
         if let (Route::Library(Section::Tracks), Some(page)) = (self.route(), self.views.tracks.as_ref()) {
             let p = page.params();
             let total = page.total.max(0);
@@ -65,33 +88,16 @@ impl MusicApp {
         s.all = true;
     }
 
-    pub(crate) fn selection_update(&mut self, msg: SelectionMsg) -> bool {
+    /// Une action de la barre, sur les morceaux cochés.
+    fn selection_act(&mut self, msg: SelectionMsg, tracks: Vec<TrackListRow>) -> bool {
         match msg {
-            SelectionMsg::Toggle => {
-                self.views.selection = if self.views.selection.is_some() { None } else { Some(Selection::default()) };
-            }
-            SelectionMsg::Stop => self.views.selection = None,
-            SelectionMsg::SelectAll => return self.selection_select_all(),
-            SelectionMsg::DeselectAll => {
-                if let Some(s) = self.views.selection.as_mut() {
-                    s.picked.clear();
-                    s.all = false;
-                }
-            }
-            SelectionMsg::PlaylistMenu => {
-                if let Some(s) = self.views.selection.as_mut() {
-                    s.playlists_open = !s.playlists_open;
-                }
-            }
             SelectionMsg::Play => {
-                let tracks = self.selection_tracks();
                 let Some(first) = tracks.first().map(|t| t.path.clone()) else { return false };
                 let profile = self.data.profile_id().unwrap_or(0);
                 self.views.selection = None;
                 self.play_list(to_queue(profile, &tracks), &first);
             }
             SelectionMsg::Queue => {
-                let tracks = self.selection_tracks();
                 if tracks.is_empty() {
                     return false;
                 }
@@ -100,7 +106,6 @@ impl MusicApp {
                 self.toast(ToastKind::Success, t("notify.queued"), Some(count_label(tracks.len(), "notify.queued_one", "notify.queued_n")));
             }
             SelectionMsg::AddTo(id) => {
-                let tracks = self.selection_tracks();
                 let name = self.data.playlists.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
                 self.views.selection = None;
                 let app = self.backend.app.clone();
@@ -123,7 +128,7 @@ impl MusicApp {
                 );
             }
             SelectionMsg::EditTags => {
-                let paths: Vec<String> = self.selection_tracks().into_iter().map(|t| t.path).collect();
+                let paths: Vec<String> = tracks.into_iter().map(|t| t.path).collect();
                 if paths.is_empty() {
                     return false;
                 }
@@ -131,7 +136,7 @@ impl MusicApp {
                 self.with_writable(paths, t("tags.edit"), |me, paths| me.batch_editor_update(crate::models::tags::BatchEditorMsg::Open(paths)));
             }
             SelectionMsg::Workshop => {
-                let paths: Vec<String> = self.selection_tracks().into_iter().map(|t| t.path).collect();
+                let paths: Vec<String> = tracks.into_iter().map(|t| t.path).collect();
                 if paths.is_empty() {
                     return false;
                 }
@@ -140,6 +145,68 @@ impl MusicApp {
                     me.views.workshop_paths = Some(paths);
                     me.handle(crate::models::app::Msg::Go(Route::Tags(None)))
                 });
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub(crate) fn selection_update(&mut self, msg: SelectionMsg) -> bool {
+        match msg {
+            SelectionMsg::Toggle => {
+                self.views.selection = if self.views.selection.is_some() { None } else { Some(Selection::default()) };
+            }
+            SelectionMsg::Stop => self.views.selection = None,
+            SelectionMsg::SelectAll => return self.selection_select_all(),
+            SelectionMsg::DeselectAll => {
+                if let Some(s) = self.views.selection.as_mut() {
+                    s.picked.clear();
+                    s.sets.clear();
+                    s.all = false;
+                }
+            }
+            SelectionMsg::Pick(source) => {
+                let s = self.views.selection.get_or_insert_with(Selection::default);
+                s.all = false;
+                match s.sets.iter().position(|x| *x == source) {
+                    Some(i) => {
+                        s.sets.remove(i);
+                    }
+                    None => s.sets.push(source),
+                }
+            }
+            SelectionMsg::PickNth(n) => {
+                let Some(source) = self.selection_sources().and_then(|l| l.into_iter().nth(n)) else { return false };
+                return self.selection_update(SelectionMsg::Pick(source));
+            }
+            SelectionMsg::PlaylistMenu => {
+                if let Some(s) = self.views.selection.as_mut() {
+                    s.playlists_open = !s.playlists_open;
+                }
+            }
+            SelectionMsg::Play | SelectionMsg::Queue | SelectionMsg::AddTo(_) | SelectionMsg::EditTags | SelectionMsg::Workshop => {
+                let sets = self.views.selection.as_ref().map(|s| s.sets.clone()).unwrap_or_default();
+                let tracks = self.selection_tracks();
+                if sets.is_empty() {
+                    return self.selection_act(msg, tracks);
+                }
+                let app = self.backend.app.clone();
+                let library = self.data.library_id.unwrap_or(0);
+                self.backend.call(
+                    async move {
+                        let mut all = Vec::new();
+                        for source in sets {
+                            all.extend(source_tracks(&app, library, source).await);
+                        }
+                        all.extend(tracks);
+                        // Un artiste et l'un de ses albums cochés ensemble : chaque morceau une fois.
+                        let mut seen = std::collections::HashSet::new();
+                        all.retain(|t| seen.insert(t.path.clone()));
+                        all
+                    },
+                    move |me, tracks| me.selection_act(msg, tracks),
+                );
+                return false;
             }
         }
         true

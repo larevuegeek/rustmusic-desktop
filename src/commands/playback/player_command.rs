@@ -114,9 +114,8 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
     if PLAY_REQUEST.load(Ordering::SeqCst) != request {
         return;
     }
-    // Morceau d'un serveur : il apprend ce qui joue (« en cours » de ses autres clients).
-    let state = app_handle.state::<AppState>();
-    crate::commands::playlist::playlist_command::send_feedback(&state, path_file.to_string_lossy().into_owned(), crate::service::external_server::feedback_service::Feedback::NowPlaying);
+    // Le « en cours » des serveurs part au début de l'écoute (`listen_started`), qui voit
+    // aussi les morceaux enchaînés sans blanc.
     // Vitesse : celle de l'émission pour un épisode (en sortie partagée), normale sinon ou vers un lecteur réseau.
     let speed = if whole { None } else { podcast_service::speed_for(&pool, &path_file).await };
     crate::core::audio_player::output::set_shared_only(speed.is_some());

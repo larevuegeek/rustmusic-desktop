@@ -1,6 +1,5 @@
 //! Les pages de réglages : ce que chacune charge à l'ouverture et la réponse aux messages.
 
-use crate::models::settings::*;
 use crate::mapper::settings::*;
 use crate::models::app::Msg;
 use crate::models::settings::SettingsMsg;
@@ -43,15 +42,6 @@ impl MusicApp {
                 let on = self.setting_or_default(key) == "true";
                 // Les effets propres à chaque clé (sortie exclusive, podcasts…) : `ToggleSetting`.
                 return self.handle(Msg::ToggleSetting(key, on));
-            }
-            SettingsMsg::Choose(key, i) => {
-                let Route::Settings(page) = self.route().clone() else { return false };
-                let value = self.settings_view(page).groups.into_iter().flat_map(|g| g.rows).find_map(|r| match r.control {
-                    Control::Select(k, _, opts) if k == key => opts.get(i as usize).map(|o| o.0.clone()),
-                    _ => None,
-                });
-                let Some(value) = value else { return false };
-                return self.settings_update(SettingsMsg::Set(key, value));
             }
             SettingsMsg::Tab(key) => self.toggle_library_tab(key),
             SettingsMsg::ClearHistory(kind, ok) => return self.settings_clear_history(kind, ok),

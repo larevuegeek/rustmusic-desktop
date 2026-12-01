@@ -23,6 +23,14 @@ impl ServerOutboxRepository {
             .await
     }
 
+    /// Morceaux dont un like ou un « je n'aime plus » attend d'être envoyé au serveur.
+    pub async fn pending_likes(pool: &SqlitePool, server_id: i64) -> Result<Vec<String>, sqlx::Error> {
+        sqlx::query_scalar("SELECT DISTINCT song_id FROM server_outbox WHERE server_id = ? AND action IN ('star', 'unstar')")
+            .bind(server_id)
+            .fetch_all(pool)
+            .await
+    }
+
     pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Error> {
         sqlx::query("DELETE FROM server_outbox WHERE id = ?").bind(id).execute(pool).await.map(|_| ())
     }

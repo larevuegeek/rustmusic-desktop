@@ -113,6 +113,9 @@
     </div>
 
     {@include "../player/Player.ui"}
+    {#if self.player_collapsed && !full_page}
+        {@include "../player/PlayerThumb.ui"}
+    {/if}
     {@include "../player/QueuePanel.ui"}
     {@include "../player/LyricsPanel.ui"}
     {@include "../player/CoverZoom.ui"}

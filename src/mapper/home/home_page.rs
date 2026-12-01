@@ -38,9 +38,9 @@ pub(crate) fn stats(data: &Data) -> Vec<Stat> {
         return Vec::new();
     };
     vec![
-        Stat { n: intl::number(s.total_tracks), label: "titres", route: Route::Library(Section::Tracks) },
-        Stat { n: intl::number(s.total_albums), label: "albums", route: Route::Library(Section::Albums) },
-        Stat { n: intl::number(s.total_artists), label: "artistes", route: Route::Library(Section::Artists) },
+        Stat { n: intl::number(s.total_tracks), label: karbon_ui::intl::t("home.stat_tracks"), route: Route::Library(Section::Tracks) },
+        Stat { n: intl::number(s.total_albums), label: karbon_ui::intl::t("home.stat_albums"), route: Route::Library(Section::Albums) },
+        Stat { n: intl::number(s.total_artists), label: karbon_ui::intl::t("home.stat_artists"), route: Route::Library(Section::Artists) },
     ]
 }
 

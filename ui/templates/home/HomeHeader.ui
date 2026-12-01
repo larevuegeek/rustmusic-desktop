@@ -6,7 +6,7 @@
 
     {#if !vm.stats.is_empty()}
         <div class="@3xl:col-start-2 @3xl:row-start-2 @3xl:justify-self-end mt-2 @3xl:mt-0 flex items-baseline gap-3.5">
-            {#each vm.stats as (i, c) (c.label)}
+            {#each vm.stats as (i, c) (c.label.as_str())}
                 {#if i > 0}<div class="self-center w-px h-3.5 bg-neutral-300 dark:bg-white/15" aria-hidden="true"></div>{/if}
                 <button class="group flex items-start gap-1.5 whitespace-nowrap" onclick={Msg::Go(c.route.clone())}>
                     <div class="text-[17px] font-extrabold tabular-nums tracking-[-0.01em] text-neutral-900 dark:text-neutral-50

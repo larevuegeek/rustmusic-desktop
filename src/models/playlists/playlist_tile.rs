@@ -1,3 +1,4 @@
+use crate::models::app::Msg;
 use crate::models::app::Route;
 
 /// Une carte ou une ligne.
@@ -13,4 +14,7 @@ pub struct PlaylistTile {
     pub route: Route,
     /// `None` : pas de punaise (Titres aimés, Récents).
     pub pinned: Option<(i64, bool)>,
+    /// Clic sur la tuile : la playlist, ou la coche en sélection.
+    pub open: Msg,
+    pub checked: Option<bool>,
 }

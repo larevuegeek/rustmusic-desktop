@@ -207,6 +207,10 @@ impl MusicApp {
         self.set_status(Status::Ready);
         self.data.player.position = 0.;
         self.backend.fire(async { player_command::stop_play().await });
+        let app = self.backend.app.clone();
+        self.backend.fire(async move {
+            crate::service::external_server::session_service::stopped(&app.state::<crate::app::platform::app_state::AppState>().pool).await;
+        });
     }
 
     pub(crate) fn next(&mut self) {

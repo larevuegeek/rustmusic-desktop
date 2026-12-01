@@ -19,4 +19,7 @@ pub struct ArtistItem {
     pub route: Route,
     pub play: Msg,
     pub enqueue: Msg,
+    /// Clic sur la carte : la page de l'artiste, ou la coche en sélection.
+    pub open: Msg,
+    pub checked: Option<bool>,
 }
