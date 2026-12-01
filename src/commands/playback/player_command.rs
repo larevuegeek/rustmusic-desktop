@@ -3,13 +3,17 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::app::AppHandle;
+use crate::app::{AppHandle, State};
 
 use crate::core::audio_analyser::audio_analyser::AudioAnalyser;
 use crate::core::audio_player::audio_player::AudioPlayer;
 use crate::commands::playback::playback;
+use crate::core::jellyfin::catalog::TICKS_PER_SECOND;
+use crate::core::jellyfin::session;
+use crate::core::remote::Backend;
 use crate::entity::audio::audio_file::AudioFile;
 use crate::helper::files::reader::read_dir_deep;
+use crate::repository::server::server_repository::ServerRepository;
 use crate::service::podcast::podcast_service;
 use crate::service::external_server::track_service;
 use crate::app::platform::app_state::AppState;
@@ -114,9 +118,8 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
     if PLAY_REQUEST.load(Ordering::SeqCst) != request {
         return;
     }
-    // Morceau d'un serveur : il apprend ce qui joue (« en cours » de ses autres clients).
-    let state = app_handle.state::<AppState>();
-    crate::commands::playlist::playlist_command::send_feedback(&state, path_file.to_string_lossy().into_owned(), crate::service::external_server::feedback_service::Feedback::NowPlaying);
+    // « En cours » envoyé par `listen_started()` : couvre aussi l'enchaînement sans blanc,
+    // où `play_file` n'est pas rappelé.
     // Vitesse : celle de l'émission pour un épisode (en sortie partagée), normale sinon ou vers un lecteur réseau.
     let speed = if whole { None } else { podcast_service::speed_for(&pool, &path_file).await };
     crate::core::audio_player::output::set_shared_only(speed.is_some());
@@ -144,4 +147,42 @@ pub async fn get_progress() -> (f64, f64) {
 
 pub async fn seek_to(position: f64) {
     playback::seek(position).await;
+}
+
+/// Serveur Jellyfin/Emby du morceau, s'il y en a un et qu'il est actif.
+async fn jellyfin_of(state: &AppState, path: &str) -> Option<(i64, String, crate::core::jellyfin::client::Server)> {
+    let (server_id, song_id) = track_service::parse(path)?;
+    let song_id = song_id.to_string();
+    let enabled = ServerRepository::find_one(&state.pool, server_id).await.ok().flatten()?.enabled;
+    if !enabled {
+        return None;
+    }
+    match ServerRepository::server(&state.pool, server_id).await.ok()? {
+        Backend::Jellyfin(j) => Some((server_id, song_id, j)),
+        _ => None,
+    }
+}
+
+/// Position envoyée au serveur pendant la lecture. Muette pour les fichiers locaux
+/// et les serveurs sans session ouverte.
+pub async fn report_playback_progress(state: State<'_, AppState>, path: String, position: f64) -> Result<(), String> {
+    let Some((server_id, song_id, server)) = jellyfin_of(&state, &path).await else { return Ok(()) };
+    let Some(play_session_id) = session::current(server_id, &song_id) else { return Ok(()) };
+    let ticks = (position.max(0.0) * TICKS_PER_SECOND) as i64;
+    if let Err(e) = server.report_progress(&song_id, &play_session_id, ticks).await {
+        log::debug!("☁️  progression de lecture non envoyée ({song_id}) : {e}");
+    }
+    Ok(())
+}
+
+/// Fin de lecture : la position transmise devient la durée comptée par le plugin
+/// Playback Reporting. La session est fermée, même si l'envoi échoue.
+pub async fn report_playback_stopped(state: State<'_, AppState>, path: String, position: f64) -> Result<(), String> {
+    let Some((server_id, song_id, server)) = jellyfin_of(&state, &path).await else { return Ok(()) };
+    let Some(play_session_id) = session::finish(server_id, &song_id) else { return Ok(()) };
+    let ticks = (position.max(0.0) * TICKS_PER_SECOND) as i64;
+    if let Err(e) = server.report_stopped(&song_id, &play_session_id, ticks).await {
+        log::debug!("☁️  fin de lecture non envoyée ({song_id}) : {e}");
+    }
+    Ok(())
 }

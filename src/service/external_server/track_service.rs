@@ -159,6 +159,16 @@ pub async fn server_lyrics(pool: &SqlitePool, path: &str, artist: &str, title: &
     }
 }
 
+/// Vrai si les paroles du morceau viennent d'un serveur Emby : elles sont lues dans
+/// `MediaStreams[].Extradata` (paroles intégrées au fichier), pas sur l'endpoint Jellyfin.
+pub async fn server_lyrics_are_embedded(pool: &SqlitePool, path: &str) -> bool {
+    let Some((server_id, _)) = parse(path) else { return false };
+    matches!(
+        ServerRepository::server(pool, server_id).await,
+        Ok(crate::core::remote::Backend::Jellyfin(j)) if j.flavor == crate::core::jellyfin::client::Flavor::Emby
+    )
+}
+
 /// `None` pour un chemin local ou un morceau inconnu de la base.
 pub async fn audio_file(pool: &SqlitePool, path: &str) -> Option<AudioFile> {
     if !is_remote(path) {

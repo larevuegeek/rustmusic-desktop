@@ -204,9 +204,16 @@ impl MusicApp {
         if self.data.player.radio.is_some() {
             return self.radio_stop();
         }
+        let report = self.data.player.path.clone().map(|path| (path, self.data.player.position));
         self.set_status(Status::Ready);
         self.data.player.position = 0.;
         self.backend.fire(async { player_command::stop_play().await });
+        if let Some((path, position)) = report {
+            let app = self.backend.app.clone();
+            self.backend.fire(async move {
+                let _ = player_command::report_playback_stopped(app.state(), path, position).await;
+            });
+        }
     }
 
     pub(crate) fn next(&mut self) {
@@ -255,6 +262,14 @@ impl MusicApp {
         if self.data.player.path.as_deref() != Some(path) {
             return;
         }
+        // Serveur distant : la position finale (ou la durée) devient la durée comptée.
+        // La session est fermée ici ou dans `stop()`, selon le chemin pris ensuite.
+        let final_position = self.data.player.duration.max(self.data.player.position);
+        let report = path.to_string();
+        let app = self.backend.app.clone();
+        self.backend.fire(async move {
+            let _ = player_command::report_playback_stopped(app.state(), report, final_position).await;
+        });
         if self.data.player.radio.is_some() {
             return self.radio_lost();
         }

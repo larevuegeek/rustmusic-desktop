@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use super::client::Server;
+use super::client::{Flavor, Server};
 use crate::core::podcast::fetch::client;
 use crate::core::remote::RemotePlaylist;
 use crate::core::subsonic::catalog::RemoteSong;
@@ -13,7 +13,7 @@ use crate::core::subsonic::lyrics::ServerLyrics;
 const PAGE: usize = 500;
 const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,IndexNumber,UserData,AlbumArtists,Artists";
 /// Les durées Jellyfin sont en « ticks » de 100 ns.
-const TICKS_PER_SECOND: f64 = 10_000_000.0;
+pub(crate) const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
 pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
     let text = |k: &str| s.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
@@ -81,6 +81,27 @@ fn parse_lyrics(v: &Value) -> Option<ServerLyrics> {
     Some(ServerLyrics { plain: None, synced: Some(lrc) })
 }
 
+/// Une ligne de paroles LRC commence par `[mm:ss.cc]` ; les tags `[ar:…]` / `[ti:…]` ne le sont pas.
+fn is_lrc_time_line(line: &str) -> bool {
+    line.starts_with('[') && line.split(']').next().and_then(|t| t.chars().nth(1)).is_some_and(|c| c.is_ascii_digit())
+}
+
+/// LRC brut tel qu'Emby le range dans `MediaStreams[].Extradata` (flux « Lyrics »).
+fn parse_lrc_text(text: &str) -> Option<ServerLyrics> {
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if lines.is_empty() {
+        return None;
+    }
+    // Garde les lignes de paroles (horodatées ou non), écarte les tags [ar:]/[ti:]…
+    let content: Vec<&str> = lines.iter().copied().filter(|l| !l.starts_with('[') || is_lrc_time_line(l)).collect();
+    if content.iter().any(|l| is_lrc_time_line(l)) {
+        Some(ServerLyrics { plain: None, synced: Some(content.join("\n")) })
+    } else {
+        let plain: Vec<&str> = content.iter().copied().filter(|l| !l.starts_with('[')).collect();
+        (!plain.is_empty()).then(|| ServerLyrics { plain: Some(plain.join("\n")), synced: None })
+    }
+}
+
 impl Server {
     /// Tous les morceaux d'une bibliothèque ; `progress` reçoit le nombre déjà listé.
     pub async fn all_songs(&self, folder_id: &str, mut progress: impl FnMut(usize)) -> Result<Vec<RemoteSong>, String> {
@@ -127,13 +148,32 @@ impl Server {
         }
     }
 
-    /// Paroles du morceau, s'il en a.
+    /// Paroles du morceau, s'il en a (Jellyfin : `/Audio/{id}/Lyrics`).
     pub async fn lyrics(&self, song_id: &str) -> Result<Option<ServerLyrics>, String> {
         match self.get(&format!("/Audio/{song_id}/Lyrics"), &[]).await {
             Ok(v) => Ok(parse_lyrics(&v)),
             Err(e) if e.starts_with("élément introuvable") => Ok(None),
             Err(e) => Err(e),
         }
+    }
+
+    /// Paroles Emby : même intégrées au fichier, elles sont exposées dans un flux
+    /// `MediaStreams` de type `Subtitle` intitulé « Lyrics », dont `Extradata` est du LRC brut.
+    pub async fn lyrics_from_streams(&self, song_id: &str) -> Result<Option<ServerLyrics>, String> {
+        let item = self
+            .get(&format!("/Users/{}/Items/{song_id}", self.user_id), &[("Fields", "MediaStreams")])
+            .await?;
+        let found = item["MediaStreams"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|s| {
+                s.get("Type").and_then(Value::as_str) == Some("Subtitle")
+                    && s.get("Title").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case("lyrics"))
+            })
+            .and_then(|s| s.get("Extradata").and_then(Value::as_str))
+            .and_then(parse_lrc_text);
+        Ok(found)
     }
 
     /// Les playlists musicales de l'utilisateur, avec leurs morceaux.
@@ -185,18 +225,45 @@ impl Server {
 
     pub async fn set_favorite(&self, song_id: &str, on: bool) -> Result<(), String> {
         let method = if on { reqwest::Method::POST } else { reqwest::Method::DELETE };
-        self.send(method, &format!("/Users/{}/FavoriteItems/{song_id}", self.user_id), &[], None).await.map(|_| ())
+        // Emby répond 400 à un POST sans corps ; `{}` suffit et passe aussi sur Jellyfin.
+        let body = on.then(|| json!({}));
+        self.send(method, &format!("/Users/{}/FavoriteItems/{song_id}", self.user_id), &[], body).await.map(|_| ())
     }
 
     /// Écoute comptée, à l'instant donné (millisecondes).
     pub async fn mark_played(&self, song_id: &str, at_ms: i64) -> Result<(), String> {
-        let at = chrono::DateTime::from_timestamp_millis(at_ms).unwrap_or_else(chrono::Utc::now).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
-        self.send(reqwest::Method::POST, &format!("/Users/{}/PlayedItems/{song_id}", self.user_id), &[("datePlayed", &at)], None).await.map(|_| ())
+        let mut params: Vec<(&str, String)> = Vec::new();
+        if self.flavor != Flavor::Emby {
+            // Jellyfin accepte ce format ; Emby le rejette : on compte l'écoute « maintenant ».
+            let at = chrono::DateTime::from_timestamp_millis(at_ms).unwrap_or_else(chrono::Utc::now).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+            params.push(("datePlayed", at));
+        }
+        let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        self.send(reqwest::Method::POST, &format!("/Users/{}/PlayedItems/{song_id}", self.user_id), &params, Some(json!({}))).await.map(|_| ())
     }
 
     /// « En cours de lecture », pour les autres applis du serveur.
-    pub async fn now_playing(&self, song_id: &str) -> Result<(), String> {
-        self.send(reqwest::Method::POST, "/Sessions/Playing", &[], Some(json!({ "ItemId": song_id, "CanSeek": true }))).await.map(|_| ())
+    ///
+    /// `play_session_id` est celui que le serveur verra aussi dans les `Progress` et le
+    /// `Stopped` : c'est cette clé qui permet au plugin Playback Reporting de rattacher
+    /// les trois appels à une seule lecture.
+    pub async fn now_playing(&self, song_id: &str, play_session_id: &str) -> Result<(), String> {
+        // Emby exige un `PlaySessionId` (sinon 400 « Value cannot be null (key) »).
+        let body = json!({ "ItemId": song_id, "CanSeek": true, "PlaySessionId": play_session_id, "PositionTicks": 0 });
+        self.send(reqwest::Method::POST, "/Sessions/Playing", &[], Some(body)).await.map(|_| ())
+    }
+
+    /// Position envoyée pendant la lecture (toutes les quelques secondes).
+    pub async fn report_progress(&self, song_id: &str, play_session_id: &str, position_ticks: i64) -> Result<(), String> {
+        let body = json!({ "ItemId": song_id, "CanSeek": true, "PlaySessionId": play_session_id, "PositionTicks": position_ticks, "IsPaused": false });
+        self.send(reqwest::Method::POST, "/Sessions/Playing/Progress", &[], Some(body)).await.map(|_| ())
+    }
+
+    /// Fin de lecture, avec la position réellement atteinte : c'est cette valeur que
+    /// le plugin Playback Reporting utilise comme durée écoutée.
+    pub async fn report_stopped(&self, song_id: &str, play_session_id: &str, position_ticks: i64) -> Result<(), String> {
+        let body = json!({ "ItemId": song_id, "CanSeek": true, "PlaySessionId": play_session_id, "PositionTicks": position_ticks });
+        self.send(reqwest::Method::POST, "/Sessions/Playing/Stopped", &[], Some(body)).await.map(|_| ())
     }
 }
 
@@ -247,5 +314,109 @@ mod tests {
         let resp = client().get(url).header("Range", "bytes=0-1023").send().await.unwrap();
         println!("flux : HTTP {} {:?}", resp.status(), resp.headers().get("content-type"));
         assert!(resp.status().is_success());
+    }
+
+    /// Serveur factice reproduisant le contrat d'écriture d'Emby 4.10 : POST sans corps → 400,
+    /// `datePlayed` → 400, `Sessions/Playing` sans `PlaySessionId` → 400. `strict = false`
+    /// simule Jellyfin, qui attend au contraire `datePlayed` sur `PlayedItems`.
+    async fn mock_write_server(strict: bool) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use axum::{extract::Request, http::StatusCode, Router};
+        use std::sync::{Arc, Mutex};
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let app = Router::new().fallback(move |req: Request| {
+            let log = log.clone();
+            async move {
+                let method = req.method().to_string();
+                let uri = req.uri().to_string();
+                let raw = axum::body::to_bytes(req.into_body(), 1_048_576).await.unwrap_or_default();
+                let body = String::from_utf8_lossy(&raw).to_string();
+                log.lock().unwrap().push(format!("{method} {uri} {body}"));
+
+                let mut invalid = method == "POST" && body.trim().is_empty();
+                if strict {
+                    invalid |= uri.contains("datePlayed");
+                } else if uri.contains("/PlayedItems/") && !uri.contains("datePlayed") {
+                    invalid = true;
+                }
+                if uri.contains("/Sessions/Playing") && !body.contains("PlaySessionId") {
+                    invalid = true;
+                }
+                if uri.contains("/Sessions/Playing/") && !body.contains("PositionTicks") {
+                    invalid = true;
+                }
+                let status = if invalid { StatusCode::BAD_REQUEST } else { StatusCode::OK };
+                (status, "{}".to_string())
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{addr}"), seen)
+    }
+
+    #[tokio::test]
+    async fn emby_writes_satisfy_the_strict_contract() {
+        let (base, seen) = mock_write_server(true).await;
+        let server = Server { base, token: "tok".into(), user_id: "u1".into(), api_key: true, flavor: Flavor::Emby };
+
+        server.set_favorite("s1", true).await.unwrap();
+        server.set_favorite("s1", false).await.unwrap();
+        server.mark_played("s1", 1_794_988_458_775).await.unwrap();
+        let sid = "session-de-lecture";
+        server.now_playing("s1", sid).await.unwrap();
+        server.report_progress("s1", sid, 60 * 10_000_000).await.unwrap();
+        server.report_stopped("s1", sid, 245 * 10_000_000).await.unwrap();
+
+        let calls = seen.lock().unwrap().clone();
+        assert_eq!(calls.len(), 6, "{calls:?}");
+        assert!(calls[0].starts_with("POST /Users/u1/FavoriteItems/s1?") && calls[0].ends_with("{}"), "{calls:?}");
+        assert!(calls[1].starts_with("DELETE /Users/u1/FavoriteItems/s1?"), "{calls:?}");
+        assert!(calls[2].starts_with("POST /Users/u1/PlayedItems/s1?") && calls[2].ends_with("{}"), "{calls:?}");
+        assert!(!calls[2].contains("datePlayed"), "Emby rejette datePlayed : {calls:?}");
+        assert!(calls[3].starts_with("POST /Sessions/Playing?") && calls[3].contains(sid), "{calls:?}");
+        assert!(calls[4].starts_with("POST /Sessions/Playing/Progress?") && calls[4].contains(sid) && calls[4].contains("600000000"), "{calls:?}");
+        assert!(calls[5].starts_with("POST /Sessions/Playing/Stopped?") && calls[5].contains(sid) && calls[5].contains("2450000000"), "{calls:?}");
+    }
+
+    #[tokio::test]
+    async fn jellyfin_writes_keep_their_date_played() {
+        let (base, seen) = mock_write_server(false).await;
+        let server = Server { base, token: "tok".into(), user_id: "u1".into(), api_key: true, flavor: Flavor::Jellyfin };
+
+        server.mark_played("s1", 1_794_988_458_775).await.unwrap();
+        server.set_favorite("s1", true).await.unwrap();
+
+        let calls = seen.lock().unwrap().clone();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        assert!(calls[0].contains("datePlayed=2026-11-18T07%3A54%3A18.775Z"), "{calls:?}");
+        assert!(calls[0].starts_with("POST /Users/u1/PlayedItems/s1?") && calls[0].ends_with("{}"), "{calls:?}");
+        assert!(calls[1].starts_with("POST /Users/u1/FavoriteItems/s1?") && calls[1].ends_with("{}"), "{calls:?}");
+    }
+
+    #[test]
+    fn emby_raw_lrc_extradata_becomes_synced_lyrics() {
+        let raw = "[ar:Artiste]\n[ti:Titre]\n[00:01.00]Premier\n[00:02.50]Deuxième";
+        let parsed = parse_lrc_text(raw).unwrap();
+        assert_eq!(parsed.plain, None);
+        assert_eq!(parsed.synced.as_deref(), Some("[00:01.00]Premier\n[00:02.50]Deuxième"));
+        assert_eq!(parse_lrc_text("[ar:Artiste]\n[ti:Titre]"), None);
+    }
+
+    #[tokio::test]
+    async fn emby_lyrics_come_from_media_streams() {
+        use axum::{extract::Request, http::StatusCode, Router};
+
+        let app = Router::new().fallback(|_req: Request| async move {
+            (StatusCode::OK, r#"{"MediaStreams":[{"Type":"Audio","Codec":"flac"},{"Type":"Subtitle","Title":"Lyrics","Extradata":"[00:03.00]Reflet"}]}"#.to_string())
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let server = Server { base: format!("http://{addr}"), token: "tok".into(), user_id: "u1".into(), api_key: true, flavor: Flavor::Emby };
+
+        let found = server.lyrics_from_streams("s1").await.unwrap().unwrap();
+        assert_eq!(found.synced.as_deref(), Some("[00:03.00]Reflet"));
     }
 }

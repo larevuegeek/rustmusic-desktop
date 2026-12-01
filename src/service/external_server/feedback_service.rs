@@ -1,8 +1,11 @@
 //! Ce que l'on fait dans RustMusic, renvoyé au serveur (favoris, notes, écoutes, « en cours »),
 //! et l'inverse à la synchronisation. Serveur injoignable : l'action attend dans `server_outbox`.
 
+use std::collections::HashSet;
+
 use sqlx::SqlitePool;
 
+use crate::core::jellyfin::session;
 use crate::core::subsonic::catalog::RemoteSong;
 use crate::core::remote::Backend;
 use crate::core::subsonic::client::{is_unreachable, Server};
@@ -116,14 +119,19 @@ pub(crate) async fn playlist_song_ids(pool: &SqlitePool, playlist_id: i64) -> Re
 }
 
 /// `target` : le morceau, ou la playlist côté serveur.
-async fn deliver(pool: &SqlitePool, server: &Backend, target: &str, feedback: &Feedback) -> Result<(), String> {
+async fn deliver(pool: &SqlitePool, server_id: i64, server: &Backend, target: &str, feedback: &Feedback) -> Result<(), String> {
     match server {
         Backend::Subsonic(s) => deliver_subsonic(pool, s, target, feedback).await,
         // Jellyfin : favoris, écoutes, « en cours », playlists ; pas de notes de 1 à 5.
         Backend::Jellyfin(j) => match feedback {
             Feedback::Star(on) => j.set_favorite(target, *on).await,
             Feedback::Scrobble(at) => j.mark_played(target, *at).await,
-            Feedback::NowPlaying => j.now_playing(target).await,
+            Feedback::NowPlaying => {
+                // Une seule session par lecture : son identifiant est repris par les
+                // Progress et le Stopped envoyés depuis la boucle de position.
+                let play_session_id = session::begin(server_id, target);
+                j.now_playing(target, &play_session_id).await
+            }
             Feedback::PlaylistSongs(local) => {
                 let Some(ids) = playlist_song_ids(pool, *local).await? else { return Ok(()) };
                 j.update_playlist(target, None, Some(&ids)).await
@@ -189,7 +197,7 @@ pub async fn send_to(pool: &SqlitePool, server_id: i64, song_id: &str, feedback:
         None => return,
         Some(false) => Err("serveur injoignable : désactivé".to_string()),
         Some(true) => match ServerRepository::server(pool, server_id).await {
-            Ok(server) => deliver(pool, &server, song_id, &feedback).await,
+            Ok(server) => deliver(pool, server_id, &server, song_id, &feedback).await,
             Err(e) => Err(e),
         },
     };
@@ -209,7 +217,7 @@ pub async fn flush(pool: &SqlitePool, server_id: i64, server: &Backend) -> Resul
     let mut sent = 0;
     for (id, action, song_id, value) in rows {
         if let Some(feedback) = Feedback::from_row(&action, value) {
-            match deliver(pool, server, &song_id, &feedback).await {
+            match deliver(pool, server_id, server, &song_id, &feedback).await {
                 Ok(()) => sent += 1,
                 Err(e) if is_unreachable(&e) => return Err(e),
                 Err(e) => log::warn!("☁️  {action} en attente refusé ({song_id}) : {e}"),
@@ -231,14 +239,24 @@ pub async fn apply_server_state(pool: &SqlitePool, server_id: i64, songs: &[Remo
         return Ok((0, 0));
     };
     let (mut likes, mut ratings) = (0, 0);
+    // `flush` est passé avant la lecture : ce qui reste en attente n'a pas été accepté
+    // par le serveur. Ne pas écraser l'état local de ces morceaux avec le sien.
+    let pending_stars: HashSet<String> = ServerOutboxRepository::find_by_server(pool, server_id)
+        .await?
+        .into_iter()
+        .filter(|(_, action, _, _)| action == "star" || action == "unstar")
+        .map(|(_, _, song_id, _)| song_id)
+        .collect();
     let mut tx = pool.begin().await?;
     for song in songs {
         let path = song_path(server_id, song);
-        likes += if song.starred {
-            TrackLikedRepository::like_from_server(&mut *tx, &path, profile_id, server_id).await?
-        } else {
-            TrackLikedRepository::remove_track_liked(&mut *tx, &path, profile_id).await?
-        };
+        if !pending_stars.contains(&song.id) {
+            likes += if song.starred {
+                TrackLikedRepository::like_from_server(&mut *tx, &path, profile_id, server_id).await?
+            } else {
+                TrackLikedRepository::remove_track_liked(&mut *tx, &path, profile_id).await?
+            };
+        }
 
         if !ratings_on_server {
             continue;
@@ -332,16 +350,42 @@ mod tests {
         };
         let pool = SqlitePoolOptions::new().connect("sqlite::memory:").await.unwrap();
         for f in [Feedback::Star(true), Feedback::Rating(4), Feedback::NowPlaying] {
-            deliver(&pool, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
+            deliver(&pool, 0, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
         }
         let after = state(server.clone(), id.clone()).await;
         println!("{id} : étoilé et noté → {after:?}");
         assert_eq!(after, (true, Some(4.0)));
-        deliver(&pool, &Backend::Subsonic(server.clone()), &id, &Feedback::Scrobble(chrono::Utc::now().timestamp_millis())).await.unwrap();
+        deliver(&pool, 0, &Backend::Subsonic(server.clone()), &id, &Feedback::Scrobble(chrono::Utc::now().timestamp_millis())).await.unwrap();
         for f in [Feedback::Star(false), Feedback::Rating(0)] {
-            deliver(&pool, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
+            deliver(&pool, 0, &Backend::Subsonic(server.clone()), &id, &f).await.unwrap();
         }
         let back = state(server.clone(), id.clone()).await;
         assert_eq!(back, (false, None));
+    }
+
+    #[tokio::test]
+    async fn a_queued_favorite_is_not_erased_by_the_server_state() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO media_servers (id, profil_id, name, url, username) VALUES (1, 1, 'NAS', 'http://nas', 'd')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library (id, profil_id, name, server_id) VALUES (5, 1, 'L', 1)").execute(&pool).await.unwrap();
+        for (i, (id, liked)) in [("a", true), ("b", true), ("c", false)].iter().enumerate() {
+            let path = format!("remote://1/al/{id}");
+            sqlx::query("INSERT INTO library_files (id, library_id, path, filename) VALUES (?, 5, ?, 'x')").bind(format!("f{i}")).bind(&path).execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO library_tracks (id, library_id, file_id, title, title_normalized) VALUES (?, 5, ?, 't', 't')")
+                .bind(format!("t{i}")).bind(format!("f{i}")).execute(&pool).await.unwrap();
+            if *liked {
+                sqlx::query("INSERT INTO track_liked (path, profil_id) VALUES (?, 1)").bind(&path).execute(&pool).await.unwrap();
+            }
+        }
+        // `b` a un `unstar` en attente : le serveur dit « plus favori », mais l'écriture
+        // n'est pas confirmée. L'état local doit rester aimé.
+        ServerOutboxRepository::insert(&pool, 1, "unstar", "b", None).await.unwrap();
+        let song = |id: &str, starred: bool| RemoteSong { id: id.into(), album_id: Some("al".into()), starred, ..Default::default() };
+        apply_server_state(&pool, 1, &[song("a", true), song("b", false), song("c", true)], false).await.unwrap();
+
+        let liked: Vec<String> = sqlx::query_scalar("SELECT path FROM track_liked ORDER BY path").fetch_all(&pool).await.unwrap();
+        assert_eq!(liked, vec!["remote://1/al/a", "remote://1/al/b", "remote://1/al/c"]);
     }
 }

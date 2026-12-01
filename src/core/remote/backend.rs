@@ -174,6 +174,9 @@ impl Backend {
     pub async fn lyrics(&self, song_id: &str, structured: bool, artist: &str, title: &str) -> Result<Option<ServerLyrics>, String> {
         match self {
             Backend::Subsonic(s) => s.lyrics(song_id, structured, artist, title).await,
+            // Emby : paroles intégrées exposées dans `MediaStreams[].Extradata` ;
+            // Jellyfin garde son endpoint `/Audio/{id}/Lyrics`.
+            Backend::Jellyfin(j) if j.flavor == Flavor::Emby => j.lyrics_from_streams(song_id).await,
             Backend::Jellyfin(j) => j.lyrics(song_id).await,
             Backend::Dlna(_) => Ok(None),
         }

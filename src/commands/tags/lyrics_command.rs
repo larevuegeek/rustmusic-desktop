@@ -82,9 +82,15 @@ pub async fn get_lyrics(
 
     // 6. Morceau d'un serveur : ses paroles (intégrées aux fichiers ou .lrc posés à côté, là-bas).
     if let Some(found) = crate::service::external_server::track_service::server_lyrics(&state.pool, &path, &artist, &title).await {
+        // Emby : les paroles viennent des tags intégrés exposés dans `MediaStreams.Extradata`.
+        let source = if crate::service::external_server::track_service::server_lyrics_are_embedded(&state.pool, &path).await {
+            LyricsSource::Embedded
+        } else {
+            LyricsSource::Server
+        };
         let saved = LyricsRepository::upsert(
             &state.pool,
-            LyricsUpsert { track_id: track_id.clone(), plain: found.plain, synced: found.synced, source: LyricsSource::Server, lrclib_id: None },
+            LyricsUpsert { track_id: track_id.clone(), plain: found.plain, synced: found.synced, source, lrclib_id: None },
         )
         .await
         .map_err(|e| format!("DB upsert error : {}", e))?;
