@@ -4,6 +4,7 @@ use crate::models::app::Route;
 #[derive(Debug, Clone)]
 pub struct Stat {
     pub n: String,
-    pub label: &'static str,
+    /// Traduit (`home.stat_tracks`…), donc pas une constante.
+    pub label: String,
     pub route: Route,
 }
