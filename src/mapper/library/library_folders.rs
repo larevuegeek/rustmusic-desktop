@@ -1,7 +1,7 @@
 use crate::models::library::*;
 use chrono::Utc;
 use karbon_ui::intl;
-use crate::helper::date::elapsed_seconds;
+use crate::helper::date::{elapsed_seconds, relative_time_short};
 use karbon_ui::intl::t;
 use crate::entity::library::library_dirs::LibraryDir;
 
@@ -40,7 +40,7 @@ impl LibraryFolders {
         } else if d.scan_status == "cancelled" {
             t("folders_popin.cancelled")
         } else if let Some(at) = d.last_scan_at {
-            t("folders_popin.scanned").replace("{ago}", &intl::relative_time_short(elapsed_seconds(&at.to_rfc3339(), Utc::now()).unwrap_or(0)))
+            t("folders_popin.scanned").replace("{ago}", &relative_time_short(elapsed_seconds(&at.to_rfc3339(), Utc::now()).unwrap_or(0)))
         } else {
             t("folders_popin.never_scanned")
         };

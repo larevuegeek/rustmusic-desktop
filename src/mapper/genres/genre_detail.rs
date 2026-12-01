@@ -9,6 +9,7 @@ use crate::models::artists::ArtistItem;
 use crate::query::track::track_list_row::TrackListRow;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use crate::helper::string::string::hue;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Msg;
@@ -354,7 +355,7 @@ impl MusicApp {
                     pl(artists.len(), "library_head.artists_one", "library_head.artists_n")
                 }
             }),
-            duration: if duration > 0. { intl::duration(duration) } else { String::new() },
+            duration: if duration > 0. { format_duration(duration) } else { String::new() },
             year_span: if page.composer { None } else { year_span },
             has_tracks: !page.tracks.is_empty(),
             top_artists: if page.period.is_some() { Vec::new() } else { artists.iter().take(3).map(|a| (a.id.clone(), a.name.clone())).collect() },

@@ -4,6 +4,7 @@
 use crate::models::playlists::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::mapper::albums::album_detail::sort_tracks;
@@ -103,7 +104,7 @@ impl MusicApp {
             tint,
             covers,
             count: (intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })),
-            duration: if duration > 0. { intl::duration(duration) } else { String::new() },
+            duration: if duration > 0. { format_duration(duration) } else { String::new() },
             sorts,
             left,
             right,

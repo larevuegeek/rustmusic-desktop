@@ -9,7 +9,7 @@ use crate::query::track::track_list_row::TrackListRow;
 use chrono::Utc;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
-use crate::helper::date::elapsed_seconds;
+use crate::helper::date::{elapsed_seconds, relative_time_short};
 use karbon_ui::intl::{t, t_with};
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
@@ -186,7 +186,7 @@ impl MusicApp {
                     files_n: intl::number(d.total_files),
                     files_label: t(if d.total_files == 1 { "library_head.files_one" } else { "library_head.files_n" }),
                     size: if d.total_size > 0 { intl::bytes(d.total_size as u64) } else { String::new() },
-                    when: d.last_scan_at.map(|w| intl::relative_time_short(elapsed_seconds(&w.to_rfc3339(), now).unwrap_or(0))).unwrap_or_default(),
+                    when: d.last_scan_at.map(|w| relative_time_short(elapsed_seconds(&w.to_rfc3339(), now).unwrap_or(0))).unwrap_or_default(),
                     state,
                     class,
                 }

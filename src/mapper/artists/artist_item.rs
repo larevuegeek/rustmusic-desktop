@@ -1,5 +1,5 @@
 use crate::models::artists::*;
-use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use karbon_ui::intl::t;
 use crate::models::app::Msg;
 use crate::models::app::Route;
@@ -61,7 +61,7 @@ impl ArtistItem {
             albums_label: label(a.total_albums, "library_head.albums_one", "library_head.albums_n"),
             tracks_n: a.total_tracks.to_string(),
             tracks_label: label(a.total_tracks, "library_head.tracks_one", "library_head.tracks_n"),
-            duration: if a.total_duration > 0. { intl::duration(a.total_duration) } else { String::new() },
+            duration: if a.total_duration > 0. { format_duration(a.total_duration) } else { String::new() },
             route: Route::Artist(a.id.clone()),
             play: Msg::PlayArtist(a.id.clone()),
             enqueue: Msg::EnqueueArtist(a.id.clone()),
@@ -84,7 +84,7 @@ impl ArtistItem {
             albums_label: label(albums, "library_head.albums_one", "library_head.albums_n"),
             tracks_n: tracks.to_string(),
             tracks_label: label(tracks, "library_head.tracks_one", "library_head.tracks_n"),
-            duration: if c.total_duration > 0. { intl::duration(c.total_duration) } else { String::new() },
+            duration: if c.total_duration > 0. { format_duration(c.total_duration) } else { String::new() },
             route: Route::Composer(c.name.clone()),
             play: Msg::PlayComposer(c.name.clone()),
             enqueue: Msg::EnqueueComposer(c.name.clone()),

@@ -5,7 +5,7 @@ use crate::models::library::*;
 use chrono::Utc;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
-use crate::helper::date::elapsed_seconds;
+use crate::helper::date::{elapsed_seconds, format_duration, relative_time_short};
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Menu;
 use crate::models::app::Msg;
@@ -54,7 +54,7 @@ impl MusicApp {
                 .stats
                 .as_ref()
                 .filter(|s| s.total_duration_sec > 0.)
-                .map(|s| (intl::duration(s.total_duration_sec), t("library_head.listening")))
+                .map(|s| (format_duration(s.total_duration_sec), t("library_head.listening")))
         } else if size > 0 {
             let text = karbon_ui::intl::bytes(size as u64);
             text.rsplit_once(' ').map(|(a, b)| (a.to_string(), b.to_string()))
@@ -63,7 +63,7 @@ impl MusicApp {
         };
         let last_scan = dirs.iter().filter_map(|d| d.last_scan_at).max();
         let scan_ago = last_scan.map(|d| {
-            let ago = intl::relative_time_short(elapsed_seconds(&d.to_rfc3339(), Utc::now()).unwrap_or(0));
+            let ago = relative_time_short(elapsed_seconds(&d.to_rfc3339(), Utc::now()).unwrap_or(0));
             t_with("library_head.scan_ago", &[("t", ago.as_str())])
         });
         let libraries: Vec<_> = self

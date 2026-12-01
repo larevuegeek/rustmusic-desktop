@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use chrono::Utc;
 use crate::models::app::Data;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use crate::helper::string::string::hue;
 use crate::query::track::track_list_row::TrackListRow;
 
@@ -98,6 +99,6 @@ pub fn preview(tracks: &[TrackListRow]) -> (Vec<String>, String, String) {
     let names = head.iter().take(3).map(|(a, _)| *a).collect::<Vec<_>>().join(", ");
     let description = if head.len() > 3 { intl::t_with("home.mix_artists_more", &[("a", &names)]) } else { names };
     let seconds: f64 = tracks.iter().map(|t| t.duration.unwrap_or(0.)).sum();
-    let meta = intl::t_with("home.mix_meta", &[("n", &tracks.len().to_string()), ("d", &intl::duration(seconds))]);
+    let meta = intl::t_with("home.mix_meta", &[("n", &tracks.len().to_string()), ("d", &format_duration(seconds))]);
     (covers_list, description, meta)
 }

@@ -5,6 +5,7 @@ use crate::models::albums::*;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Msg;
 use crate::models::app::Route;
@@ -174,7 +175,7 @@ pub fn album_item(a: &AlbumListRow) -> AlbumItem {
         tracks: if n == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &n.to_string())]) },
         tracks_n: n.to_string(),
         tracks_label: t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }),
-        duration: intl::duration(a.total_duration),
+        duration: format_duration(a.total_duration),
         compilation: a.album_type == "compilation",
         open: Msg::Go(Route::Album(a.id.clone())),
     }
@@ -366,7 +367,7 @@ impl MusicApp {
             artist_portrait: self.data.artists.iter().find(|a| a.id == album.artist_id).and_then(|a| a.thumbnail_path.clone()),
             year: album.year,
             tracks_count: format!("{} {}", intl::number(nb), count_label),
-            duration: if duration_s > 0. { intl::duration(duration_s) } else { String::new() },
+            duration: if duration_s > 0. { format_duration(duration_s) } else { String::new() },
             weight: if weight > 0 { karbon_ui::intl::bytes(weight as u64) } else { String::new() },
             count_n: intl::number(nb),
             count_label,

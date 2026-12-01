@@ -8,7 +8,7 @@ use chrono::Utc;
 use crate::models::app::Data;
 use crate::helper::string::string::display_title;
 use karbon_ui::intl;
-use crate::helper::date::elapsed_seconds;
+use crate::helper::date::{elapsed_seconds, relative_time, relative_time_short};
 use karbon_ui::intl::t_count;
 use crate::models::app::Route;
 use crate::models::app::Section;
@@ -80,7 +80,7 @@ pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) 
         title: display_title(v.title.as_deref(), &v.path, &karbon_ui::intl::t("common.unknown_title")),
         artist_name: readable_artists(v.artist.as_deref()).unwrap_or_default(),
         album: v.album.clone().unwrap_or_default(),
-        listen: elapsed_seconds(&v.last_played_at.to_rfc3339(), now).map(intl::relative_time).unwrap_or_default(),
+        listen: elapsed_seconds(&v.last_played_at.to_rfc3339(), now).map(relative_time).unwrap_or_default(),
         cover_path: v.thumbnail_path.clone(),
         liked: data.liked.contains(&v.path),
     };
@@ -106,7 +106,7 @@ pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) 
             continue;
         }
         let artist_name = artist_name.unwrap_or_default();
-        let listen = elapsed_seconds(&r.last_played_at.to_rfc3339(), now).map(intl::relative_time).unwrap_or_default();
+        let listen = elapsed_seconds(&r.last_played_at.to_rfc3339(), now).map(relative_time).unwrap_or_default();
         groups.push(AlbumStrip {
             key,
             title: r.album.clone().or_else(|| r.title.clone()).unwrap_or_default(),
@@ -135,7 +135,7 @@ pub(crate) fn scan(data: &Data, now: chrono::DateTime<Utc>) -> String {
         };
     }
     match &data.last_scan {
-        Some(d) => intl::t_with("sidebar.scanned", &[("ago", &intl::relative_time_short(elapsed_seconds(d, now).unwrap_or(0)))]),
+        Some(d) => intl::t_with("sidebar.scanned", &[("ago", &relative_time_short(elapsed_seconds(d, now).unwrap_or(0)))]),
         None => intl::t("sidebar.never_scanned"),
     }
 }

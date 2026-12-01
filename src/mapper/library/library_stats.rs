@@ -3,6 +3,7 @@
 use crate::models::library::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use crate::helper::color::hex;
 use karbon_ui::intl::{t, t_with};
 use crate::mapper::tracks::format_bitrate;
@@ -57,7 +58,7 @@ impl MusicApp {
             (intl::number(s.total_artists), t("stats.artists")),
         ];
 
-        let average = (s.total_tracks > 0).then(|| intl::duration(s.total_duration_sec / s.total_tracks as f64));
+        let average = (s.total_tracks > 0).then(|| format_duration(s.total_duration_sec / s.total_tracks as f64));
         let per_album = (s.total_albums > 0).then(|| intl::decimal(s.total_tracks as f64 / s.total_albums as f64, 1));
         let tile = |icon, label: &str, value: String| StatTile { icon, label: t(label), value };
         let mut tiles = vec![tile("material-symbols:sell-outline-rounded", "stats.genres", intl::number(s.total_genres))];
@@ -105,7 +106,7 @@ impl MusicApp {
         Some(StatsView {
             color,
             kicker,
-            duration: intl::duration(s.total_duration_sec),
+            duration: format_duration(s.total_duration_sec),
             listen_plan: t("stats.listen_plan").replace("{n}", &intl::number(listening_days(s.total_duration_sec))),
             counts,
             tiles,

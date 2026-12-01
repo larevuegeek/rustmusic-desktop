@@ -6,6 +6,7 @@ use crate::models::app::Choice;
 use crate::models::app::Msg;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Route;
 use crate::mapper::tracks::track_list::LETTERS;
@@ -124,7 +125,7 @@ impl MusicApp {
                     tracks: if n == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &n.to_string())]) },
                     tracks_n: n.to_string(),
                     tracks_label: t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }),
-                    duration: intl::duration(a.total_duration),
+                    duration: format_duration(a.total_duration),
                     compilation: a.album_type == "compilation",
                     open: Msg::Go(Route::Album(a.id.clone())),
                 }

@@ -23,7 +23,7 @@ impl MusicApp {
             Control::Select(
                 "language",
                 self.setting_or_default("language"),
-                [("fr", "Français"), ("en", "English"), ("es", "Español"), ("de", "Deutsch"), ("it", "Italiano")]
+                [("fr", "Français"), ("en", "English"), ("es", "Español"), ("de", "Deutsch"), ("it", "Italiano"), ("zh", "简体中文")]
                     .into_iter()
                     .map(|(v, l)| (v.to_string(), l.to_string()))
                     .collect(),

@@ -4,6 +4,7 @@ use crate::models::tracks::*;
 use crate::mapper::tracks::track_page::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use karbon_ui::intl::t_count;
 use crate::models::app::Route;
 use crate::models::app::Section;
@@ -92,7 +93,7 @@ impl Page {
         );
         if self.subtitle.is_empty() {
             let total: f64 = tracks.iter().filter_map(|t| t.duration).sum();
-            self.subtitle = format!("{} · {}", t_count(tracks.len() as i64, "home.track_one", "home.tracks_n"), intl::duration(total));
+            self.subtitle = format!("{} · {}", t_count(tracks.len() as i64, "home.track_one", "home.tracks_n"), format_duration(total));
         }
         self.queue = tracks;
         self.kind = PageKind::Tracks;

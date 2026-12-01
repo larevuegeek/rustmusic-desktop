@@ -5,7 +5,7 @@ use crate::models::radios::*;
 use crate::mapper::radios::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
-use crate::helper::date::elapsed_seconds;
+use crate::helper::date::{elapsed_seconds, relative_time_short};
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Choice;
 use crate::models::app::Msg;
@@ -148,7 +148,7 @@ impl MusicApp {
             .map(|r| TitleItem {
                 id: r.id,
                 title: r.title.clone(),
-                sub: format!("{} · {}", r.station, intl::relative_time_short(elapsed_seconds(&r.played_at, chrono::Utc::now()).unwrap_or(0))),
+                sub: format!("{} · {}", r.station, relative_time_short(elapsed_seconds(&r.played_at, chrono::Utc::now()).unwrap_or(0))),
                 logo: r.logo_path.clone(),
             })
             .collect();

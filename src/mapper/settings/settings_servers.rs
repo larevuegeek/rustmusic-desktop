@@ -1,5 +1,4 @@
 use crate::models::settings::*;
-use karbon_ui::intl;
 use crate::helper::date::parse_date;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
@@ -48,7 +47,7 @@ pub fn describe(s: &ServerEntry) -> String {
 /// « Synchronisé le … » ou « Jamais synchronisé ».
 pub fn synced_label(s: &ServerEntry) -> String {
     match &s.server.last_sync_at {
-        Some(d) => t("servers.synced_at").replace("{date}", &parse_date(d).map_or_else(|| (d).to_string(), |d| intl::date_time(d.into()))),
+        Some(d) => t("servers.synced_at").replace("{date}", &parse_date(d).map_or_else(|| (d).to_string(), |d| crate::helper::date::date_time(d.into()))),
         None => t("servers.never_synced"),
     }
 }

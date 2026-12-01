@@ -4,7 +4,7 @@ use crate::models::tracks::*;
 use chrono::{DateTime, Datelike, Utc};
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
-use crate::helper::date::elapsed_seconds;
+use crate::helper::date::{elapsed_seconds, format_duration, relative_time};
 use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::mapper::albums::album_detail::best_quality;
@@ -139,7 +139,7 @@ impl MusicApp {
         } else {
             let times = t(if track.play_count == 1 { "track_view.played_once" } else { "track_view.played_n" }).replace("{n}", &intl::number(track.play_count));
             match &track.last_played_at {
-                Some(d) => format!("{times} · {}", elapsed_seconds(&d.to_rfc3339(), Utc::now()).map(intl::relative_time).unwrap_or_default()),
+                Some(d) => format!("{times} · {}", elapsed_seconds(&d.to_rfc3339(), Utc::now()).map(relative_time).unwrap_or_default()),
                 None => times,
             }
         };
@@ -178,7 +178,7 @@ impl MusicApp {
             let sub = [
                 album.and_then(|a| a.year).map(|y| y.to_string()),
                 Some(format!("{} {}", intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }))),
-                album.filter(|a| a.total_duration > 0.).map(|a| intl::duration(a.total_duration)),
+                album.filter(|a| a.total_duration > 0.).map(|a| format_duration(a.total_duration)),
             ];
             cards.push(LinkCard {
                 image: album.and_then(|a| a.cover_url.clone()).or_else(|| track.thumbnail_path.clone()),

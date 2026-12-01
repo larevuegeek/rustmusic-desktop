@@ -5,6 +5,7 @@ use crate::models::artists::*;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
+use crate::helper::date::format_duration;
 use karbon_ui::intl::t;
 use crate::models::app::Msg;
 use crate::models::app::Route;
@@ -191,7 +192,7 @@ impl MusicApp {
                     title: g.title,
                     year: g.year.map(|y| y.to_string()),
                     tracks_count: format!("{} {}", intl::number(n), pl(n, "library_head.tracks_one", "library_head.tracks_n")),
-                    duration: intl::duration(duration),
+                    duration: format_duration(duration),
                     quality: g.album.as_ref().and_then(|_| best_quality(&g.tracks_list)),
                     cover: g.cover,
                     album_route: g.album.map(Route::Album),
@@ -275,7 +276,7 @@ impl MusicApp {
             name_long: artist.name.chars().count() > 24,
             albums_n: (nb_albums > 0).then(|| (intl::number(nb_albums), pl(nb_albums, "library_head.albums_one", "library_head.albums_n"))),
             tracks_n: (intl::number(track_count), pl(track_count, "library_head.tracks_one", "library_head.tracks_n")),
-            duration: if duration_s > 0. { intl::duration(duration_s) } else { String::new() },
+            duration: if duration_s > 0. { format_duration(duration_s) } else { String::new() },
             period,
             liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.liked.contains(&x.path)),
             has_tracks: !tracks.is_empty(),
