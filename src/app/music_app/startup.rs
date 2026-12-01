@@ -33,6 +33,14 @@ impl MusicApp {
                     Err(e) => log::error!("Réglages : {e}"),
                 }
                 me.sidebar_collapsed = me.data.flag("sidebar_collapsed");
+                // L'aperçu garde son `--open player-collapsed`.
+                if !me.export {
+                    me.player_collapsed = me.data.flag("player_collapsed");
+                }
+                // Grille ou liste, gardée d'une session à l'autre (l'aperçu garde son `--view`).
+                if !me.export && me.data.setting("view_mode") == Some("list") {
+                    me.views.view_mode = crate::models::albums::ViewMode::List;
+                }
                 crate::app::resources::translations::set_language(me.data.setting("language").unwrap_or("fr"));
                 // Menu de l'icône dans la langue choisie.
                 me.tray_refresh();

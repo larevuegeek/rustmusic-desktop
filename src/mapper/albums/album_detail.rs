@@ -177,6 +177,7 @@ pub fn album_item(a: &AlbumListRow) -> AlbumItem {
         duration: intl::duration(a.total_duration),
         compilation: a.album_type == "compilation",
         open: Msg::Go(Route::Album(a.id.clone())),
+        checked: None,
     }
 }
 

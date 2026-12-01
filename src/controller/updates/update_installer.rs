@@ -68,8 +68,11 @@ impl MusicApp {
                     .and_then(|result| result)
             },
             move |me, result| {
+                me.views.banners.checking = false;
+                // Bêtas refusées : une préversion proposée compte comme « à jour ».
+                let beta = me.setting_or_default("beta_updates") == "true";
+                let result = result.map(|found| found.filter(|u| beta || !u.version.contains('-')));
                 let banners = &mut me.views.banners;
-                banners.checking = false;
                 match result {
                     Ok(Some(update)) => {
                         banners.last_check = LastCheck::Available;

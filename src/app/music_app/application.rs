@@ -289,13 +289,7 @@ impl Application for MusicApp {
         let changed = self.handle(message);
         self.tray_sync();
         self.tray_menu_sync();
-        if *self.history.current() != before {
-            self.views.carousels.clear();
-            self.views.carousel_view += 1;
-            self.load_page();
-            return true;
-        }
-        changed
+        self.follow_route(&before) || changed
     }
 
     fn take_task_commands(&mut self) -> Vec<TaskCommand> {

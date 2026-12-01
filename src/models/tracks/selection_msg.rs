@@ -10,6 +10,10 @@ pub enum SelectionMsg {
     Queue,
     PlaylistMenu,
     AddTo(i64),
+    /// Coche ou décoche une carte (album, artiste, genre, playlist, dossier).
+    Pick(crate::models::library::CollectionSource),
+    /// Coche la n-ième carte de la page (aperçu).
+    PickNth(usize),
     Workshop,
     EditTags,
 }

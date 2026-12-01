@@ -7,6 +7,8 @@ use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
 use crate::commands::online::{podcast_command, scrobble_command};
 use crate::commands::playback::recent_command;
+use crate::app::platform::app_state::AppState;
+use crate::service::external_server::session_service;
 use crate::mapper::player::listening::{listen_threshold, resume_point, scrobble_threshold};
 
 /// Écart entre deux enregistrements de la position (une écriture disque).
@@ -28,7 +30,9 @@ impl MusicApp {
         self.backend.call(
             async move {
                 let _ = recent_command::insert_recent_file(app.state(), profile, path.clone()).await;
-                let _ = scrobble_command::scrobble_now_playing(app.state(), profile, path).await;
+                let _ = scrobble_command::scrobble_now_playing(app.state(), profile, path.clone()).await;
+                // Morceau d'un serveur : il apprend ce qui joue, et suit l'écoute jusqu'au bout.
+                session_service::started(&app.state::<AppState>().pool, &path).await;
             },
             |me, ()| {
                 me.load_recent();
@@ -50,7 +54,8 @@ impl MusicApp {
             let (app, path) = (app.clone(), path.clone());
             let duration = (duration > 0.).then_some(duration);
             self.backend.fire(async move {
-                let _ = recent_command::save_playback_position(app.state(), profile.unwrap_or(0), path, position, duration).await;
+                let _ = recent_command::save_playback_position(app.state(), profile.unwrap_or(0), path.clone(), position, duration).await;
+                session_service::progress(&app.state::<AppState>().pool, &path, position).await;
             });
         }
 

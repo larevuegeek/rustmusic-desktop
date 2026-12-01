@@ -43,6 +43,7 @@ impl MusicApp {
             }
             AlbumsMsg::View(mode) => {
                 self.views.view_mode = mode;
+                self.set_setting("view_mode", if mode == ViewMode::List { "list" } else { "grid" });
                 return true;
             }
             AlbumsMsg::Play(id) => {

@@ -36,6 +36,41 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
 
+### Depuis la bêta 11
+- **Emby** : les écoutes sont de nouveau comptées (Emby refusait la date envoyée), les
+  paroles intégrées aux morceaux s'affichent, et un favori est envoyé sous une forme
+  acceptée par toutes les versions d'Emby. Merci à @backtracker pour son signalement
+  détaillé (#47).
+- **Écoute suivie par Jellyfin et Emby** : début, position et fin d'écoute sont transmis
+  sous une même session, y compris pour les morceaux enchaînés sans blanc ; le module
+  Playback Reporting d'Emby et l'historique de Jellyfin voient où l'écoute s'est arrêtée.
+  Le « en cours » d'un serveur Subsonic part aussi pour les morceaux enchaînés.
+- **Likes d'un serveur** : un like qui attend encore d'être envoyé n'est plus effacé par la
+  synchronisation suivante.
+- **Sélection des albums, artistes, compositeurs, genres, playlists et dossiers** : en mode
+  « Sélectionner », un clic coche la carte au lieu de l'ouvrir ; « Lire », « File »,
+  « Playlist », « Tags » et « Atelier » agissent sur tous leurs morceaux. Le bouton
+  « Sélectionner » apparaît aussi dans l'onglet Compositeurs.
+- **Sélection plus visible** : une ligne cochée prend un fond vert, une carte cochée un cadre
+  vert et une coche ; la barre d'actions suit le thème clair.
+- **Mises à jour bêta au choix** : sous « Rechercher les mises à jour », « Inclure les
+  versions bêta » (activé sur une bêta, coupé sur une version stable).
+- **Grille ou liste retenue** : l'affichage choisi est gardé après un redémarrage.
+- **Listes de choix des réglages** (langue, seuil d'écoute, version en double) aux couleurs
+  du thème clair.
+- **Lecteur rétractable** : un bouton en haut à droite du lecteur le réduit à une vignette
+  en bas à gauche (pochette, titre, lecture/pause, progression) ; les pages récupèrent la
+  place. L'état est retrouvé au redémarrage.
+- **Contrôles multimédia de Windows** : le panneau du système et les touches média
+  pilotent de nouveau RustMusic (la 0.5 ne les activait jamais sous Windows).
+- **Interface en chinois simplifié** (简体中文), dates, durées et temps écoulés compris.
+  Merci à @backtracker pour sa proposition (#48).
+- **Libellés de l'accueil** (titres, albums, artistes) et « Cet ordinateur » traduits : ils
+  restaient en français dans les autres langues. Signalé par @backtracker (#48).
+- **« Éditer les tags » d'un dossier** : l'atelier s'ouvre avec les fichiers du dossier au
+  lieu d'une page blanche. Plus largement, une page ouverte au retour d'une tâche (atelier
+  après la vérification des fichiers, podcast après un abonnement…) se charge bien.
+
 ### Depuis la bêta 10
 - **Serveurs Emby** : Emby rejoint Subsonic, Jellyfin et DLNA dans « Ajouter un serveur ».
   Connexion par identifiant et mot de passe (seul le jeton de session est gardé) ou par clé

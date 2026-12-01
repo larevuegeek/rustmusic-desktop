@@ -123,7 +123,8 @@ async fn deliver(pool: &SqlitePool, server: &Backend, target: &str, feedback: &F
         Backend::Jellyfin(j) => match feedback {
             Feedback::Star(on) => j.set_favorite(target, *on).await,
             Feedback::Scrobble(at) => j.mark_played(target, *at).await,
-            Feedback::NowPlaying => j.now_playing(target).await,
+            // Suivi par une session d'écoute (`session_service`), début, avancée et fin.
+            Feedback::NowPlaying => Ok(()),
             Feedback::PlaylistSongs(local) => {
                 let Some(ids) = playlist_song_ids(pool, *local).await? else { return Ok(()) };
                 j.update_playlist(target, None, Some(&ids)).await
@@ -231,10 +232,14 @@ pub async fn apply_server_state(pool: &SqlitePool, server_id: i64, songs: &[Remo
         return Ok((0, 0));
     };
     let (mut likes, mut ratings) = (0, 0);
+    // Un like encore en attente d'envoi n'a pas atteint le serveur : son état local fait foi.
+    let pending: std::collections::HashSet<String> = ServerOutboxRepository::pending_likes(pool, server_id).await?.into_iter().collect();
     let mut tx = pool.begin().await?;
     for song in songs {
         let path = song_path(server_id, song);
-        likes += if song.starred {
+        likes += if pending.contains(&song.id) {
+            0
+        } else if song.starred {
             TrackLikedRepository::like_from_server(&mut *tx, &path, profile_id, server_id).await?
         } else {
             TrackLikedRepository::remove_track_liked(&mut *tx, &path, profile_id).await?

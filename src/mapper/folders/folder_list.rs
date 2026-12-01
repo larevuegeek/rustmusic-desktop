@@ -88,6 +88,14 @@ impl MusicApp {
             Some((base, _)) if !e.is_dir => base.to_string(),
             _ => e.name.clone(),
         });
+        let (open, checked) = match pick {
+            _ if e.is_dir => {
+                let source = p.is_some().then(|| crate::models::library::CollectionSource::Folder(e.path.clone()));
+                self.pickable(source, Msg::Folders(FoldersMsg::Open(e.path.clone(), e.name.clone())))
+            }
+            Some((i, on)) => (Msg::Folders(FoldersMsg::Pick(i)), Some(on)),
+            None => (Msg::Folders(FoldersMsg::PlayFile(e.path.clone())), None),
+        };
         EntryItem {
             name: e.name.clone(),
             path: e.path.clone(),
@@ -116,12 +124,8 @@ impl MusicApp {
                 String::new()
             },
             size: if e.size > 0 { intl::bytes(e.size as u64) } else { String::new() },
-            open: match pick {
-                _ if e.is_dir => Msg::Folders(FoldersMsg::Open(e.path.clone(), e.name.clone())),
-                Some((i, _)) => Msg::Folders(FoldersMsg::Pick(i)),
-                None => Msg::Folders(FoldersMsg::PlayFile(e.path.clone())),
-            },
-            checked: pick.filter(|_| !e.is_dir).map(|(_, on)| on),
+            open,
+            checked,
         }
     }
 

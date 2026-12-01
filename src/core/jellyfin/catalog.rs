@@ -9,6 +9,7 @@ use crate::core::podcast::fetch::client;
 use crate::core::remote::RemotePlaylist;
 use crate::core::subsonic::catalog::RemoteSong;
 use crate::core::subsonic::lyrics::ServerLyrics;
+use crate::core::jellyfin::client::Flavor;
 
 const PAGE: usize = 500;
 const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,IndexNumber,UserData,AlbumArtists,Artists";
@@ -57,6 +58,26 @@ pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
         server_path: text("Path"),
         id,
     })
+}
+
+/// Paroles Emby : intégrées au fichier, elles sont un flux « Lyrics » du morceau, texte brut
+/// (LRC horodaté, ou lignes simples) dans `Extradata`.
+fn lyrics_from_streams(item: &Value) -> Option<ServerLyrics> {
+    let text = item["MediaStreams"].as_array()?.iter().find_map(|s| {
+        let lyrics = s.get("Type").and_then(Value::as_str) == Some("Subtitle")
+            && s.get("Title").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case("lyrics"));
+        lyrics.then(|| s.get("Extradata").and_then(Value::as_str)).flatten()
+    })?;
+    let text = text.replace("\r\n", "\n").trim().to_string();
+    if text.is_empty() {
+        return None;
+    }
+    // Horodaté : au moins une ligne qui commence par `[mm:ss`.
+    let synced = text.lines().any(|l| {
+        let l = l.trim_start();
+        l.starts_with('[') && l[1..].split_once(':').is_some_and(|(m, rest)| !m.is_empty() && m.chars().all(|c| c.is_ascii_digit()) && rest.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    Some(if synced { ServerLyrics { plain: None, synced: Some(text) } } else { ServerLyrics { plain: Some(text), synced: None } })
 }
 
 /// Paroles Jellyfin (`/Audio/{id}/Lyrics`) : lignes horodatées en ticks.
@@ -129,6 +150,11 @@ impl Server {
 
     /// Paroles du morceau, s'il en a.
     pub async fn lyrics(&self, song_id: &str) -> Result<Option<ServerLyrics>, String> {
+        // Emby n'a pas `/Audio/{id}/Lyrics` : les paroles sont un flux du morceau.
+        if self.flavor == Flavor::Emby {
+            let item = self.get(&format!("/Users/{}/Items/{song_id}", self.user_id), &[("Fields", "MediaStreams")]).await?;
+            return Ok(lyrics_from_streams(&item));
+        }
         match self.get(&format!("/Audio/{song_id}/Lyrics"), &[]).await {
             Ok(v) => Ok(parse_lyrics(&v)),
             Err(e) if e.starts_with("élément introuvable") => Ok(None),
@@ -185,24 +211,53 @@ impl Server {
 
     pub async fn set_favorite(&self, song_id: &str, on: bool) -> Result<(), String> {
         let method = if on { reqwest::Method::POST } else { reqwest::Method::DELETE };
-        self.send(method, &format!("/Users/{}/FavoriteItems/{song_id}", self.user_id), &[], None).await.map(|_| ())
+        // Emby : un POST sans corps est refusé par certaines versions ; `{}` passe partout.
+        let body = (on && self.flavor == Flavor::Emby).then(|| json!({}));
+        self.send(method, &format!("/Users/{}/FavoriteItems/{song_id}", self.user_id), &[], body).await.map(|_| ())
     }
 
-    /// Écoute comptée, à l'instant donné (millisecondes).
+    /// Écoute comptée, à l'instant donné (millisecondes). La date garde l'heure réelle d'une
+    /// écoute envoyée plus tard (serveur injoignable sur le moment).
     pub async fn mark_played(&self, song_id: &str, at_ms: i64) -> Result<(), String> {
-        let at = chrono::DateTime::from_timestamp_millis(at_ms).unwrap_or_else(chrono::Utc::now).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
-        self.send(reqwest::Method::POST, &format!("/Users/{}/PlayedItems/{song_id}", self.user_id), &[("datePlayed", &at)], None).await.map(|_| ())
+        let at = chrono::DateTime::from_timestamp_millis(at_ms).unwrap_or_else(chrono::Utc::now);
+        // Emby refuse la date de Jellyfin (erreur 500) : il veut la sienne, `aaaammjjhhmmss`.
+        let param = match self.flavor {
+            Flavor::Jellyfin => ("datePlayed", at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()),
+            Flavor::Emby => ("DatePlayed", at.format("%Y%m%d%H%M%S").to_string()),
+        };
+        self.send(reqwest::Method::POST, &format!("/Users/{}/PlayedItems/{song_id}", self.user_id), &[(param.0, &param.1)], None).await.map(|_| ())
     }
 
-    /// « En cours de lecture », pour les autres applis du serveur.
-    pub async fn now_playing(&self, song_id: &str) -> Result<(), String> {
-        self.send(reqwest::Method::POST, "/Sessions/Playing", &[], Some(json!({ "ItemId": song_id, "CanSeek": true }))).await.map(|_| ())
+    /// Une écoute suivie : `event` vaut `""` (début), `"/Progress"` ou `"/Stopped"` ; même
+    /// session du début à la fin, position en ticks (dix millionièmes de seconde).
+    pub async fn report_playback(&self, event: &str, song_id: &str, session: &str, position: f64, paused: bool) -> Result<(), String> {
+        let ticks = (position.max(0.) * 10_000_000.) as i64;
+        let mut body = json!({ "ItemId": song_id, "PlaySessionId": session, "PositionTicks": ticks, "CanSeek": true });
+        if event == "/Progress" {
+            body["IsPaused"] = json!(paused);
+            body["EventName"] = json!("timeupdate");
+        }
+        self.send(reqwest::Method::POST, &format!("/Sessions/Playing{event}"), &[], Some(body)).await.map(|_| ())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn emby_lyrics_come_from_the_lyrics_stream() {
+        let synced = json!({ "MediaStreams": [
+            { "Type": "Audio", "Codec": "flac" },
+            { "Type": "Subtitle", "Title": "Lyrics", "Codec": "text", "Extradata": "[00:00.50]Une\r\n[00:03.00]Deux" }
+        ]});
+        let l = lyrics_from_streams(&synced).unwrap();
+        assert_eq!((l.plain, l.synced.as_deref()), (None, Some("[00:00.50]Une\n[00:03.00]Deux")));
+        let plain = json!({ "MediaStreams": [{ "Type": "Subtitle", "Title": "Lyrics", "Extradata": "She claimed\r\nto travel" }] });
+        assert_eq!(lyrics_from_streams(&plain).unwrap().plain.as_deref(), Some("She claimed\nto travel"));
+        assert!(lyrics_from_streams(&json!({ "MediaStreams": [{ "Type": "Subtitle", "Title": "Français", "Extradata": "x" }] })).is_none());
+        assert!(lyrics_from_streams(&json!({ "MediaStreams": [] })).is_none());
+    }
 
     #[test]
     fn reads_a_song() {

@@ -23,6 +23,8 @@ pub enum Msg {
     /// Mini-lecteur et micro-lecteur.
     Mini(crate::models::player::MiniMsg),
     ToggleSidebar, ToggleTheme, ToggleFooter,
+    /// Réduit le lecteur à une vignette, ou l'agrandit.
+    TogglePlayer,
 
     // ─── Menus ───
     /// Ouvre un menu, ou le ferme s'il est déjà ouvert (son déclencheur).

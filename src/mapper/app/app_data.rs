@@ -240,7 +240,8 @@ impl Route {
             Route::Decade(_) => Some(Section::Years),
             Route::Folder(..) => Some(Section::Folders),
             Route::Track(_) => Some(Section::Tracks),
-            Route::Tags(_) => Some(Section::Albums),
+            // L'atelier d'un album ; versé depuis un dossier ou une sélection, aucun onglet.
+            Route::Tags(Some(_)) => Some(Section::Albums),
             _ => None,
         }
     }

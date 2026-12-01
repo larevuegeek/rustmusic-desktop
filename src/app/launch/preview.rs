@@ -182,6 +182,13 @@ pub fn export(
             music.export_msgs.push(crate::models::app::Msg::Row(crate::models::tracks::RowMsg::Click(n)));
         }
     }
+    // Mode sélection, cartes cochées (« --open pick:0,2 » : albums, artistes, genres, playlists).
+    if let Some(cards) = value("--open").and_then(|o| o.strip_prefix("pick:").map(str::to_string)) {
+        music.export_msgs.push(crate::models::app::Msg::Selection(crate::models::tracks::SelectionMsg::Toggle));
+        for n in cards.split(',').filter_map(|n| n.parse().ok()) {
+            music.export_msgs.push(crate::models::app::Msg::Selection(crate::models::tracks::SelectionMsg::PickNth(n)));
+        }
+    }
     // Cartes (« --open support », « --open update:available|downloading|error »).
     match value("--open").as_deref() {
         Some("support") => music.views.banners.support = true,
@@ -346,6 +353,12 @@ pub fn export(
         music.export_msgs.push(crate::models::app::Msg::CollectionMenu(crate::models::library::CollectionMenuMsg::SubPlaylists));
         music.export_msgs.push(crate::models::app::Msg::CollectionMenu(crate::models::library::CollectionMenuMsg::SubCover));
     }
+    // Fichiers versés dans l'atelier, comme « Éditer les tags » d'un dossier
+    // (« --page audit --open workshop-files:<p1>|<p2> »).
+    if let Some(p) = value("--open").and_then(|o| o.strip_prefix("workshop-files:").map(str::to_string)) {
+        music.views.workshop_paths = Some(p.split('|').map(str::to_string).collect());
+        music.views.workshop_source = Some("Dossier".into());
+    }
     // Menu de la barre de l'atelier de tags (« --open workshop:tags|files|issues|columns »).
     if let Some(m) = value("--open").and_then(|o| o.strip_prefix("workshop:").map(str::to_string)) {
         music.export_msgs.push(crate::models::app::Msg::Tags(crate::models::tags::TagsMsg::Menu(Some(m))));
@@ -385,6 +398,10 @@ pub fn export(
     if let Some(path) = value("--folder") {
         let name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string();
         music.export_msgs.push(crate::models::app::Msg::Folders(crate::models::folders::FoldersMsg::Open(path, name)));
+    }
+    // Lecteur réduit à sa vignette (« --open player-collapsed »).
+    if value("--open").as_deref() == Some("player-collapsed") {
+        music.player_collapsed = true;
     }
     // Vue en liste des pages qui ont le choix grille / liste.
     if value("--view").as_deref() == Some("list") {

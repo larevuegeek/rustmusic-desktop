@@ -24,6 +24,11 @@ impl MusicApp {
         if self.data.player.media_unavailable {
             return;
         }
+        // Windows : la fenêtre n'est pas encore affichée (démarrage, aperçu) ; nouvel essai au
+        // prochain envoi, sans déclarer les contrôles indisponibles.
+        if cfg!(target_os = "windows") && !is_media_controls_active() && crate::app::platform::native_window::main().is_none() {
+            return;
+        }
         if !is_media_controls_active() {
             if let Err(e) = enable_media_controls(self.backend.app.clone()) {
                 log::warn!("🎛️  Contrôles multimédia du système indisponibles : {e}");

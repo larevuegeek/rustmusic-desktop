@@ -32,6 +32,16 @@ pub fn avatar(name: &str) -> (String, f32) {
 }
 
 impl ArtistItem {
+    /// Ce que coche la sélection : l'artiste ou le compositeur.
+    pub fn source(&self) -> Option<crate::models::library::CollectionSource> {
+        use crate::models::library::CollectionSource;
+        match &self.route {
+            Route::Artist(id) => Some(CollectionSource::Artist(id.clone())),
+            Route::Composer(name) => Some(CollectionSource::Composer(name.clone())),
+            _ => None,
+        }
+    }
+
     /// Ancre du « … » de la carte ou de la ligne.
     pub fn more_id(&self) -> String {
         format!("artist.more.{}", self.id)
@@ -65,6 +75,8 @@ impl ArtistItem {
             route: Route::Artist(a.id.clone()),
             play: Msg::PlayArtist(a.id.clone()),
             enqueue: Msg::EnqueueArtist(a.id.clone()),
+            open: Msg::Go(Route::Artist(a.id.clone())),
+            checked: None,
         }
     }
 
@@ -88,6 +100,8 @@ impl ArtistItem {
             route: Route::Composer(c.name.clone()),
             play: Msg::PlayComposer(c.name.clone()),
             enqueue: Msg::EnqueueComposer(c.name.clone()),
+            open: Msg::Go(Route::Composer(c.name.clone())),
+            checked: None,
         }
     }
 }

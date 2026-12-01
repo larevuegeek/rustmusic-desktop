@@ -13,9 +13,12 @@
 
         <div class="absolute inset-0 bg-linear-to-b from-transparent from-50% to-black/55 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"></div>
 
-        {#if let Some(hires) = &album.hires}
+        {#if album.checked == Some(true)}<div class="absolute inset-0 z-1 rounded-[10px] ring-3 ring-inset ring-(--rg-g) bg-(--rg-g)/15 pointer-events-none"></div>{/if}
+        {#if let Some(checked) = album.checked}<div class="absolute left-2 top-2 z-3">{@include "../tracks/TrackSelectionCheck.ui"}</div>
+        {:else if let Some(hires) = &album.hires}
             <div class="absolute left-2 top-2 z-2 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold tracking-[0.03em] bg-black/65 text-[#f3d38a]">{hires}</div>
         {/if}
+        {#if album.checked.is_none()}
         <button class="absolute right-2 top-2 z-2 w-7.5 h-7.5 rounded-lg flex items-center justify-center cursor-pointer
                        bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/75"
                 id={ElementId::named(&album.more_id())}
@@ -28,6 +31,7 @@
                 title={t("albums_view.play")} aria-label={t_with("albums_view.play_named", &[("name", &album.title)])} onclick={Msg::Albums(AlbumsMsg::Play(album.id.clone()))}>
             <Icon icon="material-symbols:play-arrow-rounded" width={28} />
         </button>
+        {/if}
     </div>
 
     <div class="w-full text-[15px] font-bold leading-[1.3] line-clamp-2 text-(--rg-tx)" title={album.title.as_str()}>{album.title}</div>

@@ -177,6 +177,7 @@ pub mod radio {
 pub mod jellyfin {
     pub mod catalog;
     pub mod client;
+    pub mod playback_session;
 }
 pub mod remote;
 /// Serveurs DLNA du réseau (UPnP ContentDirectory) comme bibliothèques distantes.

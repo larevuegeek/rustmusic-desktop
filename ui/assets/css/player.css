@@ -42,3 +42,13 @@
 @media (prefers-color-scheme: light) {
     .lecteur { box-shadow: 0px 16px 40px var(--lc-ombre), inset 0px 1px 0px var(--lc-reflet), 0px 0px 0px 1px var(--lc-lisere); }
 }
+
+/* Lecteur réduit : la place se libère d'un coup (un seul calcul de mise en page) pendant
+   que la carte, en fantôme (`data-exit`), glisse vers la gauche en s'estompant ; la
+   vignette arrive ensuite en bas à gauche. Agrandi : la carte revient de la gauche. */
+.player-card-in { animation: player-card-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes player-card-in { from { opacity: 0; transform: translateX(-30%); } }
+@keyframes player-card-out { to { opacity: 0; transform: translateX(-30%); } }
+.player-thumb-in { animation: player-thumb-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both; }
+@keyframes player-thumb-in { from { opacity: 0; transform: translateX(-80px); } }
+@keyframes player-thumb-out { to { opacity: 0; transform: translateX(-80px); } }

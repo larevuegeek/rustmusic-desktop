@@ -41,6 +41,11 @@
     box-shadow: inset 0 0 0 1px var(--rg-bd);
 }
 
+/* Ligne cochée en mode sélection (morceau, album, artiste, genre, playlist, fichier). */
+.rg-picked {
+    background: var(--rg-gbg);
+}
+
 /* Teintes de décennie et avatars en thème clair (`.rg-teinte-vive`, `.rg-icone-teinte`,
    avatars d'artiste). */
 @media (prefers-color-scheme: light) {

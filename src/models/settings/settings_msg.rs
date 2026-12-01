@@ -5,8 +5,6 @@ pub enum SettingsMsg {
     Restore,
     Toggle(&'static str),
     Set(&'static str, String),
-    /// Choix d'une liste (`<select>` : l'indice de l'option).
-    Choose(&'static str, u64),
     /// Section de bibliothèque cochée ou décochée.
     Tab(&'static str),
     /// Audio : relister les sorties, mode exclusif, qualité, Replay Gain, test du DAC.

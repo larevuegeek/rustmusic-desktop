@@ -65,9 +65,7 @@
                 <div class="order-3 flex items-center gap-2.5">
                     <MenuSelect anchor="artists.sort" open={self.popup("artists.sort")} label={av.sort_label.clone()} icon={av.sort_icon} options={av.sorts.clone()} />
                     <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={av.views.clone()} />
-                    {#if !av.by_composer}
-                        <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
-                    {/if}
+                    <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
                 </div>
             </div>
         </div>

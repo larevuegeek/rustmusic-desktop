@@ -9,10 +9,29 @@ use crate::models::layout::ToastKind;
 use crate::commands::library::{library_command, pin_command};
 use crate::commands::playlist::playlist_command;
 use crate::query::track::track_list_row::TrackListRow;
+use crate::app::AppHandle;
 
 /// « 3 morceaux ajoutés à … » : clé `_one` ou `_n`.
 pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
     t(if n == 1 { one } else { many }).replace("{n}", &intl::number(n as i64))
+}
+
+/// Les morceaux d'un album (dans l'ordre des disques), d'un artiste, d'un genre, d'un dossier…
+pub(crate) async fn source_tracks(app: &AppHandle, library: i64, source: CollectionSource) -> Vec<TrackListRow> {
+    let tracks = match source {
+        CollectionSource::Album { id, .. } => {
+            let mut tracks = library_command::get_tracks_by_album(app.state(), library, id).await.unwrap_or_default();
+            tracks.sort_by(crate::mapper::albums::album_detail::disc_order);
+            return tracks;
+        }
+        CollectionSource::Genre(g) => library_command::get_tracks_by_genre(app.state(), library, g).await,
+        CollectionSource::Composer(n) => crate::commands::library::composer_command::get_tracks_by_composer(app.state(), library, n).await,
+        CollectionSource::Period(a, b) => library_command::get_tracks_by_years(app.state(), library, a, b).await,
+        CollectionSource::Playlist(id) => crate::commands::playlist::playlist_view_command::get_playlist_tracks_view(app.state(), id).await,
+        CollectionSource::Artist(id) => library_command::get_tracks_by_artist(app.state(), library, id).await,
+        CollectionSource::Folder(path) => library_command::get_tracks_under_path(app.state(), library, path).await,
+    };
+    tracks.unwrap_or_default()
 }
 
 impl MusicApp {
@@ -55,21 +74,9 @@ impl MusicApp {
     pub(crate) fn collection_with_tracks(&mut self, source: CollectionSource, then: impl FnOnce(&mut MusicApp, Vec<TrackListRow>) -> bool + Send + 'static) {
         let app = self.backend.app.clone();
         let library = self.data.library_id.unwrap_or(0);
-        let album = matches!(source, CollectionSource::Album { .. });
         self.backend.call(
-            async move {
-                match source {
-                    CollectionSource::Album { id, .. } => library_command::get_tracks_by_album(app.state(), library, id).await.unwrap_or_default(),
-                    CollectionSource::Genre(g) => library_command::get_tracks_by_genre(app.state(), library, g).await.unwrap_or_default(),
-                    CollectionSource::Composer(n) => crate::commands::library::composer_command::get_tracks_by_composer(app.state(), library, n).await.unwrap_or_default(),
-                    CollectionSource::Period(a, b) => library_command::get_tracks_by_years(app.state(), library, a, b).await.unwrap_or_default(),
-                    CollectionSource::Playlist(id) => crate::commands::playlist::playlist_view_command::get_playlist_tracks_view(app.state(), id).await.unwrap_or_default(),
-                }
-            },
-            move |me, mut tracks_list| {
-                if album {
-                    tracks_list.sort_by(crate::mapper::albums::album_detail::disc_order);
-                }
+            async move { source_tracks(&app, library, source).await },
+            move |me, tracks_list| {
                 if tracks_list.is_empty() {
                     return false;
                 }

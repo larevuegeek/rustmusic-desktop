@@ -1,6 +1,8 @@
 {#if self.views.view_mode == ViewMode::List}
-    <div class="group w-full flex items-center gap-2 rounded-xl hover:bg-(--rg-hover) transition-colors">
-        <button class="flex-1 min-w-0 flex items-center gap-3.5 px-2 py-2 text-left cursor-pointer" onclick={Msg::Go(p.route.clone())} oncontextmenu={{ let r = p.route.clone(); move |q: ContextMenuRequest| match &r { Route::Playlist(id) => Msg::PlaylistMenu(PlaylistMenuMsg::Open(TrackMenuAt::from_request(&q), *id)), _ => Msg::Noop } }}>
+    <div class="group w-full flex items-center gap-2 rounded-xl hover:bg-(--rg-hover) transition-colors"
+         class:rg-picked={p.checked == Some(true)} class:opacity-40={self.selecting() && p.checked.is_none()}>
+        <button class="flex-1 min-w-0 flex items-center gap-3.5 px-2 py-2 text-left cursor-pointer" onclick={p.open.clone()} oncontextmenu={{ let r = p.route.clone(); move |q: ContextMenuRequest| match &r { Route::Playlist(id) => Msg::PlaylistMenu(PlaylistMenuMsg::Open(TrackMenuAt::from_request(&q), *id)), _ => Msg::Noop } }}>
+            {#if let Some(checked) = p.checked}<div class="shrink-0 flex items-center pl-1">{@include "../tracks/TrackSelectionCheck.ui"}</div>{/if}
             <div class="relative w-12 h-12 shrink-0 rounded-lg overflow-hidden playlist-backdrop" style:--c={hex(&p.color)}>
                 {#if let Some(four) = mosaic(&p.covers)}
                     <div class="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-px bg-black/20">
@@ -21,7 +23,7 @@
                 <div class="truncate text-[13px] text-(--rg-mu)">{p.subtitle}</div>
             </div>
         </button>
-        {#each p.pinned.iter() as pin (pin.0)}
+        {#each p.pinned.iter().filter(|_| p.checked.is_none()) as pin (pin.0)}
             {#if pin.1}
                 <button class="shrink-0 mr-2 w-9 h-9 flex items-center justify-center rounded-full cursor-pointer transition text-(--rg-gtx)"
                         aria-pressed="true" title={t("sidebar.unpin")} onclick={Msg::Playlists(PlaylistsMsg::Pin(pin.0, false))}><Icon icon="material-symbols:keep-rounded" width={19} /></button>
@@ -32,8 +34,8 @@
         {/each}
     </div>
 {:else}
-    <div class="group relative min-w-0">
-        <button class="w-full min-w-0 flex flex-col gap-2.5 text-left cursor-pointer" onclick={Msg::Go(p.route.clone())} oncontextmenu={{ let r = p.route.clone(); move |q: ContextMenuRequest| match &r { Route::Playlist(id) => Msg::PlaylistMenu(PlaylistMenuMsg::Open(TrackMenuAt::from_request(&q), *id)), _ => Msg::Noop } }}>
+    <div class="group relative min-w-0" class:opacity-40={self.selecting() && p.checked.is_none()}>
+        <button class="w-full min-w-0 flex flex-col gap-2.5 text-left cursor-pointer" onclick={p.open.clone()} oncontextmenu={{ let r = p.route.clone(); move |q: ContextMenuRequest| match &r { Route::Playlist(id) => Msg::PlaylistMenu(PlaylistMenuMsg::Open(TrackMenuAt::from_request(&q), *id)), _ => Msg::Noop } }}>
             <div class="relative w-full">
                 <div class="relative overflow-hidden aspect-square w-full rounded-2xl shadow-[0_10px_26px_rgba(0,0,0,0.18)] dark:shadow-[0_10px_26px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:-translate-y-0.5 playlist-backdrop"
                      style:--c={hex(&p.color)}>
@@ -47,8 +49,11 @@
                         <div class="absolute inset-0 flex items-center justify-center text-white/90"><Icon icon={p.icon.clone()} width={44} /></div>
                     {/if}
                     <div class="absolute inset-0 ring-1 ring-inset ring-black/8 dark:ring-white/8 pointer-events-none rounded-2xl"></div>
+                    {#if p.checked == Some(true)}<div class="absolute inset-0 z-1 rounded-2xl ring-3 ring-inset ring-(--rg-g) bg-(--rg-g)/15 pointer-events-none"></div>{/if}
                 </div>
-                {#if p.auto}
+                {#if let Some(checked) = p.checked}
+                    <div class="absolute left-2 top-2 z-3">{@include "../tracks/TrackSelectionCheck.ui"}</div>
+                {:else if p.auto}
                     <div class="absolute left-2 top-2 h-6 px-2 inline-flex items-center gap-1 rounded-full text-[11px] font-bold bg-black/55 text-white backdrop-blur-sm">
                         <Icon icon="material-symbols:auto-awesome-rounded" width={13} /><div>{t("playlists_view.smart_badge")}</div>
                     </div>
@@ -59,7 +64,7 @@
                 <div class="truncate text-[13px] text-(--rg-mu)">{p.subtitle}</div>
             </div>
         </button>
-        {#each p.pinned.iter() as pin (pin.0)}
+        {#each p.pinned.iter().filter(|_| p.checked.is_none()) as pin (pin.0)}
             {#if pin.1}
                 <button class="absolute right-2 top-2 w-8 h-8 flex items-center justify-center rounded-full cursor-pointer transition bg-black/55 text-white backdrop-blur-sm hover:bg-black/75"
                         aria-pressed="true" title={t("sidebar.unpin")} onclick={Msg::Playlists(PlaylistsMsg::Pin(pin.0, false))}><Icon icon="material-symbols:keep-rounded" width={17} /></button>

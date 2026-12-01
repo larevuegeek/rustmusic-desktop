@@ -10,7 +10,7 @@ pub(crate) fn sources(data: &Data) -> Vec<Source> {
     let tracks_count: i64 = locales.iter().map(|l| l.total_tracks).sum();
     let mut sources = vec![Source {
         id: Some(0),
-        name: "Cet ordinateur".into(),
+        name: karbon_ui::intl::t("sources.local"),
         icon: "material-symbols:computer-outline-rounded",
         tint: "local",
         detail: format!(

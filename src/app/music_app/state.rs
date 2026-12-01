@@ -41,6 +41,11 @@ pub struct MusicApp {
     pub(crate) theme_cache: std::cell::RefCell<Option<((bool, bool, u32, u32, Option<u32>), CssVariables)>>,
     pub footer_collapsed: bool,
     pub sidebar_collapsed: bool,
+    /// Lecteur réduit à une vignette en bas à gauche (réglage `player_collapsed`).
+    pub player_collapsed: bool,
+    /// Le lecteur a été réduit ou agrandi à la main : la carte et la vignette s'animent. Au
+    /// lancement, l'état retrouvé s'applique sans animation.
+    pub player_motion: bool,
     /// Écran de chargement : levé une fois le profil et ses bibliothèques chargés.
     pub booting: bool,
     /// « Scanner au lancement » : une seule fois par session. Chaque fin de scan recharge
@@ -117,6 +122,8 @@ impl MusicApp {
             theme_cache: std::cell::RefCell::new(None),
             footer_collapsed: true,
             sidebar_collapsed: false,
+            player_collapsed: false,
+            player_motion: false,
             booting: true,
             launch_scan_pending: true,
             launch_play_pending: true,

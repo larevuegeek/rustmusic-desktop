@@ -7,7 +7,6 @@ use crate::models::app::Msg;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
-use crate::models::app::Route;
 use crate::mapper::tracks::track_list::LETTERS;
 use crate::query::album::album_list_row::AlbumListRow;
 use crate::models::shared::ListWindow;
@@ -97,6 +96,11 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
     list.into_iter().map(|(a, _, l)| (a, l)).collect()
 }
 
+/// Ce que coche la sélection sur une carte d'album.
+pub(crate) fn album_source(a: &AlbumListRow) -> crate::models::library::CollectionSource {
+    crate::models::library::CollectionSource::Album { id: a.id.clone(), artist: Some(a.artist.clone()) }
+}
+
 impl MusicApp {
     /// Les albums filtrés et triés, avec leur lettre.
     pub(crate) fn albums_filtered(&self) -> Vec<(&AlbumListRow, &'static str)> {
@@ -113,21 +117,9 @@ impl MusicApp {
         let items: Vec<AlbumItem> = filtered[range]
             .iter()
             .map(|(a, _)| {
-                let n = a.total_tracks;
-                AlbumItem {
-                    id: a.id.clone(),
-                    title: a.title.clone(),
-                    artist: if a.artist.is_empty() { t("albums_view.unknown_artist") } else { a.artist.clone() },
-                    year: a.year.map(|y| y.to_string()).unwrap_or_default(),
-                    cover: a.cover_url.clone(),
-                    hires: hires_label(a.max_bits, a.max_sample_rate),
-                    tracks: if n == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &n.to_string())]) },
-                    tracks_n: n.to_string(),
-                    tracks_label: t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }),
-                    duration: intl::duration(a.total_duration),
-                    compilation: a.album_type == "compilation",
-                    open: Msg::Go(Route::Album(a.id.clone())),
-                }
+                let item = crate::mapper::albums::album_detail::album_item(a);
+                let (open, checked) = self.pickable(Some(album_source(a)), item.open.clone());
+                AlbumItem { open, checked, ..item }
             })
             .collect();
         // Un genre par nom, sans la casse : l'orthographe la plus fréquente.

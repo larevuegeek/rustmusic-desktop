@@ -193,11 +193,16 @@ impl OptionRow {
     }
 
     /// Liste de choix : sa clé, l'indice choisi et les libellés.
-    pub fn select(&self) -> Option<(&'static str, Option<u64>, Vec<String>)> {
-        match &self.control {
-            Control::Select(k, v, opts) => Some((k, opts.iter().position(|o| o.0 == *v).map(|i| i as u64), opts.iter().map(|o| o.1.clone()).collect())),
-            _ => None,
-        }
+    /// Une liste de choix, en menu de l'appli (la liste native garde le thème du système) :
+    /// ancre, libellé courant, options.
+    pub fn select(&self) -> Option<(&'static str, String, Vec<Choice>)> {
+        let Control::Select(key, current, opts) = &self.control else { return None };
+        let choices: Vec<Choice> = opts
+            .iter()
+            .map(|(value, label)| Choice { label: label.clone(), icon: String::new(), active: value == current, msg: set_msg(key, value), icon_only: false })
+            .collect();
+        let label = choices.iter().find(|c| c.active).or(choices.first()).map(|c| c.label.clone()).unwrap_or_default();
+        Some((key, label, choices))
     }
 
     pub fn menu(&self) -> Option<(&'static str, &String, &Vec<Choice>)> {
@@ -284,10 +289,14 @@ impl OptionGroup {
 impl MusicApp {
     /// La valeur d'un réglage, sinon sa valeur par défaut.
     pub(crate) fn setting_or_default(&self, key: &str) -> String {
-        self.data
-            .setting(key)
-            .map(String::from)
-            .unwrap_or_else(|| DEFAULTS.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string()).unwrap_or_default())
+        if let Some(v) = self.data.setting(key) {
+            return v.to_string();
+        }
+        // Mises à jour bêta : acceptées tant qu'on utilise une bêta.
+        if key == "beta_updates" {
+            return crate::controller::updates::update_installer::current_version().contains('-').to_string();
+        }
+        DEFAULTS.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string()).unwrap_or_default()
     }
 
     pub(crate) fn toggle_row(&self, key: &'static str, title: String, desc: String, keywords: &str) -> Option<OptionRow> {

@@ -12,6 +12,18 @@ use crate::entity::queue::queue_track::QueueTrack;
 use std::rc::Rc;
 
 impl MusicApp {
+    /// La route a changé depuis `before` (message, ou réponse d'une tâche) : sa page se
+    /// charge. `true` si c'est le cas.
+    pub(crate) fn follow_route(&mut self, before: &Route) -> bool {
+        if self.history.current() == before {
+            return false;
+        }
+        self.views.carousels.clear();
+        self.views.carousel_view += 1;
+        self.load_page();
+        true
+    }
+
     /// Charge la page de la route courante (après une navigation ou un changement de
     /// bibliothèque).
     pub(crate) fn load_page(&mut self) {
