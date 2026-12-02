@@ -36,6 +36,14 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
 
+### Depuis la bêta 13
+- **Langue du système au premier lancement** : RustMusic démarre dans la langue de
+  Windows, macOS ou Linux quand il la connaît, sinon en anglais (il démarrait en
+  français). Un choix fait dans Réglages → Général reste prioritaire.
+- **Playlists intelligentes au hasard** : le tirage reste le même d'une ouverture à
+  l'autre (« Jamais écoutés » ne change plus après un détour par l'accueil) ; le
+  bouton « Nouveau tirage » en refait un. Merci à @liftarn (#50).
+
 ### Depuis la bêta 12
 - **RustMusic Server** : nouveau type de serveur, dans son propre bloc en tête de
   Réglages → Serveurs. Les serveurs du réseau local y apparaissent d'eux-mêmes, prêts à être

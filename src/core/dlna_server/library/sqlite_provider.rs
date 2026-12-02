@@ -42,7 +42,7 @@ impl LibraryProvider for SqliteLibraryProvider {
             .await
             .ok()
             .flatten()
-            .unwrap_or_else(|| "fr".to_string())
+            .unwrap_or_else(|| crate::app::resources::translations::system_language().to_string())
     }
 
     async fn list_libraries(&self) -> Result<Vec<DlnaLibrary>, DlnaError> {

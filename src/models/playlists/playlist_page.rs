@@ -8,6 +8,8 @@ pub struct PlaylistPage {
     pub color: String,
     pub icon: String,
     pub smart: bool,
+    /// Tri au hasard : le tirage peut être refait.
+    pub drawn: bool,
     pub server: bool,
     pub tracks: Vec<TrackListRow>,
     /// Ligne de playlist de chaque morceau (identifiant de piste → ligne) : c'est elle qu'on retire.

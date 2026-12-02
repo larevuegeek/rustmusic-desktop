@@ -58,6 +58,9 @@
                     {#if pv.playlist_id.is_some()}
                         {#if pv.smart}
                             <RoundButton icon="lucide:sparkles" title={t("playlist_page.rules")} onclick={Msg::Smart(SmartMsg::Open(pv.playlist_id, false))} />
+                            {#if pv.drawn}
+                                <RoundButton icon="lucide:dices" title={t("playlist_page.redraw")} onclick={Msg::Playlist(PlaylistMsg::Redraw)} />
+                            {/if}
                         {:else}
                             <RoundButton icon="material-symbols:edit-outline-rounded" title={t("playlist_page.modify")} onclick={Msg::PlaylistForm(PlaylistFormMsg::Edit(pv.playlist_id.unwrap_or(0)))} />
                         {/if}

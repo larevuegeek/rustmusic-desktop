@@ -5,7 +5,7 @@ use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::commands::playback::recent_command;
-use crate::commands::playlist::{playlist_command, playlist_view_command};
+use crate::commands::playlist::{playlist_command, playlist_view_command, smart_playlist_command};
 use crate::query::track::track_list_row::TrackListRow;
 
 /// Un morceau aimé ou écouté hors bibliothèque reste listé.
@@ -46,6 +46,7 @@ impl MusicApp {
                 color: color.into(),
                 icon: icon.into(),
                 smart: false,
+                drawn: false,
                 server: false,
                 tracks: Vec::new(),
                 items: Vec::new(),
@@ -73,9 +74,14 @@ impl MusicApp {
                 let p = playlist_command::get_playlist(app.state(), id).await;
                 let view = playlist_view_command::get_playlist_tracks_view(app.state(), id).await.unwrap_or_default();
                 let items = playlist_command::get_playlist_tracks(app.state(), id).await.unwrap_or_default();
-                (p, view, items)
+                let drawn = smart_playlist_command::get_smart_playlist_rules(app.state(), id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some_and(|r| r.limit.as_ref().and_then(|l| l.sort.as_deref()) == Some("random"));
+                (p, view, items, drawn)
             },
-            move |me, (p, view, items)| {
+            move |me, (p, view, items, drawn)| {
                 let Some(page) = me.views.playlist.as_mut().filter(|x| x.route == Route::Playlist(id)) else { return false };
                 page.loading = false;
                 match p {
@@ -84,6 +90,7 @@ impl MusicApp {
                         page.color = p.color;
                         page.icon = p.icon;
                         page.smart = p.is_smart;
+                        page.drawn = drawn;
                         page.server = p.server_id.is_some();
                         page.kicker = t(if p.is_smart { "playlist.new_smart" } else { "home.playlist" });
                         page.tracks = view;
@@ -182,6 +189,11 @@ impl MusicApp {
                 if let Some(first) = tracks.first().map(|t| t.path.clone()) {
                     self.play_tracks_view(tracks, &first);
                 }
+            }
+            PlaylistMsg::Redraw => {
+                let Some(Route::Playlist(id)) = self.views.playlist.as_ref().map(|p| p.route.clone()) else { return false };
+                crate::core::smart_playlist::engine::new_draw(id);
+                self.playlist_open(id);
             }
             PlaylistMsg::Pin => {
                 let Some(Route::Playlist(id)) = self.views.playlist.as_ref().map(|p| p.route.clone()) else { return false };

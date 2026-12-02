@@ -41,7 +41,7 @@ impl MusicApp {
                 if !me.export && me.data.setting("view_mode") == Some("list") {
                     me.views.view_mode = crate::models::albums::ViewMode::List;
                 }
-                crate::app::resources::translations::set_language(me.data.setting("language").unwrap_or("fr"));
+                crate::app::resources::translations::set_language(me.data.setting("language").unwrap_or(crate::app::resources::translations::system_language()));
                 // Menu de l'icône dans la langue choisie.
                 me.tray_refresh();
                 match profiles {

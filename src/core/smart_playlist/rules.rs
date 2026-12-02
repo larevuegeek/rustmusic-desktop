@@ -410,11 +410,26 @@ fn escape_like(v: &str) -> String {
     v.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }
 
-/// Construit la clause `ORDER BY` et la coupe.
+/// Ordre « au hasard » fixé par une graine : le `rowid` du morceau (`lt.id` est du
+/// texte) mélangé (xor, puis deux tours multiplication et décalage, modulo 2³¹ pour
+/// rester en entiers SQLite), puis `lt.id` pour départager. Même graine, même ordre.
+fn drawn_order(seed: u32) -> String {
+    const MOD: i64 = 1 << 31;
+    let seed = i64::from(seed) % MOD;
+    let xor = |a: &str, b: &str| format!("(({a}) | ({b})) - (({a}) & ({b}))");
+    let mixed = xor("lt.rowid", &seed.to_string());
+    let round1 = format!("(({mixed}) * 1103515245 + 12345) % {MOD}");
+    let shift1 = xor(&round1, &format!("({round1}) >> 16"));
+    let round2 = format!("(({shift1}) * 69069 + 1) % {MOD}");
+    let shift2 = xor(&round2, &format!("({round2}) >> 15"));
+    format!(" ORDER BY {shift2}, lt.id")
+}
+
+/// Construit la clause `ORDER BY` et la coupe ; `seed` : le tirage d'un tri au hasard.
 ///
 /// Rendue à part : elle se place après le `WHERE` dans la requête, et ses
 /// valeurs liées doivent suivre les siennes.
-pub fn build_order(limit: &Option<Limit>) -> Result<(String, Vec<Bind>), String> {
+pub fn build_order(limit: &Option<Limit>, seed: u32) -> Result<(String, Vec<Bind>), String> {
     let Some(limit) = limit else {
         return Ok((String::new(), Vec::new()));
     };
@@ -424,9 +439,8 @@ pub fn build_order(limit: &Option<Limit>) -> Result<(String, Vec<Bind>), String>
 
     if let Some(key) = limit.sort.as_deref() {
         if key == "random" {
-            // Une playlist « au hasard » se veut différente à chaque ouverture :
-            // pas de graine, c'est le propos.
-            output.push_str(" ORDER BY RANDOM()");
+            // Le tirage reste le même d'une ouverture à l'autre ; « Nouveau tirage » change la graine.
+            output.push_str(&drawn_order(seed));
         } else {
             let field = field::resolve(key)
                 .ok_or_else(|| format!("Champ de tri inconnu : « {key} »."))?;
@@ -639,9 +653,9 @@ mod tests {
             count: Some(50),
             sort: Some("random".into()),
             desc: false,
-        }))
+        }), 7)
         .unwrap();
-        assert!(sql.contains("RANDOM()"));
+        assert!(sql.contains("ORDER BY") && !sql.contains("RANDOM()"));
         assert!(sql.contains("LIMIT 50"));
         assert!(binds.is_empty());
     }
@@ -652,7 +666,7 @@ mod tests {
             count: None,
             sort: Some("; DROP TABLE x".into()),
             desc: false,
-        }))
+        }), 0)
         .unwrap_err();
         assert!(err.contains("tri inconnu"), "message : {err}");
     }
@@ -664,7 +678,7 @@ mod tests {
             count: Some(-3),
             sort: None,
             desc: false,
-        }))
+        }), 0)
         .unwrap();
         assert!(!sql.contains("LIMIT"), "sql : {sql}");
     }
@@ -731,7 +745,7 @@ mod tests_reread {
 
         // Et elles doivent rester traduisibles.
         build_where(&r).expect("filtre");
-        build_order(&r.limit).expect("tri");
+        build_order(&r.limit, 0).expect("tri");
     }
 
     #[test]
@@ -800,7 +814,7 @@ mod tests_interface_load {
         let q = build_where(&r).expect("filtre");
         assert_eq!(q.binds, vec![Bind::Number(0.0)]);
 
-        let (order, _) = build_order(&r.limit).expect("tri");
+        let (order, _) = build_order(&r.limit, 0).expect("tri");
         assert!(order.contains("DESC"), "ordre : {order}");
         assert!(order.contains("LIMIT 100"), "ordre : {order}");
     }

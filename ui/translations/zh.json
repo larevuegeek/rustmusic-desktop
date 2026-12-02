@@ -304,6 +304,7 @@
         "mixes": "混音"
     },
     "playlist_page": {
+        "redraw": "重新抽取",
         "collection": "收藏",
         "history": "历史记录",
         "liked_title": "喜欢的曲目",
