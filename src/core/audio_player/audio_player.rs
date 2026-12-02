@@ -2401,7 +2401,7 @@ where
     log::debug!("🧵 Decoder thread démarré");
 
     let mut decoder: Box<dyn AudioDecoder> = crate::core::audio_player::codecs::codec_registry()
-        .make_audio_decoder(&codec_params, &AudioDecoderOptions::default())
+        .make_audio_decoder(&codec_params, &AudioDecoderOptions::default().verify(true))
         .map_err(|e| format!("Erreur création decoder: {:?}", e))?;
 
     // resampler si besoin (None = aucun resampling, output rate == source rate)

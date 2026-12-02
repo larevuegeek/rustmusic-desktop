@@ -34,6 +34,12 @@ pub fn set_app(app: AppHandle) {
     let _ = APP.set(app);
 }
 
+/// Handle global, pour les modules audio qui doivent émettre un événement
+/// (ex. watchdog du moteur DoP quand le stream est repris par une autre app).
+pub fn app() -> Option<&'static AppHandle> {
+    APP.get()
+}
+
 /// Sortie perdue : `fallback` est la sortie qui a pris le relais, `None` si la lecture s'arrête.
 #[derive(Clone, serde::Serialize)]
 struct OutputLost {
@@ -41,7 +47,7 @@ struct OutputLost {
     fallback: Option<String>,
 }
 
-fn notify(device: &str, fallback: Option<String>) {
+pub(crate) fn notify(device: &str, fallback: Option<String>) {
     if let Some(app) = APP.get() {
         let _ = app.emit("audio-output-lost", OutputLost { device: device.to_string(), fallback });
     }

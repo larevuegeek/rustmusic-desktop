@@ -43,6 +43,16 @@ pub struct DopRenderCtl {
     /// `true` dès que le stream a démarré (init réussi). Sert au moteur pour
     /// confirmer que `new()` a bien ouvert le device.
     pub started_ok: Arc<AtomicBool>,
+    /// Frames restantes pendant lesquelles le render écrit du silence SANS
+    /// consommer le ring. Posé à chaque changement de piste / drain / seek
+    /// pour que le décodeur ait le temps de remplir le tampon avant la lecture.
+    pub prime_remaining: Arc<AtomicUsize>,
+}
+
+/// Payload de l'événement `audio-output-stalled` émis quand le stream DoP est figé.
+#[derive(Clone, serde::Serialize)]
+struct OutputStalled {
+    device: String,
 }
 
 /// Le DAC à ouvrir, selon l'OS. Utilisé seulement à la création d'un moteur.
@@ -190,9 +200,13 @@ pub struct DopEngine {
     decoder_done: Arc<AtomicBool>,
 
     // Génération : incrémentée à chaque `begin_track`. Le watchdog d'inactivité
-    // l'utilise pour savoir si une nouvelle piste a démarré depuis sa mise en
+    // l'utilise pour savoir si una nouvelle piste a démarré depuis sa mise en
     // place (→ annuler le teardown).
     generation: Arc<AtomicUsize>,
+
+    /// Guetteur de stream figé : prévient l'UI si la lecture est bloquée
+    /// (device repris par une autre app) pour qu'elle relance la piste.
+    watchdog_handle: Option<JoinHandle<()>>,
 }
 
 impl DopEngine {
@@ -221,7 +235,64 @@ impl DopEngine {
             drain_request: Arc::new(AtomicBool::new(false)),
             audio_started: Arc::new(AtomicBool::new(false)),
             started_ok: Arc::new(AtomicBool::new(false)),
+            // Le warm-up de 2,5 s à la création fait déjà office d'amorçage.
+            prime_remaining: Arc::new(AtomicUsize::new(0)),
         };
+
+        // Partagé avec le watchdog : une nouvelle piste remet le compteur à zéro
+        // et incrémente la génération, ce qui annule toute alerte en cours.
+        let generation = Arc::new(AtomicUsize::new(0));
+
+        let wd_ctl = ctl.clone();
+        let wd_gen = generation.clone();
+        let wd_device = device_name.clone();
+        let watchdog_handle = std::thread::Builder::new()
+            .name("rustmusic-dop-stall".into())
+            .spawn(move || {
+                let mut last_gen = wd_gen.load(Ordering::Relaxed);
+                let mut last_frames = wd_ctl.music_frames_played.load(Ordering::Relaxed);
+                let mut last_progress = Instant::now();
+                loop {
+                    std::thread::sleep(Duration::from_millis(500));
+                    if wd_ctl.render_stop.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let gen = wd_gen.load(Ordering::Relaxed);
+                    if gen != last_gen {
+                        last_gen = gen;
+                        last_frames = wd_ctl.music_frames_played.load(Ordering::Relaxed);
+                        last_progress = Instant::now();
+                        continue;
+                    }
+                    // Pendant la pause ou le warm-up, l'absence de progression est normale.
+                    if wd_ctl.is_paused.load(Ordering::Relaxed)
+                        || !wd_ctl.audio_started.load(Ordering::Relaxed)
+                    {
+                        last_progress = Instant::now();
+                        continue;
+                    }
+                    let frames = wd_ctl.music_frames_played.load(Ordering::Relaxed);
+                    if frames != last_frames {
+                        last_frames = frames;
+                        last_progress = Instant::now();
+                        continue;
+                    }
+                    if last_progress.elapsed() >= Duration::from_secs(6) {
+                        log::warn!(
+                            "⚠️ [DoP] stream figé depuis 6 s sur '{}' — demande de reprise à l'UI",
+                            wd_device
+                        );
+                        if let Some(app) = super::shared_engine::app() {
+                            let _ = app.emit(
+                                "audio-output-stalled",
+                                OutputStalled { device: wd_device.clone() },
+                            );
+                        }
+                        break;
+                    }
+                }
+            })
+            .ok();
 
         let render_ctl = ctl.clone();
         let render_handle = std::thread::Builder::new()
@@ -289,7 +360,8 @@ impl DopEngine {
             decoder_stop: Arc::new(AtomicBool::new(false)),
             decoder_handle: None,
             decoder_done: Arc::new(AtomicBool::new(true)),
-            generation: Arc::new(AtomicUsize::new(0)),
+            generation,
+            watchdog_handle,
         })
     }
 
@@ -356,6 +428,12 @@ impl DopEngine {
             .expect("spawn décodeur DoP");
         self.decoder_handle = Some(handle);
 
+        // Amorçage CÔTÉ RENDER : le render écrit du silence SANS consommer le
+        // ring pendant ~2 périodes, le temps que le décodeur le remplisse.
+        let prime_frames = (self.carrier_rate as usize / 50).saturating_mul(2);
+        self.ctl.prime_remaining.store(prime_frames, Ordering::Relaxed);
+        log::debug!("🎚️ [DoP] amorçage demandé : {prime_frames} frames");
+
         DopTrackHandle {
             music_frames_played: self.ctl.music_frames_played.clone(),
             decoder_done: self.decoder_done.clone(),
@@ -386,6 +464,9 @@ impl DopEngine {
             let _ = h.join();
         }
         self.ctl.render_stop.store(true, Ordering::Relaxed);
+        if let Some(h) = self.watchdog_handle.take() {
+            let _ = h.join();
+        }
         if let Some(h) = self.render_handle.take() {
             let _ = h.join();
         }

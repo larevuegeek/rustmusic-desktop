@@ -25,6 +25,21 @@ pub fn apply_gain(samples: &mut [f32], gain: f32, fade_remaining: &mut usize, ma
     }
 }
 
+/// Fondu de sortie sur les derniers échantillons disponibles quand le tampon
+/// est à sec (aucune piste suivante à enchaîner). Sans ça, la coupure sèche
+/// vers le silence produit un clic. Jamais appelé sur une frontière gapless :
+/// là, le tampon ne se vide pas et `popped == needed_samples`.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))] // sortie WASAPI uniquement
+pub fn fade_out_tail(echantillons: &mut [f32]) {
+    if echantillons.len() < 2 {
+        return;
+    }
+    let dernier = echantillons.len() - 1;
+    for (i, s) in echantillons.iter_mut().enumerate() {
+        *s *= (dernier - i) as f32 / dernier as f32;
+    }
+}
+
 /// f32 → entier 16 bits ; exact pour toute valeur venue d'un entier 16 bits.
 #[inline]
 #[cfg_attr(target_os = "macos", allow(dead_code))] // macOS sort en f32
@@ -133,6 +148,18 @@ mod tests {
         assert_eq!(fade, 0);
         assert!(v[0] < 0.01 && v[FADE / 2] < v[FADE - 1]);
         assert_eq!(v[FADE + 5], 1.0);
+    }
+
+    #[test]
+    fn underrun_tail_fades_smoothly_to_zero() {
+        let mut v = vec![1.0f32; 16];
+        fade_out_tail(&mut v);
+        assert_eq!(v[0], 1.0);
+        assert_eq!(v[15], 0.0);
+        assert!(v[8] > 0.0 && v[8] < 1.0);
+        for w in v.windows(2) {
+            assert!(w[0] >= w[1]);
+        }
     }
 
     #[test]
