@@ -1,0 +1,272 @@
+<div class="flex min-h-155 max-h-[88vh]">
+    <div class="relative w-88 shrink-0 flex flex-col gap-8 p-7 border-r border-(--rg-bd) bg-(--rg-creux)">
+        <div class="absolute inset-0 pointer-events-none bg-linear-160 from-green-500/14 to-transparent"></div>
+        <div class="relative flex flex-col gap-5">
+            <div class="w-12 h-12 rounded-[14px] flex items-center justify-center bg-linear-145 from-green-400 to-green-700 text-[#04130a] shadow-[0_12px_30px_-6px_rgba(34,197,94,0.65)]">
+                <Icon icon="material-symbols:headphones-outline-rounded" width={24} />
+            </div>
+            <div>
+                <h3 class="m-0 text-[26px] leading-8 font-semibold tracking-[-0.025em] text-(--rg-tx)">{t("servers.rm_connect_title")}</h3>
+                <p class="m-0 mt-2 text-sm leading-[21px] text-(--rg-mu)">{t("servers.rm_lead")}</p>
+            </div>
+        </div>
+
+        {@const step2 = sf.rm_step2()}
+        <div class="relative flex flex-col">
+            <div class="flex gap-3.5">
+                <div class="flex flex-col items-center">
+                    {#if sf.rm_step(1) == 2}
+                        <div class="w-7.5 h-7.5 shrink-0 rounded-full flex items-center justify-center bg-linear-145 from-green-400 to-green-600 text-[#04130a] shadow-[0_0_16px_rgba(34,197,94,0.55)]"><Icon icon="material-symbols:check-rounded" width={16} /></div>
+                        <div class="w-0.5 h-7.5 my-1 rounded-sm bg-green-400/60"></div>
+                    {:else}
+                        <div class="w-7.5 h-7.5 shrink-0 rounded-full flex items-center justify-center text-[13px] font-bold bg-linear-145 from-green-400 to-green-600 text-[#04130a] shadow-[0_0_16px_rgba(34,197,94,0.55)]">1</div>
+                        <div class="w-0.5 h-7.5 my-1 rounded-sm bg-linear-to-b from-green-400/60 to-(--rg-bd)"></div>
+                    {/if}
+                </div>
+                <div class="flex flex-col gap-0.5 pt-1.25">
+                    <div class="text-[14.5px] leading-5 font-semibold text-(--rg-tx)">{t("servers.rm_step_server")}</div>
+                    <div class="text-[12.5px] leading-[17px] text-(--rg-mu)">{t("servers.rm_step_server_sub")}</div>
+                </div>
+            </div>
+            <div class="flex gap-3.5">
+                {#if sf.rm_step(2) == 0}
+                    <div class="w-7.5 h-7.5 shrink-0 rounded-full flex items-center justify-center text-[13px] font-bold border border-(--rg-bd2) bg-(--rg-s2) text-(--rg-tx2)">2</div>
+                {:else if sf.rm_step(2) == 2}
+                    <div class="w-7.5 h-7.5 shrink-0 rounded-full flex items-center justify-center bg-linear-145 from-green-400 to-green-600 text-[#04130a] shadow-[0_0_16px_rgba(34,197,94,0.55)]"><Icon icon="material-symbols:check-rounded" width={16} /></div>
+                {:else}
+                    <div class="w-7.5 h-7.5 shrink-0 rounded-full flex items-center justify-center text-[13px] font-bold bg-linear-145 from-green-400 to-green-600 text-[#04130a] shadow-[0_0_16px_rgba(34,197,94,0.55)]">2</div>
+                {/if}
+                <div class="flex flex-col gap-0.5 pt-1.25">
+                    {#if sf.rm_step(2) == 0}
+                        <div class="text-[14.5px] leading-5 font-semibold text-(--rg-tx2)">{step2.0.clone()}</div>
+                    {:else}
+                        <div class="text-[14.5px] leading-5 font-semibold text-(--rg-tx)">{step2.0.clone()}</div>
+                    {/if}
+                    <div class="text-[12.5px] leading-[17px] text-(--rg-mu)">{step2.1.clone()}</div>
+                </div>
+            </div>
+        </div>
+
+        {#if sf.pairing && sf.challenge.is_none() && sf.probe.is_none()}
+            <div class="relative mt-auto flex flex-col gap-3 p-4 rounded-2xl border border-(--rg-bd) bg-(--rg-hover)">
+                <div class="flex items-center gap-2.5 text-[13px] leading-[18px] font-semibold text-(--rg-tx)">
+                    <div class="flex text-(--rg-g)"><Icon icon="material-symbols:help-outline-rounded" width={18} /></div>
+                    <div>{t("servers.rm_where")}</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs text-(--rg-mu)">
+                    <div class="h-6.5 px-2.25 flex items-center rounded-lg border border-(--rg-bd) bg-(--rg-s2) font-medium text-(--rg-tx2)">{t("servers.rm_crumb_settings")}</div>
+                    <div>›</div>
+                    <div class="h-6.5 px-2.25 flex items-center rounded-lg border border-(--rg-bd) bg-(--rg-s2) font-medium text-(--rg-tx2)">{t("servers.rm_crumb_apps")}</div>
+                    <div>›</div>
+                    <div class="h-6.5 px-2.25 flex items-center rounded-lg border border-(--rg-gbd) bg-(--rg-gbg) font-semibold text-(--rg-gtx)">{t("servers.rm_crumb_pair")}</div>
+                </div>
+                <p class="m-0 text-[12.5px] leading-[18px] text-(--rg-mu)">{t("servers.rm_where_note")}</p>
+            </div>
+        {/if}
+    </div>
+
+    <div class="flex-1 min-w-0 flex flex-col">
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-none flex flex-col gap-7 pl-8 pr-7 pt-6 pb-6">
+            <div class="flex items-center justify-between gap-4">
+                <div class="h-8 pl-3 pr-3.5 flex items-center gap-2.5 rounded-full border border-(--rg-gbd) bg-(--rg-gbg) text-[13px] font-semibold text-(--rg-gtx)">
+                    <div class="w-2 h-2 rounded-full bg-(--rg-g) shadow-[0_0_10px_rgba(34,197,94,0.9)]"></div>
+                    <div>RustMusic Server</div>
+                </div>
+                <button class="w-11 h-11 shrink-0 -mr-2 rounded-xl flex items-center justify-center cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                        aria-label={t("common.close")} onclick={Msg::ClosePopin}>
+                    <Icon icon="lucide:x" width={18} />
+                </button>
+            </div>
+
+            {#if sf.probe.is_none()}
+                {#if sf.challenge.is_some()}
+                    <div class="flex flex-col gap-3">
+                        <div class="text-xs leading-4 font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{t("servers.totp")}</div>
+                        <div class="group relative flex items-center gap-1.5 p-3 rounded-2xl border transition-colors bg-(--rg-champ) border-(--rg-bd) focus-within:border-(--rg-gbd)">
+                            {#each sf.totp_cells() as (i, c) (i)}
+                                {#if c.2 && c.3}
+                                    <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-ph) group-focus-within:border-(--rg-g) group-focus-within:bg-(--rg-gbg)">{c.1}</div>
+                                {:else if c.2}
+                                    <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-ph)">{c.1}</div>
+                                {:else}
+                                    <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-gbd) bg-(--rg-hover) text-(--rg-tx)">{c.1}</div>
+                                {/if}
+                            {/each}
+                            <input class="absolute inset-0 w-full h-full opacity-0 cursor-text" type="text" maxlength="8" value={sf.totp.as_str()} aria-label={t("servers.totp")}
+                                   oninput={|v: String| Msg::ServerForm(ServerFormMsg::Totp(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                        </div>
+                        <div class="flex items-center gap-2 text-[12.5px] leading-[17px] text-(--rg-mu)">
+                            <div class="flex shrink-0"><Icon icon="material-symbols:lock-outline-rounded" width={15} /></div><div class="min-w-0">{t("servers.totp_note")}</div>
+                        </div>
+                    </div>
+                {:else}
+                    {@const sc = sf.rm_scan()}
+                    <div class="flex flex-col gap-3">
+                        <div class="text-xs leading-4 font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">1 · {t("servers.rm_step_server")}</div>
+                        <div class="flex items-center gap-3.5 py-3 pl-3.5 pr-3 rounded-[14px] border border-(--rg-bd) bg-(--rg-hover)">
+                            {#if sc.0 == 1}
+                                <div class="w-9 h-9 shrink-0 rounded-[10px] flex items-center justify-center border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-g)"><Icon icon="material-symbols:lan-outline-rounded" width={18} /></div>
+                            {:else}
+                                <div class="w-9 h-9 shrink-0 rounded-[10px] flex items-center justify-center border border-(--rg-bd) bg-(--rg-s2) text-(--rg-mu)"><Icon icon="material-symbols:lan-outline-rounded" width={18} /></div>
+                            {/if}
+                            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                                <div class="truncate text-[13.5px] leading-[19px] font-semibold text-(--rg-tx)">{sc.1.clone()}</div>
+                                <div class="truncate text-[12.5px] leading-[17px] text-(--rg-mu)">{sc.2.clone()}</div>
+                            </div>
+                            {#if sf.searching}
+                                <div class="h-10 pl-3 pr-3.5 shrink-0 flex items-center gap-2 rounded-[11px] border border-(--rg-bd2) bg-(--rg-s2) text-[13.5px] font-semibold text-(--rg-tx) opacity-85 cursor-default">
+                                    <div class="flex animate-spin text-(--rg-g)"><Icon icon="material-symbols:progress-activity" width={16} /></div><div>{t("servers.dlna_search_again")}</div>
+                                </div>
+                            {:else}
+                                <button class="h-10 pl-3 pr-3.5 shrink-0 flex items-center gap-2 rounded-[11px] border border-(--rg-bd2) bg-(--rg-s2) text-[13.5px] font-semibold cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-hover)"
+                                        onclick={Msg::ServerForm(ServerFormMsg::Discover)}>
+                                    <div class="flex"><Icon icon="material-symbols:refresh-rounded" width={16} /></div><div>{t("servers.dlna_search_again")}</div>
+                                </button>
+                            {/if}
+                        </div>
+                        {#if sf.rm_found.len() > 1}
+                            <div class="flex flex-col gap-1.5">
+                                {#each sf.rm_found as (i, s) (i)}
+                                    {#if sf.url == s.url}
+                                        <button class="flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] border text-left cursor-pointer border-(--rg-gbd) bg-(--rg-gbg)"
+                                                onclick={Msg::ServerForm(ServerFormMsg::RmFound(i))}>
+                                            <div class="flex shrink-0 text-(--rg-g)"><Icon icon="ph:headphones-fill" width={18} /></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="truncate text-sm font-semibold text-(--rg-tx)">{s.name}</div>
+                                                <div class="truncate text-xs font-mono text-(--rg-mu)">{server_rm_found_detail(s)}</div>
+                                            </div>
+                                            <div class="flex shrink-0 text-(--rg-g)"><Icon icon="material-symbols:check-rounded" width={18} /></div>
+                                        </button>
+                                    {:else}
+                                        <button class="flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] border text-left cursor-pointer transition-colors border-(--rg-bd) hover:border-(--rg-gbd) hover:bg-(--rg-gbg)"
+                                                onclick={Msg::ServerForm(ServerFormMsg::RmFound(i))}>
+                                            <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="ph:headphones-fill" width={18} /></div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="truncate text-sm font-semibold text-(--rg-tx)">{s.name}</div>
+                                                <div class="truncate text-xs font-mono text-(--rg-mu)">{server_rm_found_detail(s)}</div>
+                                            </div>
+                                        </button>
+                                    {/if}
+                                {/each}
+                            </div>
+                        {/if}
+                        <div class="relative flex">
+                            <div class="absolute left-4 top-4 flex pointer-events-none text-(--rg-mu)"><Icon icon="material-symbols:language" width={20} /></div>
+                            <input class="w-full h-13 pl-12 pr-4 rounded-[14px] font-mono text-sm outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g)"
+                                   type="text" value={sf.url.as_str()} aria-label={t("servers.address")} placeholder="http://nas.local:3000"
+                                   oninput={|v: String| Msg::ServerForm(ServerFormMsg::Url(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="text-xs leading-4 font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">2 · {t(if sf.pairing { "servers.pairing_code" } else { "servers.rm_step_login" })}</div>
+                            <button class="py-1 flex items-center gap-1.5 text-[13px] leading-[18px] font-semibold cursor-pointer text-(--rg-gtx) hover:underline underline-offset-2"
+                                    onclick={Msg::ServerForm(ServerFormMsg::TogglePairing)}>
+                                <div class="flex"><Icon icon={if sf.pairing { "material-symbols:lock-outline-rounded" } else { "material-symbols:link-rounded" }} width={15} /></div>
+                                <div>{t(if sf.pairing { "servers.use_password" } else { "servers.use_pairing" })}</div>
+                            </button>
+                        </div>
+                        {#if sf.pairing}
+                            {#if sf.code_complete()}
+                                <div class="group relative flex items-center gap-1.5 p-3 rounded-2xl border transition-colors bg-(--rg-champ) border-(--rg-gbd)">
+                                    {#each sf.code_cells(true) as (i, c) (i)}
+                                        <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-gbd) bg-(--rg-hover) text-(--rg-tx)">{c.1}</div>
+                                    {/each}
+                                    <div class="w-3.5 h-0.5 shrink-0 mx-1 rounded-sm bg-(--rg-bd2)"></div>
+                                    {#each sf.code_cells(false) as (i, c) (i)}
+                                        <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-gbd) bg-(--rg-hover) text-(--rg-tx)">{c.1}</div>
+                                    {/each}
+                                    <input class="absolute inset-0 w-full h-full opacity-0 cursor-text" type="text" value={sf.code.as_str()} aria-label={t("servers.pairing_code")}
+                                           oninput={|v: String| Msg::ServerForm(ServerFormMsg::Code(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                                </div>
+                                <div class="flex items-center gap-2 text-[12.5px] leading-[17px] text-(--rg-gtx)">
+                                    <div class="flex shrink-0"><Icon icon="material-symbols:check-rounded" width={15} /></div><div>{t("servers.code_complete")}</div>
+                                </div>
+                            {:else}
+                                <div class="group relative flex items-center gap-1.5 p-3 rounded-2xl border transition-colors bg-(--rg-champ) border-(--rg-bd) focus-within:border-(--rg-gbd)">
+                                    {#each sf.code_cells(true) as (i, c) (i)}
+                                        {#if c.2 && c.3}
+                                            <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-ph) group-focus-within:border-(--rg-g) group-focus-within:bg-(--rg-gbg)">{c.1}</div>
+                                        {:else if c.2}
+                                            <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-ph)">{c.1}</div>
+                                        {:else}
+                                            <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-tx)">{c.1}</div>
+                                        {/if}
+                                    {/each}
+                                    <div class="w-3.5 h-0.5 shrink-0 mx-1 rounded-sm bg-(--rg-bd2)"></div>
+                                    {#each sf.code_cells(false) as (i, c) (i)}
+                                        {#if c.2 && c.3}
+                                            <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-ph) group-focus-within:border-(--rg-g) group-focus-within:bg-(--rg-gbg)">{c.1}</div>
+                                        {:else if c.2}
+                                            <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-ph)">{c.1}</div>
+                                        {:else}
+                                            <div class="flex-1 h-14 rounded-[11px] flex items-center justify-center font-mono text-[22px] font-semibold border border-(--rg-bd) bg-(--rg-hover) text-(--rg-tx)">{c.1}</div>
+                                        {/if}
+                                    {/each}
+                                    <input class="absolute inset-0 w-full h-full opacity-0 cursor-text" type="text" value={sf.code.as_str()} aria-label={t("servers.pairing_code")}
+                                           oninput={|v: String| Msg::ServerForm(ServerFormMsg::Code(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                                </div>
+                                <div class="flex items-center gap-2 text-[12.5px] leading-[17px] text-(--rg-mu)">
+                                    <div class="flex shrink-0"><Icon icon="material-symbols:link-rounded" width={15} /></div><div>{t("servers.code_hint")}</div>
+                                </div>
+                            {/if}
+                        {:else}
+                            <div class="grid grid-cols-2 gap-3.5">
+                                <div class="relative flex">
+                                    <div class="absolute left-4 top-4 flex pointer-events-none text-(--rg-mu)"><Icon icon="material-symbols:person-outline-rounded" width={20} /></div>
+                                    <input class="w-full h-13 pl-12 pr-4 rounded-[14px] text-sm outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g)"
+                                           type="text" value={sf.username.as_str()} placeholder={t("servers.login_rustmusic")} aria-label={t("servers.login_rustmusic")}
+                                           oninput={|v: String| Msg::ServerForm(ServerFormMsg::User(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                                </div>
+                                <div class="relative flex">
+                                    <div class="absolute left-4 top-4 flex pointer-events-none text-(--rg-mu)"><Icon icon="material-symbols:lock-outline-rounded" width={20} /></div>
+                                    {#if sf.reveal}
+                                        <input class="w-full h-13 pl-12 pr-13 rounded-[14px] text-sm outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g)"
+                                               type="text" value={sf.password.as_str()} placeholder={t("servers.password")} aria-label={t("servers.password")}
+                                               oninput={|v: String| Msg::ServerForm(ServerFormMsg::Pass(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                                    {:else}
+                                        <input class="w-full h-13 pl-12 pr-13 rounded-[14px] text-sm outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g)"
+                                               type="password" value={sf.password.as_str()} placeholder={t("servers.password")} aria-label={t("servers.password")}
+                                               oninput={|v: String| Msg::ServerForm(ServerFormMsg::Pass(v))} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                                    {/if}
+                                    <button class="absolute right-1 top-1 w-11 h-11 rounded-[11px] flex items-center justify-center cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                                            aria-label={t(if sf.reveal { "servers.hide_password" } else { "servers.show_password" })} onclick={Msg::ServerForm(ServerFormMsg::ToggleReveal)}>
+                                        <Icon icon={if sf.reveal { "material-symbols:visibility-off-outline-rounded" } else { "material-symbols:visibility-outline-rounded" }} width={20} />
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-start gap-2 text-[12.5px] leading-[18px] text-(--rg-mu)">
+                                <div class="flex shrink-0 mt-px"><Icon icon="material-symbols:lock-outline-rounded" width={15} /></div><div class="min-w-0">{sf.note()}</div>
+                            </div>
+                        {/if}
+                    </div>
+                {/if}
+            {/if}
+            {@include "ServerProbe.ui"}
+        </div>
+
+        {#if let Some(ft) = &popin.server_form_footer()}
+            <div class="shrink-0 flex items-center justify-end gap-2.5 pl-8 pr-7 pt-4.5 pb-5.5 border-t border-(--rg-bd)">
+                <button class="h-12 pl-4.5 pr-3.5 flex items-center gap-2.5 rounded-[14px] text-[15px] font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-hover) hover:text-(--rg-tx)"
+                        onclick={Msg::ServerForm(ServerFormMsg::Back)}>
+                    <div>{ft.0.clone()}</div>
+                    <div class="h-5.5 px-1.75 flex items-center rounded-md border border-(--rg-bd) bg-(--rg-s2) text-[11px] font-semibold text-(--rg-mu)">{t("settings.key_escape")}</div>
+                </button>
+                {#if ft.3 && !ft.4}
+                    <button class="h-12 pl-4.5 pr-3 flex items-center gap-2.5 rounded-[14px] text-[15px] font-semibold cursor-pointer transition hover:brightness-110 bg-linear-to-b from-green-400 to-green-600 text-[#04130a] shadow-[0_14px_32px_-8px_rgba(34,197,94,0.7)]"
+                            onclick={Msg::ServerForm(ServerFormMsg::Submit)}>
+                        <Icon icon={ft.2} width={18} /><div>{ft.1.clone()}</div>
+                        <div class="h-5.5 px-1.75 flex items-center rounded-md bg-black/15 text-[13px] font-bold">↵</div>
+                    </button>
+                {:else}
+                    <div class="h-12 pl-4.5 pr-3 flex items-center gap-2.5 rounded-[14px] text-[15px] font-semibold cursor-default opacity-40 bg-linear-to-b from-green-400 to-green-600 text-[#04130a]">
+                        {#if ft.4}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={18} /></div>{:else}<Icon icon={ft.2} width={18} />{/if}
+                        <div>{ft.1.clone()}</div>
+                        <div class="h-5.5 px-1.75 flex items-center rounded-md bg-black/15 text-[13px] font-bold">↵</div>
+                    </div>
+                {/if}
+            </div>
+        {/if}
+    </div>
+</div>

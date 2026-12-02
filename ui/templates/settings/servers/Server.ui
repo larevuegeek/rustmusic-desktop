@@ -1,11 +1,11 @@
 <div class="px-5 py-4 flex flex-col gap-3">
     <div class="flex items-center gap-3.5">
-        {#if s.server.enabled}
-            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-600 dark:text-sky-300">
-                <Icon icon="material-symbols:cloud-outline-rounded" width={22} />
+        {#if s.server.kind == "rustmusic"}
+            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-g)" class:opacity-45={!s.server.enabled}>
+                <Icon icon="ph:headphones-fill" width={21} />
             </div>
         {:else}
-            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-600 dark:text-sky-300 opacity-45">
+            <div class="relative w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-sky-500/12 border-sky-500/30 text-sky-600 dark:text-sky-300" class:opacity-45={!s.server.enabled}>
                 <Icon icon="material-symbols:cloud-outline-rounded" width={22} />
             </div>
         {/if}
@@ -33,7 +33,7 @@
                 <select class="h-9.5 pl-3.5 pr-9 rounded-[10px] cursor-pointer bg-(--rg-s2) border border-(--rg-off) hover:border-(--rg-bd2) text-sm font-semibold text-(--rg-tx) transition-colors"
                         value={Some(server_quality_of(s))} aria-label={t("servers.quality")}
                         onchange={{ let id = s.server.id; move |i: u64| Msg::Settings(SettingsMsg::Server(ServerMsg::Quality(id, i))) }}>
-                    {#each server_quality_labels() as (i, label) (i)}<option value={i as u64}>{label}</option>{/each}
+                    {#each server_quality_labels(s) as (i, label) (i)}<option value={i as u64}>{label}</option>{/each}
                 </select>
             </div>
         {/if}

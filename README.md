@@ -60,6 +60,7 @@ Bit-perfect playback, native DSD, a beautiful library, no account, no ads, no tr
 
 ### Network and system
 - Built-in **DLNA / UPnP media server**: play your library on a network amplifier, a TV or a connected speaker, files sent untouched
+- Music from your **home servers**: [RustMusic Server](https://github.com/larevuegeek/rustmusic-server) (found on the network, paired with a code, hi-res and DSD sent untouched), Navidrome and other OpenSubsonic servers, Jellyfin, Emby, DLNA; tracks kept offline, favourites and playlists synced back
 - System media controls (Windows SMTC, macOS Now Playing, Linux MPRIS) and keyboard media keys
 - Mini player with queue and synced lyrics, sleep timer, listening statistics
 - Dark, light and high-contrast themes, configurable window buttons

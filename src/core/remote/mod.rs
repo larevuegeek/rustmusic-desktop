@@ -1,4 +1,4 @@
-//! Serveurs de musique distants (OpenSubsonic, Jellyfin, DLNA) : ce qu'ils ont en commun, derrière [`Backend`].
+//! Serveurs de musique distants (OpenSubsonic, Jellyfin, DLNA, RustMusic Server) : ce qu'ils ont en commun, derrière [`Backend`].
 
 pub use crate::core::subsonic::catalog::RemoteSong;
 pub use crate::core::subsonic::client::{MusicFolder, ServerInfo};

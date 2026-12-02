@@ -1,5 +1,12 @@
 <div class="flex flex-col gap-4">
-    <p class="m-0 text-sm leading-relaxed text-(--rg-tx2)">{t("servers.folders_intro")}</p>
+    {#if sv.fresh.is_empty()}
+        <p class="m-0 text-sm leading-relaxed text-(--rg-tx2)">{t("servers.folders_intro")}</p>
+    {:else}
+        <div class="flex items-start gap-3 px-4 py-3 rounded-xl border border-(--rg-gbd) bg-(--rg-gbg)">
+            <div class="flex shrink-0 mt-0.5 text-(--rg-g)"><Icon icon="material-symbols:new-releases-outline-rounded" width={18} /></div>
+            <p class="m-0 flex-1 min-w-0 text-sm leading-relaxed text-(--rg-tx)">{t("servers.folders_fresh")}</p>
+        </div>
+    {/if}
     {#if let Some(dp) = &sv.dlna}{@include "ServerDlnaPicker.ui"}{/if}
     {#if sv.dlna.is_none()}
         {#if sv.loading}
@@ -26,12 +33,14 @@
                                 {@include "../shared/inputs/Checkbox.ui"}
                                 <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:cloud-outline-rounded" width={18} /></div>
                                 <div class="flex-1 min-w-0 truncate text-sm font-semibold text-(--rg-tx)">{fo.1}</div>
+                                {#if sv.fresh.contains(&fo.0)}<div class="shrink-0 h-5.5 px-2 flex items-center rounded-full text-[11px] font-bold uppercase tracking-wide bg-(--rg-g) text-(--rg-on-g)">{t("servers.folder_new")}</div>{/if}
                             </div>
                         {:else}
                             <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-colors border-(--rg-bd) hover:border-(--rg-bd2)" onclick={Msg::ServerForm(ServerFormMsg::Toggle(fo.0.clone()))}>
                                 {@include "../shared/inputs/Checkbox.ui"}
                                 <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:cloud-outline-rounded" width={18} /></div>
                                 <div class="flex-1 min-w-0 truncate text-sm font-semibold text-(--rg-tx)">{fo.1}</div>
+                                {#if sv.fresh.contains(&fo.0)}<div class="shrink-0 h-5.5 px-2 flex items-center rounded-full text-[11px] font-bold uppercase tracking-wide border border-(--rg-gbd) text-(--rg-gtx)">{t("servers.folder_new")}</div>{/if}
                             </div>
                         {/if}
                     {/if}

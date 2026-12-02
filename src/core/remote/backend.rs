@@ -1,8 +1,9 @@
-//! Un serveur joint (OpenSubsonic, Jellyfin, DLNA) derrière une seule interface.
+//! Un serveur joint (OpenSubsonic, Jellyfin, DLNA, RustMusic Server) derrière une seule interface.
 
 use super::*;
 use crate::core::dlna_client::client::Server as Dlna;
 use crate::core::jellyfin::client::{Flavor, Server as Jellyfin};
+use crate::core::rustmusic::client::Server as RustMusic;
 use crate::core::subsonic::client::{Auth, Server as Subsonic};
 
 /// Un serveur joint, quelle que soit sa sorte.
@@ -11,6 +12,7 @@ pub enum Backend {
     Subsonic(Subsonic),
     Jellyfin(Jellyfin),
     Dlna(Dlna),
+    RustMusic(RustMusic),
 }
 
 impl Backend {
@@ -41,6 +43,8 @@ impl Backend {
                 let (s, info) = Dlna::connect(url).await?;
                 Ok((Backend::Dlna(s), info))
             }
+            // Appairage ou connexion en plusieurs temps : `server_command::rustmusic_connect`.
+            Kind::RustMusic => Err("RustMusic Server se connecte par appairage".into()),
         }
     }
 
@@ -66,6 +70,10 @@ impl Backend {
                 }
             }
             Kind::Dlna => Backend::Dlna(Dlna { location: url }),
+            Kind::RustMusic => {
+                let refresh = stored.token.ok_or_else(missing)?;
+                Backend::RustMusic(RustMusic::restore(url, &refresh, stored.user_id.and_then(|p| p.parse().ok())))
+            }
         })
     }
 
@@ -83,6 +91,7 @@ impl Backend {
                 ..Default::default()
             },
             Backend::Dlna(_) => Stored::default(),
+            Backend::RustMusic(r) => Stored { token: Some(r.session.refresh_token()), user_id: r.profil.map(|p| p.to_string()), ..Default::default() },
         }
     }
 
@@ -92,6 +101,7 @@ impl Backend {
             Backend::Jellyfin(j) if j.flavor == Flavor::Emby => Kind::Emby,
             Backend::Jellyfin(_) => Kind::Jellyfin,
             Backend::Dlna(_) => Kind::Dlna,
+            Backend::RustMusic(_) => Kind::RustMusic,
         }
     }
 
@@ -100,12 +110,13 @@ impl Backend {
             Backend::Subsonic(s) => &s.base,
             Backend::Jellyfin(j) => &j.base,
             Backend::Dlna(d) => &d.location,
+            Backend::RustMusic(r) => &r.base,
         }
     }
 
     /// Le serveur tient des notes de 1 à 5 par utilisateur (Jellyfin, DLNA : non).
     pub fn has_ratings(&self) -> bool {
-        matches!(self, Backend::Subsonic(_))
+        matches!(self, Backend::Subsonic(_) | Backend::RustMusic(_))
     }
 
     pub async fn ping(&self) -> Result<ServerInfo, String> {
@@ -113,6 +124,7 @@ impl Backend {
             Backend::Subsonic(s) => s.ping().await,
             Backend::Jellyfin(j) => j.ping().await,
             Backend::Dlna(d) => d.ping().await,
+            Backend::RustMusic(r) => r.ping().await,
         }
     }
 
@@ -121,6 +133,7 @@ impl Backend {
             Backend::Subsonic(s) => s.music_folders().await,
             Backend::Jellyfin(j) => j.music_folders().await,
             Backend::Dlna(d) => Ok(d.folders("0").await?.into_iter().map(|f| MusicFolder { id: f.id, name: f.name }).collect()),
+            Backend::RustMusic(r) => r.music_folders().await,
         }
     }
 
@@ -143,6 +156,7 @@ impl Backend {
             Backend::Subsonic(s) => s.all_songs(folder_id, progress).await,
             Backend::Jellyfin(j) => j.all_songs(folder_id, progress).await,
             Backend::Dlna(d) => d.all_songs(folder_id, progress).await,
+            Backend::RustMusic(r) => r.all_songs(folder_id, progress).await,
         }
     }
 
@@ -151,6 +165,17 @@ impl Backend {
             Backend::Subsonic(s) => s.cover_art(id, size).await,
             Backend::Jellyfin(j) => j.cover_art(id, size).await,
             Backend::Dlna(d) => d.cover_art(id).await,
+            Backend::RustMusic(r) => r.cover_art(id).await,
+        }
+    }
+
+    /// Requête du flux : adresse et en-têtes (RustMusic Server : session et formats décodés).
+    /// `offline` : le fichier pour l'écoute hors ligne (RustMusic Server : par son cache des
+    /// conversions, taille connue et reprise possible).
+    pub async fn stream_request(&self, song_id: &str, transcode: Option<(&str, i64)>, offline: bool) -> Result<(reqwest::Url, Vec<(String, String)>), String> {
+        match self {
+            Backend::RustMusic(r) => Ok((r.stream_url(song_id, transcode, offline)?, r.auth_headers().await?)),
+            _ => Ok((self.stream_url(song_id, transcode).await?, Vec::new())),
         }
     }
 
@@ -167,6 +192,7 @@ impl Backend {
             }
             Backend::Jellyfin(j) => j.stream_url(song_id, transcode),
             Backend::Dlna(d) => d.stream_url(song_id).await,
+            Backend::RustMusic(r) => r.stream_url(song_id, transcode, false),
         }
     }
 
@@ -176,6 +202,7 @@ impl Backend {
             Backend::Subsonic(s) => s.lyrics(song_id, structured, artist, title).await,
             Backend::Jellyfin(j) => j.lyrics(song_id).await,
             Backend::Dlna(_) => Ok(None),
+            Backend::RustMusic(r) => r.lyrics(song_id).await,
         }
     }
 }

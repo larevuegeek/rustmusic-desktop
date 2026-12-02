@@ -102,12 +102,15 @@ pub fn export(
         let id = o.strip_prefix("smart:").and_then(|i| i.parse().ok());
         music.export_msgs.push(crate::models::app::Msg::Smart(crate::models::playlists::SmartMsg::Open(id, o == "new-mix")));
     }
-    // Écran des profils (« --open profiles », « --open profile-new », « --open profile:<id> »).
+    // Écran des profils (« --open profiles », « --open profile-manage », « --open profile-new »,
+    // « --open profile:<id> »).
     if let Some(o) = value("--open").filter(|o| o.starts_with("profile")) {
         if o != "profile" {
             music.export_msgs.push(crate::models::app::Msg::Profiles(crate::models::profiles::ProfileMsg::Open));
         }
-        if o == "profile-new" {
+        if o == "profile-manage" {
+            music.export_msgs.push(crate::models::app::Msg::Profiles(crate::models::profiles::ProfileMsg::Manage(true)));
+        } else if o == "profile-new" {
             music.export_msgs.push(crate::models::app::Msg::Profiles(crate::models::profiles::ProfileMsg::Create));
         } else if let Some(id) = o.strip_prefix("profile:").and_then(|i| i.parse().ok()) {
             music.export_msgs.push(crate::models::app::Msg::Profiles(crate::models::profiles::ProfileMsg::Edit(id)));
@@ -140,9 +143,17 @@ pub fn export(
     // Fenêtres de serveur (« --open add-server », « --open server-folders:<id> »).
     if value("--open").as_deref() == Some("add-server") {
         music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::OpenAdd));
-        // « --hit <n> » : la sorte de serveur choisie (0 Subsonic, 1 Jellyfin, 2 Emby, 3 DLNA).
+        // « --hit <n> » : la sorte de serveur choisie (indice de `KINDS` : 1 Subsonic, 2 Jellyfin,
+        // 3 DLNA, 4 Emby).
         if let Some(k) = value("--hit").and_then(|n| n.parse().ok()) {
             music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::Kind(k)));
+        }
+    }
+    // « --open add-rustmusic » : connecter RustMusic Server ; « --code <texte> », un code déjà tapé.
+    if value("--open").as_deref() == Some("add-rustmusic") {
+        music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::OpenRustMusic(None)));
+        if let Some(code) = value("--code") {
+            music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::Code(code)));
         }
     }
     if let Some(id) = value("--open").and_then(|o| o.strip_prefix("server-folders:").and_then(|i| i.parse().ok())) {

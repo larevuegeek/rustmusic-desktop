@@ -1,0 +1,70 @@
+{#if let Some(pr) = &sf.probe}
+    <div class="flex items-center gap-4 p-3.5 rounded-2xl border border-sky-500/30 bg-linear-135 from-sky-500/10 to-transparent">
+        <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center bg-sky-500/15 border border-sky-500/30 text-sky-300"><Icon icon={if sf.is_rustmusic() { "ph:headphones-fill" } else { "material-symbols:cloud-outline-rounded" }} width={26} /></div>
+        <div class="min-w-0">
+            <p class="m-0 text-[15px] font-bold truncate text-(--rg-tx)">{sf.display_name(pr)}</p>
+            <p class="m-0 mt-0.5 text-xs truncate text-(--rg-mu)">{pr.subtitle()}</p>
+        </div>
+        <div class="ml-auto flex shrink-0 text-(--rg-g)"><Icon icon="material-symbols:check-circle-rounded" width={22} /></div>
+    </div>
+    <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("servers.name")}</div>
+        <input class="w-full h-11 px-4 rounded-xl text-sm outline-none bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2)"
+               type="text" value={sf.name.as_str()} placeholder={pr.name.clone()} aria-label={t("servers.name")} oninput={|v: String| Msg::ServerForm(ServerFormMsg::Name(v))}>
+    </div>
+    {#if sf.picks_profile()}
+        <div class="flex flex-col gap-2">
+            <div class="text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("servers.profile")}</div>
+            <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("servers.profile")}>
+                {#each sf.profils as (i, pf) (i)}
+                    {#if sf.profil == Some(pf.0)}
+                        <button class="h-8.5 px-3.5 flex items-center gap-1.5 rounded-full border text-[13px] font-semibold cursor-pointer border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx)"
+                                role="radio" aria-checked="true" onclick={Msg::ServerForm(ServerFormMsg::Profil(pf.0))}>
+                            <div class="flex"><Icon icon="material-symbols:person-rounded" width={15} /></div><div>{pf.1}</div>
+                        </button>
+                    {:else}
+                        <button class="h-8.5 px-3.5 flex items-center gap-1.5 rounded-full border text-[13px] font-medium cursor-pointer border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2)"
+                                role="radio" aria-checked="false" onclick={Msg::ServerForm(ServerFormMsg::Profil(pf.0))}>
+                            <div class="flex text-(--rg-mu)"><Icon icon="material-symbols:person-outline-rounded" width={15} /></div><div>{pf.1}</div>
+                        </button>
+                    {/if}
+                {/each}
+            </div>
+            <p class="m-0 text-xs leading-relaxed text-(--rg-mu)">{t("servers.profile_note")}</p>
+        </div>
+    {/if}
+    <div class="flex flex-col gap-2">
+        <p class="m-0 text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t(if sf.is_dlna() { "servers.dlna_choose" } else { "servers.choose_libraries" })}</p>
+        {#if let Some(dp) = &sf.dlna}{@include "ServerDlnaPicker.ui"}{/if}
+        {#if !sf.is_dlna()}
+            {#if pr.folders.is_empty()}
+                <p class="m-0 text-sm text-(--rg-mu)">{t("servers.no_folders")}</p>
+            {:else}
+                <div class="flex flex-col gap-1.5">
+                    {#each pr.folders as (i, fo) (i)}
+                        {@const on = sf.chosen.contains(&fo.0)}
+                        {#if on}
+                            <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-colors border-(--rg-gbd) bg-(--rg-gbg)" onclick={Msg::ServerForm(ServerFormMsg::Toggle(fo.0.clone()))}>
+                                {@include "../shared/inputs/Checkbox.ui"}
+                                <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:cloud-outline-rounded" width={18} /></div>
+                                <div class="flex-1 min-w-0 truncate text-sm font-semibold text-(--rg-tx)">{fo.1}</div>
+                            </div>
+                        {:else}
+                            <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-colors border-(--rg-bd) hover:border-(--rg-bd2)" onclick={Msg::ServerForm(ServerFormMsg::Toggle(fo.0.clone()))}>
+                                {@include "../shared/inputs/Checkbox.ui"}
+                                <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:cloud-outline-rounded" width={18} /></div>
+                                <div class="flex-1 min-w-0 truncate text-sm font-semibold text-(--rg-tx)">{fo.1}</div>
+                            </div>
+                        {/if}
+                    {/each}
+                </div>
+            {/if}
+        {/if}
+        <p class="m-0 text-xs leading-relaxed text-(--rg-mu)">{t(if sf.is_dlna() { "servers.dlna_choose_hint" } else { "servers.libraries_note" })}</p>
+    </div>
+{/if}
+{#if let Some(e) = &sf.error}
+    <div class="flex items-center gap-2 px-4 py-3 rounded-xl border border-red-500/25 bg-red-500/8 text-sm text-red-400">
+        <div class="flex shrink-0"><Icon icon="material-symbols:warning-outline-rounded" width={17} /></div><div class="min-w-0">{e}</div>
+    </div>
+{/if}

@@ -1,9 +1,11 @@
-//! Commandes des serveurs distants (OpenSubsonic, Jellyfin, DLNA) : connexion, bibliothèques, activation.
+//! Commandes des serveurs distants (OpenSubsonic, Jellyfin, DLNA, RustMusic Server) : connexion,
+//! bibliothèques, activation.
 
 use serde::Serialize;
 use crate::app::{AppHandle, State};
 
 use crate::core::remote::{Backend, Kind, MusicFolder, ServerInfo};
+use crate::core::rustmusic::client::{self as rustmusic, Connected, Credentials, Profil};
 use crate::entity::library::library::LibraryCreate;
 use crate::entity::server::server::ServerEntry;
 use crate::service::library::library_service::IMPORT;
@@ -31,9 +33,13 @@ pub(crate) async fn saved_server(state: &AppState, server_id: i64) -> Result<Bac
 /// Synchronise des bibliothèques distantes l'une après l'autre, en fond (un import à la fois).
 pub(crate) fn sync_in_background(app: AppHandle, pool: sqlx::SqlitePool, library_ids: Vec<i64>) {
     crate::app::platform::runtime::spawn(async move {
-        let Some(token) = IMPORT.start() else {
-            log::info!("☁️  Synchronisation remise : un import est en cours");
-            return;
+        // Un import ou une synchro en cours : on attend la fin, sinon ces bibliothèques
+        // restaient vides jusqu'à la synchro suivante.
+        let token = loop {
+            if let Some(token) = IMPORT.start() {
+                break token;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         };
         for id in library_ids {
             if token.is_cancelled() {
@@ -114,6 +120,133 @@ pub async fn server_probe(kind: Option<String>, url: String, username: String, p
     let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref()).await?;
     let folders = server.music_folders().await?;
     Ok(ServerProbe { name: default_name(&info, server.base()), url: server.base().to_string(), info, folders })
+}
+
+// ─── RustMusic Server ───
+//
+// Un code d'appairage ne sert qu'une fois, et chaque connexion ouvre une session (un appareil
+// côté serveur) : la session ouverte pour tester la connexion est gardée ici jusqu'à l'ajout,
+// puis enregistrée telle quelle. Abandonnée, elle est fermée sur le serveur.
+
+/// Une connexion réussie, en attente d'ajout.
+struct Pending {
+    server: rustmusic::Server,
+    info: ServerInfo,
+    login: String,
+    profils: Vec<Profil>,
+}
+
+fn pending() -> &'static std::sync::Mutex<std::collections::HashMap<String, Pending>> {
+    static PENDING: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Pending>>> = std::sync::OnceLock::new();
+    PENDING.get_or_init(Default::default)
+}
+
+/// Ce que la connexion à un serveur RustMusic a donné.
+#[derive(Debug, Clone)]
+pub enum RustMusicStep {
+    /// Double authentification : le code de l'application, avec ce défi.
+    TwoFactor(String),
+    Ready(RustMusicProbe),
+}
+
+#[derive(Debug, Clone)]
+pub struct RustMusicProbe {
+    pub url: String,
+    pub name: String,
+    pub info: ServerInfo,
+    pub login: String,
+    pub profils: Vec<Profil>,
+    pub profil: Option<i64>,
+    pub folders: Vec<MusicFolder>,
+}
+
+/// Les serveurs RustMusic du réseau local (mDNS), ceux déjà ajoutés compris.
+pub async fn rustmusic_discover() -> Vec<crate::core::rustmusic::discovery::Found> {
+    crate::core::rustmusic::discovery::discover(std::time::Duration::from_millis(2500)).await
+}
+
+/// Se connecte (appairage, mot de passe, code de double authentification) et liste les
+/// bibliothèques du premier profil ; rien n'est enregistré.
+pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<RustMusicStep, String> {
+    // Lien `rustmusic://pair?url=…` collé dans le champ du code : il donne aussi l'adresse.
+    let url = match (&credentials, url.trim().is_empty()) {
+        (Credentials::Pairing(code), true) => rustmusic::parse_pairing(code).0.unwrap_or_default(),
+        _ => url,
+    };
+    if url.trim().is_empty() {
+        return Err("adresse du serveur vide".into());
+    }
+    let base = rustmusic::trim_base(&url);
+    let info = rustmusic::identify(&base).await?;
+    let mut server = match rustmusic::connect(&base, credentials).await? {
+        Connected::TwoFactor { challenge } => return Ok(RustMusicStep::TwoFactor(challenge)),
+        Connected::Ready(server) => server,
+    };
+    let account = server.account().await?;
+    server.profil = account.profils.first().map(|p| p.id);
+    let folders = server.music_folders().await?;
+    let probe = RustMusicProbe {
+        name: info.name.clone().unwrap_or_else(|| default_name(&info, &base)),
+        url: base.clone(),
+        info: info.clone(),
+        login: account.login.clone(),
+        profils: account.profils.clone(),
+        profil: server.profil,
+        folders,
+    };
+    let previous = pending().lock().unwrap_or_else(|e| e.into_inner()).insert(base, Pending { server, info, login: account.login, profils: account.profils });
+    if let Some(p) = previous {
+        p.server.logout().await;
+    }
+    Ok(RustMusicStep::Ready(probe))
+}
+
+/// Un autre profil du compte : ses bibliothèques.
+pub async fn rustmusic_profile(url: String, profil: i64) -> Result<Vec<MusicFolder>, String> {
+    let found = pending().lock().unwrap_or_else(|e| e.into_inner()).get(&url).map(|p| p.server.clone());
+    let mut server = found.ok_or("connexion expirée : reconnectez-vous")?;
+    server.profil = Some(profil);
+    let folders = server.music_folders().await?;
+    if let Some(p) = pending().lock().unwrap_or_else(|e| e.into_inner()).get_mut(&url) {
+        p.server.profil = Some(profil);
+    }
+    Ok(folders)
+}
+
+/// Connexion abandonnée (formulaire fermé) : la session ouverte est fermée sur le serveur.
+pub async fn rustmusic_abandon() {
+    let all: Vec<Pending> = pending().lock().unwrap_or_else(|e| e.into_inner()).drain().map(|(_, p)| p).collect();
+    for p in all {
+        p.server.logout().await;
+    }
+}
+
+/// Enregistre le serveur RustMusic connecté et crée une bibliothèque par bibliothèque choisie.
+pub async fn rustmusic_add(app: AppHandle, state: State<'_, AppState>, profile_id: i64, url: String, name: Option<String>, folder_ids: Vec<String>) -> Result<ServerEntry, String> {
+    let p = pending().lock().unwrap_or_else(|e| e.into_inner()).remove(&url).ok_or("connexion expirée : reconnectez-vous")?;
+    let backend = Backend::RustMusic(p.server.clone());
+    let folders = match backend.folders_by_id(&folder_ids).await {
+        Ok(f) if !f.is_empty() => f,
+        other => {
+            let err = other.err().unwrap_or_else(|| "aucune bibliothèque choisie".into());
+            pending().lock().unwrap_or_else(|e| e.into_inner()).insert(url, p);
+            return Err(err);
+        }
+    };
+    // Même compte, autre profil : un serveur distinct (la clé d'unicité porte sur l'utilisateur).
+    let username = match p.profils.iter().find(|x| Some(x.id) == p.server.profil) {
+        Some(profil) if p.profils.len() > 1 => format!("{} · {}", p.login, profil.name),
+        _ => p.login.clone(),
+    };
+    let name = name
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| p.info.name.clone().unwrap_or_else(|| default_name(&p.info, &url)));
+    let id = ServerRepository::upsert(&state.pool, profile_id, &name, &username, &backend, &p.info).await.map_err(db)?;
+    create_libraries(&state, profile_id, id, &name, &folders).await?;
+    let added = entry(&state, id).await?;
+    sync_in_background(app, state.pool.clone(), added.libraries.iter().map(|l| l.id).collect());
+    Ok(added)
 }
 
 /// Enregistre le serveur et crée une bibliothèque par dossier choisi.
@@ -220,6 +353,23 @@ pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Resul
         .filter(|s| s.kind == "dlna" && results.iter().any(|(id, ok)| *id == s.id && !ok))
         .filter_map(|s| Some((s.id, s.device_id.clone()?)))
         .collect();
+    // RustMusic Server muet : il a peut-être changé d'adresse ; retrouvé par son identifiant (mDNS).
+    let lost_rm: Vec<(i64, String)> = views
+        .iter()
+        .filter(|s| s.kind == "rustmusic" && results.iter().any(|(id, ok)| *id == s.id && !ok))
+        .filter_map(|s| Some((s.id, s.device_id.clone()?)))
+        .collect();
+    if !lost_rm.is_empty() {
+        let found = rustmusic_discover().await;
+        for (id, server_uuid) in lost_rm {
+            let Some(f) = found.iter().find(|f| f.id.eq_ignore_ascii_case(&server_uuid)) else { continue };
+            ServerRepository::set_url(&state.pool, id, &f.url).await.map_err(db)?;
+            log::info!("📡 RustMusic Server {id} retrouvé à {}", f.url);
+            if let Some(r) = results.iter_mut().find(|(x, _)| *x == id) {
+                r.1 = true;
+            }
+        }
+    }
     if !lost.is_empty() {
         let found = crate::core::dlna_client::client::discover(std::time::Duration::from_secs(3), None).await;
         for (id, location) in crate::core::dlna_client::client::relocations(&lost, &found) {
@@ -274,7 +424,7 @@ pub async fn offline_remove(app: crate::app::AppHandle, state: State<'_, AppStat
 pub async fn server_set_transcode(state: State<'_, AppState>, server_id: i64, format: Option<String>, bitrate: Option<i64>) -> Result<(), String> {
     let transcode = match format.as_deref() {
         None => None,
-        Some(f @ ("mp3" | "opus")) => Some((f, bitrate.unwrap_or(192).clamp(32, 320))),
+        Some(f @ ("mp3" | "opus" | "aac")) => Some((f, bitrate.unwrap_or(192).clamp(32, 320))),
         Some(other) => return Err(format!("format inconnu : {other}")),
     };
     ServerRepository::set_transcode(&state.pool, server_id, transcode).await.map_err(db)
@@ -288,6 +438,10 @@ pub async fn server_set_pin_playlists(state: State<'_, AppState>, server_id: i64
 /// Retire le serveur et ses bibliothèques de RustMusic (rien n'est touché sur le serveur).
 pub async fn server_remove(state: State<'_, AppState>, server_id: i64) -> Result<(), String> {
     let profile_id = profile_of(&state, server_id).await?;
+    // RustMusic Server : la session de cet ordinateur est fermée là-bas (il quitte ses appareils).
+    if let Ok(Backend::RustMusic(r)) = saved_server(&state, server_id).await {
+        r.logout().await;
+    }
     ServerRepository::delete(&state.pool, server_id).await.map_err(db)?;
     let _ = tokio::task::spawn_blocking(move || crate::core::subsonic::stream::forget_server(server_id)).await;
     if let Some(p) = profile_id {

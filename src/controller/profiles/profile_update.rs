@@ -14,6 +14,7 @@ impl MusicApp {
                 self.menu = None;
                 self.views.profiles = Some(ProfileScreen {
                     mode: ProfileMode::Select,
+                    managing: false,
                     name: String::new(),
                     color: 0,
                     avatar: None,
@@ -35,7 +36,7 @@ impl MusicApp {
             }
             ProfileMsg::Create => {
                 let Some(s) = self.profiles() else { return false };
-                *s = ProfileScreen { mode: ProfileMode::Create, name: String::new(), avatar: None, error: None, ..s.clone() };
+                *s = ProfileScreen { mode: ProfileMode::Create, name: String::new(), avatar: None, color: 0, error: None, ..s.clone() };
             }
             ProfileMsg::Edit(id) => {
                 let Some(p) = self.data.profiles.iter().find(|p| p.id == id).cloned() else { return false };
@@ -53,6 +54,10 @@ impl MusicApp {
                 s.error = None;
                 s.delete_confirm = false;
                 s.delete_text.clear();
+            }
+            ProfileMsg::Manage(on) => {
+                let Some(s) = self.profiles() else { return false };
+                s.managing = on;
             }
             ProfileMsg::Name(v) => {
                 let Some(s) = self.profiles() else { return false };

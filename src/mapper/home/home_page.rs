@@ -125,13 +125,24 @@ pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) 
     (vec![featured], strip)
 }
 
-/// « Scannée il y a 4 j », « Jamais scannée », « Scan en cours 42 % ».
+/// « Scannée il y a 4 j », « Jamais scannée », « Scan en cours 42 % » ; pour la bibliothèque
+/// d'un serveur, sa synchronisation.
 pub(crate) fn scan(data: &Data, now: chrono::DateTime<Utc>) -> String {
+    let server = data.library_server();
     if let Some(s) = &data.scan {
+        let key = if server.is_some() { "sidebar.syncing_percent" } else { "sidebar.scanning_percent" };
         return if s.total > 0 {
-            intl::t_with("sidebar.scanning_percent", &[("n", &(s.current * 100 / s.total).min(100).to_string())])
+            intl::t_with(key, &[("n", &(s.current * 100 / s.total).min(100).to_string())])
+        } else if server.is_some() {
+            intl::t("sidebar.syncing")
         } else {
             intl::t("library_head.status_scanning")
+        };
+    }
+    if let Some(sv) = server {
+        return match &sv.server.last_sync_at {
+            Some(d) => intl::t_with("sidebar.synced", &[("ago", &intl::relative_time_short(elapsed_seconds(d, now).unwrap_or(0)))]),
+            None => intl::t("sidebar.never_synced"),
         };
     }
     match &data.last_scan {
@@ -215,6 +226,18 @@ impl ViewModel {
         let results = results(data);
         let (tiles, tabs) = tiles(data, route);
         let scan = scan(data, now);
+        let server = data.library_server();
+        let scan_server = server.map(|s| s.server.id);
+        let (rescan_title, folders_title) = match server {
+            Some(s) => (
+                intl::t_with("sidebar.sync_server", &[("name", &s.server.name)]),
+                intl::t_with("sidebar.server_libraries", &[("name", &s.server.name)]),
+            ),
+            None => (
+                intl::t_with("sidebar.rescan_title_named", &[("name", &current_library.first().map(|b| b.name.clone()).unwrap_or_default())]),
+                intl::t("sidebar.library_folders"),
+            ),
+        };
         let podcast_covers = data
             .podcasts
             .iter()
@@ -289,6 +312,9 @@ impl ViewModel {
             tiles,
             tabs,
             scan,
+            scan_server,
+            rescan_title,
+            folders_title,
             podcast_covers,
             podcasts_detail,
             radios_detail,

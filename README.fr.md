@@ -60,6 +60,7 @@ Lecture bit-perfect, DSD natif, une bibliothèque agréable à parcourir, sans c
 
 ### Réseau et système
 - **Serveur DLNA / UPnP** intégré : écoutez votre bibliothèque sur un ampli réseau, une TV ou une enceinte connectée, fichiers envoyés intacts
+- La musique de vos **serveurs** : [RustMusic Server](https://github.com/larevuegeek/rustmusic-server) (trouvé sur le réseau, appairé par un code, hi-res et DSD envoyés intacts), Navidrome et les autres serveurs OpenSubsonic, Jellyfin, Emby, DLNA ; morceaux gardés hors ligne, favoris et playlists renvoyés au serveur
 - Contrôles média du système (SMTC sous Windows, Now Playing sous macOS, MPRIS sous Linux) et touches multimédia du clavier
 - Mini-lecteur avec file d’attente et paroles synchronisées, minuteur de veille, statistiques d’écoute
 - Thèmes sombre, clair et contraste élevé, boutons de fenêtre configurables

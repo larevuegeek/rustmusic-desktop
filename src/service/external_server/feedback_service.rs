@@ -140,6 +140,23 @@ async fn deliver(pool: &SqlitePool, server: &Backend, target: &str, feedback: &F
         },
         // DLNA : rien ne remonte au serveur.
         Backend::Dlna(_) => Ok(()),
+        // RustMusic Server : favoris, notes, écoutes (compteur du serveur) et playlists. Le
+        // « en cours » n'a pas d'équivalent : le serveur ne suit que les écoutes menées au bout.
+        Backend::RustMusic(r) => match feedback {
+            Feedback::Star(on) => r.set_favorite(target, *on).await,
+            Feedback::Rating(n) => r.set_rating(target, (*n > 0).then_some(*n as f64)).await,
+            Feedback::Scrobble(_) => r.mark_played(target).await,
+            Feedback::NowPlaying => Ok(()),
+            Feedback::PlaylistSongs(local) => {
+                let Some(ids) = playlist_song_ids(pool, *local).await? else { return Ok(()) };
+                r.set_playlist_tracks(target, &ids).await
+            }
+            Feedback::PlaylistInfo(local) => match PlaylistRepository::find_by_id(pool, *local).await.map_err(|e| e.to_string())? {
+                Some(p) => r.update_playlist_info(target, &p.name, p.description.as_deref()).await,
+                None => Ok(()),
+            },
+            Feedback::PlaylistDelete => r.delete_playlist(target).await,
+        },
     }
 }
 

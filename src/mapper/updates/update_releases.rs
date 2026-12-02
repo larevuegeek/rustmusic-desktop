@@ -17,7 +17,7 @@ pub(crate) const V040: [Slide; 7] = [
             ("simple-icons:truenas", "TrueNAS"),
             ("simple-icons:synology", "Synology"),
         ],
-        Some(SlideGo::Settings(SettingsPage::Storage)),
+        Some(SlideGo::Settings(SettingsPage::Servers)),
     ),
     slide(
         "sources",

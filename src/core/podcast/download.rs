@@ -105,6 +105,8 @@ pub struct Download {
     part: PathBuf,
     /// Adresse finale (après redirections) : l'adresse d'origine peut servir une autre version (pubs insérées).
     url: Mutex<Option<String>>,
+    /// En-têtes de chaque requête (session d'un serveur RustMusic) ; vide pour un podcast.
+    headers: Vec<(String, String)>,
     /// Abandon demandé (podcast quitté) : le `.part` est effacé.
     cancelled: AtomicBool,
     /// Faux dès qu'un serveur ignore les requêtes partielles : on attend alors le téléchargement.
@@ -160,8 +162,7 @@ impl Download {
         let url = self.url.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let (Some(url), Some(total)) = (url, self.progress().1) else { return Ok(None) };
         let start = index * BLOCK;
-        let resp = match client()
-            .get(&url)
+        let resp = match with_headers(client().get(&url), &self.headers)
             .header(RANGE, format!("bytes={start}-{}", (start + BLOCK).min(total) - 1))
             .timeout(Duration::from_secs(20))
             .send()
@@ -234,10 +235,28 @@ pub fn cancel(path: &Path) {
     }
 }
 
+fn with_headers(mut req: reqwest::RequestBuilder, headers: &[(String, String)]) -> reqwest::RequestBuilder {
+    for (k, v) in headers {
+        req = req.header(k.as_str(), v.as_str());
+    }
+    req
+}
+
 /// Lance le téléchargement de `url` vers `path` (ou rend celui déjà en cours).
 /// `on_done` reçoit le résultat une fois le fichier en place.
 pub fn start(
     url: &str,
+    path: PathBuf,
+    duration_hint: Option<f64>,
+    on_done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
+) -> Arc<Download> {
+    start_with(url, Vec::new(), path, duration_hint, on_done)
+}
+
+/// Comme [`start`], avec des en-têtes sur chaque requête (session, formats décodés).
+pub fn start_with(
+    url: &str,
+    headers: Vec<(String, String)>,
     path: PathBuf,
     duration_hint: Option<f64>,
     on_done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
@@ -252,6 +271,7 @@ pub fn start(
         path: path.clone(),
         part: PathBuf::from(part),
         url: Mutex::new(None),
+        headers,
         cancelled: AtomicBool::new(false),
         ranges: AtomicBool::new(true),
         blocks: Mutex::new(HashMap::new()),
@@ -286,14 +306,20 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
         tokio::fs::create_dir_all(dir).await.map_err(|e| e.to_string())?;
     }
     // Pas de délai global : un épisode de deux heures peut mettre longtemps à venir.
-    let mut resp = client()
-        .get(url)
+    let mut resp = with_headers(client().get(url), &dl.headers)
         .timeout(Duration::from_secs(24 * 3600))
         .send()
         .await
         .map_err(|e| format!("fichier injoignable : {e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("fichier refusé : HTTP {}", resp.status().as_u16()));
+        // RustMusic Server : message de l'erreur (aucun format commun, conversions saturées…).
+        let status = resp.status().as_u16();
+        let message = resp.json::<serde_json::Value>().await.ok().and_then(|v| v.get("message").and_then(|m| m.as_str()).map(str::to_string));
+        return Err(match (status, message) {
+            (503, Some(m)) => format!("serveur : HTTP 503 ({m})"),
+            (_, Some(m)) => m,
+            _ => format!("fichier refusé : HTTP {status}"),
+        });
     }
     // Un serveur Subsonic répond aux erreurs en JSON ou XML, avec un statut 200.
     let kind = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
@@ -475,6 +501,7 @@ mod tests {
             path: path.clone(),
             part: dir.join("1.mp3.part"),
             url: Mutex::new(None),
+            headers: Vec::new(),
             cancelled: AtomicBool::new(false),
             ranges: AtomicBool::new(false),
             blocks: Mutex::new(HashMap::new()),

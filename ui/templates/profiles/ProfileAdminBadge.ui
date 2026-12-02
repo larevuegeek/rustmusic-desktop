@@ -1,0 +1,4 @@
+<div class="h-6 pl-2 pr-2.5 flex items-center gap-1.5 rounded-full border text-xs font-semibold bg-amber-500/12 border-amber-500/30 text-amber-700 dark:border-amber-400/30 dark:text-amber-300">
+    <Icon icon="lucide:crown" width={13} />
+    <div>{t("profil.admin_badge")}</div>
+</div>

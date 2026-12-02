@@ -52,6 +52,8 @@ pub(crate) struct StreamRequest {
     pub duration: Option<f64>,
     /// Taille estimée d'un flux MP3 transcodé (durée × débit), qui n'annonce pas la sienne.
     pub size_hint: Option<u64>,
+    /// Pour l'écoute hors ligne (RustMusic Server : le fichier par son cache des conversions).
+    pub offline: bool,
 }
 
 /// Original par défaut ; transcodé si le serveur est réglé ainsi (fichier distinct).
@@ -69,6 +71,10 @@ pub(crate) async fn stream_request(pool: &SqlitePool, logical: &str) -> Result<S
     if view.kind == "dlna" {
         view.transcode_format = None;
     }
+    // RustMusic Server : ce qui est réduit l'est en AAC (le serveur n'encode ni MP3 ni Opus).
+    if view.kind == "rustmusic" && view.transcode_format.is_some() {
+        view.transcode_format = Some("aac".into());
+    }
     let dsd = view.transcode_format.is_none() && matches!(extension.as_deref().map(str::to_ascii_lowercase).as_deref(), Some("dsf" | "dff"));
     let transcode = view.transcode_format.clone().map(|f| (f, view.transcode_bitrate.unwrap_or(192)));
     let name = match &transcode {
@@ -84,7 +90,7 @@ pub(crate) async fn stream_request(pool: &SqlitePool, logical: &str) -> Result<S
         }
         _ => None,
     };
-    Ok(StreamRequest { server_id, song_id: song_id.to_string(), transcode, name, dsd, duration, size_hint })
+    Ok(StreamRequest { server_id, song_id: song_id.to_string(), transcode, name, dsd, duration, size_hint, offline: false })
 }
 
 /// Lance (ou rejoint) le téléchargement du morceau vers `file`.
@@ -98,8 +104,8 @@ pub(crate) async fn start_download(
         return Ok(dl);
     }
     let server = ServerRepository::server(pool, req.server_id).await?;
-    let url = server.stream_url(&req.song_id, req.transcode.as_ref().map(|(f, k)| (f.as_str(), *k))).await?;
-    let dl = download::start(url.as_str(), file.to_path_buf(), req.duration, on_done);
+    let (url, headers) = server.stream_request(&req.song_id, req.transcode.as_ref().map(|(f, k)| (f.as_str(), *k)), req.offline).await?;
+    let dl = download::start_with(url.as_str(), headers, file.to_path_buf(), req.duration, on_done);
     if let Some(bytes) = req.size_hint {
         dl.set_size_hint(bytes);
     }

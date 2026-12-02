@@ -3,16 +3,17 @@
         <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
                        text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
                        w-12 h-12 rounded-lg"
-                onclick={Msg::LibraryFolders(LibraryFoldersMsg::Open)} aria-label={t("sidebar.library_folders")} title={t("sidebar.library_folders")}>
+                onclick={match vm.scan_server { Some(id) => Msg::ServerForm(ServerFormMsg::OpenFolders(id)), None => Msg::LibraryFolders(LibraryFoldersMsg::Open) }}
+                aria-label={vm.folders_title.as_str()} title={vm.folders_title.as_str()}>
             <Icon icon="material-symbols:folder-open-outline-rounded" width={22} />
         </button>
         <button id="sidebar.footer.rescan"
                 class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
                        text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
                        w-12 h-12 rounded-lg"
-                onclick={Msg::Rescan}
-                aria-label={t_with("sidebar.rescan_title_named", &[("name", &vm.scan)])}
-                title={t_with("sidebar.rescan_title_named", &[("name", &vm.scan)])}>
+                onclick={match vm.scan_server { Some(id) => Msg::Settings(SettingsMsg::Server(ServerMsg::Sync(id))), None => Msg::Rescan }}
+                aria-label={vm.rescan_title.as_str()}
+                title={vm.rescan_title.as_str()}>
             <Icon icon="material-symbols:refresh-rounded" width={22} />
             <div class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full ring-2 ring-(--sb-bg) pointer-events-none bg-(--sb-point)"
                  aria-hidden="true"></div>
@@ -70,15 +71,16 @@
                         <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
                                        text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
                                        w-7 h-7 rounded-md text-(--sb-tx2)"
-                                onclick={Msg::LibraryFolders(LibraryFoldersMsg::Open)} aria-label={t("sidebar.library_folders")} title={t("sidebar.library_folders")}>
+                                onclick={match vm.scan_server { Some(id) => Msg::ServerForm(ServerFormMsg::OpenFolders(id)), None => Msg::LibraryFolders(LibraryFoldersMsg::Open) }}
+                                aria-label={vm.folders_title.as_str()} title={vm.folders_title.as_str()}>
                             <Icon icon="material-symbols:folder-open-outline-rounded" width={17} />
                         </button>
                         <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
                                        text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
                                        w-7 h-7 rounded-md text-(--sb-tx2)"
-                                onclick={Msg::Rescan}
-                                aria-label={t_with("sidebar.rescan_title_named", &[("name", &vm.scan)])}
-                                title={t_with("sidebar.rescan_title_named", &[("name", &vm.scan)])}>
+                                onclick={match vm.scan_server { Some(id) => Msg::Settings(SettingsMsg::Server(ServerMsg::Sync(id))), None => Msg::Rescan }}
+                                aria-label={vm.rescan_title.as_str()}
+                                title={vm.rescan_title.as_str()}>
                             <Icon icon="material-symbols:refresh-rounded" width={17} />
                         </button>
                     </div>

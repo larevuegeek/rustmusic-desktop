@@ -57,6 +57,7 @@ pub(crate) fn page_route(p: &str) -> Route {
         "appearance" => Route::Settings(SettingsPage::Appearance),
         "settings-audio" => Route::Settings(SettingsPage::Audio),
         "settings-network" => Route::Settings(SettingsPage::Network),
+        "settings-servers" => Route::Settings(SettingsPage::Servers),
         "settings-online" => Route::Settings(SettingsPage::Online),
         "settings-remote" => Route::Settings(SettingsPage::Remote),
         "settings-storage" => Route::Settings(SettingsPage::Storage),
@@ -111,6 +112,12 @@ impl Data {
     pub fn library(&self) -> Option<&Library> {
         let id = self.library_id?;
         self.libraries.iter().find(|l| l.id == id)
+    }
+
+    /// Le serveur de la bibliothèque ouverte, si elle est distante.
+    pub fn library_server(&self) -> Option<&crate::entity::server::server::ServerEntry> {
+        let id = self.library_id?;
+        self.servers.iter().find(|s| s.libraries.iter().any(|l| l.id == id))
     }
 
     /// Le morceau courant de la file.

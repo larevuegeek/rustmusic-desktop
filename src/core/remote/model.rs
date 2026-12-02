@@ -20,6 +20,8 @@ pub enum Kind {
     Dlna,
     /// Même API que Jellyfin, autre en-tête d'authentification.
     Emby,
+    /// RustMusic Server : API native (appairage, session par appareil, formats négociés).
+    RustMusic,
 }
 
 impl Kind {
@@ -29,6 +31,7 @@ impl Kind {
             Kind::Jellyfin => "jellyfin",
             Kind::Dlna => "dlna",
             Kind::Emby => "emby",
+            Kind::RustMusic => "rustmusic",
         }
     }
 
@@ -37,6 +40,7 @@ impl Kind {
             "jellyfin" => Kind::Jellyfin,
             "dlna" => Kind::Dlna,
             "emby" => Kind::Emby,
+            "rustmusic" => Kind::RustMusic,
             _ => Kind::Subsonic,
         }
     }

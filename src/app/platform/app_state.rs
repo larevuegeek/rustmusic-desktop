@@ -131,9 +131,9 @@ impl AppState {
 
             // library_track_artists : la table de liaison artiste ↔ track
             // C'est une table N:N, les JOINs dessus sont fréquents
+            // (artiste et bibliothèque : `idx_lta_artist_id` et `idx_lta_library_id` de la
+            // migration initiale ; leurs doublons sont retirés par 202612010001.)
             "CREATE INDEX IF NOT EXISTS idx_lta_library_track ON library_track_artists(library_track_id)",
-            "CREATE INDEX IF NOT EXISTS idx_lta_artist ON library_track_artists(artist_id)",
-            "CREATE INDEX IF NOT EXISTS idx_lta_library ON library_track_artists(library_id)",
 
             // library_files : WHERE path = ? → vérification d'existence à l'import
             "CREATE INDEX IF NOT EXISTS idx_lf_path ON library_files(path)",

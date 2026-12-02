@@ -3,6 +3,8 @@ use crate::models::profiles::*;
 #[derive(Debug, Clone)]
 pub struct ProfileScreen {
     pub mode: ProfileMode,
+    /// « Gérer les profils » : un clic sur un profil l'ouvre en édition.
+    pub managing: bool,
     pub name: String,
     pub color: usize,
     pub avatar: Option<String>,
