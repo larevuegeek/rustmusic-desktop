@@ -66,10 +66,11 @@ fn hand_over(format: NegotiatedFormat, output: Option<String>, stream: TrackStre
     let next = Arc::new(Mutex::new(Some(stream)));
     let stop = Arc::new(AtomicBool::new(false));
     let (p, a, s) = (next.clone(), stop.clone(), output.clone());
+    let thread_format = format.clone();
     let thread = std::thread::Builder::new()
         .name("rustmusic-wasapi-render".into())
         .spawn(move || {
-            if let Err(e) = run_exclusive_engine(format, s, p, a) {
+            if let Err(e) = run_exclusive_engine(thread_format, s, p, a) {
                 log::error!("❌ WASAPI exclusive : {e}");
             }
         })
@@ -126,7 +127,7 @@ impl WasapiExclusiveOutput {
 
         let stream_ready = Arc::new(AtomicBool::new(false));
         let end = Arc::new(AtomicBool::new(false));
-        hand_over(format, preferred_device_name, TrackStream {
+        hand_over(format.clone(), preferred_device_name, TrackStream {
             source: Box::new(consumer),
             is_paused: atomics.is_paused.clone(),
             is_stopped: atomics.is_stopped.clone(),

@@ -251,9 +251,16 @@ const PROBE_RATES: &[u32] = &[
     44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000,
 ];
 
-/// Bit-depths PCM entiers testés. On skip 8-bit (aucun DAC musical) et le
-/// float (rarement exposé en exclusive par les DACs USB).
-const PROBE_BIT_DEPTHS: &[u16] = &[16, 24, 32];
+/// Formats PCM entiers testés, en `(bits stockés, bits valides)`.
+/// Le 24 bits a **deux** représentations WASAPI : 24 sur 3 octets (S24_3LE) et
+/// 24 sur 4 octets (S24_4LE). Beaucoup de pilotes DAC USB n'en exposent qu'une ;
+/// ne tester que S24_4LE faisait tomber sur du 16 bits.
+const PROBE_FORMATS: &[(u16, u16)] = &[
+    (24, 24), // S24_3LE — 24 bits packed
+    (32, 24), // S24_4LE — 24 bits dans un mot 32
+    (32, 32), // S32_LE
+    (16, 16), // S16_LE — repli
+];
 
 /// Probing des capacités d'un device identifié par son ID WASAPI.
 ///
@@ -319,24 +326,18 @@ pub fn probe_device_capabilities(device_id: String) -> Result<WasapiCapabilities
 
         for &channels in &probe_channels_list {
             for &rate in PROBE_RATES {
-                for &bits in PROBE_BIT_DEPTHS {
-                    // Storage vs valid bits : le WASAPI convention est de
-                    // stocker le 24-bit sur 32 bits (8 bits de padding). Le
-                    // 16 et 32 sont storage = valid.
-                    let (storage_bits, valid_bits) = match bits {
-                        24 => (32usize, 24usize),
-                        other => (other as usize, other as usize),
-                    };
+                for &(storage_bits, valid_bits) in PROBE_FORMATS {
+                    let bits = valid_bits;
                     let fmt = WaveFormat::new(
-                        storage_bits,
-                        valid_bits,
+                        storage_bits as usize,
+                        valid_bits as usize,
                         SampleType::Int,
                         rate as usize,
                         channels as usize,
                         None,
                     );
 
-                    if audio_client.is_supported(&fmt, ShareMode::Exclusive).is_ok() {
+                    if audio_client.is_supported_exclusive_with_quirks(&fmt).is_ok() {
                         exclusive_rates_set.insert(rate);
                         exclusive_bit_depths_set.insert(bits);
                     }
@@ -367,12 +368,19 @@ pub fn probe_device_capabilities(device_id: String) -> Result<WasapiCapabilities
 // ============================================================================
 
 /// Format audio négocié et accepté par le device en mode exclusive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NegotiatedFormat {
     pub sample_rate: u32,
     pub channels: u16,
+    /// Bits **significatifs** par échantillon (16 / 24 / 32).
     pub bits_per_sample: u16,
+    /// Bits **stockés** par échantillon dans le conteneur WASAPI (16 / 24 / 32).
+    /// Le 24 bits peut être stocké sur 3 octets (S24_3LE) ou 4 (S24_4LE).
+    pub storage_bits: u16,
     pub sample_type: WasapiSampleType,
+    /// Descripteur WAVEFORMATEXTENSIBLE **tel qu'accepté par le pilote** :
+    /// le helper à tolérances peut retenir un masque de canaux non standard.
+    pub wave_format: WaveFormat,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -393,7 +401,7 @@ pub enum WasapiSampleType {
 /// Cherche un device WASAPI par friendly_name (substring match).
 /// Si `preferred_name` est None ou aucun match, retombe sur le default Windows.
 /// À appeler DANS un thread MTA.
-fn resolve_wasapi_device(
+pub(crate) fn resolve_wasapi_device(
     enumerator: &DeviceEnumerator,
     preferred_name: Option<&str>,
 ) -> Result<wasapi::Device, String> {
@@ -469,10 +477,13 @@ pub fn try_negotiate_exclusive_format(
             }
         }
 
-        // Pour chaque rate : 24-bit puis 16-bit (Int PCM uniquement).
+        // Pour chaque rate, on essaie toutes les représentations PCM : 24 bits
+        // packed, 24 bits dans 32, 32 bits, puis 16 bits en repli. Le premier
+        // accepté est retenu — et c'est CE descripteur qui rouvre le flux.
+        // `is_supported_exclusive_with_quirks` réessaie aussi les masques de
+        // canaux que les pilotes DAC USB acceptent réellement.
         for rate in &candidates_rates {
-            for bits in &[24u16, 16] {
-                let (storage_bits, valid_bits) = if *bits == 24 { (32, 24) } else { (16, 16) };
+            for &(storage_bits, valid_bits) in PROBE_FORMATS {
                 let fmt = WaveFormat::new(
                     storage_bits as usize,
                     valid_bits as usize,
@@ -481,24 +492,30 @@ pub fn try_negotiate_exclusive_format(
                     channels as usize,
                     None,
                 );
-                if audio_client.is_supported(&fmt, ShareMode::Exclusive).is_ok() {
-                    log::info!(
-                        "🎚️  WASAPI exclusive: format négocié {} Hz / {}-bit / {} canaux",
-                        rate, bits, channels
-                    );
-                    // On encode le format dans un Result<NegotiatedFormat, String>
-                    // car le helper run_on_mta_thread renvoie String en erreur.
-                    return Ok(NegotiatedFormat {
-                        sample_rate: *rate,
-                        channels,
-                        bits_per_sample: *bits,
-                        sample_type: WasapiSampleType::Int,
-                    });
+                match audio_client.is_supported_exclusive_with_quirks(&fmt) {
+                    Ok(accepted) => {
+                        log::info!(
+                            "🎚️  WASAPI exclusive: format négocié {} Hz / {}-bit sur {}-bit / {} canaux (masque {:#x})",
+                            rate, valid_bits, storage_bits, channels, accepted.get_dwchannelmask()
+                        );
+                        return Ok(NegotiatedFormat {
+                            sample_rate: *rate,
+                            channels,
+                            bits_per_sample: valid_bits,
+                            storage_bits,
+                            sample_type: WasapiSampleType::Int,
+                            wave_format: accepted,
+                        });
+                    }
+                    Err(e) => log::debug!(
+                        "🎚️  WASAPI exclusive: {} Hz / {}-bit sur {}-bit refusé ({e:?})",
+                        rate, valid_bits, storage_bits
+                    ),
                 }
             }
         }
         Err(format!(
-            "{NO_FORMAT} pour {channels} canaux (essayés : {} Hz × 24/16-bit)",
+            "{NO_FORMAT} pour {channels} canaux (essayés : {} Hz × 24/24, 24/32, 32/32, 16/16)",
             candidates_rates
                 .iter()
                 .map(u32::to_string)
@@ -643,19 +660,9 @@ fn engine_inner(
         .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
     phases.mark("ouverture du device");
 
-    let (storage_bits, valid_bits) = if format.bits_per_sample == 24 {
-        (32, 24)
-    } else {
-        (format.bits_per_sample, format.bits_per_sample)
-    };
-    let wave_fmt = WaveFormat::new(
-        storage_bits as usize,
-        valid_bits as usize,
-        SampleType::Int,
-        format.sample_rate as usize,
-        format.channels as usize,
-        None,
-    );
+    // On réutilise le descripteur EXACT accepté pendant la négociation : le
+    // helper à tolérances peut avoir retenu un masque de canaux non standard.
+    let wave_fmt = format.wave_format.clone();
     let bytes_per_frame = wave_fmt.get_blockalign() as usize;
 
     let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
@@ -699,6 +706,8 @@ fn engine_inner(
     let mut first_buffer = false;
     let mut render_timer = true;
     let mut free_since = std::time::Instant::now();
+    // Diagnostic underrun PCM : `popped` plus court que `needed_samples` = blanc audible.
+    let mut underruns: usize = 0;
 
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -792,6 +801,28 @@ fn engine_inner(
         } else {
             0
         };
+        if popped < needed_samples {
+            // Tampon à sec : fondu court sur la fin de ce qu'on a évite le clic
+            // d'une coupure sèche vers le silence. Jamais sur une frontière
+            // gapless (là, popped == needed_samples).
+            let fade = popped.min(
+                (format.sample_rate as f32 * 0.02) as usize * format.channels as usize,
+            );
+            if fade > 1 {
+                samples::fade_out_tail(&mut interleaved_f32[popped - fade..popped]);
+            }
+            underruns += 1;
+            if underruns <= 20 || underruns % 500 == 0 {
+                log::warn!(
+                    "⚠️ [WASAPI PCM] underrun #{} : {}/{} samples (source={}, pos={})",
+                    underruns,
+                    popped,
+                    needed_samples,
+                    source_mode,
+                    p.current_position_frames.load(Ordering::Relaxed)
+                );
+            }
+        }
         interleaved_f32[popped..].fill(0.0);
 
         if popped > 0 {
@@ -810,22 +841,35 @@ fn engine_inner(
 
         output_bytes.clear();
         output_bytes.reserve(available * bytes_per_frame);
-        match (format.bits_per_sample, format.sample_type) {
-            (16, WasapiSampleType::Int) => {
+        match (format.bits_per_sample, format.storage_bits, format.sample_type) {
+            (16, 16, WasapiSampleType::Int) => {
                 for s in &interleaved_f32 {
                     output_bytes.extend_from_slice(&samples::to_i16(*s).to_le_bytes());
                 }
             }
-            (24, WasapiSampleType::Int) => {
-                // 24 bits utiles dans les bits hauts d'un mot de 32.
+            // S24_3LE : 24 bits utiles, 3 octets par échantillon.
+            (24, 24, WasapiSampleType::Int) => {
+                for s in &interleaved_f32 {
+                    let v = samples::to_i24(*s).to_le_bytes();
+                    output_bytes.extend_from_slice(&v[..3]);
+                }
+            }
+            // S24_4LE : 24 bits utiles dans les bits hauts d'un mot de 32.
+            (24, 32, WasapiSampleType::Int) => {
                 for s in &interleaved_f32 {
                     output_bytes.extend_from_slice(&(samples::to_i24(*s) << 8).to_le_bytes());
                 }
             }
+            // S32_LE.
+            (32, 32, WasapiSampleType::Int) => {
+                for s in &interleaved_f32 {
+                    output_bytes.extend_from_slice(&samples::to_i32(*s).to_le_bytes());
+                }
+            }
             _ => {
                 return Err(WasapiPlayerError::Runtime(format!(
-                    "Format inattendu : {}-bit {:?}",
-                    format.bits_per_sample, format.sample_type
+                    "Format inattendu : {}-bit sur {}-bit {:?}",
+                    format.bits_per_sample, format.storage_bits, format.sample_type
                 )));
             }
         }
@@ -873,10 +917,11 @@ fn write_dop_block(
     channels: usize,
     marker_b: &mut bool,
     frames: usize,
+    bytes_per_sample: usize,
 ) {
     use crate::core::audio_decoder::dsd::dop_encoder::{dop_silence_payload, stamp_marker};
     output_bytes.clear();
-    output_bytes.reserve(frames * channels * 4);
+    output_bytes.reserve(frames * channels * bytes_per_sample);
     let mut idx = 0usize;
     for _ in 0..frames {
         let mk = *marker_b;
@@ -886,12 +931,32 @@ fn write_dop_block(
             } else {
                 dop_silence_payload()
             };
-            output_bytes.extend_from_slice(&stamp_marker(p, mk).to_le_bytes());
+            // Le mot DoP est dans les 24 bits de poids fort du i32 :
+            //   bits 31..24 = marqueur 0x05/0xFA, 23..8 = octets DSD, 7..0 = 0.
+            // En 24-in-32 on écrit les 4 octets tels quels. En 24 packed
+            // (S24_3LE) on décale d'un octet pour ne garder que [marqueur, hi, lo].
+            let word = stamp_marker(p, mk) as u32;
+            if bytes_per_sample == 3 {
+                output_bytes.extend_from_slice(&[
+                    (word >> 8) as u8,
+                    (word >> 16) as u8,
+                    (word >> 24) as u8,
+                ]);
+            } else {
+                output_bytes.extend_from_slice(&word.to_le_bytes());
+            }
             idx += 1;
         }
         *marker_b = !*marker_b; // le marqueur alterne à CHAQUE trame
     }
-    let _ = render_client.write_to_device(output_bytes, None);
+    // Ne PAS avaler l'erreur : un rejet du pilote = un period de silence.
+    if let Err(e) = render_client.write_to_device(output_bytes, None) {
+        static WRITE_ERRORS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = WRITE_ERRORS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        if n <= 10 || n % 500 == 0 {
+            log::warn!("⚠️ [DoP] write_to_device échoué #{n} : {e:?}");
+        }
+    }
 }
 
 /// Boucle de rendu WASAPI exclusive en mode **DoP** (DSD over PCM).
@@ -921,7 +986,11 @@ where
         drain_request,
         audio_started,
         started_ok,
+        prime_remaining,
     } = ctl;
+    // ~2 périodes de silence sans consommation après un drain/seek, pour
+    // laisser le décodeur remplir le ring avant de reprendre la lecture.
+    let prime_frames = (carrier_rate as usize / 50).saturating_mul(2);
     ensure_com_initialized_current_thread().map_err(WasapiPlayerError::ComInit)?;
 
     // ─── 1. Device + AudioClient (device sélectionné, fallback default) ───
@@ -933,9 +1002,33 @@ where
         .get_iaudioclient()
         .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
 
-    // ─── 2. WaveFormat 24-bit (stocké sur 32) au rate porteur DoP ───
-    let wave_fmt = WaveFormat::new(32, 24, SampleType::Int, carrier_rate as usize, channels as usize, None);
+    // ─── 2. WaveFormat au rate porteur DoP : essayer les 3 représentations 24-bit ───
+    // La norme DoP définit une trame 24 bits logique mais pas son conditionnement
+    // sur le bus : selon les DAC USB, seuls le 24-bit packed (S24_3LE) ou le
+    // 24-in-32 (S24_4LE) sont acceptés. On teste donc explicitement les variantes.
+    let mut chosen: Option<WaveFormat> = None;
+    for (stored, valid) in DOP_WAVE_CANDIDATES {
+        let fmt = WaveFormat::new(
+            *stored,
+            *valid,
+            SampleType::Int,
+            carrier_rate as usize,
+            channels as usize,
+            None,
+        );
+        if let Ok(supported) = audio_client.is_supported_exclusive_with_quirks(&fmt) {
+            log::info!("🎚️ DoP : porteur {carrier_rate} Hz accepté en {valid}-in-{stored} bits");
+            chosen = Some(supported);
+            break;
+        }
+    }
+    let wave_fmt = chosen.ok_or_else(|| {
+        WasapiPlayerError::InitFailed(format!(
+            "aucun format DoP 24-bit accepté au porteur {carrier_rate} Hz"
+        ))
+    })?;
     let bytes_per_frame = wave_fmt.get_blockalign() as usize;
+    let bytes_per_sample = bytes_per_frame / channels as usize;
 
     // ─── 3. Période + init exclusive event-driven ───
     let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
@@ -969,7 +1062,7 @@ where
     if let Ok(buffer_frames) = audio_client.get_available_space_in_frames() {
         let bf = buffer_frames as usize;
         if bf > 0 {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, bf);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, bf, bytes_per_sample);
         }
     }
 
@@ -997,19 +1090,24 @@ where
 
     loop {
         if is_stopped.load(Ordering::Relaxed) {
-            // Settle : ~40 ms de silence DoP AVANT de couper, pour que le DAC
-            // quitte le mode DSD proprement (stop abrupt en plein flux → clic).
-            for _ in 0..2 {
+            // Settle : ~200 ms de silence DoP AVANT de couper, pour laisser au
+            // DAC le temps de quitter proprement le mode DSD (certains DAC
+            // mettent plus longtemps que d'autres à revenir en mode PCM).
+            let settle_target = (carrier_rate as f64 * 0.2) as usize;
+            let mut settled = 0usize;
+            while settled < settle_target {
                 if event_handle.wait_for_event(100).is_err() {
                     break;
                 }
                 if let Ok(avail) = audio_client.get_available_space_in_frames() {
                     let avail = avail as usize;
                     if avail > 0 {
-                        write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, avail);
+                        write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, avail, bytes_per_sample);
+                        settled += avail;
                     }
                 }
             }
+            log::info!("🎚️ [DoP] Settle : {settled} frames de silence avant arrêt du stream");
             break;
         }
         if event_handle.wait_for_event(100).is_err() {
@@ -1032,7 +1130,9 @@ where
             let to_skip = consumer.occupied_len();
             consumer.skip(to_skip);
             drain_request.store(false, Ordering::Release);
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            prime_remaining.store(prime_frames, Ordering::Relaxed);
+            log::info!("🎚️ [DoP] SILENCE drain/changement de piste ({} frames jetées)", to_skip / channels as usize);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, bytes_per_sample);
             continue;
         }
 
@@ -1041,7 +1141,9 @@ where
             let to_skip = consumer.occupied_len();
             consumer.skip(to_skip);
             seek_flush.store(false, Ordering::Release);
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            prime_remaining.store(prime_frames, Ordering::Relaxed);
+            log::info!("🎚️ [DoP] SILENCE seek-flush ({} frames jetées)", to_skip / channels as usize);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, bytes_per_sample);
             continue;
         }
 
@@ -1049,7 +1151,7 @@ where
         // consomme PAS la musique → le début n'est pas perdu. `audio_started`
         // signale la fin du warm-up (dé-fige le compteur côté frontend).
         if warmed < warmup_frames {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, bytes_per_sample);
             warmed += available;
             if warmed >= warmup_frames {
                 audio_started.store(true, Ordering::Relaxed);
@@ -1058,9 +1160,28 @@ where
             continue;
         }
 
+        // Amorçage : écrire du silence DoP SANS consommer le ring pendant que
+        // le décodeur le remplit. Indispensable après un drain/seek, sinon le
+        // premier callback tombe sur un ring vide → underrun audible.
+        let prime = prime_remaining.load(Ordering::Relaxed);
+        if prime > 0 {
+            write_dop_block(
+                &render_client,
+                &mut output_bytes,
+                &[],
+                channels as usize,
+                &mut marker_b,
+                available,
+                bytes_per_sample,
+            );
+            let left = prime.saturating_sub(available);
+            prime_remaining.store(left, Ordering::Relaxed);
+            continue;
+        }
+
         // Pause : silence DoP (le DAC reste locké en DSD).
         if is_paused.load(Ordering::Relaxed) {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, bytes_per_sample);
             continue;
         }
 
@@ -1086,6 +1207,7 @@ where
             channels as usize,
             &mut marker_b,
             available,
+            bytes_per_sample,
         );
     }
 
@@ -1097,6 +1219,16 @@ where
     Ok(())
 }
 
+/// Représentations 24-bit essayées pour le porteur DoP, dans l'ordre.
+/// `is_supported_exclusive_with_quirks` ne teste PAS la variation 24-in-32 vs
+/// 24 packed. Or les DAC USB n'exposent pas tous la même représentation :
+/// certains ne proposent que S24_3LE, d'autres seulement 24-in-32 ou S32_LE.
+const DOP_WAVE_CANDIDATES: &[(usize, usize)] = &[
+    (32, 24), // S24_4LE — 24 bits dans un mot 32
+    (24, 24), // S24_3LE — 24 bits packed
+    (32, 32), // S32_LE — repli, le mot DoP tient sans perte
+];
+
 /// Vérifie qu'un DAC accepte le format porteur DoP (24-bit au `carrier_rate`)
 /// en mode exclusive. Sert à décider DoP vs fallback DSD2PCM avant lecture.
 pub fn dop_format_supported(carrier_rate: u32, channels: u16, device_name: Option<String>) -> bool {
@@ -1107,8 +1239,22 @@ pub fn dop_format_supported(carrier_rate: u32, channels: u16, device_name: Optio
         let audio_client = device
             .get_iaudioclient()
             .map_err(|e| format!("get_iaudioclient: {e:?}"))?;
-        let fmt = WaveFormat::new(32, 24, SampleType::Int, carrier_rate as usize, channels as usize, None);
-        Ok(audio_client.is_supported(&fmt, ShareMode::Exclusive).is_ok())
+        for (stored, valid) in DOP_WAVE_CANDIDATES {
+            let fmt = WaveFormat::new(
+                *stored,
+                *valid,
+                SampleType::Int,
+                carrier_rate as usize,
+                channels as usize,
+                None,
+            );
+            if audio_client.is_supported_exclusive_with_quirks(&fmt).is_ok() {
+                log::info!("🎚️ DoP : porteur {carrier_rate} Hz supporté en {valid}-in-{stored} bits");
+                return Ok(true);
+            }
+        }
+        log::warn!("🎚️ DoP : porteur {carrier_rate} Hz refusé pour toutes les représentations 24-bit");
+        Ok(false)
     })
     .unwrap_or(false)
 }
