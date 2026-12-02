@@ -41,14 +41,14 @@ pub fn to_i24(s: f32) -> i32 {
 
 /// f32 → entier 32 bits ; exact pour toute valeur venue d'un entier ≤ 24 bits (décalage de 8).
 #[inline]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // sortie ALSA S32
+#[cfg_attr(target_os = "macos", allow(dead_code))] // ALSA S32, WASAPI 32 bits
 pub fn to_i32(s: f32) -> i32 {
     (s as f64 * 2_147_483_648.0).round().clamp(-2_147_483_648.0, 2_147_483_647.0) as i32
 }
 
 /// Échantillons en entiers de `bytes` octets (2, 3 ou 4), petit ou grand boutiste : de quoi
 /// alimenter un DAC en 24 bits packé (S24_3LE) ou en big-endian (S16_BE, S24_3BE, S32_BE).
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // sortie ALSA
+#[cfg_attr(target_os = "macos", allow(dead_code))] // sorties ALSA et WASAPI
 pub fn encode_pcm(samples: &[f32], bytes: usize, big_endian: bool, out: &mut Vec<u8>) {
     out.clear();
     out.reserve(samples.len() * bytes);

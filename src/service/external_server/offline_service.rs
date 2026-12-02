@@ -91,7 +91,8 @@ async fn run(app: &AppHandle, pool: &SqlitePool) -> usize {
 
 /// Télécharge le morceau dans le dossier hors ligne ; déjà dans le cache, il y est simplement déplacé.
 async fn fetch(pool: &SqlitePool, path: &str) -> Result<(PathBuf, u64), String> {
-    let req = stream_request(pool, path).await?;
+    let mut req = stream_request(pool, path).await?;
+    req.offline = true;
     let file = stream::offline_dir().join(req.server_id.to_string()).join(&req.name);
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

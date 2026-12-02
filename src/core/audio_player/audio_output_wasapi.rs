@@ -251,9 +251,26 @@ const PROBE_RATES: &[u32] = &[
     44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000,
 ];
 
-/// Bit-depths PCM entiers testés. On skip 8-bit (aucun DAC musical) et le
-/// float (rarement exposé en exclusive par les DACs USB).
-const PROBE_BIT_DEPTHS: &[u16] = &[16, 24, 32];
+/// Conteneurs PCM entiers essayés en exclusif, `(bits stockés, bits utiles)`, dans l'ordre de
+/// préférence. Le 24 bits a deux formes : sur 4 octets ou packé sur 3 ; un pilote USB n'en
+/// accepte souvent qu'une, et ne tester que la première faisait retomber sur du 16 bits.
+const PCM_CONTAINERS: &[(u16, u16)] = &[(32, 24), (24, 24), (32, 32), (16, 16)];
+
+/// Conteneurs du porteur DoP : la trame DoP fait 24 bits (marqueur + 16 bits DSD), sans
+/// forme imposée sur le bus. Un DAC qui n'accepte que le 24 bits packé passait en DSD→PCM.
+const DOP_CONTAINERS: &[(u16, u16)] = &[(32, 24), (24, 24), (32, 32)];
+
+/// Le format exclusif accepté par le pilote pour ce conteneur, masque de canaux compris
+/// (le pilote peut en exiger un autre que celui par défaut).
+fn exclusive_format(audio_client: &wasapi::AudioClient, (stored, valid): (u16, u16), rate: u32, channels: u16) -> Option<WaveFormat> {
+    let fmt = WaveFormat::new(stored as usize, valid as usize, SampleType::Int, rate as usize, channels as usize, None);
+    audio_client.is_supported_exclusive_with_quirks(&fmt).ok()
+}
+
+/// Le premier conteneur DoP accepté au débit porteur.
+fn dop_format(audio_client: &wasapi::AudioClient, carrier_rate: u32, channels: u16) -> Option<WaveFormat> {
+    DOP_CONTAINERS.iter().find_map(|&c| exclusive_format(audio_client, c, carrier_rate, channels))
+}
 
 /// Probing des capacités d'un device identifié par son ID WASAPI.
 ///
@@ -319,33 +336,19 @@ pub fn probe_device_capabilities(device_id: String) -> Result<WasapiCapabilities
 
         for &channels in &probe_channels_list {
             for &rate in PROBE_RATES {
-                for &bits in PROBE_BIT_DEPTHS {
-                    // Storage vs valid bits : le WASAPI convention est de
-                    // stocker le 24-bit sur 32 bits (8 bits de padding). Le
-                    // 16 et 32 sont storage = valid.
-                    let (storage_bits, valid_bits) = match bits {
-                        24 => (32usize, 24usize),
-                        other => (other as usize, other as usize),
-                    };
-                    let fmt = WaveFormat::new(
-                        storage_bits,
-                        valid_bits,
-                        SampleType::Int,
-                        rate as usize,
-                        channels as usize,
-                        None,
-                    );
-
-                    if audio_client.is_supported(&fmt, ShareMode::Exclusive).is_ok() {
+                for &(stored, bits) in PCM_CONTAINERS {
+                    if exclusive_format(&audio_client, (stored, bits), rate, channels).is_some() {
                         exclusive_rates_set.insert(rate);
                         exclusive_bit_depths_set.insert(bits);
                     }
                     // Shared mode : seuls les rates avec le mix bit-depth
-                    // passent en pratique (Windows resample tout).
-                    if Some(bits) == mix_bit_depth
-                        && audio_client.is_supported(&fmt, ShareMode::Shared).is_ok()
-                    {
-                        shared_rates_set.insert(rate);
+                    // passent en pratique (Windows resample tout). Une seule
+                    // forme par profondeur : le 24 bits sur 4 octets.
+                    if stored == if bits == 24 { 32 } else { bits } && Some(bits) == mix_bit_depth {
+                        let fmt = WaveFormat::new(stored as usize, bits as usize, SampleType::Int, rate as usize, channels as usize, None);
+                        if audio_client.is_supported(&fmt, ShareMode::Shared).is_ok() {
+                            shared_rates_set.insert(rate);
+                        }
                     }
                 }
             }
@@ -367,12 +370,17 @@ pub fn probe_device_capabilities(device_id: String) -> Result<WasapiCapabilities
 // ============================================================================
 
 /// Format audio négocié et accepté par le device en mode exclusive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NegotiatedFormat {
     pub sample_rate: u32,
     pub channels: u16,
+    /// Bits utiles par échantillon (16, 24 ou 32).
     pub bits_per_sample: u16,
+    /// Bits stockés par échantillon : le 24 bits tient sur 32 ou sur 24 (packé).
+    pub storage_bits: u16,
     pub sample_type: WasapiSampleType,
+    /// Le descripteur tel que le pilote l'a accepté : c'est lui qui ouvre le flux.
+    pub wave_format: WaveFormat,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -469,36 +477,29 @@ pub fn try_negotiate_exclusive_format(
             }
         }
 
-        // Pour chaque rate : 24-bit puis 16-bit (Int PCM uniquement).
-        for rate in &candidates_rates {
-            for bits in &[24u16, 16] {
-                let (storage_bits, valid_bits) = if *bits == 24 { (32, 24) } else { (16, 16) };
-                let fmt = WaveFormat::new(
-                    storage_bits as usize,
-                    valid_bits as usize,
-                    SampleType::Int,
-                    *rate as usize,
-                    channels as usize,
-                    None,
-                );
-                if audio_client.is_supported(&fmt, ShareMode::Exclusive).is_ok() {
+        // Pour chaque rate, chaque conteneur PCM entier dans l'ordre de préférence.
+        for &rate in &candidates_rates {
+            for &(stored, bits) in PCM_CONTAINERS {
+                if let Some(wave_format) = exclusive_format(&audio_client, (stored, bits), rate, channels) {
                     log::info!(
-                        "🎚️  WASAPI exclusive: format négocié {} Hz / {}-bit / {} canaux",
-                        rate, bits, channels
+                        "🎚️  WASAPI exclusive: format négocié {} Hz / {}-bit sur {} / {} canaux",
+                        rate, bits, stored, channels
                     );
                     // On encode le format dans un Result<NegotiatedFormat, String>
                     // car le helper run_on_mta_thread renvoie String en erreur.
                     return Ok(NegotiatedFormat {
-                        sample_rate: *rate,
+                        sample_rate: rate,
                         channels,
-                        bits_per_sample: *bits,
+                        bits_per_sample: bits,
+                        storage_bits: stored,
                         sample_type: WasapiSampleType::Int,
+                        wave_format,
                     });
                 }
             }
         }
         Err(format!(
-            "{NO_FORMAT} pour {channels} canaux (essayés : {} Hz × 24/16-bit)",
+            "{NO_FORMAT} pour {channels} canaux (essayés : {} Hz × 24, 32 et 16 bits)",
             candidates_rates
                 .iter()
                 .map(u32::to_string)
@@ -643,19 +644,7 @@ fn engine_inner(
         .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
     phases.mark("ouverture du device");
 
-    let (storage_bits, valid_bits) = if format.bits_per_sample == 24 {
-        (32, 24)
-    } else {
-        (format.bits_per_sample, format.bits_per_sample)
-    };
-    let wave_fmt = WaveFormat::new(
-        storage_bits as usize,
-        valid_bits as usize,
-        SampleType::Int,
-        format.sample_rate as usize,
-        format.channels as usize,
-        None,
-    );
+    let wave_fmt = format.wave_format.clone();
     let bytes_per_frame = wave_fmt.get_blockalign() as usize;
 
     let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
@@ -810,22 +799,20 @@ fn engine_inner(
 
         output_bytes.clear();
         output_bytes.reserve(available * bytes_per_frame);
-        match (format.bits_per_sample, format.sample_type) {
-            (16, WasapiSampleType::Int) => {
-                for s in &interleaved_f32 {
-                    output_bytes.extend_from_slice(&samples::to_i16(*s).to_le_bytes());
-                }
-            }
-            (24, WasapiSampleType::Int) => {
+        match (format.bits_per_sample, format.storage_bits, format.sample_type) {
+            (24, 32, WasapiSampleType::Int) => {
                 // 24 bits utiles dans les bits hauts d'un mot de 32.
                 for s in &interleaved_f32 {
                     output_bytes.extend_from_slice(&(samples::to_i24(*s) << 8).to_le_bytes());
                 }
             }
+            (16, 16, WasapiSampleType::Int) | (24, 24, WasapiSampleType::Int) | (32, 32, WasapiSampleType::Int) => {
+                samples::encode_pcm(&interleaved_f32, format.storage_bits as usize / 8, false, &mut output_bytes);
+            }
             _ => {
                 return Err(WasapiPlayerError::Runtime(format!(
-                    "Format inattendu : {}-bit {:?}",
-                    format.bits_per_sample, format.sample_type
+                    "Format inattendu : {}-bit sur {} {:?}",
+                    format.bits_per_sample, format.storage_bits, format.sample_type
                 )));
             }
         }
@@ -865,6 +852,8 @@ fn engine_inner(
 /// complété par du **silence DoP** — c'est ce qui garantit la continuité du
 /// marqueur à la jonction silence↔musique (une seule source de marqueur pour
 /// tout le stream → jamais deux marqueurs identiques consécutifs → pas de clic).
+///
+/// `sample_bytes` : 4 pour un conteneur de 32 bits, 3 pour le 24 bits packé.
 #[inline]
 fn write_dop_block(
     render_client: &wasapi::AudioRenderClient,
@@ -873,10 +862,11 @@ fn write_dop_block(
     channels: usize,
     marker_b: &mut bool,
     frames: usize,
+    sample_bytes: usize,
 ) {
     use crate::core::audio_decoder::dsd::dop_encoder::{dop_silence_payload, stamp_marker};
     output_bytes.clear();
-    output_bytes.reserve(frames * channels * 4);
+    output_bytes.reserve(frames * channels * sample_bytes);
     let mut idx = 0usize;
     for _ in 0..frames {
         let mk = *marker_b;
@@ -886,12 +876,26 @@ fn write_dop_block(
             } else {
                 dop_silence_payload()
             };
-            output_bytes.extend_from_slice(&stamp_marker(p, mk).to_le_bytes());
+            push_dop_word(output_bytes, stamp_marker(p, mk), sample_bytes);
             idx += 1;
         }
         *marker_b = !*marker_b; // le marqueur alterne à CHAQUE trame
     }
-    let _ = render_client.write_to_device(output_bytes, None);
+    // Un bloc refusé est une période de silence : on le note, sans inonder le journal.
+    if let Err(e) = render_client.write_to_device(output_bytes, None) {
+        static REFUSED: AtomicUsize = AtomicUsize::new(0);
+        let n = REFUSED.fetch_add(1, Ordering::Relaxed) + 1;
+        if n <= 10 || n % 500 == 0 {
+            log::warn!("⚠️ [DoP] bloc refusé par le pilote (#{n}) : {e:?}");
+        }
+    }
+}
+
+/// Un mot DoP (marqueur dans les bits 31..24, DSD dans 23..8) dans son conteneur : les quatre
+/// octets tels quels, ou en 24 bits packé les trois octets de poids fort.
+fn push_dop_word(out: &mut Vec<u8>, word: i32, sample_bytes: usize) {
+    let bytes = word.to_le_bytes();
+    out.extend_from_slice(if sample_bytes == 3 { &bytes[1..] } else { &bytes });
 }
 
 /// Boucle de rendu WASAPI exclusive en mode **DoP** (DSD over PCM).
@@ -933,9 +937,12 @@ where
         .get_iaudioclient()
         .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
 
-    // ─── 2. WaveFormat 24-bit (stocké sur 32) au rate porteur DoP ───
-    let wave_fmt = WaveFormat::new(32, 24, SampleType::Int, carrier_rate as usize, channels as usize, None);
+    // ─── 2. Conteneur 24 bits accepté au rate porteur DoP ───
+    let wave_fmt = dop_format(&audio_client, carrier_rate, channels)
+        .ok_or_else(|| WasapiPlayerError::InitFailed(format!("aucun conteneur DoP accepté à {carrier_rate} Hz")))?;
     let bytes_per_frame = wave_fmt.get_blockalign() as usize;
+    let sample_bytes = bytes_per_frame / channels as usize;
+    log::info!("🎚️  WASAPI DoP : porteur {carrier_rate} Hz sur {} bits", sample_bytes * 8);
 
     // ─── 3. Période + init exclusive event-driven ───
     let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
@@ -969,7 +976,7 @@ where
     if let Ok(buffer_frames) = audio_client.get_available_space_in_frames() {
         let bf = buffer_frames as usize;
         if bf > 0 {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, bf);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, bf, sample_bytes);
         }
     }
 
@@ -1006,7 +1013,7 @@ where
                 if let Ok(avail) = audio_client.get_available_space_in_frames() {
                     let avail = avail as usize;
                     if avail > 0 {
-                        write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, avail);
+                        write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, avail, sample_bytes);
                     }
                 }
             }
@@ -1032,7 +1039,7 @@ where
             let to_skip = consumer.occupied_len();
             consumer.skip(to_skip);
             drain_request.store(false, Ordering::Release);
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
             continue;
         }
 
@@ -1041,7 +1048,7 @@ where
             let to_skip = consumer.occupied_len();
             consumer.skip(to_skip);
             seek_flush.store(false, Ordering::Release);
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
             continue;
         }
 
@@ -1049,7 +1056,7 @@ where
         // consomme PAS la musique → le début n'est pas perdu. `audio_started`
         // signale la fin du warm-up (dé-fige le compteur côté frontend).
         if warmed < warmup_frames {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
             warmed += available;
             if warmed >= warmup_frames {
                 audio_started.store(true, Ordering::Relaxed);
@@ -1060,7 +1067,7 @@ where
 
         // Pause : silence DoP (le DAC reste locké en DSD).
         if is_paused.load(Ordering::Relaxed) {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available);
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
             continue;
         }
 
@@ -1086,6 +1093,7 @@ where
             channels as usize,
             &mut marker_b,
             available,
+            sample_bytes,
         );
     }
 
@@ -1097,8 +1105,8 @@ where
     Ok(())
 }
 
-/// Vérifie qu'un DAC accepte le format porteur DoP (24-bit au `carrier_rate`)
-/// en mode exclusive. Sert à décider DoP vs fallback DSD2PCM avant lecture.
+/// Vérifie qu'un DAC accepte un conteneur porteur DoP au `carrier_rate` en mode
+/// exclusive. Sert à décider DoP vs fallback DSD2PCM avant lecture.
 pub fn dop_format_supported(carrier_rate: u32, channels: u16, device_name: Option<String>) -> bool {
     run_on_mta_thread(move || {
         let enumerator = DeviceEnumerator::new()
@@ -1107,8 +1115,25 @@ pub fn dop_format_supported(carrier_rate: u32, channels: u16, device_name: Optio
         let audio_client = device
             .get_iaudioclient()
             .map_err(|e| format!("get_iaudioclient: {e:?}"))?;
-        let fmt = WaveFormat::new(32, 24, SampleType::Int, carrier_rate as usize, channels as usize, None);
-        Ok(audio_client.is_supported(&fmt, ShareMode::Exclusive).is_ok())
+        Ok(dop_format(&audio_client, carrier_rate, channels).is_some())
     })
     .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::push_dop_word;
+    use crate::core::audio_decoder::dsd::dop_encoder::stamp_marker;
+
+    #[test]
+    fn a_dop_word_keeps_marker_and_dsd_bytes_in_every_container() {
+        // Octets DSD 0xAB puis 0xCD, marqueur 0x05.
+        let word = stamp_marker((0xABCD << 8) as i32, false);
+        let mut out = Vec::new();
+        push_dop_word(&mut out, word, 4);
+        assert_eq!(out, [0x00, 0xCD, 0xAB, 0x05]);
+        out.clear();
+        push_dop_word(&mut out, word, 3);
+        assert_eq!(out, [0xCD, 0xAB, 0x05]);
+    }
 }

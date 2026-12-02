@@ -1,60 +1,78 @@
 {#if let Some(ps) = &self.views.profiles}
-<div class="absolute inset-0 z-[60] bg-[#f6f4ef]/97 dark:bg-black/95 backdrop-blur-sm">
-    <button class="absolute top-6 right-6 z-[200] w-11 h-11 rounded-full flex items-center justify-center bg-(--rg-carte) dark:bg-white/10 backdrop-blur-md border border-(--rg-bd) dark:border-white/10 text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-white/20 transition-all duration-200 cursor-pointer"
-            aria-label={t("common.close")} onclick={Msg::Profiles(ProfileMsg::Close)}>
-        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-    </button>
-
-    <div class="absolute inset-0 overflow-y-auto scrollbar-none">
-    <div class="min-h-full flex items-center justify-center py-10">
+<div class="pf-screen absolute inset-0 z-[60] flex flex-col">
     {#if ps.mode == ProfileMode::Select}
-        <div class="flex flex-col items-center gap-12">
-            <div class="flex flex-col items-center gap-3 text-center">
-                <h2 class="m-0 text-4xl font-bold text-(--rg-tx) tracking-tight">{t("profil.who_listens")}</h2>
-                <p class="m-0 text-sm text-(--rg-mu) max-w-md">{t("profil.select_desc")}</p>
+        <div class="shrink-0 flex items-center justify-between gap-4 px-10 py-7">
+            <div class="flex items-center gap-3 text-lg font-bold tracking-[-0.02em] text-(--rg-tx)">
+                <div class="w-9.5 h-9.5 rounded-[11px] flex items-center justify-center bg-linear-145 from-green-400 to-green-700 text-[#04130a] shadow-[0_10px_24px_-6px_rgba(34,197,94,0.6)]">
+                    <Icon icon="lucide:headphones" width={20} />
+                </div>
+                <div>RustMusic</div>
             </div>
-            <div class="flex flex-wrap items-center justify-center gap-10">
-                {#each self.profile_list() as p (p.id)}
-                    <div class="group relative w-32 flex flex-col items-center gap-4">
-                        {#if self.is_current_profile(p.id)}
-                            <button class="relative cursor-pointer transition-all duration-300 ease-out rounded-2xl overflow-hidden scale-110 ring-[3px] ring-(--rg-g) shadow-[0_0_40px_rgba(34,197,94,0.25)]"
-                                    aria-label={p.name.clone()} onclick={Msg::Profiles(ProfileMsg::Select(p.id))}>
-                                <div class="flex">{@include "ProfileAvatar.ui"}</div>
-                            </button>
-                        {:else}
-                            <button class="relative cursor-pointer transition-all duration-300 ease-out rounded-2xl overflow-hidden hover:scale-108 hover:shadow-2xl ring-[3px] ring-transparent hover:ring-black/10 dark:hover:ring-white/20"
-                                    aria-label={p.name.clone()} onclick={Msg::Profiles(ProfileMsg::Select(p.id))}>
-                                <div class="flex">{@include "ProfileAvatar.ui"}</div>
-                            </button>
-                        {/if}
-                        <div class="flex flex-col items-center gap-1.5">
-                            <div class="text-sm font-medium text-(--rg-tx2) group-hover:text-(--rg-tx) transition-colors duration-200 text-center truncate w-32">{p.name}</div>
-                            {#if profile_is_admin(p)}
-                                <div class="flex justify-center"><div class="flex items-center px-1.5 py-px text-[10px] gap-1 rounded-full font-medium bg-amber-500/15 text-amber-400">{t("profil.admin_badge")}</div></div>
-                            {/if}
-                        </div>
-                        <div class="flex justify-center">
-                        <button class="flex items-center gap-1.5 px-3 py-1 rounded-full cursor-pointer text-[11px] font-medium text-(--rg-mu2) hover:text-(--rg-tx2) hover:bg-(--rg-s2) dark:hover:bg-white/5 transition-all duration-200"
-                                onclick={Msg::Profiles(ProfileMsg::Edit(p.id))}>
-                            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" /></svg>
-                            <div>{t("profil.modify_hover")}</div>
-                        </button>
-                        </div>
-                    </div>
-                {/each}
-                <div class="w-32 flex flex-col items-center gap-4">
-                    <button class="w-32 h-32 rounded-2xl cursor-pointer border-[3px] border-(--rg-bd2) dark:border-white/12 hover:border-(--rg-mu2) dark:hover:border-white/25 hover:bg-(--rg-s2) dark:hover:bg-white/5 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 text-(--rg-mu2)"
-                            aria-label={t("profil.add_profil")} onclick={Msg::Profiles(ProfileMsg::Create)}>
-                        <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            <div class="flex items-center gap-2.5">
+                {#if ps.managing}
+                    <button class="h-11 px-5 flex items-center rounded-xl text-sm font-semibold cursor-pointer transition hover:brightness-110 bg-linear-to-b from-green-400 to-green-600 text-[#04130a] shadow-[0_10px_24px_-8px_rgba(34,197,94,0.7)]"
+                            onclick={Msg::Profiles(ProfileMsg::Manage(false))}>
+                        <div>{t("profil.done")}</div>
                     </button>
-                    <div class="text-sm font-medium text-(--rg-mu) text-center">{t("profil.add")}</div>
+                {:else}
+                    <button class="h-11 pl-3.5 pr-4.5 flex items-center gap-2.25 rounded-xl border text-sm font-semibold cursor-pointer transition-colors border-(--rg-bd2) bg-(--rg-s2) text-(--rg-tx) hover:bg-(--rg-hover)"
+                            onclick={Msg::Profiles(ProfileMsg::Manage(true))}>
+                        <Icon icon="lucide:pencil" width={17} />
+                        <div>{t("profil.manage")}</div>
+                    </button>
+                {/if}
+                <button class="w-11 h-11 rounded-xl flex items-center justify-center cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                        aria-label={t("common.close")} onclick={Msg::Profiles(ProfileMsg::Close)}>
+                    <Icon icon="lucide:x" width={20} />
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-none">
+            <div class="min-h-full flex flex-col items-center justify-center gap-14 px-6 pt-6 pb-16">
+                <div class="flex flex-col items-center gap-3.5 max-w-160 text-center">
+                    <h1 class="m-0 text-[60px] leading-[1.07] font-extrabold tracking-[-0.04em] text-(--rg-tx)">{t(if ps.managing { "profil.manage" } else { "profil.who_listens" })}</h1>
+                    <p class="m-0 text-[17px] leading-6.5 text-(--rg-mu)">{t(if ps.managing { "profil.manage_desc" } else { "profil.select_desc" })}</p>
+                </div>
+                <div class="flex flex-wrap justify-center gap-10 max-w-275" role="list" aria-label={t("profil.who_listens")}>
+                    {#each self.profile_list() as p (p.id)}
+                        <button class="pf-tile flex flex-col items-center gap-4.5 cursor-pointer" role="listitem" aria-label={p.name.clone()}
+                                onclick={if ps.managing { Msg::Profiles(ProfileMsg::Edit(p.id)) } else { Msg::Profiles(ProfileMsg::Select(p.id)) }}>
+                            <div class="pf-face relative w-44 h-44 rounded-[36px] overflow-hidden flex items-center justify-center"
+                                 class:pf-face-on={self.is_current_profile(p.id) && !ps.managing}
+                                 style:background_color={hex(&p.color)} style:--pf-glow={profile_tint(&p.color, 140)}>
+                                {@include "ProfileAvatar.ui"}
+                                {#if ps.managing}
+                                    <div class="absolute inset-0 flex items-center justify-center bg-[#030504]/55">
+                                        <div class="w-14 h-14 rounded-full flex items-center justify-center border text-white bg-white/14 border-white/30">
+                                            <Icon icon="lucide:pencil" width={24} />
+                                        </div>
+                                    </div>
+                                {/if}
+                            </div>
+                            <div class="min-h-14 flex flex-col items-center gap-2">
+                                <div class="max-w-44 truncate text-lg leading-6 font-semibold text-(--rg-tx2)">{p.name}</div>
+                                {#if profile_is_admin(p)}{@include "ProfileAdminBadge.ui"}{/if}
+                            </div>
+                        </button>
+                    {/each}
+                    <button class="pf-tile flex flex-col items-center gap-4.5 cursor-pointer" role="listitem" onclick={Msg::Profiles(ProfileMsg::Create)}>
+                        <div class="pf-add w-44 h-44 rounded-[36px] flex items-center justify-center border-[1.5px] border-(--rg-bd2) bg-(--rg-creux)">
+                            <div class="w-15 h-15 rounded-full flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
+                                <Icon icon="lucide:plus" width={26} />
+                            </div>
+                        </div>
+                        <div class="min-h-14 text-lg leading-6 font-semibold text-(--rg-mu)">{t("profil.add_profil")}</div>
+                    </button>
                 </div>
             </div>
         </div>
     {:else}
-        {@include "ProfileForm.ui"}
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-none">
+            <div class="min-h-full flex items-center justify-center p-6">
+                {@include "ProfileForm.ui"}
+            </div>
+        </div>
     {/if}
-    </div>
-    </div>
 </div>
 {/if}

@@ -10,4 +10,6 @@ pub enum ServerMsg {
     ClearOffline(i64),
     AskRemove(i64),
     Remove(i64),
+    /// Cherche les serveurs RustMusic du réseau.
+    Discover,
 }

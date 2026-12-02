@@ -36,7 +36,26 @@ impl ServerRepository {
     pub async fn server(pool: &SqlitePool, id: i64) -> Result<Backend, String> {
         let a = Self::access(pool, id).await.map_err(|e| e.to_string())?.ok_or("serveur inconnu")?;
         let stored = Stored { token: a.token, salt: a.salt, api_key: a.api_key, user_id: a.user_id };
-        Backend::restore(Kind::parse(&a.kind), a.url, a.username, stored)
+        let backend = Backend::restore(Kind::parse(&a.kind), a.url, a.username, stored)?;
+        // RustMusic Server : chaque renouvellement de session consomme le jeton gardé, le
+        // suivant est enregistré aussitôt (sinon le prochain lancement serait déconnecté).
+        if let Backend::RustMusic(r) = &backend {
+            let pool = pool.clone();
+            r.session.persist_with(std::sync::Arc::new(move |token: String| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    if let Err(e) = Self::set_token(&pool, id, &token).await {
+                        log::warn!("☁️  Jeton du serveur {id} non enregistré : {e}");
+                    }
+                })
+            }));
+        }
+        Ok(backend)
+    }
+
+    /// Nouveau jeton de session (RustMusic Server, après un renouvellement).
+    pub async fn set_token(pool: &SqlitePool, id: i64, token: &str) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE media_servers SET token = ? WHERE id = ?").bind(token).bind(id).execute(pool).await.map(|_| ())
     }
 
     pub async fn set_synced(pool: &SqlitePool, id: i64) -> Result<(), sqlx::Error> {

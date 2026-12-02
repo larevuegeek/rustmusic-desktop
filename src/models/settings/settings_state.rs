@@ -19,4 +19,7 @@ pub struct SettingsState {
     pub license_open: bool,
     /// Échange de fichier en cours (« opml_import », « backup_export »…) : son bouton tourne.
     pub file_busy: Option<&'static str>,
+    /// Serveurs RustMusic trouvés sur le réseau, et recherche en cours.
+    pub rm_found: Vec<crate::core::rustmusic::discovery::Found>,
+    pub rm_searching: bool,
 }

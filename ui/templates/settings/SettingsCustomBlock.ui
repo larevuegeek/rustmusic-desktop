@@ -51,7 +51,9 @@
 {:else if r.custom() == "amp-none"}
     <div class="px-5 py-4 text-[13px] text-(--rg-mu)">{r.desc}</div>
 {:else if r.custom() == "server"}
-    {#if let Some(s) = &self.server_of(&r.key)}{@include "storage/Server.ui"}{/if}
+    {#if let Some(s) = &self.server_of(&r.key)}{@include "servers/Server.ui"}{/if}
+{:else if r.custom() == "rm-connect"}
+    {@include "servers/ServerRustMusicPanel.ui"}
 {:else if r.custom() == "servers-empty"}
     <div class="flex gap-3.5 px-5 py-4 leading-[1.25]">
         <div class="shrink-0 mt-px text-(--rg-mu)"><Icon icon="material-symbols:cloud-outline-rounded" width={20} /></div>

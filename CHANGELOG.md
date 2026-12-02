@@ -36,6 +36,62 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
 
+### Depuis la bêta 12
+- **RustMusic Server** : nouveau type de serveur, dans son propre bloc en tête de
+  Réglages → Serveurs. Les serveurs du réseau local y apparaissent d'eux-mêmes, prêts à être
+  connectés d'un clic ; la fenêtre « Connecter RustMusic Server » guide en deux étapes (le
+  serveur, puis le code, mis en forme au fil de la frappe et envoyé dès le dernier
+  caractère). On s'y connecte avec le code d'appairage affiché par le serveur (Réglages ›
+  Applications mobiles › Connecter un appareil), le lien de son QR code collé tel quel, ou
+  par identifiant et mot de passe, double authentification comprise. Aucun mot de passe
+  n'est gardé : l'ordinateur reçoit sa propre session, visible et révocable dans les
+  appareils connectés du serveur, et fermée quand on retire le serveur de RustMusic. Un
+  compte à plusieurs profils d'écoute choisit le sien.
+  - **Lecture fidèle** : RustMusic annonce ce qu'il décode (FLAC, ALAC, WAV, AIFF, MP3,
+    AAC, Vorbis, Opus, DSD) ; ces fichiers arrivent tels quels, hi-res et DSF/DFF compris.
+    Le reste (pistes d'images SACD, APE, WavPack, WMA, DTS…) est converti sans perte en
+    FLAC par le serveur. Qualité réduite au choix : AAC 320, 192 ou 128 kbit/s.
+  - **Hors ligne** : les morceaux gardés passent par le cache des conversions du serveur
+    (taille connue, téléchargement repris après une coupure).
+  - **Tout remonte au serveur** : favoris, notes, écoutes (compteur du serveur) et
+    playlists, y compris ce qui a été fait hors connexion.
+  - **Adresse qui change** (DHCP) : le serveur est retrouvé sur le réseau par son
+    identifiant, sans rien ressaisir.
+- **Onglet « Serveurs » dans les réglages** : RustMusic Server, Subsonic/Navidrome, Jellyfin,
+  Emby et DLNA ont leur propre onglet, entre « Réseau & DLNA » et « Écoute en ligne » ; ils
+  étaient rangés dans « Stockage & données ».
+- **« Ajouter un serveur » redessiné** (Subsonic, Jellyfin, Emby, DLNA) : les types à gauche,
+  le formulaire à droite, mot de passe ou clé d'API au choix, mot de passe affichable ;
+  Entrée se connecte, Échap annule.
+- **Synchroniser un serveur** : sur une bibliothèque de serveur, le pied de la barre latérale
+  indique sa dernière synchronisation (et non plus « Jamais scannée ») ; ses deux boutons
+  synchronisent tout le serveur et ouvrent ses bibliothèques. Une bibliothèque apparue sur le
+  serveur est proposée d'elle-même, cochée et marquée « Nouvelle » ; le bouton « Synchroniser »
+  des réglages fait de même. Une bibliothèque ajoutée pendant une autre synchronisation attend
+  son tour au lieu de rester vide.
+- **Source par défaut** : la source affichée suit la bibliothèque ouverte. Une bibliothèque de
+  serveur choisie par défaut ouvre donc ce serveur au démarrage (la barre latérale indiquait
+  « Cet ordinateur »). Un rescan ou une synchronisation ne ramène plus à la bibliothèque par
+  défaut.
+- **Profils redessinés** : « Qui écoute ? » montre de grandes tuiles à la couleur de chaque
+  profil, et « Gérer les profils » passe toutes les tuiles en modification. La fenêtre
+  « Modifier le profil » se lit en deux volets : l'aperçu à gauche, nom, avatar (initiale ou
+  icône) et couleur à droite. Couleurs plus foncées pour qu'une initiale blanche reste lisible ;
+  les profils existants passent à la teinte voisine.
+- **Retirer un serveur ou une grande bibliothèque** ne prend plus de longues secondes
+  (jusqu'à une demi-minute pour 10 000 titres) : index ajoutés là où SQLite relisait des
+  tables entières à chaque morceau supprimé, doublons d'index retirés.
+- **Pavé tactile sous Linux (Wayland)** : le défilement continue sur son élan quand on
+  lève les doigts et ralentit jusqu'à l'arrêt, comme dans Firefox ; un geste ne s'arrête
+  plus net. Un nouveau geste ou un clic arrête l'élan.
+- **Morceau coupé au milieu** : une erreur de lecture passagère (disque qui se réveille,
+  fichier en cours de synchronisation) faisait passer au morceau suivant. La lecture reprend
+  désormais là où elle en était ; si elle s'arrête vraiment, le journal dit où et pourquoi.
+- **DAC USB en sortie exclusive (Windows)** : le 24 bits est aussi proposé packé sur 3 octets,
+  et le 32 bits avant le repli en 16 bits. Un DAC qui n'acceptait que ces formes passait en
+  16 bits, et en DSD il était jugé incapable de DoP : le DSD était converti en PCM au lieu
+  d'arriver tel quel. Merci à @backtracker (#49).
+
 ### Depuis la bêta 11
 - **Emby** : les écoutes sont de nouveau comptées (Emby refusait la date envoyée), les
   paroles intégrées aux morceaux s'affichent, et un favori est envoyé sous une forme

@@ -140,7 +140,7 @@ pub(crate) async fn search(wait: Duration, types: &[&str]) -> Vec<String> {
 }
 
 /// Socket UDP liée à une carte, multicast sortant par cette même carte.
-pub(super) fn open_socket(ip: Ipv4Addr) -> std::io::Result<UdpSocket> {
+pub(crate) fn open_socket(ip: Ipv4Addr) -> std::io::Result<UdpSocket> {
     let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     socket.set_multicast_if_v4(&ip)?;
     socket.set_multicast_ttl_v4(2)?;

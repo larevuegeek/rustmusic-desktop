@@ -140,6 +140,12 @@ impl MusicApp {
         self.data.profile_id() == Some(id)
     }
 
+    /// Le profil modifié est administrateur.
+    pub fn edited_profile_admin(&self) -> bool {
+        let Some(crate::models::profiles::ProfileMode::Edit(id)) = self.views.profiles.as_ref().map(|s| s.mode) else { return false };
+        self.data.profiles.iter().any(|p| p.id == id && crate::mapper::profiles::profile_list::is_admin(p))
+    }
+
     // Réglages d'affichage.
 
     pub fn show_sleep_timer(&self) -> bool {

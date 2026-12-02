@@ -1,0 +1,36 @@
+{@const unadded = self.rm_unadded()}
+<div class="px-5 py-4 flex flex-col gap-3">
+    {#if !self.has_rustmusic_server()}
+        <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center border bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-g)"><Icon icon="ph:headphones-fill" width={21} /></div>
+            <p class="m-0 flex-1 min-w-0 text-[13px] leading-relaxed text-(--rg-tx2)">{t("servers.intro_rustmusic")}</p>
+        </div>
+    {/if}
+    {#each unadded as (i, s) (i)}
+        <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-(--rg-gbd) bg-(--rg-gbg)">
+            <div class="flex shrink-0 text-(--rg-g)"><Icon icon="material-symbols:dns-outline-rounded" width={20} /></div>
+            <div class="flex-1 min-w-0">
+                <div class="truncate text-sm font-semibold text-(--rg-tx)">{s.name}</div>
+                <div class="truncate text-xs text-(--rg-mu)">{t_with("servers.rm_found_here", &[("address", &server_rm_found_detail(s))])}</div>
+            </div>
+            <button class="h-8.5 px-3.5 shrink-0 rounded-lg text-[13px] font-bold cursor-pointer transition hover:brightness-110 bg-(--rg-g) text-(--rg-on-g)"
+                    onclick={Msg::ServerForm(ServerFormMsg::OpenRustMusic(Some(s.url.clone())))}>
+                <div>{t("servers.rm_found_connect")}</div>
+            </button>
+        </div>
+    {/each}
+    <div class="flex flex-wrap items-center gap-2">
+        <div class="flex-1 min-w-48 flex items-center gap-2 text-[12.5px] text-(--rg-mu)">
+            {#if self.views.settings.rm_searching}
+                <div class="flex animate-spin"><Icon icon="material-symbols:progress-activity" width={15} /></div><div>{t("servers.rm_searching")}</div>
+            {:else if unadded.is_empty() && !self.has_rustmusic_server()}
+                <div>{t("servers.rm_none_page")}</div>
+            {/if}
+        </div>
+        <GhostButton g={Some(Ghost::new("material-symbols:refresh-rounded", t("servers.dlna_search_again"), Msg::Settings(SettingsMsg::Server(ServerMsg::Discover))).busy(self.views.settings.rm_searching))} />
+        <button class="h-9 pl-3 pr-4 shrink-0 rounded-[10px] flex items-center gap-1.5 text-[13px] font-bold cursor-pointer transition hover:brightness-110 bg-(--rg-g) text-(--rg-on-g)"
+                onclick={Msg::ServerForm(ServerFormMsg::OpenRustMusic(None))}>
+            <Icon icon="material-symbols:add-rounded" width={17} /><div>{t("servers.rm_add")}</div>
+        </button>
+    </div>
+</div>

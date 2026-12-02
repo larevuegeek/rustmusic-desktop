@@ -6,6 +6,8 @@ pub enum ProfileMsg {
     Create,
     Edit(i64),
     Back,
+    /// Entrer dans « Gérer les profils » ou en sortir.
+    Manage(bool),
     Name(String),
     Color(usize),
     /// Choisir l'image du profil sur l'ordinateur.

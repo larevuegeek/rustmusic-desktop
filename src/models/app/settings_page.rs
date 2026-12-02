@@ -5,6 +5,7 @@ pub enum SettingsPage {
     Appearance,
     Audio,
     Network,
+    Servers,
     Online,
     Remote,
     Shortcuts,

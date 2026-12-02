@@ -144,6 +144,10 @@ impl MusicApp {
                 if self.views.popin.as_ref().and_then(|p| p.import_preview()).is_some_and(|p| p.busy) {
                     return false;
                 }
+                // Connexion à un serveur RustMusic pas ajoutée : sa session est fermée là-bas.
+                if self.views.popin.as_ref().and_then(|p| p.add_server()).is_some_and(|f| f.is_rustmusic() && f.probe.is_some()) {
+                    self.server_form_abandon();
+                }
                 self.views.popin = None;
             }
             Msg::PopinConfirm => return self.popin_confirm(),

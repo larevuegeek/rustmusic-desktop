@@ -67,6 +67,11 @@ pub struct ViewModel {
     pub tiles: Vec<Tile>,
     pub tabs: [bool; 7],
     pub scan: String,
+    /// Bibliothèque d'un serveur : le pied le synchronise et ouvre ses bibliothèques.
+    pub scan_server: Option<i64>,
+    /// Bulles des deux boutons du pied : rescanner (ou synchroniser), les dossiers.
+    pub rescan_title: String,
+    pub folders_title: String,
     /// Import ou scan en cours : chargeur et pastille de la barre d'état.
     pub import: Option<crate::models::library::ImportProgressView>,
     pub podcast_covers: Vec<String>,

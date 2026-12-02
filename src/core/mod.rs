@@ -185,6 +185,12 @@ pub mod dlna_client {
     pub mod catalog;
     pub mod client;
 }
+/// RustMusic Server (API native) : appairage, bibliothèques, écoute et hors ligne.
+pub mod rustmusic {
+    pub mod catalog;
+    pub mod client;
+    pub mod discovery;
+}
 /// Serveurs OpenSubsonic (Navidrome…) : bibliothèques distantes.
 pub mod subsonic {
     pub mod catalog;

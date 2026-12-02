@@ -14,6 +14,9 @@ impl MusicApp {
         match page {
             SettingsPage::Audio => self.settings_audio_load(),
             SettingsPage::Network => self.settings_network_load(),
+            SettingsPage::Servers => {
+                self.settings_server_update(crate::models::settings::ServerMsg::Discover);
+            }
             SettingsPage::Online => self.settings_online_load(),
             SettingsPage::Remote => self.settings_remote_load(),
             _ => {}

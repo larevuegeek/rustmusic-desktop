@@ -2371,6 +2371,10 @@ fn flush_resampler_tail<P: Producer<Item = f32>>(
 // ===============
 // DECODER THREAD
 // ===============
+
+/// Erreurs de lecture d'affilée tolérées avant d'arrêter le morceau.
+const READ_RETRIES: u32 = 5;
+
 pub fn decode_thread<P>(
     mut format: Box<dyn FormatReader>,
     codec_params: AudioCodecParameters,
@@ -2425,6 +2429,12 @@ where
     let mut fill_pos: Option<usize> = None;
     let mut deferred_seek: Option<usize> = None;
     let mut tail_flushed = false;
+    // Erreur de lecture passagère (disque qui se réveille, fichier synchronisé) : on reprend à
+    // la fin du dernier paquet lu. Sans ça, le morceau s'arrêtait net et le suivant partait.
+    let mut resume_ts: Option<Timestamp> = None;
+    let mut read_retries: u32 = 0;
+    // Saut précis : le format repart d'un peu avant, ces images-là sont déjà jouées.
+    let mut skip_frames: u64 = 0;
 
     loop {
         if is_stopped.load(Ordering::Relaxed) {
@@ -2487,6 +2497,7 @@ where
                 symphonia::core::formats::SeekTo::Timestamp { ts: Timestamp::from(seek_ts), track_id },
             ) {
                 Ok(seeked) => {
+                    skip_frames = 0;
                     if restart_fill {
                         fill_pos = None;
                         deferred_seek = None;
@@ -2547,6 +2558,11 @@ where
                     break;
                 }
                 log::debug!("Fin du fichier - {} packets décodés", packet_count);
+                let at = total_frames_decoded as f64 / source_sample_rate as f64;
+                let total = f64::from_bits(total_duration.load(Ordering::Relaxed));
+                if hole_end == 0 && !live && total > 0.0 && at + 2.0 < total {
+                    log::warn!("⚠️ Fin du fichier à {at:.1}s, le morceau en annonce {total:.1}s");
+                }
                 if !is_stopped.load(Ordering::Relaxed) && seek_position.load(Ordering::Relaxed) == u64::MAX {
                     flush_resampler_tail(
                         &mut resampler,
@@ -2582,7 +2598,28 @@ where
                 }
             }
             Err(e) => {
-                log::error!("Erreur lecture packet: {:?}", e);
+                let at = total_frames_decoded as f64 / source_sample_rate as f64;
+                let eof = matches!(&e, Error::IoError(io) if io.kind() == std::io::ErrorKind::UnexpectedEof);
+                if !live && !eof && read_retries < READ_RETRIES {
+                    read_retries += 1;
+                    log::warn!("⚠️ Lecture interrompue à {at:.1}s ({e:?}) : essai {read_retries}/{READ_RETRIES}");
+                    std::thread::sleep(std::time::Duration::from_millis(100 * read_retries as u64));
+                    if let Some(ts) = resume_ts {
+                        match format.seek(
+                            symphonia::core::formats::SeekMode::Accurate,
+                            symphonia::core::formats::SeekTo::Timestamp { ts, track_id },
+                        ) {
+                            Ok(seeked) => {
+                                decoder.reset();
+                                skip_frames = seeked.required_ts.get().saturating_sub(seeked.actual_ts.get()).max(0) as u64;
+                            }
+                            Err(se) => log::warn!("Reprise à {at:.1}s impossible : {se:?}"),
+                        }
+                    }
+                    continue;
+                }
+                let total = f64::from_bits(total_duration.load(Ordering::Relaxed));
+                log::error!("❌ Lecture arrêtée à {at:.1}s sur {total:.1}s : {e:?}");
                 break;
             }
         };
@@ -2592,6 +2629,8 @@ where
         if packet.track_id != track_id {
             continue;
         }
+        read_retries = 0;
+        resume_ts = packet.pts.checked_add(packet.dur);
 
         let audio_buf: GenericAudioBufferRef<'_> = match decoder.decode(&packet) {
             Ok(buf) => buf,
@@ -2602,13 +2641,23 @@ where
                 log::error!("❌ Erreur décodage grave: {}", msg);
                 continue;
             }
+            Err(Error::ResetRequired) => {
+                decoder.reset();
+                continue;
+            }
             Err(e) => {
-                log::error!("❌ Erreur critique: {:?}", e);
+                let at = total_frames_decoded as f64 / source_sample_rate as f64;
+                log::error!("❌ Décodage arrêté à {at:.1}s : {e:?}");
                 break;
             }
         };
 
-        let samples: Vec<f32> = convert_audio_buffer_to_interleaved(&audio_buf, channels);
+        let mut samples: Vec<f32> = convert_audio_buffer_to_interleaved(&audio_buf, channels);
+        if skip_frames > 0 {
+            let n = (skip_frames as usize).min(samples.len() / channels);
+            samples.drain(..n * channels);
+            skip_frames -= n as u64;
+        }
 
         if samples.is_empty() {
             continue;
@@ -2788,7 +2837,51 @@ mod tests {
 
     /// Décode tout ; rend le FullBuffer et le nombre d'échantillons passés par l'anneau.
     fn decode_with(output_rate: u32, seek: Option<f64>, live: bool) -> (Vec<f32>, usize) {
-        let mss = MediaSourceStream::new(Box::new(std::io::Cursor::new(wav_bytes())), Default::default());
+        decode_source(Box::new(std::io::Cursor::new(wav_bytes())), output_rate, seek, live)
+    }
+
+    /// Source qui échoue `fails` fois sur une lecture qui passe l'octet `at`, puis repart.
+    struct Flaky {
+        inner: std::io::Cursor<Vec<u8>>,
+        at: u64,
+        fails: u32,
+    }
+
+    impl std::io::Read for Flaky {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let pos = self.inner.position();
+            if self.fails > 0 && pos <= self.at && pos + buf.len() as u64 > self.at {
+                self.fails -= 1;
+                return Err(std::io::Error::other("disque indisponible"));
+            }
+            std::io::Read::read(&mut self.inner, buf)
+        }
+    }
+
+    impl std::io::Seek for Flaky {
+        fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+            std::io::Seek::seek(&mut self.inner, to)
+        }
+    }
+
+    impl symphonia::core::io::MediaSource for Flaky {
+        fn is_seekable(&self) -> bool {
+            true
+        }
+
+        fn byte_len(&self) -> Option<u64> {
+            Some(self.inner.get_ref().len() as u64)
+        }
+    }
+
+    fn flaky(fails: u32) -> Vec<f32> {
+        let bytes = wav_bytes();
+        let at = bytes.len() as u64 / 2;
+        decode_source(Box::new(Flaky { inner: std::io::Cursor::new(bytes), at, fails }), RATE, None, false).0
+    }
+
+    fn decode_source(source: Box<dyn symphonia::core::io::MediaSource>, output_rate: u32, seek: Option<f64>, live: bool) -> (Vec<f32>, usize) {
+        let mss = MediaSourceStream::new(source, Default::default());
         let mut hint = Hint::new();
         hint.with_extension("wav");
         let format = symphonia::default::get_probe()
@@ -2845,6 +2938,20 @@ mod tests {
         done.store(true, std::sync::atomic::Ordering::Relaxed);
         let through_ring = drained.join().unwrap();
         (Arc::try_unwrap(full_buffer).unwrap().into_inner().unwrap(), through_ring)
+    }
+
+    #[test]
+    fn a_passing_read_error_does_not_cut_the_track() {
+        let reference = decode_all(RATE, None);
+        let decoded = flaky(2);
+        assert_eq!(decoded.len(), reference.len(), "le morceau s'est arrêté à l'erreur de lecture");
+        assert!(decoded == reference, "la reprise a sauté ou doublé des échantillons");
+    }
+
+    #[test]
+    fn a_lasting_read_error_ends_the_track() {
+        let decoded = flaky(u32::MAX);
+        assert!(decoded.len() < (RATE * SECONDS * 2) as usize);
     }
 
     #[test]

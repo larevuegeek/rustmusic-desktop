@@ -296,6 +296,80 @@ mod tests {
         assert_eq!(rewrites, 0);
     }
 
+    // Essai réel RustMusic Server (`RUSTMUSIC_SERVER_TEST` = « adresse|utilisateur|mot de passe ») :
+    // connexion, enregistrement, synchro, écoute de quelques morceaux, hors ligne par le cache des
+    // conversions, retours (favori, écoute), jeton renouvelé et enregistré. Avec `--test-threads=1`.
+    #[tokio::test]
+    #[ignore = "réseau"]
+    async fn real_rustmusic_server_sync_and_stream() {
+        use crate::core::remote::{Backend, Kind};
+        use crate::core::rustmusic::client::{connect, identify, trim_base, Connected, Credentials};
+        use crate::entity::library::library::LibraryCreate;
+        use crate::service::external_server::feedback_service::{send, Feedback};
+        use crate::service::external_server::track_service::{prepare, start_download, stream_request, Wait};
+        use sqlx::sqlite::SqlitePoolOptions;
+        let target = std::env::var("RUSTMUSIC_SERVER_TEST").expect("RUSTMUSIC_SERVER_TEST");
+        let [url, login, password]: [&str; 3] = target.splitn(3, '|').collect::<Vec<_>>().try_into().expect("adresse|utilisateur|mot de passe");
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+
+        let base = trim_base(url);
+        let info = identify(&base).await.unwrap();
+        let Connected::Ready(mut rm) = connect(&base, Credentials::Password { login: login.into(), password: password.into() }).await.unwrap() else {
+            panic!("double authentification inattendue")
+        };
+        rm.profil = rm.account().await.unwrap().profils.first().map(|p| p.id);
+        let server = Backend::RustMusic(rm);
+        let folder = server.music_folders().await.unwrap().remove(0);
+        let sid = ServerRepository::upsert(&pool, 1, "Salon", login, &server, &info).await.unwrap();
+        let Backend::RustMusic(saved) = ServerRepository::server(&pool, sid).await.unwrap() else { panic!("sorte perdue") };
+        assert_eq!(ServerRepository::server(&pool, sid).await.unwrap().kind(), Kind::RustMusic);
+        let lib = LibraryRepository::insert_library(&pool, &LibraryCreate { profile_id: 1, name: "Salon".into(), description: None }).await.unwrap();
+        ServerRepository::attach_library(&pool, lib.id, sid, &folder.id).await.unwrap();
+
+        let covers = std::env::temp_dir().join("rustmusic-test-covers");
+        static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
+        let token = TASK.start().unwrap();
+        let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        assert!(total > 0);
+        let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? ORDER BY path").bind(lib.id).fetch_all(&pool).await.unwrap();
+        assert_eq!(paths.len(), total);
+        for path in paths.iter().take(3) {
+            prepare(&pool, Path::new(path), Wait::Whole).await.unwrap();
+            let (_, ext) = crate::core::subsonic::stream::open(Path::new(path)).unwrap().unwrap();
+            println!("RustMusic Server : {path} prêt ({ext:?})");
+        }
+
+        // Hors ligne : le fichier par le cache des conversions du serveur, taille annoncée.
+        let mut req = stream_request(&pool, &paths[0]).await.unwrap();
+        req.offline = true;
+        let file = std::env::temp_dir().join(format!("rustmusic-offline-{}", req.name));
+        let _ = std::fs::remove_file(&file);
+        let dl = start_download(&pool, &req, &file, |_| {}).await.unwrap();
+        let dl2 = dl.clone();
+        tokio::task::spawn_blocking(move || dl2.wait_for(u64::MAX, std::time::Duration::from_secs(300))).await.unwrap().unwrap();
+        let (written, announced) = dl.progress();
+        println!("hors ligne : {written} octets, annoncés {announced:?}");
+        assert_eq!(announced, Some(written));
+        let _ = std::fs::remove_file(&file);
+
+        // Favori posé depuis RustMusic : vu par le serveur.
+        send(&pool, &paths[0], Feedback::Star(true)).await;
+        send(&pool, &paths[0], Feedback::Scrobble(chrono::Utc::now().timestamp_millis())).await;
+        let (_, song) = crate::service::external_server::track_service::parse(&paths[0]).unwrap();
+        let again = server.all_songs(&folder.id, |_| {}).await.unwrap();
+        assert!(again.iter().any(|s| s.id == song && s.starred), "favori non reçu par le serveur");
+        send(&pool, &paths[0], Feedback::Star(false)).await;
+
+        // Jeton d'accès perdu : renouvelé, et le nouveau jeton de session est en base.
+        saved.session.forget_access();
+        saved.music_folders().await.unwrap();
+        let stored: Option<String> = sqlx::query_scalar("SELECT token FROM media_servers WHERE id = ?").bind(sid).fetch_one(&pool).await.unwrap();
+        assert_eq!(stored.as_deref(), Some(saved.session.refresh_token().as_str()));
+        saved.logout().await;
+    }
+
     // Essai réel Emby (`RUSTMUSIC_EMBY_TEST` = « adresse|utilisateur|mot de passe ») : connexion,
     // enregistrement, synchro, puis chaque morceau téléchargé en entier.
     #[tokio::test]

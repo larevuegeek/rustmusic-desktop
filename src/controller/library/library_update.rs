@@ -177,6 +177,19 @@ impl MusicApp {
     }
 
     /// Scan de la bibliothèque ouverte.
+    /// La source suit la bibliothèque ouverte : son serveur, ou cet ordinateur. « Toutes les
+    /// sources » reste choisie, elle la contient déjà.
+    pub(crate) fn follow_library_source(&mut self) {
+        let Some(server) = self.data.library().map(|l| l.server_id.unwrap_or(0)) else { return };
+        let sources = crate::mapper::home::sources(&self.data);
+        if sources.get(self.source).is_some_and(|s| s.id.is_none()) {
+            return;
+        }
+        if let Some(i) = sources.iter().position(|s| s.id == Some(server)) {
+            self.source = i;
+        }
+    }
+
     pub(crate) fn rescan(&mut self) {
         if let Some(id) = self.data.library_id {
             self.rescan_library(id);

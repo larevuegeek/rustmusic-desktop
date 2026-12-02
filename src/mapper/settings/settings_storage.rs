@@ -73,7 +73,6 @@ impl MusicApp {
             ),
         ];
         groups.push(self.settings_auto_export());
-        groups.push(self.settings_servers());
         groups.push(self.option_group(
             "backup",
             Some(t("settings.backup_group")),

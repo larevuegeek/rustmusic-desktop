@@ -94,7 +94,10 @@ impl MusicApp {
                 match libraries {
                     Ok(l) => {
                         me.data.libraries = l;
-                        me.data.library_id = me.data.pick_default_library();
+                        // La bibliothèque ouverte reste (rescan, synchro) ; sinon celle par défaut.
+                        let current = me.data.library_id.filter(|id| me.data.libraries.iter().any(|b| b.id == *id));
+                        me.data.library_id = current.or_else(|| me.data.pick_default_library());
+                        me.follow_library_source();
                         me.load_library_data();
                         // 1,2 s après le chargement, sans fenêtre ouverte.
                         if !me.export {
@@ -150,6 +153,7 @@ impl MusicApp {
             |me, (servers, online)| {
                 if let Ok(s) = servers {
                     me.data.servers = s;
+                    me.follow_library_source();
                 }
                 if let Ok(o) = online {
                     me.data.server_online = o.into_iter().collect();

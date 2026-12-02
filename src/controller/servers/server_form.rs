@@ -9,9 +9,48 @@ use crate::models::layout::PopinBody;
 use crate::models::layout::PopinSize;
 use crate::models::layout::ToastKind;
 use crate::commands::network::server_command;
+use crate::commands::network::server_command::RustMusicStep;
+use crate::core::rustmusic::client::Credentials;
 
-/// Les sortes de serveur, dans l'ordre des tuiles.
-pub const KINDS: [&str; 4] = ["subsonic", "jellyfin", "dlna", "emby"];
+/// Les sortes de serveur, dans l'ordre des tuiles (RustMusic Server en tête).
+pub const KINDS: [&str; 5] = ["rustmusic", "subsonic", "jellyfin", "dlna", "emby"];
+
+/// Formulaire vide : type de départ, fenêtre RustMusic dédiée ou non.
+fn new_form(kind: usize, dedicated: bool) -> AddServer {
+    AddServer {
+        kind,
+        dedicated,
+        manual: false,
+        url: String::new(),
+        username: String::new(),
+        password: String::new(),
+        api_key: String::new(),
+        with_key: false,
+        reveal: false,
+        probe: None,
+        name: String::new(),
+        chosen: Vec::new(),
+        dlna: None,
+        found: Vec::new(),
+        searching: false,
+        busy: false,
+        error: None,
+        pairing: true,
+        code: String::new(),
+        challenge: None,
+        totp: String::new(),
+        rm_found: Vec::new(),
+        profils: Vec::new(),
+        profil: None,
+    }
+}
+
+/// Code d'appairage tapé : dix caractères au plus, en majuscules, sans tiret. Le tiret
+/// n'est que dessiné (les cases) : inséré dans le champ, il laissait le curseur avant la
+/// sixième lettre, et la suite du code s'écrivait dans le désordre.
+pub(crate) fn pairing_code(input: &str) -> String {
+    input.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).take(10).collect()
+}
 
 pub(crate) fn type_label(kind: usize, info: &crate::core::subsonic::client::ServerInfo) -> String {
     let mut parts = Vec::new();
@@ -21,7 +60,7 @@ pub(crate) fn type_label(kind: usize, info: &crate::core::subsonic::client::Serv
     if let Some(v) = info.version.as_ref().and_then(|v| v.split(' ').next()).filter(|v| !v.is_empty()) {
         parts.push(v.to_string());
     }
-    if kind == 0 {
+    if KINDS.get(kind) == Some(&"subsonic") {
         parts.push(if info.open_subsonic { "OpenSubsonic".into() } else { "Subsonic".into() });
     }
     parts.join(" · ")
@@ -45,31 +84,30 @@ impl MusicApp {
     pub(crate) fn server_form_update(&mut self, msg: ServerFormMsg) -> bool {
         match msg {
             ServerFormMsg::OpenAdd => {
-                let form = AddServer {
-                    kind: 0,
-                    url: String::new(),
-                    username: String::new(),
-                    password: String::new(),
-                    api_key: String::new(),
-                    with_key: false,
-                    probe: None,
-                    name: String::new(),
-                    chosen: Vec::new(),
-                    dlna: None,
-                    found: Vec::new(),
-                    searching: false,
-                    busy: false,
-                    error: None,
-                };
                 self.open_popin(Popin {
                     title: t("servers.add"),
                     icon: Some("material-symbols:cloud-outline-rounded"),
-                    body: PopinBody::AddServer(Box::new(form)),
-                    size: PopinSize::Lg,
-                    bare: false,
-                    flush: false,
+                    body: PopinBody::AddServer(Box::new(new_form(1, false))),
+                    size: PopinSize::Xxl,
+                    bare: true,
+                    flush: true,
                 });
                 return true;
+            }
+            ServerFormMsg::OpenRustMusic(url) => {
+                let mut form = new_form(0, true);
+                // Les serveurs déjà trouvés par l'onglet : la liste s'affiche tout de suite.
+                form.rm_found = self.views.settings.rm_found.clone();
+                form.url = url.or_else(|| (form.rm_found.len() == 1).then(|| form.rm_found[0].url.clone())).unwrap_or_default();
+                self.open_popin(Popin {
+                    title: t("servers.rm_connect_title"),
+                    icon: Some("ph:headphones-fill"),
+                    body: PopinBody::AddServer(Box::new(form)),
+                    size: PopinSize::Xxl,
+                    bare: true,
+                    flush: true,
+                });
+                return self.server_form_update(ServerFormMsg::Discover);
             }
             ServerFormMsg::OpenFolders(id) => return self.server_form_open_folders(id),
             ServerFormMsg::Submit if self.server_folders().is_some() => return self.server_form_folders_add(),
@@ -91,12 +129,14 @@ impl MusicApp {
         let Some(f) = self.add_server() else { return false };
         match msg {
             ServerFormMsg::Kind(k) => {
-                if f.busy {
+                // Serveur déjà joint : « Retour » d'abord.
+                if f.busy || f.probe.is_some() {
                     return false;
                 }
                 f.kind = k;
                 f.error = None;
-                if k == 2 && !f.searching && f.found.is_empty() {
+                let empty = if f.is_rustmusic() { f.rm_found.is_empty() } else { f.found.is_empty() };
+                if (f.is_dlna() || f.is_rustmusic()) && !f.searching && empty {
                     return self.server_form_update(ServerFormMsg::Discover);
                 }
             }
@@ -116,9 +156,33 @@ impl MusicApp {
                 f.api_key = v;
                 f.error = None;
             }
-            ServerFormMsg::ToggleKey => {
-                f.with_key = !f.with_key;
+            ServerFormMsg::WithKey(on) => {
+                f.with_key = on;
                 f.error = None;
+            }
+            ServerFormMsg::ToggleReveal => f.reveal = !f.reveal,
+            ServerFormMsg::KeyDown(karbon_ui::ui::runtime::Key::Enter) => {
+                if f.busy {
+                    return false;
+                }
+                return self.server_form_update(ServerFormMsg::Submit);
+            }
+            ServerFormMsg::KeyDown(karbon_ui::ui::runtime::Key::Escape) => return self.server_form_update(ServerFormMsg::Back),
+            ServerFormMsg::KeyDown(_) => return false,
+            ServerFormMsg::Discover if f.is_rustmusic() => {
+                f.searching = true;
+                self.backend.call(async move { Ok::<_, String>(server_command::rustmusic_discover().await) }, |me, r| {
+                    let Some(f) = me.add_server() else { return false };
+                    f.searching = false;
+                    f.rm_found = r.unwrap_or_default();
+                    let found = f.rm_found.clone();
+                    // Un seul serveur sur le réseau, adresse encore vide : elle est remplie.
+                    if f.url.trim().is_empty() && !f.manual && f.rm_found.len() == 1 {
+                        f.url = f.rm_found[0].url.clone();
+                    }
+                    me.views.settings.rm_found = found;
+                    true
+                });
             }
             ServerFormMsg::Discover => {
                 f.searching = true;
@@ -135,10 +199,63 @@ impl MusicApp {
                 f.url = s.location.clone();
                 return self.server_form_connect();
             }
+            ServerFormMsg::RmFound(i) => {
+                let Some(s) = f.rm_found.get(i) else { return false };
+                f.url = s.url.clone();
+                f.manual = false;
+                f.error = None;
+            }
+            ServerFormMsg::OtherAddress => {
+                f.manual = true;
+                f.url.clear();
+                f.error = None;
+            }
+            ServerFormMsg::Code(v) => {
+                // Lien du QR code collé : il donne aussi l'adresse.
+                let (url, code) = crate::core::rustmusic::client::parse_pairing(&v);
+                if let Some(url) = url.filter(|u| !u.trim().is_empty()) {
+                    f.url = url;
+                }
+                f.code = pairing_code(&code);
+                f.error = None;
+                // Dix caractères et une adresse : la connexion part d'elle-même.
+                if f.code.len() == 10 && !f.url.trim().is_empty() && !f.busy {
+                    return self.server_form_connect();
+                }
+            }
+            ServerFormMsg::Totp(v) => {
+                // Six chiffres : la connexion part dès le dernier tapé.
+                f.totp = v.chars().filter(char::is_ascii_digit).take(8).collect();
+                f.error = None;
+                if f.totp.len() == 6 && !f.busy {
+                    return self.server_form_connect();
+                }
+            }
+            ServerFormMsg::TogglePairing => {
+                f.pairing = !f.pairing;
+                f.challenge = None;
+                f.error = None;
+            }
+            ServerFormMsg::Profil(id) => return self.server_form_profil(id),
             ServerFormMsg::Connect => return self.server_form_connect(),
+            ServerFormMsg::Back if f.challenge.is_some() && f.probe.is_none() => {
+                f.challenge = None;
+                f.totp.clear();
+                f.error = None;
+            }
             ServerFormMsg::Back => {
                 if f.busy {
                     return false;
+                }
+                if f.probe.is_some() && f.is_rustmusic() {
+                    // Le code a servi : il en faudra un nouveau.
+                    f.probe = None;
+                    f.code.clear();
+                    f.profils.clear();
+                    f.profil = None;
+                    f.error = None;
+                    self.server_form_abandon();
+                    return true;
                 }
                 if f.probe.is_some() {
                     f.probe = None;
@@ -162,14 +279,116 @@ impl MusicApp {
                 }
                 return self.server_form_connect();
             }
-            ServerFormMsg::OpenAdd | ServerFormMsg::OpenFolders(_) => {}
+            ServerFormMsg::OpenAdd | ServerFormMsg::OpenRustMusic(_) | ServerFormMsg::OpenFolders(_) => {}
         }
+        true
+    }
+
+    /// Ferme sur le serveur la session ouverte pour une connexion pas ajoutée.
+    pub(crate) fn server_form_abandon(&mut self) {
+        self.backend.call(async move { Ok::<_, String>(server_command::rustmusic_abandon().await) }, |_, _| false);
+    }
+
+    /// RustMusic Server : appairage, mot de passe, puis code de double authentification.
+    fn server_form_rm_connect(&mut self) -> bool {
+        let Some(f) = self.add_server() else { return false };
+        // Déjà en route (envoi automatique au dixième caractère) : un second envoi du même
+        // code serait refusé, il est à usage unique.
+        if f.busy {
+            return false;
+        }
+        let pasted_link = f.pairing && f.code.trim().starts_with("rustmusic://");
+        let credentials = if let Some(challenge) = &f.challenge {
+            if f.totp.len() < 6 {
+                f.error = Some(t("servers.fill_fields"));
+                return true;
+            }
+            Credentials::TwoFactor { challenge: challenge.clone(), code: f.totp.clone() }
+        } else if f.pairing {
+            if f.code.trim().is_empty() || (f.url.trim().is_empty() && !pasted_link) {
+                f.error = Some(t("servers.fill_fields"));
+                return true;
+            }
+            Credentials::Pairing(f.code.replace('-', ""))
+        } else {
+            if f.url.trim().is_empty() || f.username.trim().is_empty() || f.password.is_empty() {
+                f.error = Some(t("servers.fill_fields"));
+                return true;
+            }
+            Credentials::Password { login: f.username.trim().to_string(), password: f.password.clone() }
+        };
+        f.busy = true;
+        let url = f.url.trim().to_string();
+        let kind = f.kind;
+        self.backend.call(async move { server_command::rustmusic_connect(url, credentials).await }, move |me, r| {
+            let Some(f) = me.add_server() else { return false };
+            f.busy = false;
+            match r {
+                Ok(RustMusicStep::TwoFactor(challenge)) => {
+                    f.challenge = Some(challenge);
+                    f.totp.clear();
+                }
+                Ok(RustMusicStep::Ready(p)) => {
+                    f.challenge = None;
+                    f.totp.clear();
+                    f.password.clear();
+                    f.url = p.url.clone();
+                    f.name = p.name.clone();
+                    f.profils = p.profils.iter().map(|x| (x.id, x.name.clone())).collect();
+                    f.profil = p.profil;
+                    f.chosen = p.folders.iter().map(|x| x.id.clone()).collect();
+                    let mut label = type_label(kind, &p.info);
+                    if !p.login.is_empty() {
+                        label = format!("{label} · {}", p.login);
+                    }
+                    f.probe = Some(Probe { url: p.url, name: p.name, kind_label: label, folders: p.folders.into_iter().map(|x| (x.id, x.name)).collect() });
+                }
+                Err(e) => {
+                    // Un code refusé ne resservira pas : le champ est vidé.
+                    if f.pairing && f.challenge.is_none() {
+                        f.code.clear();
+                    }
+                    f.error = Some(e);
+                }
+            }
+            true
+        });
+        true
+    }
+
+    /// RustMusic Server : un autre profil d'écoute, ses bibliothèques.
+    fn server_form_profil(&mut self, id: i64) -> bool {
+        let Some(f) = self.add_server() else { return false };
+        if f.busy || f.profil == Some(id) {
+            return false;
+        }
+        let Some(url) = f.probe.as_ref().map(|p| p.url.clone()) else { return false };
+        f.profil = Some(id);
+        f.busy = true;
+        f.error = None;
+        self.backend.call(async move { server_command::rustmusic_profile(url, id).await }, |me, r| {
+            let Some(f) = me.add_server() else { return false };
+            f.busy = false;
+            match r {
+                Ok(folders) => {
+                    f.chosen = folders.iter().map(|x| x.id.clone()).collect();
+                    if let Some(p) = f.probe.as_mut() {
+                        p.folders = folders.into_iter().map(|x| (x.id, x.name)).collect();
+                    }
+                }
+                Err(e) => f.error = Some(e),
+            }
+            true
+        });
         true
     }
 
     pub(crate) fn server_form_connect(&mut self) -> bool {
         let Some(f) = self.add_server() else { return false };
         f.error = None;
+        if f.is_rustmusic() {
+            return self.server_form_rm_connect();
+        }
         let missing = if f.is_dlna() {
             false
         } else if f.with_key {
@@ -231,9 +450,15 @@ impl MusicApp {
         let (url, user) = (probe.url.clone(), f.username.trim().to_string());
         let (pass, key) = if f.with_key { (None, Some(f.api_key.trim().to_string())) } else { (Some(f.password.clone()), None) };
         let name = Some(f.name.trim().to_string()).filter(|n| !n.is_empty());
+        let rustmusic = f.is_rustmusic();
         let app = self.backend.app.clone();
         self.backend.call(
-            async move { server_command::server_add(app.clone(), app.state(), profile, Some(kind), url, user, pass, key, name, ids).await },
+            async move {
+                if rustmusic {
+                    return server_command::rustmusic_add(app.clone(), app.state(), profile, url, name, ids).await;
+                }
+                server_command::server_add(app.clone(), app.state(), profile, Some(kind), url, user, pass, key, name, ids).await
+            },
             |me, r| {
                 match r {
                     Ok(s) => {
@@ -255,14 +480,22 @@ impl MusicApp {
     }
 
     pub(crate) fn server_form_open_folders(&mut self, id: i64) -> bool {
+        self.server_folders_popin(id, None)
+    }
+
+    /// Les bibliothèques d'un serveur à cocher ; `listed` : la liste déjà lue, et les nouvelles.
+    pub(crate) fn server_folders_popin(&mut self, id: i64, listed: Option<(Vec<(String, String)>, Vec<String>)>) -> bool {
         let Some(s) = self.data.servers.iter().find(|s| s.server.id == id) else { return false };
         let dlna = s.server.kind == "dlna";
+        let preloaded = listed.is_some();
+        let (folders, fresh) = listed.unwrap_or_default();
         let form = ServerFolders {
             server_id: id,
             existing: s.libraries.iter().filter_map(|l| l.remote_folder_id.clone()).collect(),
-            folders: Vec::new(),
-            loading: !dlna,
-            chosen: Vec::new(),
+            folders,
+            loading: !dlna && !preloaded,
+            chosen: fresh.clone(),
+            fresh,
             dlna: dlna.then(|| DlnaPick::new(s.server.url.clone())),
             busy: false,
             error: None,
@@ -278,6 +511,9 @@ impl MusicApp {
         });
         if dlna {
             self.dlna_load();
+            return true;
+        }
+        if preloaded {
             return true;
         }
         let app = self.backend.app.clone();
@@ -320,5 +556,19 @@ impl MusicApp {
             true
         });
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pairing_code;
+
+    #[test]
+    fn the_pairing_code_is_shaped_as_it_is_typed() {
+        assert_eq!(pairing_code("abc"), "ABC");
+        assert_eq!(pairing_code("abcdef"), "ABCDEF");
+        assert_eq!(pairing_code("ABCDE-FGHJK"), "ABCDEFGHJK");
+        assert_eq!(pairing_code(" ab cd e fghjk xyz"), "ABCDEFGHJK");
+        assert_eq!(pairing_code("ABCDE-"), "ABCDE");
     }
 }
