@@ -29,9 +29,17 @@ pub fn segments(key: &'static str, current: &str, options: &[(&str, String)]) ->
         .collect()
 }
 
-/// La valeur de chaque réglage avant tout choix.
+/// La valeur d'un réglage avant tout choix ; la langue suit celle du système.
+pub fn default_setting(key: &str) -> &'static str {
+    if key == "language" {
+        return crate::app::resources::translations::system_language();
+    }
+    DEFAULTS.iter().find(|(k, _)| *k == key).map_or("", |(_, v)| *v)
+}
+
+/// La valeur de chaque réglage avant tout choix (hors langue).
 pub const DEFAULTS: &[(&str, &str)] = &[
-    ("language", "fr"), ("auto_start", "false"), ("check_updates", "true"), ("minimize_to_tray", "true"), ("show_notifications", "false"),
+    ("auto_start", "false"), ("check_updates", "true"), ("minimize_to_tray", "true"), ("show_notifications", "false"),
     ("scan_on_startup", "false"), ("single_click_play", "false"), ("show_sleep_timer", "true"),
     ("show_whats_new_button", "true"), ("show_whats_new_at_startup", "false"), ("show_theme_toggle", "true"), ("system_media_controls", "true"),
     ("wasapi_exclusive", "false"), ("dsd_dop", "false"), ("gapless", "true"), ("resume_playback", "true"),
@@ -297,7 +305,7 @@ impl MusicApp {
         if key == "beta_updates" {
             return crate::controller::updates::update_installer::current_version().contains('-').to_string();
         }
-        DEFAULTS.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string()).unwrap_or_default()
+        default_setting(key).to_string()
     }
 
     pub(crate) fn toggle_row(&self, key: &'static str, title: String, desc: String, keywords: &str) -> Option<OptionRow> {
@@ -325,7 +333,7 @@ impl MusicApp {
             .map(|s| NavItem { page: s.0, icon: s.2, label: t(s.3), hint: t(s.4), active: s.0 == page, group: s.7.map(t) })
             .collect();
         let modified_items: Vec<&&str> = section.6.iter().filter(|k| {
-            let def = DEFAULTS.iter().find(|(d, _)| d == *k).map(|(_, v)| *v).unwrap_or("");
+            let def = default_setting(k);
             self.data.setting(k).is_some_and(|v| v != def)
         }).collect();
         let groups = match page {

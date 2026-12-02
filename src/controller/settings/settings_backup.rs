@@ -113,7 +113,7 @@ impl MusicApp {
                 if let Ok(s) = settings {
                     me.data.settings = s;
                 }
-                crate::app::resources::translations::set_language(me.data.setting("language").unwrap_or("fr"));
+                crate::app::resources::translations::set_language(me.data.setting("language").unwrap_or(crate::app::resources::translations::system_language()));
                 me.tray_refresh();
                 if let Ok(p) = profiles {
                     let current = me.data.profile_id();

@@ -226,5 +226,6 @@ pub mod system {
     pub mod sandbox;
     pub mod sleep;
     pub mod startup_report;
+    pub mod system_language;
     pub mod window_geometry;
 }

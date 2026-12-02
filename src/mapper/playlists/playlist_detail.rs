@@ -113,6 +113,7 @@ impl MusicApp {
             playlist_id,
             pinned,
             smart: page.smart,
+            drawn: page.drawn,
             confirm,
         })
     }

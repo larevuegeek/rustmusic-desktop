@@ -35,9 +35,13 @@ impl MusicApp {
                 let Route::Settings(page) = self.route().clone() else { return false };
                 let Some(section) = SECTIONS.iter().find(|s| s.0 == page) else { return false };
                 for k in section.6 {
-                    let def = DEFAULTS.iter().find(|(d, _)| d == k).map(|(_, v)| *v).unwrap_or("");
+                    let def = default_setting(k);
                     if self.data.setting(k).is_some_and(|v| v != def) {
                         self.set_setting(k, def);
+                        if *k == "language" {
+                            crate::app::resources::translations::set_language(def);
+                            self.tray_refresh();
+                        }
                     }
                 }
             }

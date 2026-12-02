@@ -1,0 +1,58 @@
+# Vérification des pull requests : compilation et tests sous Windows et Linux.
+#
+# Tourne sur chaque pull request vers `v0.5` ou `main` (forks compris : jeton en lecture
+# seule, aucun secret), ou à la main (Actions → CI → Run workflow). Pas de `cargo fmt
+# --check` ni de clippy bloquant tant que le code existant n'est pas propre.
+name: CI
+
+on:
+  pull_request:
+    branches: ["v0.5", "main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nouveau push sur la PR annule la vérification en cours.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Linux
+            os: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Bibliothèques de développement (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake pkg-config libasound2-dev libcairo2-dev \
+            libpango1.0-dev libgdk-pixbuf-2.0-dev libglib2.0-dev \
+            libfontconfig1-dev libfreetype6-dev libwayland-dev libxkbcommon-dev \
+            libdbus-1-dev
+
+      # Sans `--locked`, comme la release : le Cargo.lock peut venir d'une copie de travail
+      # où karbon-ui est pris en local.
+      - name: Compilation
+        run: cargo build --all-targets
+
+      - name: Tests
+        run: cargo test

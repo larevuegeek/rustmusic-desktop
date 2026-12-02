@@ -1,5 +1,8 @@
 //! Évaluation d'une playlist intelligente contre la bibliothèque.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
 use sqlx::{Sqlite, SqlitePool};
 
 use super::field::TRACK_FROM;
@@ -64,6 +67,31 @@ fn source_filter(source: Option<i64>) -> String {
     }
 }
 
+/// Graine du tri au hasard de chaque playlist, tirée à la première évaluation : la
+/// playlist garde le même tirage d'une ouverture à l'autre, jusqu'à `new_draw`.
+fn draws() -> &'static Mutex<HashMap<i64, u32>> {
+    static DRAWS: OnceLock<Mutex<HashMap<i64, u32>>> = OnceLock::new();
+    DRAWS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn draw_seed(playlist_id: i64) -> u32 {
+    let mut map = draws().lock().unwrap_or_else(|e| e.into_inner());
+    *map.entry(playlist_id).or_insert_with(fresh_seed)
+}
+
+fn fresh_seed() -> u32 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0x9E37_79B9);
+    (nanos ^ (nanos >> 29)) as u32
+}
+
+/// Oublie le tirage de la playlist : la prochaine évaluation en fait un autre.
+pub fn new_draw(playlist_id: i64) {
+    draws().lock().unwrap_or_else(|e| e.into_inner()).remove(&playlist_id);
+}
+
 /// Rend les morceaux qui satisfont les règles ; `source` : celle de la playlist (`None` : toutes).
 pub async fn evaluate(
     pool: &SqlitePool,
@@ -72,7 +100,7 @@ pub async fn evaluate(
     source: Option<i64>,
 ) -> Result<Vec<PlaylistTrackRow>, String> {
     let filtre = build_where(rules)?;
-    let (order, order_binds) = build_order(&rules.limit)?;
+    let (order, order_binds) = build_order(&rules.limit, draw_seed(playlist_id))?;
 
     // Le plafond ne s'ajoute que si l'utilisateur n'a pas déjà coupé.
     let ceiling = if order.contains(" LIMIT ") {
@@ -361,6 +389,36 @@ mod tests {
             None,
         );
         assert_eq!(count(&pool, &rg, None).await.expect("comptage"), 1);
+    }
+
+    #[tokio::test]
+    async fn a_random_draw_stays_until_a_new_one() {
+        let pool = base().await;
+        for i in 0..40 {
+            insert_track(&pool, &format!("t{i:02}"), "x", "A", "G", None, 0, None).await;
+        }
+        let rg = make_rules(
+            Match::All,
+            vec![r("play_count", Op::Eq, Some(Value::Number(0.0)))],
+            Some(Limit { count: Some(20), sort: Some("random".into()), desc: false }),
+        );
+        let ids = |p: Vec<PlaylistTrackRow>| p.into_iter().map(|t| t.library_track_id).collect::<Vec<_>>();
+        let first = ids(evaluate(&pool, 901, &rg, None).await.unwrap());
+        assert_eq!(first.len(), 20);
+        assert_eq!(ids(evaluate(&pool, 901, &rg, None).await.unwrap()), first);
+
+        // Mélangé, pas dans l'ordre d'insertion.
+        let mut sorted = first.clone();
+        sorted.sort();
+        assert_ne!(first, sorted);
+
+        let mut changed = false;
+        for _ in 0..5 {
+            new_draw(901);
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            changed |= ids(evaluate(&pool, 901, &rg, None).await.unwrap()) != first;
+        }
+        assert!(changed, "un nouveau tirage rend d'autres morceaux");
     }
 
     #[tokio::test]

@@ -163,7 +163,7 @@ impl MusicApp {
 
     /// Deezer et Wikipédia, puis les vignettes une à une.
     pub(crate) fn portrait_search(&mut self) {
-        let lang = self.data.setting("language").unwrap_or("fr").to_string();
+        let lang = self.data.setting("language").unwrap_or(crate::app::resources::translations::system_language()).to_string();
         let Some(e) = self.portrait_editor() else { return };
         let query = e.query.trim().to_string();
         if query.is_empty() {

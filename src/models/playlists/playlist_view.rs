@@ -22,5 +22,6 @@ pub struct PlaylistView {
     pub playlist_id: Option<i64>,
     pub pinned: bool,
     pub smart: bool,
+    pub drawn: bool,
     pub confirm: Option<(String, String)>,
 }

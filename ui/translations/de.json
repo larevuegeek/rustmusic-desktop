@@ -304,6 +304,7 @@
     "mixes": "Mixe"
   },
   "playlist_page": {
+    "redraw": "Neu auslosen",
     "collection": "Sammlung",
     "history": "Verlauf",
     "liked_title": "Favorisierte Titel",
