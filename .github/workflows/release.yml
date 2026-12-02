@@ -171,6 +171,18 @@ jobs:
           fi
           echo "APPLE_API_KEY_PATH=$file" >> "$GITHUB_ENV"
 
+      # cargo-packager télécharge AppRun en 0764 et le copie dans l'AppDir en 0744 ; appimagetool
+      # refuse désormais un AppRun que les autres utilisateurs ne peuvent pas exécuter. Le
+      # fichier déjà présent dans son cache, en 0755, n'est pas retéléchargé.
+      - name: AppRun exécutable (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          dir="$HOME/.cache/.cargo-packager/AppImage"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/AppRun-x86_64" \
+            https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$dir/AppRun-x86_64"
+
       # Sous macOS : signature Developer ID (trousseau temporaire créé depuis APPLE_CERTIFICATE)
       # et notarisation de l'appli par Apple, avant la signature minisign des paquets.
       - name: Paquets
