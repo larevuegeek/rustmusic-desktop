@@ -52,6 +52,61 @@ pub(crate) fn sync_in_background(app: AppHandle, pool: sqlx::SqlitePool, library
     });
 }
 
+/// Période du rafraîchissement de fond ; le premier passe peu après le lancement.
+const REFRESH_EVERY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+const REFRESH_FIRST: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Rafraîchissement de fond des bibliothèques distantes : au lancement puis toutes les quinze
+/// minutes. Une passe incrémentale ne demande au serveur que les fiches réenregistrées depuis la
+/// dernière synchronisation — quelques dixièmes de seconde quand rien n'a changé, contre plusieurs
+/// minutes pour relire 72 000 morceaux. Sans elle, un album ajouté n'apparaissait qu'au clic sur
+/// « Synchroniser ».
+pub async fn start_refresh(state: &AppState, app: AppHandle) {
+    tokio::time::sleep(REFRESH_FIRST).await;
+    loop {
+        refresh_servers(&app, &state.pool).await;
+        tokio::time::sleep(REFRESH_EVERY).await;
+    }
+}
+
+/// Une passe sur chaque bibliothèque des serveurs activés. Rend le nombre de morceaux ajoutés.
+async fn refresh_servers(app: &AppHandle, pool: &sqlx::SqlitePool) -> usize {
+    // Un scan ou un import tient déjà la tâche : la passe suivante s'en occupera.
+    let Some(token) = IMPORT.start() else { return 0 };
+    let servers = match ServerRepository::enabled_ids(pool).await {
+        Ok(ids) => ids,
+        Err(e) => {
+            log::warn!("☁️  Serveurs à rafraîchir illisibles : {e}");
+            return 0;
+        }
+    };
+    let mut added = 0;
+    for server_id in servers {
+        let libraries = match ServerRepository::libraries(pool, server_id).await {
+            Ok(l) => l,
+            Err(e) => {
+                log::warn!("☁️  Bibliothèques du serveur {server_id} illisibles : {e}");
+                continue;
+            }
+        };
+        for library in libraries {
+            if token.is_cancelled() {
+                return added;
+            }
+            match sync_service::refresh_library(pool, library.id, &token).await {
+                Ok(n) => added += n,
+                // Serveur éteint ou réseau coupé : la prochaine passe réessaiera.
+                Err(e) => log::debug!("☁️  Rafraîchissement de « {} » : {e}", library.name),
+            }
+        }
+    }
+    if added > 0 {
+        log::info!("☁️  {added} morceau(x) arrivé(s) du serveur");
+        let _ = app.emit("libraries-changed", added);
+    }
+    added
+}
+
 async fn entry(state: &AppState, server_id: i64) -> Result<ServerEntry, String> {
     let server = ServerRepository::find_one(&state.pool, server_id).await.map_err(db)?.ok_or("serveur inconnu")?;
     let libraries = ServerRepository::libraries(&state.pool, server_id).await.map_err(db)?;

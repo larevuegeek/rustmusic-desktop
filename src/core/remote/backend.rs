@@ -160,6 +160,21 @@ impl Backend {
         }
     }
 
+    /// Le serveur sait-il ne rendre que les morceaux réenregistrés depuis une date ?
+    /// Jellyfin et Emby, par `MinDateLastSaved` ; les autres n'ont pas d'équivalent.
+    pub fn lists_changes_since(&self) -> bool {
+        matches!(self, Backend::Jellyfin(_))
+    }
+
+    /// Les morceaux réenregistrés par le serveur depuis `since` (tout le catalogue si son API
+    /// ne sait pas le dire).
+    pub async fn songs_since(&self, folder_id: &str, since: chrono::DateTime<chrono::Utc>, progress: impl FnMut(usize)) -> Result<Vec<RemoteSong>, String> {
+        match self {
+            Backend::Jellyfin(j) => j.songs_since(folder_id, Some(since), progress).await,
+            _ => self.all_songs(folder_id, progress).await,
+        }
+    }
+
     pub async fn cover_art(&self, id: &str, size: u32) -> Option<Vec<u8>> {
         match self {
             Backend::Subsonic(s) => s.cover_art(id, size).await,

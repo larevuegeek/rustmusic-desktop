@@ -62,6 +62,17 @@ impl ServerRepository {
         sqlx::query("UPDATE media_servers SET last_sync_at = CURRENT_TIMESTAMP WHERE id = ?").bind(id).execute(pool).await.map(|_| ())
     }
 
+    /// Date de la dernière synchronisation réussie (UTC) ; `None` si le serveur n'en a jamais eu.
+    pub async fn last_synced(pool: &SqlitePool, id: i64) -> Result<Option<chrono::DateTime<chrono::Utc>>, sqlx::Error> {
+        let stamp: Option<String> = sqlx::query_scalar("SELECT last_sync_at FROM media_servers WHERE id = ?").bind(id).fetch_optional(pool).await?.flatten();
+        Ok(stamp.and_then(|s| chrono::NaiveDateTime::parse_from_str(s.trim(), "%Y-%m-%d %H:%M:%S").ok()).map(|d| d.and_utc()))
+    }
+
+    /// Les serveurs activés (rafraîchissement de fond, tous profils confondus).
+    pub async fn enabled_ids(pool: &SqlitePool) -> Result<Vec<i64>, sqlx::Error> {
+        sqlx::query_scalar("SELECT id FROM media_servers WHERE enabled = 1 ORDER BY id").fetch_all(pool).await
+    }
+
     pub async fn libraries(pool: &SqlitePool, server_id: i64) -> Result<Vec<ServerLibrary>, sqlx::Error> {
         sqlx::query_as::<_, ServerLibrary>(
             "SELECT id, name, remote_folder_id, total_tracks FROM library WHERE server_id = ? ORDER BY position, id",

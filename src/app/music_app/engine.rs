@@ -155,6 +155,11 @@ impl MusicApp {
                 }
                 true
             }
+            "libraries-changed" => {
+                // Rafraîchissement de fond : des morceaux sont arrivés du serveur.
+                self.load_profile_data();
+                true
+            }
             "smtc-command" | "cli-command" => self.remote_command(payload.as_str().unwrap_or("")),
             "amp-remote-state" => self.amp_remote_refresh(),
             "amp-remote-cover" => self.amp_remote_cover(),

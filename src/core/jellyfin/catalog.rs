@@ -16,6 +16,11 @@ const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,
 /// Les durées Jellyfin sont en « ticks » de 100 ns.
 const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
+/// Date au format que lisent Emby et Jellyfin pour `MinDateLastSaved` (ISO 8601, UTC).
+fn since_param(at: chrono::DateTime<chrono::Utc>) -> String {
+    at.format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
 pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
     let text = |k: &str| s.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
     let id = text("Id")?;
@@ -104,17 +109,28 @@ fn parse_lyrics(v: &Value) -> Option<ServerLyrics> {
 
 impl Server {
     /// Tous les morceaux d'une bibliothèque ; `progress` reçoit le nombre déjà listé.
-    pub async fn all_songs(&self, folder_id: &str, mut progress: impl FnMut(usize)) -> Result<Vec<RemoteSong>, String> {
+    pub async fn all_songs(&self, folder_id: &str, progress: impl FnMut(usize)) -> Result<Vec<RemoteSong>, String> {
+        self.songs_since(folder_id, None, progress).await
+    }
+
+    /// Les morceaux que le serveur a réenregistrés depuis `since` (`MinDateLastSaved`) : la fiche
+    /// d'un morceau change quand il est ajouté, retagué ou déplacé. Sans `since`, tout le catalogue.
+    /// Une bibliothèque de 72 000 morceaux se relit en ~6 min ; à vide, la même demande répond en
+    /// moins d'une seconde — c'est ce qui rend le rafraîchissement de fond possible.
+    pub async fn songs_since(&self, folder_id: &str, since: Option<chrono::DateTime<chrono::Utc>>, mut progress: impl FnMut(usize)) -> Result<Vec<RemoteSong>, String> {
+        let since = since.map(since_param);
         let mut songs = Vec::new();
         loop {
             let start = songs.len().to_string();
             let limit = PAGE.to_string();
-            let page = self
-                .get(
-                    &format!("/Users/{}/Items", self.user_id),
-                    &[("ParentId", folder_id), ("IncludeItemTypes", "Audio"), ("Recursive", "true"), ("Fields", FIELDS), ("StartIndex", &start), ("Limit", &limit), ("SortBy", "SortName")],
-                )
-                .await?;
+            let mut params = vec![
+                ("ParentId", folder_id), ("IncludeItemTypes", "Audio"), ("Recursive", "true"), ("Fields", FIELDS),
+                ("StartIndex", &start), ("Limit", &limit), ("SortBy", "SortName"),
+            ];
+            if let Some(since) = since.as_deref() {
+                params.push(("MinDateLastSaved", since));
+            }
+            let page = self.get(&format!("/Users/{}/Items", self.user_id), &params).await?;
             let items = page["Items"].as_array().cloned().unwrap_or_default();
             let got = items.len();
             songs.extend(items.iter().filter_map(parse_song));
@@ -242,6 +258,12 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cutoff_is_sent_as_iso_8601() {
+        let at = chrono::DateTime::parse_from_rfc3339("2026-12-03T09:35:05Z").unwrap().to_utc();
+        assert_eq!(since_param(at), "2026-12-03T09:35:05Z");
+    }
 
     #[test]
     fn emby_lyrics_come_from_the_lyrics_stream() {

@@ -92,6 +92,27 @@ enum Step {
     Progress { done: usize, total: usize, written: usize, name: String },
 }
 
+/// Ce qu'une passe examine : tout le catalogue, ou seulement les fiches que le serveur a
+/// réenregistrées depuis la dernière synchronisation réussie.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SyncMode {
+    Full,
+    Incremental,
+}
+
+/// Marge avant la dernière synchronisation : l'horloge du serveur n'est pas exactement la nôtre.
+const OVERLAP: chrono::TimeDelta = chrono::TimeDelta::minutes(10);
+
+/// À partir de quelle date le serveur doit rendre ses fiches ; `None` : tout le catalogue.
+/// Une passe complète, un serveur dont l'API ne filtre pas, ou une première synchronisation
+/// (aucune date connue) relisent tout.
+fn cutoff(mode: SyncMode, filters: bool, last: Option<chrono::DateTime<chrono::Utc>>) -> Option<chrono::DateTime<chrono::Utc>> {
+    match mode {
+        SyncMode::Incremental if filters => last.map(|at| at - OVERLAP),
+        _ => None,
+    }
+}
+
 /// Synchronise la bibliothèque distante `library_id` ; s'arrête entre deux lots si `token` est annulé.
 pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library_id: i64, token: &TaskToken) -> Result<(), String> {
     let start = Instant::now();
@@ -99,7 +120,7 @@ pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library
     let label = library.server_name.clone().unwrap_or_else(|| library.name.clone());
     let _ = app.emit("import-start", ImportStart { library_id, directory: label.clone() });
     let covers_dir = create_context(app.clone(), pool).covers_dir;
-    let result = run(pool, &covers_dir, library_id, token, |step| match step {
+    let result = run(pool, &covers_dir, library_id, token, SyncMode::Full, |step| match step {
         Step::Listing(found) => {
             let _ = app.emit("import-listing", ImportListing { library_id, directory: label.clone(), found });
         }
@@ -131,8 +152,23 @@ pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library
     result.map(|_| ())
 }
 
-/// Le cœur, sans l'appli : rend (morceaux sur le serveur, interrompu).
-async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &TaskToken, mut report: impl FnMut(Step)) -> Result<(usize, bool), String> {
+/// Rafraîchissement de fond : ne demande au serveur que les fiches réenregistrées depuis la
+/// dernière synchronisation réussie, et ne montre rien (pas de bandeau de progression). Rend le
+/// nombre de morceaux écrits — zéro quand rien n'a bougé, ce qui est le cas courant.
+pub async fn refresh_library(pool: &SqlitePool, library_id: i64, token: &TaskToken) -> Result<usize, String> {
+    let covers_dir = crate::app::platform::paths::covers_dir();
+    let mut written = 0usize;
+    run(pool, &covers_dir, library_id, token, SyncMode::Incremental, |step| {
+        if let Step::Progress { written: n, .. } = step {
+            written = n;
+        }
+    })
+    .await?;
+    Ok(written)
+}
+
+/// Le cœur, sans l'appli : rend (morceaux examinés, interrompu).
+async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &TaskToken, mode: SyncMode, mut report: impl FnMut(Step)) -> Result<(usize, bool), String> {
     let start = Instant::now();
     let library = LibraryRepository::find_library_by_id(pool, library_id).await.map_err(|e| e.to_string())?;
     let (Some(server_id), Some(folder_id)) = (library.server_id, LibraryRepository::remote_folder_id(pool, library_id).await.ok().flatten()) else {
@@ -144,11 +180,20 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
     if let Err(e) = feedback_service::flush(pool, server_id, &server).await {
         log::warn!("☁️  Actions en attente non renvoyées : {e}");
     }
-    let songs = server.all_songs(&folder_id, |found| report(Step::Listing(found))).await?;
+    // Une passe incrémentale ne voit que les fiches réenregistrées : elle ne peut ni repérer les
+    // morceaux disparus, ni servir de première synchronisation. Sans date connue, ou sur un
+    // serveur dont l'API ne sait pas filtrer, on relit tout.
+    let last = ServerRepository::last_synced(pool, server_id).await.map_err(|e| e.to_string())?;
+    let since = cutoff(mode, server.lists_changes_since(), last);
+    let songs = match since {
+        Some(since) => server.songs_since(&folder_id, since, |found| report(Step::Listing(found))).await?,
+        None => server.all_songs(&folder_id, |found| report(Step::Listing(found))).await?,
+    };
     let total = songs.len();
-    log::info!("☁️  {} : {total} morceaux sur le serveur", library.name);
+    let complete = since.is_none();
+    log::info!("☁️  {} : {} morceaux {}sur le serveur", library.name, total, if complete { "" } else { "modifiés " });
 
-    let indexes = LibraryFilesRepository::indexed_by_path(pool, library_id).await.unwrap_or_default();
+    let indexes = if total == 0 { HashMap::new() } else { LibraryFilesRepository::indexed_by_path(pool, library_id).await.unwrap_or_default() };
     // Une pochette par album : Navidrome en donne une par morceau, identique.
     let mut covers: HashMap<String, Option<String>> = HashMap::new();
     let mut seen: HashSet<String> = HashSet::with_capacity(total);
@@ -196,9 +241,9 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
     }
 
     // Disparus du serveur (synchronisation complète seulement) : retirés, avec les albums vidés.
-    let removed = if cancelled { 0 } else { remove_missing(pool, library_id, &seen).await.unwrap_or(0) };
+    let removed = if cancelled || !complete { 0 } else { remove_missing(pool, library_id, &seen).await.unwrap_or(0) };
     // Compilations éclatées par le serveur : réunies comme en local.
-    if !cancelled {
+    if !cancelled && (written > 0 || complete) {
         if let Err(e) = super::album_regroup::regroup(pool, library_id).await {
             log::warn!("💿 Albums distants non réunis : {e}");
         }
@@ -246,6 +291,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_the_background_pass_narrows_the_listing() {
+        let last = chrono::DateTime::parse_from_rfc3339("2026-12-03T09:35:06Z").unwrap().to_utc();
+        // Explicite : tout le catalogue, disparus compris.
+        assert_eq!(cutoff(SyncMode::Full, true, Some(last)), None);
+        // Jamais synchronisé : première passe, tout le catalogue.
+        assert_eq!(cutoff(SyncMode::Incremental, true, None), None);
+        // Serveur sans filtre d'API : on ne peut que tout relire.
+        assert_eq!(cutoff(SyncMode::Incremental, false, Some(last)), None);
+        // Et sinon, dix minutes de marge avant la dernière synchronisation réussie.
+        let since = cutoff(SyncMode::Incremental, true, Some(last)).unwrap();
+        assert_eq!(last - since, chrono::TimeDelta::minutes(10));
+    }
+
+    #[test]
     fn paths_group_songs_by_album() {
         let song = RemoteSong { id: "s1".into(), album_id: Some("al9".into()), ..Default::default() };
         let path = song_path(3, &song);
@@ -288,14 +347,14 @@ mod tests {
         static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
         let token = TASK.start().unwrap();
         let mut writes = 0;
-        let (total, cancelled) = run(&pool, &covers, lib.id, &token, |s| if let Step::Progress { written, .. } = s { writes = written }).await.unwrap();
+        let (total, cancelled) = run(&pool, &covers, lib.id, &token, SyncMode::Full, |s| if let Step::Progress { written, .. } = s { writes = written }).await.unwrap();
         let lib2 = LibraryRepository::find_library_by_id(&pool, lib.id).await.unwrap();
         println!("{total} morceaux, {writes} écrits ; bibliothèque : {} titres, {} albums, {} artistes", lib2.total_tracks, lib2.total_albums, lib2.total_artists);
         assert!(!cancelled && total > 0);
         assert_eq!(lib2.total_tracks as usize, total);
         // Rien n'a changé : la resynchronisation n'écrit rien.
         let mut rewrites = usize::MAX;
-        run(&pool, &covers, lib.id, &token, |s| if let Step::Progress { written, .. } = s { rewrites = written }).await.unwrap();
+        run(&pool, &covers, lib.id, &token, SyncMode::Full, |s| if let Step::Progress { written, .. } = s { rewrites = written }).await.unwrap();
         assert_eq!(rewrites, 0);
     }
 
@@ -334,7 +393,7 @@ mod tests {
         let covers = std::env::temp_dir().join("rustmusic-test-covers");
         static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
         let token = TASK.start().unwrap();
-        let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        let (total, _) = run(&pool, &covers, lib.id, &token, SyncMode::Full, |_| {}).await.unwrap();
         assert!(total > 0);
         let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? ORDER BY path").bind(lib.id).fetch_all(&pool).await.unwrap();
         assert_eq!(paths.len(), total);
@@ -398,7 +457,7 @@ mod tests {
         let covers = std::env::temp_dir().join("rustmusic-test-covers");
         static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
         let token = TASK.start().unwrap();
-        let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        let (total, _) = run(&pool, &covers, lib.id, &token, SyncMode::Full, |_| {}).await.unwrap();
         assert!(total > 0);
         let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ?").bind(lib.id).fetch_all(&pool).await.unwrap();
         for path in &paths {
@@ -467,7 +526,7 @@ mod tests {
         let covers = std::env::temp_dir().join("rustmusic-test-covers");
         static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
         let token = TASK.start().unwrap();
-        let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        let (total, _) = run(&pool, &covers, lib.id, &token, SyncMode::Full, |_| {}).await.unwrap();
         assert!(total > 0);
         let path: String = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? LIMIT 1").bind(lib.id).fetch_one(&pool).await.unwrap();
         prepare(&pool, Path::new(&path), Wait::Whole).await.unwrap();
@@ -505,7 +564,7 @@ mod tests {
         static TASK: crate::helper::task::Task = crate::helper::task::Task::new();
         let token = TASK.start().unwrap();
         let t0 = std::time::Instant::now();
-        let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        let (total, _) = run(&pool, &covers, lib.id, &token, SyncMode::Full, |_| {}).await.unwrap();
         let lib2 = LibraryRepository::find_library_by_id(&pool, lib.id).await.unwrap();
         println!("{} : {total} morceaux en {:?} ; {} albums, {} artistes", folder.name, t0.elapsed(), lib2.total_albums, lib2.total_artists);
         assert!(total > 0);

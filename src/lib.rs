@@ -312,6 +312,15 @@ pub fn run() -> karbon_ui::Result<()> {
         crate::service::external_server::album_regroup::regroup_once(&regroup_pool).await;
     });
 
+    // ─── BIBLIOTHÈQUES DISTANTES ────────────────────
+    // Ce qui a été ajouté sur Emby arrive sans attendre un clic sur « Synchroniser » : une
+    // passe incrémentale au lancement, puis toutes les quinze minutes.
+    let refresh_state = app_state.clone();
+    let refresh_app = app.clone();
+    runtime::spawn(async move {
+        crate::commands::network::server_command::start_refresh(&refresh_state, refresh_app).await;
+    });
+
     // ─── RADIOS ──────────────────────────────────────
     let radio_state = app_state.clone();
     runtime::spawn(async move {
