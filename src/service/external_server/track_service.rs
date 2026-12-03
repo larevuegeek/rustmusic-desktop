@@ -16,8 +16,32 @@ use crate::repository::library::library_cache_repository::LibraryCacheRepository
 use crate::repository::library::library_files_repository::LibraryFilesRepository;
 use crate::service::external_server::sync_service::audio_format;
 
-/// Début de flux attendu avant de lancer le décodeur.
-const PREBUFFER: u64 = 256 * 1024;
+/// Secondes de musique à recevoir avant de lancer le décodeur.
+///
+/// Un nombre d'octets fixe ne convient pas : 256 Ko représentent ~2 s d'un FLAC
+/// compressé mais moins d'une seconde d'un Hi-Res 192 kHz/24 bit. Le débit est
+/// connu à la synchronisation (bitrate) ou déduit de la taille et de la durée.
+const START_SECONDS: f64 = 5.0;
+/// Plancher : le probe Symphonia peut lire jusqu'à 1 Mo d'en-tête/tags ; on
+/// garde une marge pour ne pas attendre le téléchargement dès l'analyse.
+const MIN_START_BYTES: u64 = 2 * 1024 * 1024;
+/// Plafond : au-delà, on retarderait inutilement le démarrage.
+const MAX_START_BYTES: u64 = 32 * 1024 * 1024;
+/// Réserve minimale encore jouable si le serveur est trop lent (ancien seuil).
+const FALLBACK_START_BYTES: u64 = 256 * 1024;
+
+/// Volume à attendre avant le premier décodage, estimé en secondes de audio.
+fn start_prebuffer(duration: Option<f64>, bitrate_kbps: Option<i64>, size_hint: Option<u64>) -> u64 {
+    let bytes_per_sec = match (duration, bitrate_kbps) {
+        (Some(secs), Some(kbps)) if secs > 0.0 && kbps > 0 => kbps as f64 * 1000.0 / 8.0,
+        _ => match (duration, size_hint) {
+            (Some(secs), Some(bytes)) if secs > 0.0 && bytes > 0 => bytes as f64 / secs,
+            _ => return MIN_START_BYTES,
+        },
+    };
+    let wanted = (bytes_per_sec * START_SECONDS).round() as u64;
+    wanted.clamp(MIN_START_BYTES, MAX_START_BYTES).min(size_hint.unwrap_or(u64::MAX))
+}
 
 pub fn is_remote(path: &str) -> bool {
     path.starts_with(crate::core::remote::SCHEME)
@@ -31,6 +55,7 @@ pub(crate) fn parse(path: &str) -> Option<(i64, &str)> {
 }
 
 /// Ce que la préparation attend avant de rendre la main.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wait {
     /// Rien : le téléchargement prend de l'avance (morceau suivant).
     Nothing,
@@ -52,6 +77,8 @@ pub(crate) struct StreamRequest {
     pub duration: Option<f64>,
     /// Taille estimée d'un flux MP3 transcodé (durée × débit), qui n'annonce pas la sienne.
     pub size_hint: Option<u64>,
+    /// Octets à recevoir avant de lancer le décodeur (voir `start_prebuffer`).
+    pub start_bytes: u64,
     /// Pour l'écoute hors ligne (RustMusic Server : le fichier par son cache des conversions).
     pub offline: bool,
 }
@@ -90,7 +117,8 @@ pub(crate) async fn stream_request(pool: &SqlitePool, logical: &str) -> Result<S
         }
         _ => None,
     };
-    Ok(StreamRequest { server_id, song_id: song_id.to_string(), transcode, name, dsd, duration, size_hint, offline: false })
+    let start_bytes = start_prebuffer(duration, source_kbps, size_hint);
+    Ok(StreamRequest { server_id, song_id: song_id.to_string(), transcode, name, dsd, duration, size_hint, start_bytes, offline: false })
 }
 
 /// Lance (ou rejoint) le téléchargement du morceau vers `file`.
@@ -141,10 +169,28 @@ pub async fn prepare(pool: &SqlitePool, path: &Path, wait: Wait) -> Result<(), S
     stream::register(path, file);
     let (min, timeout) = match wait {
         Wait::Nothing => return Ok(()),
-        Wait::Start => (PREBUFFER, Duration::from_secs(30)),
+        Wait::Start => (req.start_bytes, Duration::from_secs(30)),
         Wait::Whole => (u64::MAX, Duration::from_secs(600)),
     };
-    tokio::task::spawn_blocking(move || dl.wait_for(min, timeout)).await.map_err(|e| e.to_string())?
+    let waiter = dl.clone();
+    let waited = tokio::task::spawn_blocking(move || waiter.wait_for(min, timeout))
+        .await
+        .map_err(|e| e.to_string())?;
+    if let Err(e) = waited {
+        // Un serveur lent ne doit pas empêcher l'écoute : on démarre avec ce qui
+        // est déjà arrivé, comme avant, tant que le décodeur a de quoi attaquer.
+        let written = dl.progress().0;
+        if wait == Wait::Start && written >= FALLBACK_START_BYTES {
+            log::warn!(
+                "☁️  Démarrage avec {:.1} Mo reçus (objectif {:.1} Mo) : {e}",
+                written as f64 / (1024.0 * 1024.0),
+                min as f64 / (1024.0 * 1024.0)
+            );
+            return Ok(());
+        }
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// Paroles d'un morceau distant, demandées à son serveur ; `None` s'il n'en a pas.
@@ -212,6 +258,33 @@ mod tests {
         assert_eq!(parse("remote://3/al9/s1"), Some((3, "s1")));
         assert_eq!(parse("remote://x/al/s1"), None);
         assert_eq!(parse(r"C:\Musique\a.mp3"), None);
+    }
+
+    #[test]
+    fn prebuffer_is_five_seconds_within_bounds() {
+        // ~1,2 Mb/s : fichier de 150 Mo pour 1000 s (le cas Emby observé).
+        // 5 s ne font que 750 Ko : le plancher de 2 Mo prend le dessus.
+        let observed = start_prebuffer(Some(1000.0), Some(1200), Some(150 * 1024 * 1024));
+        assert_eq!(observed, MIN_START_BYTES);
+
+        // ~4 Mb/s : 5 s = 2,5 Mo, au-dessus du plancher.
+        let wanted = start_prebuffer(Some(1000.0), Some(4000), Some(500 * 1024 * 1024));
+        assert_eq!(wanted, 2500 * 1000);
+
+        // Hi-Res 192 kHz/24 bit stéréo (~9 Mb/s) : 5 s = 5,6 Mo, sous le plafond.
+        let hires = start_prebuffer(Some(300.0), Some(9216), None);
+        assert_eq!(hires, (9216 * 1000 / 8 * 5) as u64);
+
+        // Très haut débit : plafonné, sans dépasser la taille annoncée du flux.
+        let capped = start_prebuffer(Some(600.0), Some(100_000), Some(40 * 1024 * 1024));
+        assert_eq!(capped, MAX_START_BYTES);
+        let short = start_prebuffer(Some(600.0), Some(100_000), Some(1024 * 1024));
+        assert_eq!(short, 1024 * 1024);
+
+        // Métadonnées absentes : le plancher couvre le probe et sa marge.
+        assert_eq!(start_prebuffer(None, None, None), MIN_START_BYTES);
+        // Durée connue mais bitrate absent : on déduit de la taille.
+        assert_eq!(start_prebuffer(Some(100.0), None, Some(20 * 1024 * 1024)), MIN_START_BYTES);
     }
 
     #[tokio::test]

@@ -354,10 +354,18 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
         let n = chunk.len() as u64;
         dl.update(|p| p.written += n);
     }
-    // Flux transcodé coupé net par le serveur : trop court pour le cache.
+    // Flux coupé net par le serveur : trop court pour le cache.
     let hint = dl.size_hint.load(Ordering::Relaxed);
     let written = dl.progress().0;
-    if dl.progress().1.is_none() && hint > 0 && written < hint * 9 / 10 {
+    if let Some(total) = total {
+        // Taille annoncée : un flux plus court laisserait un fichier tronqué dans
+        // le cache, que le décodeur prendrait ensuite pour la fin du morceau
+        // (lecture arrêtée avant la durée annoncée). Le `.part` est effacé par
+        // l'appelant ; la prochaine écoute redemandera le fichier entier.
+        if written < total {
+            return Err(format!("téléchargement incomplet ({written} sur {total} octets)"));
+        }
+    } else if hint > 0 && written < hint * 9 / 10 {
         return Err(format!("flux interrompu par le serveur ({} Ko sur ~{} Ko)", written / 1024, hint / 1024));
     }
     file.flush().await.map_err(|e| e.to_string())?;

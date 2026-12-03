@@ -609,7 +609,35 @@ impl AudioPlayer {
         // On sépare les données (RwLock) du curseur de lecture (Atomic)
         // Le RwLock est "safe" ici car une fois le fichier entièrement décodé,
         // le thread audio ne fera que des `.read().unwrap()`, ce qui n'est pas bloquant entre lecteurs.
-        let full_buffer_data: Arc<std::sync::RwLock<Vec<_>>> = Arc::new(std::sync::RwLock::new(Vec::new()));
+        //
+        // Pré-allocation : sans elle, le Vec double de capacité au fil du décodage.
+        // Un Hi-Res 192 kHz de 4 min pèse ~353 Mio en f32 ; le dernier realloc
+        // recopie ~256 Mio SOUS le verrou d'écriture, ce qui bloque le fil de
+        // rendu WASAPI (période 10 ms) assez longtemps pour vider le tampon du
+        // pilote → coupures audibles au démarrage des gros fichiers. On réserve
+        // la taille estimée une fois pour toutes (plafonnée : durée aberrante).
+        let estimated_samples: usize = {
+            let secs = f64::from_bits(total_duration.load(Ordering::Relaxed));
+            let n = (secs.max(0.0) * output_sample_rate as f64 * output_channels as f64 * 1.01) as usize;
+            n.min(512 * 1024 * 1024 / 4)
+        };
+        if estimated_samples > 0 {
+            log::debug!(
+                "📦 FullBuffer pré-alloué : {} samples ({:.0} Mio)",
+                estimated_samples,
+                estimated_samples as f64 * 4.0 / (1024.0 * 1024.0)
+            );
+        }
+        let full_buffer_data: Arc<std::sync::RwLock<Vec<_>>> = {
+            // Les pages sont touchées ici, avant le premier son : sinon la première
+            // écriture du décodeur faut sur chacune (102 Mio = 26 000 fautes) et ces
+            // fautes tombent pendant que le rendu attend le verrou d'écriture — c'est
+            // la coupure entendue au démarrage des gros morceaux, realloc ou pas.
+            // Le coût (un memset) est payé une fois, hors lecture.
+            let mut pages: Vec<f32> = vec![0.0; estimated_samples];
+            pages.clear();
+            Arc::new(std::sync::RwLock::new(pages))
+        };
         let full_buffer_cursor: Arc<AtomicUsize> = Arc::new(AtomicUsize::new(0));
         let is_full_buffer_ready: Arc<AtomicBool> = Arc::new(AtomicBool::new(false));
 
@@ -2375,6 +2403,16 @@ fn flush_resampler_tail<P: Producer<Item = f32>>(
 /// Erreurs de lecture d'affilée tolérées avant d'arrêter le morceau.
 const READ_RETRIES: u32 = 5;
 
+/// Le flux s'arrête presque à la durée annoncée : fichier distant abîmé (trames
+/// finales illisibles, `STREAMINFO` trop optimiste) plutôt que panne de lecture.
+///
+/// Une coupure en cours de morceau reste une erreur : seul l'écart final de 5 %
+/// (au moins 5 s, pour les pistes courtes) est tenu pour une vraie fin.
+fn ends_near_declared_duration(decoded_secs: f64, declared_secs: f64) -> bool {
+    let shortfall = declared_secs - decoded_secs;
+    declared_secs > 0.0 && decoded_secs > 0.0 && shortfall <= (declared_secs * 0.05).max(5.0)
+}
+
 pub fn decode_thread<P>(
     mut format: Box<dyn FormatReader>,
     codec_params: AudioCodecParameters,
@@ -2619,6 +2657,15 @@ where
                     continue;
                 }
                 let total = f64::from_bits(total_duration.load(Ordering::Relaxed));
+                // Dernières trames illisibles alors que l'en-tête annonce la durée
+                // entière : le fichier distant est abîmé, pas la lecture. On clôt la
+                // piste sur ce qui a été décodé — sans quoi le journal crie une
+                // erreur et la progression reste bloquée avant la fin annoncée.
+                if !live && eof && fill_pos.is_none() && ends_near_declared_duration(at, total) {
+                    log::warn!("⚠️  Piste coupée à {at:.1}s (annoncée {total:.1}s) : flux source incomplet, fin de piste");
+                    total_duration.store(at.to_bits(), Ordering::Relaxed);
+                    break;
+                }
                 log::error!("❌ Lecture arrêtée à {at:.1}s sur {total:.1}s : {e:?}");
                 break;
             }
@@ -2705,17 +2752,41 @@ where
         // Radio : pas de FullBuffer, seul l'anneau de la sortie (plus bas).
         if !live {
             // On récupère le lock en écriture (ça va très vite, CPAL ne fait que lire)
+            let started = std::time::Instant::now();
             let mut fb = full_buffer_data.write().unwrap_or_else(|e| e.into_inner());
+            let capacity = fb.capacity();
             fb.extend_from_slice(&adapted_samples);
+            // Le rendu audio attend ce verrou : au-delà d'une période WASAPI
+            // (8-10 ms) le tampon du pilote se vide. On note ce qui coûte cher —
+            // une réallocation (capacité qui double) ou la pagination mémoire
+            // qu'elle provoque, qui tiennent le verrou pendant des millisecondes.
+            let held = started.elapsed();
+            if fb.capacity() != capacity || held.as_millis() >= 3 {
+                static SLOW_WRITE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+                let n = SLOW_WRITE.fetch_add(1, Ordering::Relaxed) + 1;
+                if n <= 10 || n % 200 == 0 {
+                    log::warn!(
+                        "🟠 [FullBuffer] verrou tenu {} ms (#{n}, {} Mio, capacité {} → {} samples{})",
+                        held.as_millis(),
+                        fb.len() * 4 / (1024 * 1024),
+                        capacity,
+                        fb.capacity(),
+                        if fb.capacity() != capacity { ", RÉALLOCATION" } else { "" }
+                    );
+                }
+            }
 
             if !is_full_buffer_ready.load(Ordering::Relaxed) {
-                const SAFETY_MARGIN: usize = 2000;
+                // ~0,25 s d'avance avant de basculer sur le FullBuffer : les toutes
+                // premières trames sont celles qui coûtent (analyse du flux, premières
+                // écritures). L'anneau tient déjà la seconde de sécurité du profil High.
+                let safety_margin = (output_sample_rate as usize / 4).max(2_000) * output_channels as usize;
 
                 // On calcule le nombre de samples déjà joués grâce à l'AtomicUsize
                 let played_frames: usize = current_position_frames.load(Ordering::Relaxed);
                 let played_samples: usize = played_frames * output_channels as usize;
 
-                if fb.len() > played_samples + SAFETY_MARGIN {
+                if fb.len() > played_samples + safety_margin {
                     // Le FullBuffer reprend là où en est la lecture. Tant qu'on
                     // lit le ring buffer, le curseur ne bouge pas : resté à 0, il
                     // faisait repartir le morceau du début dès que la bascule
@@ -2794,7 +2865,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::decode_thread;
+    use super::{decode_thread, ends_near_declared_duration};
     use ringbuf::traits::Split;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize};
     use std::sync::{Arc, RwLock};
@@ -2952,6 +3023,21 @@ mod tests {
     fn a_lasting_read_error_ends_the_track() {
         let decoded = flaky(u32::MAX);
         assert!(decoded.len() < (RATE * SECONDS * 2) as usize);
+    }
+
+    /// Flux qui s'arrête juste avant la durée annoncée : fichier distant abîmé,
+    /// pas une panne. La piste se clôt sur ce qui a été décodé, sans erreur.
+    #[test]
+    fn a_short_but_complete_file_ends_the_track() {
+        // Cas réel : FLAC annoncé 217,7 s dont les trames s'arrêtent à 214,7 s.
+        assert!(ends_near_declared_duration(214.7, 217.7));
+        // Piste courte : les 5 s de tolérance couvrent la fin manquante.
+        assert!(ends_near_declared_duration(10.0, 12.0));
+        // Coupure en plein morceau : reste une erreur.
+        assert!(!ends_near_declared_duration(120.0, 217.7));
+        assert!(!ends_near_declared_duration(0.0, 217.7));
+        // Durée inconnue : on ne conclut rien.
+        assert!(!ends_near_declared_duration(200.0, 0.0));
     }
 
     #[test]

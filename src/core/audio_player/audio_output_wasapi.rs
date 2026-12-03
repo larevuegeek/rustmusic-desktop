@@ -602,6 +602,11 @@ pub struct TrackStream {
 /// Sans piste depuis ce délai, le moteur rend le DAC (aux autres applications).
 const INACTIVITY: Duration = Duration::from_secs(5);
 
+/// Plafond de rétention du DAC quand une piste suivante est déjà annoncée : la
+/// file peut être abandonnée sans prévenir, on ne verrouille pas la carte
+/// indéfiniment pour autant.
+const KEEP_ALIVE: Duration = Duration::from_secs(30);
+
 /// Moteur WASAPI exclusif persistant : le DAC reste ouvert d'une piste à l'autre tant que
 /// le format ne change pas — l'ouverture coûte 1,5 à 2,5 s sur un DAC USB. Les pistes
 /// arrivent par `next` ; entre deux, du silence.
@@ -709,10 +714,26 @@ fn engine_inner(
             free_since = std::time::Instant::now();
         }
         if track.is_none() && free_since.elapsed() >= INACTIVITY {
-            break;
+            // Rendre le DAC alors qu'une piste suivante est déjà annoncée (ou
+            // décodée) n'apporte rien et coûte : il faut le reprendre en
+            // exclusif aussitôt, ce que le pilote facture d'une réouverture
+            // complète — la piste suivante démarre alors après un blanc, et
+            // sans aucune chance d'enchaînement quand son taux diffère.
+            // On le garde donc, mais pas indéfiniment : au-delà de `KEEP_ALIVE`,
+            // la file est considérée abandonnée et le DAC revient aux autres
+            // applications.
+            let waiting_next = crate::core::audio_player::preload::announced_next().is_some()
+                || crate::core::audio_player::preload::is_ready();
+            if !waiting_next || free_since.elapsed() >= KEEP_ALIVE {
+                break;
+            }
         }
 
-        if event_handle.wait_for_event(100).is_err() {
+        // Pendant l'entracte (aucune piste), aucune période ne réveille le fil :
+        // une attente de 100 ms retarderait d'autant la reprise de la piste
+        // suivante remise par `next`. On sonde court tant qu'on attend.
+        let wait_ms = if track.is_none() { 10 } else { 100 };
+        if event_handle.wait_for_event(wait_ms).is_err() {
             continue;
         }
         let available = match audio_client.get_available_space_in_frames() {
@@ -724,6 +745,18 @@ fn engine_inner(
         };
         if available == 0 {
             continue;
+        }
+        // Réveil tardif : le pilote a déjà vidé plus d'une période pendant que le
+        // moteur n'était pas au rendez-vous. Le tampon matériel était à sec, donc
+        // coupure audible — quelle qu'en soit la cause (charge CPU, verrou tenu
+        // ailleurs, pagination mémoire). C'est la mesure directe du phénomène.
+        let expected_frames = (period_hns.max(1) as f64 * format.sample_rate as f64 / 10_000_000.0).round() as usize;
+        if expected_frames > 0 && available > expected_frames + expected_frames / 4 {
+            static LATE: AtomicUsize = AtomicUsize::new(0);
+            let n = LATE.fetch_add(1, Ordering::Relaxed) + 1;
+            if n <= 10 || n % 200 == 0 {
+                log::warn!("🟠 [WASAPI] réveil tardif #{n} : {available} frames d'espace (période {expected_frames})");
+            }
         }
 
         // Sans piste ou en pause : du silence, le DAC reste verrouillé.
@@ -763,6 +796,10 @@ fn engine_inner(
         interleaved_f32.clear();
         interleaved_f32.resize(needed_samples, 0.0);
         let source_mode = p.sym.current_source.load(Ordering::Acquire);
+        // Diagnostic : le fil de décodage tient le verrou d'écriture du FullBuffer
+        // pendant ses `extend_from_slice` (et surtout ses realloc). Si le rendu
+        // attend ce verrou trop longtemps, le tampon du pilote se vide → coupure.
+        let lock_wait = std::time::Instant::now();
         let popped: usize = if source_mode == 0 {
             p.source.read(&mut interleaved_f32)
         } else if p.sym.is_full_buffer_ready.load(Ordering::Relaxed) {
@@ -781,6 +818,37 @@ fn engine_inner(
         } else {
             0
         };
+        // Attente du verrou FullBuffer trop longue = realloc du décodeur sous
+        // verrou. On note les cas >8 ms (période 10 ms) sans inonder le journal.
+        let waited = lock_wait.elapsed();
+        if waited.as_millis() >= 8 {
+            static BLOCKED: AtomicUsize = AtomicUsize::new(0);
+            let n = BLOCKED.fetch_add(1, Ordering::Relaxed) + 1;
+            if n <= 10 || n % 200 == 0 {
+                log::warn!(
+                    "🟠 [WASAPI] verrou FullBuffer attendu {} ms (#{n}, source={source_mode})",
+                    waited.as_millis()
+                );
+            }
+        }
+        // Diagnostic underrun : l'anneau LiveDecode s'est vidé plus vite que le
+        // décodeur ne le remplit (profil High = 1 s, haut débit 192 kHz). On
+        // comptabilise sans inonder le journal : 10 premiers, puis 1/500.
+        if source_mode == 0 && popped < needed_samples {
+            static UNDERRUN: AtomicUsize = AtomicUsize::new(0);
+            let n = UNDERRUN.fetch_add(1, Ordering::Relaxed) + 1;
+            if n <= 10 || n % 500 == 0 {
+                log::warn!(
+                    "🔴 [WASAPI] underrun #{n} : {}/{} samples ({} ms de silence, anneau {:?}/{})",
+                    popped,
+                    needed_samples,
+                    (needed_samples - popped) * 1000 / format.sample_rate as usize,
+                    p.sym.current_source.load(Ordering::Relaxed),
+                    format.sample_rate
+                );
+            }
+        }
+
         interleaved_f32[popped..].fill(0.0);
 
         if popped > 0 {
