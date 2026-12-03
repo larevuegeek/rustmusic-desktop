@@ -75,6 +75,9 @@ fn trim_base(raw: &str) -> String {
 async fn read(resp: Result<reqwest::Response, reqwest::Error>, flavor: Flavor) -> Result<Value, String> {
     let resp = resp.map_err(|e| format!("serveur injoignable : {e}"))?;
     let status = resp.status();
+    // Le corps est lu dans tous les cas : en cas d'échec, c'est le message du serveur
+    // (« String ... was not recognized as a valid DateTime »), qui vaut mieux qu'un code nu.
+    let text = resp.text().await.map_err(|e| format!("serveur injoignable : {e}"))?;
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err("identifiant, mot de passe ou jeton refusé".into());
     }
@@ -82,13 +85,24 @@ async fn read(resp: Result<reqwest::Response, reqwest::Error>, flavor: Flavor) -
         return Err("élément introuvable sur le serveur".into());
     }
     if !status.is_success() {
-        return Err(format!("serveur : HTTP {}", status.as_u16()));
+        return Err(http_error(status, &text));
     }
-    let text = resp.text().await.map_err(|e| format!("serveur injoignable : {e}"))?;
     if text.trim().is_empty() {
         return Ok(Value::Null);
     }
     serde_json::from_str(&text).map_err(|_| format!("ce n'est pas un serveur {}", flavor.name()))
+}
+
+/// « serveur : HTTP 400 — message » ; le message du serveur, ramené à une ligne courte.
+fn http_error(status: reqwest::StatusCode, body: &str) -> String {
+    let detail = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    // 150 caractères : la ligne entière (« serveur : HTTP 500 — … ») reste sous 180.
+    let detail: String = detail.chars().take(150).collect();
+    if detail.is_empty() {
+        format!("serveur : HTTP {}", status.as_u16())
+    } else {
+        format!("serveur : HTTP {} — {detail}", status.as_u16())
+    }
 }
 
 fn info_of(v: &Value, flavor: Flavor) -> ServerInfo {
@@ -167,9 +181,18 @@ impl Server {
 
     pub(crate) async fn send(&self, method: reqwest::Method, path: &str, params: &[(&str, &str)], body: Option<Value>) -> Result<Value, String> {
         let url = reqwest::Url::parse_with_params(&format!("{}{path}", self.base), params).map_err(|e| e.to_string())?;
+        // Un POST qui ne porte aucun corps part sans `Content-Length`, et le nginx d'Emby
+        // répond alors « 400 » sans un mot (`favori`, `écoute`, `marquer comme lu`). Un objet
+        // JSON vide est le corps le plus sûr : il porte sa taille, et se lit sans surprendre
+        // le serveur. Mesuré sur Emby 4.10 : 400 sans corps, 200 avec « {} ».
+        let payload = match body {
+            Some(b) => Some(b),
+            None if method == reqwest::Method::POST || method == reqwest::Method::PUT => Some(Value::Object(serde_json::Map::new())),
+            None => None,
+        };
         let mut req = client().request(method, url).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30));
-        if let Some(b) = body {
-            req = req.json(&b);
+        if let Some(payload) = payload {
+            req = req.json(&payload);
         }
         read(req.send().await, self.flavor).await
     }
@@ -216,6 +239,15 @@ mod tests {
         let h = authorization(Some("abc"));
         assert!(h.starts_with("MediaBrowser Client=\"RustMusic\""));
         assert!(h.ends_with("Token=\"abc\""));
+    }
+
+    #[test]
+    fn a_server_error_keeps_its_message() {
+        let s = http_error(reqwest::StatusCode::BAD_REQUEST, "Object reference\nnot set.");
+        assert_eq!(s, "serveur : HTTP 400 — Object reference not set.");
+        // Sans message, le code seul ; un corps énorme est coupé court.
+        assert_eq!(http_error(reqwest::StatusCode::BAD_GATEWAY, "  \n "), "serveur : HTTP 502");
+        assert!(http_error(reqwest::StatusCode::INTERNAL_SERVER_ERROR, &"x".repeat(500)).chars().count() <= 180);
     }
 
     #[tokio::test]

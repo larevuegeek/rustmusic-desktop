@@ -95,9 +95,19 @@ const UNREACHABLE: &str = "serveur injoignable";
 /// Erreur de transport (serveur éteint, réseau coupé, proxy en panne, téléchargement coupé) :
 /// l'action peut être retentée.
 pub fn is_unreachable(err: &str) -> bool {
-    err.starts_with(UNREACHABLE)
-        || err.starts_with("serveur : HTTP")
-        || ["injoignable", "téléchargement interrompu", "téléchargement figé"].iter().any(|m| err.contains(m))
+    err.starts_with(UNREACHABLE) || status_of(err).is_some_and(retryable) || ["injoignable", "téléchargement interrompu", "téléchargement figé"].iter().any(|m| err.contains(m))
+}
+
+/// Code HTTP d'une erreur « serveur : HTTP 400 » (la suite du message est ignorée).
+fn status_of(err: &str) -> Option<u16> {
+    let rest = err.strip_prefix("serveur : HTTP ")?;
+    rest.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()
+}
+
+/// Panne passagère : 5xx, délai dépassé, trop de requêtes. Un 4xx est un refus définitif —
+/// le renvoyer à l'infini ne changerait rien et bloque la synchronisation.
+fn retryable(code: u16) -> bool {
+    matches!(code, 408 | 429 | 500..=599)
 }
 
 fn unwrap_response(json: Value) -> Result<Value, String> {
@@ -217,6 +227,21 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_request_is_not_retried() {
+        // Emby répond 400 (requête mal formée, date illisible…) : la renvoyer ne sert à rien.
+        assert!(!is_unreachable("serveur : HTTP 400"));
+        assert!(!is_unreachable("serveur : HTTP 400 — Object reference not set to an instance of an object."));
+        assert!(!is_unreachable("serveur : HTTP 404"));
+        assert!(!is_unreachable("identifiant, mot de passe ou jeton refusé"));
+        // Panne passagère : on garde l'action pour plus tard.
+        assert!(is_unreachable("serveur : HTTP 500"));
+        assert!(is_unreachable("serveur : HTTP 503 — surchargé"));
+        assert!(is_unreachable("serveur : HTTP 408"));
+        assert!(is_unreachable("serveur injoignable : connection refused"));
+        assert!(is_unreachable("téléchargement interrompu"));
+    }
 
     #[test]
     fn token_is_md5_of_password_and_salt() {
