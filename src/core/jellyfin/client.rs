@@ -81,14 +81,26 @@ async fn read(resp: Result<reqwest::Response, reqwest::Error>, flavor: Flavor) -
     if status == reqwest::StatusCode::NOT_FOUND {
         return Err("élément introuvable sur le serveur".into());
     }
-    if !status.is_success() {
-        return Err(format!("serveur : HTTP {}", status.as_u16()));
-    }
     let text = resp.text().await.map_err(|e| format!("serveur injoignable : {e}"))?;
+    if !status.is_success() {
+        return Err(http_error(status.as_u16(), &text));
+    }
     if text.trim().is_empty() {
         return Ok(Value::Null);
     }
     serde_json::from_str(&text).map_err(|_| format!("ce n'est pas un serveur {}", flavor.name()))
+}
+
+/// « serveur : HTTP 500 — message du serveur », sur une ligne et sans dépasser 180 caractères.
+fn http_error(code: u16, body: &str) -> String {
+    let head = format!("serveur : HTTP {code}");
+    let message = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    if message.is_empty() {
+        return head;
+    }
+    let room = 180usize.saturating_sub(head.chars().count() + 3);
+    let message = if message.chars().count() > room { format!("{}…", message.chars().take(room.saturating_sub(1)).collect::<String>()) } else { message };
+    format!("{head} — {message}")
 }
 
 fn info_of(v: &Value, flavor: Flavor) -> ServerInfo {
@@ -167,6 +179,8 @@ impl Server {
 
     pub(crate) async fn send(&self, method: reqwest::Method, path: &str, params: &[(&str, &str)], body: Option<Value>) -> Result<Value, String> {
         let url = reqwest::Url::parse_with_params(&format!("{}{path}", self.base), params).map_err(|e| e.to_string())?;
+        // Emby, derrière certains proxys, refuse un POST sans corps (HTTP 400) ; `{}` passe partout.
+        let body = body.or_else(|| matches!(method, reqwest::Method::POST | reqwest::Method::PUT).then(|| json!({})));
         let mut req = client().request(method, url).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30));
         if let Some(b) = body {
             req = req.json(&b);
@@ -197,6 +211,20 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_error_keeps_its_message() {
+        assert_eq!(http_error(400, "  "), "serveur : HTTP 400");
+        assert_eq!(
+            http_error(500, "String '2026' was not
+ recognized as a valid DateTime."),
+            "serveur : HTTP 500 — String '2026' was not recognized as a valid DateTime."
+        );
+        let long = http_error(500, &"x".repeat(500));
+        assert_eq!(long.chars().count(), 180);
+        assert!(long.ends_with('…'));
+        assert!(!crate::core::subsonic::client::is_unreachable("serveur : HTTP 400"));
+    }
 
     #[test]
     fn trims_the_entered_address() {

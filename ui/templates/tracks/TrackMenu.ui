@@ -79,7 +79,17 @@
                     <div class="flex opacity-60"><Icon icon="material-symbols:download-for-offline-outline-rounded" width={15} /></div><div>{t("servers.offline_keep")}</div>
                 {/if}
             </button>
-        {:else if m.writable}
+        {:else}
+            <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
+                    onclick={Msg::TrackMenu(TrackMenuMsg::Reveal)}>
+                <div class="flex opacity-60"><Icon icon="lucide:folder-open" width={14} /></div><div>{t("player.open_folder")}</div>
+            </button>
+            <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
+                    onclick={Msg::TrackMenu(TrackMenuMsg::CopyPath)}>
+                <div class="flex opacity-60"><Icon icon="lucide:copy" width={14} /></div><div>{t("player.copy_path")}</div>
+            </button>
+        {/if}
+        {#if m.writable && !is_remote_path(&m.track.path)}
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
                     onclick={Msg::TrackMenu(TrackMenuMsg::Tags)}>
                 <div class="flex opacity-60"><Icon icon="lucide:tag" width={14} /></div><div>{t("tags.edit")}</div>

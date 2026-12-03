@@ -18,6 +18,19 @@ use crate::service::external_server::sync_service::audio_format;
 
 /// Début de flux attendu avant de lancer le décodeur.
 const PREBUFFER: u64 = 256 * 1024;
+/// Avance visée ensuite, en secondes de flux, et son plafond.
+const AHEAD_SECONDS: f64 = 5.0;
+const AHEAD_MAX: u64 = 32 * 1024 * 1024;
+/// Attente au-delà du début : un lien trop lent ne retarde pas la lecture plus que ça.
+const AHEAD_WAIT: Duration = Duration::from_secs(10);
+
+/// Octets de cinq secondes de flux (taille / durée), entre `PREBUFFER` et 32 Mo, sans dépasser
+/// le fichier. À 5 Mbit/s (FLAC 192 kHz), 256 Ko ne font qu'un tiers de seconde : le décodeur
+/// rattrapait aussitôt le téléchargement et attendait à chaque lecture.
+fn ahead_bytes(duration: Option<f64>, total: Option<u64>) -> u64 {
+    let (Some(duration), Some(total)) = (duration.filter(|d| *d > 0.0), total) else { return PREBUFFER };
+    ((total as f64 / duration * AHEAD_SECONDS) as u64).clamp(PREBUFFER, AHEAD_MAX).min(total)
+}
 
 pub fn is_remote(path: &str) -> bool {
     path.starts_with(crate::core::remote::SCHEME)
@@ -144,7 +157,21 @@ pub async fn prepare(pool: &SqlitePool, path: &Path, wait: Wait) -> Result<(), S
         Wait::Start => (PREBUFFER, Duration::from_secs(30)),
         Wait::Whole => (u64::MAX, Duration::from_secs(600)),
     };
-    tokio::task::spawn_blocking(move || dl.wait_for(min, timeout)).await.map_err(|e| e.to_string())?
+    let start = matches!(wait, Wait::Start);
+    let duration = req.duration;
+    tokio::task::spawn_blocking(move || {
+        dl.wait_for(min, timeout)?;
+        // La taille est connue maintenant (en-têtes reçus) : un peu d'avance en plus, sans bloquer.
+        if start {
+            let ahead = ahead_bytes(duration, dl.progress().1);
+            if ahead > min {
+                let _ = dl.wait_for(ahead, AHEAD_WAIT);
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Paroles d'un morceau distant, demandées à son serveur ; `None` s'il n'en a pas.
@@ -206,6 +233,18 @@ pub async fn audio_file(pool: &SqlitePool, path: &str) -> Option<AudioFile> {
 mod tests {
     use super::*;
     use sqlx::sqlite::SqlitePoolOptions;
+
+    #[test]
+    fn five_seconds_ahead_within_bounds() {
+        // FLAC 192 kHz de 149 Mo sur 241 s : environ 3 Mo.
+        let flac = ahead_bytes(Some(241.0), Some(149_000_000));
+        assert!((3_000_000..3_200_000).contains(&flac), "{flac}");
+        // MP3 128 kbit/s : jamais moins que le début habituel.
+        assert_eq!(ahead_bytes(Some(200.0), Some(3_200_000)), PREBUFFER);
+        assert_eq!(ahead_bytes(Some(1.0), Some(1 << 30)), AHEAD_MAX);
+        assert_eq!(ahead_bytes(Some(10.0), Some(100_000)), 100_000);
+        assert_eq!(ahead_bytes(None, Some(1 << 30)), PREBUFFER);
+    }
 
     #[test]
     fn parses_remote_paths() {

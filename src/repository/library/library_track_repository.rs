@@ -39,8 +39,10 @@ fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilter
         Some("lossless") => cover_clause.push_str(&format!(" AND UPPER(lc.audio_format) IN ({})", LOSSLESS_FORMATS)),
         _ => {}
     }
+    // Paires (chemin, bibliothèque) des likes, calculées une fois : la sous-requête qui lisait
+    // `lt.library_id` était refaite pour chaque piste (6 s sur 72 000 morceaux).
     if extra.favorites {
-        cover_clause.push_str(" AND lf.path IN (SELECT tl.path FROM track_liked tl WHERE tl.profil_id = (SELECT l.profil_id FROM library l WHERE l.id = lt.library_id))");
+        cover_clause.push_str(" AND (lf.path, lt.library_id) IN (SELECT tl.path, l.id FROM track_liked tl JOIN library l ON l.profil_id = tl.profil_id)");
     }
     if extra.genre.is_some() {
         cover_clause.push_str(" AND LOWER(lc.genre) = LOWER(?)");

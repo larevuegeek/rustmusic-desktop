@@ -211,9 +211,7 @@ impl Server {
 
     pub async fn set_favorite(&self, song_id: &str, on: bool) -> Result<(), String> {
         let method = if on { reqwest::Method::POST } else { reqwest::Method::DELETE };
-        // Emby : un POST sans corps est refusé par certaines versions ; `{}` passe partout.
-        let body = (on && self.flavor == Flavor::Emby).then(|| json!({}));
-        self.send(method, &format!("/Users/{}/FavoriteItems/{song_id}", self.user_id), &[], body).await.map(|_| ())
+        self.send(method, &format!("/Users/{}/FavoriteItems/{song_id}", self.user_id), &[], None).await.map(|_| ())
     }
 
     /// Écoute comptée, à l'instant donné (millisecondes). La date garde l'heure réelle d'une
