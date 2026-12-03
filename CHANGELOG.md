@@ -36,6 +36,30 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
 
+### Depuis la bêta 14
+- **Synchronisation Emby bloquée** : derrière certains proxys, Emby refusait les écoutes et
+  favoris envoyés sans corps (HTTP 400) ; l'action restait en attente et faisait échouer
+  chaque synchronisation de la bibliothèque. Les envois partent avec un corps vide `{}`, un
+  refus définitif (4xx) n'est plus retenté, et une action en attente qui échoue n'empêche
+  plus la synchronisation. Le message du serveur est gardé dans le journal.
+- **Craquements sur les gros fichiers Hi-Res** (FLAC 192 kHz de 150 Mo, sortie exclusive) :
+  le morceau décodé est réservé en mémoire d'après sa durée au lieu de grandir par
+  recopies, la lecture attend un quart de seconde d'avance avant de passer sur lui, et un
+  morceau d'un serveur démarre avec jusqu'à 5 s de flux d'avance.
+- **DAC gardé entre deux morceaux d'un serveur** : la sortie exclusive le garde jusqu'à
+  30 s quand le morceau suivant est annoncé, au lieu de le rendre et de le rouvrir.
+- **Fichier tronqué près de la fin** : il se termine proprement au lieu d'une erreur de
+  lecture ; un téléchargement plus court que sa taille annoncée n'entre plus dans le cache.
+- **Titres likés** : la liste s'ouvre bien plus vite sur une grande bibliothèque (6 s sur
+  72 000 morceaux). Merci à @backtracker (#53).
+- **Lettres polonaises, tchèques, cyrilliques** : un tag écrit en code page Windows mais
+  annoncé en ISO-8859-1 (vieux logiciels de tags) s'affiche correctement : « Finał » au lieu
+  de « Fina³ », « Кино » au lieu de « Êèíî », « Don’t » au lieu d'un caractère invisible.
+  Les fichiers concernés sont relus au prochain rescan. Merci à @pdg-31415 (#52).
+- **Afficher dans le dossier, Copier le chemin** : le menu du clic droit d'un morceau local
+  (albums, genres, listes, recherche) ouvre l'explorateur de fichiers sur le fichier ou
+  copie son chemin. Merci à @pdg-31415 (#51).
+
 ### Depuis la bêta 13
 - **Langue du système au premier lancement** : RustMusic démarre dans la langue de
   Windows, macOS ou Linux quand il la connaît, sinon en anglais (il démarrait en

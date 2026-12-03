@@ -140,7 +140,10 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
     };
     let server = ServerRepository::server(pool, server_id).await?;
     // Ce qui attendait (favoris, notes, écoutes faits hors connexion) part d'abord : le serveur fera foi ensuite.
-    feedback_service::flush(pool, server_id, &server).await?;
+    // Un échec ne bloque pas la synchronisation : la liste peut très bien venir quand même.
+    if let Err(e) = feedback_service::flush(pool, server_id, &server).await {
+        log::warn!("☁️  Actions en attente non renvoyées : {e}");
+    }
     let songs = server.all_songs(&folder_id, |found| report(Step::Listing(found))).await?;
     let total = songs.len();
     log::info!("☁️  {} : {total} morceaux sur le serveur", library.name);

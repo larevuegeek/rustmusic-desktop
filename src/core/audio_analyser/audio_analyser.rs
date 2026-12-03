@@ -180,6 +180,11 @@ impl AudioAnalyser {
         if let Some(metadata_rev) = format.metadata().current() {
             let itunes = matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::AAC | AudioFormat::ALAC);
             tags = Self::tags_reader(tags, metadata_rev, itunes);
+            // ID3 et chunks INFO peuvent être en code page Windows sous l'étiquette ISO-8859-1 ;
+            // Vorbis et MP4 sont toujours en UTF-8.
+            if matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::MP3 | AudioFormat::WAV | AudioFormat::AIFF) {
+                crate::helper::string::legacy_codepage::repair_tags(&mut tags);
+            }
 
             // Récupérer la vignette (cover art) — media-level puis per-track
             let visuals = metadata_rev

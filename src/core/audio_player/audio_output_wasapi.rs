@@ -601,6 +601,9 @@ pub struct TrackStream {
 
 /// Sans piste depuis ce délai, le moteur rend le DAC (aux autres applications).
 const INACTIVITY: Duration = Duration::from_secs(5);
+/// Délai quand un morceau suivant est annoncé : un morceau distant peut mettre plus de 5 s à
+/// démarrer, et rouvrir le DAC coûte 1,5 à 2,5 s.
+const INACTIVITY_NEXT: Duration = Duration::from_secs(30);
 
 /// Moteur WASAPI exclusif persistant : le DAC reste ouvert d'une piste à l'autre tant que
 /// le format ne change pas — l'ouverture coûte 1,5 à 2,5 s sur un DAC USB. Les pistes
@@ -688,6 +691,8 @@ fn engine_inner(
     let mut first_buffer = false;
     let mut render_timer = true;
     let mut free_since = std::time::Instant::now();
+    // Dernière piste finie d'elle-même (pas arrêtée) : la suivante est en route.
+    let mut ended_naturally = false;
 
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -704,12 +709,17 @@ fn engine_inner(
         }
         if track.as_ref().is_some_and(|p| p.end.load(Ordering::Relaxed) || p.is_stopped.load(Ordering::Relaxed)) {
             if let Some(p) = track.take() {
+                ended_naturally = !p.is_stopped.load(Ordering::Relaxed);
                 p.stream_ready.store(true, Ordering::Release);
             }
             free_since = std::time::Instant::now();
         }
         if track.is_none() && free_since.elapsed() >= INACTIVITY {
-            break;
+            let waiting = ended_naturally && crate::core::audio_player::preload::announced_next().is_some();
+            let hold = if waiting { INACTIVITY_NEXT } else { INACTIVITY };
+            if free_since.elapsed() >= hold {
+                break;
+            }
         }
 
         if event_handle.wait_for_event(100).is_err() {

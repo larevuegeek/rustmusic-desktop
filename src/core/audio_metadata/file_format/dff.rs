@@ -345,7 +345,8 @@ fn extract_id3_tags(
     }
 
     let id3_tag = id3v2::parse(&blob)?;
-    let id3_tags = id3v2::to_audio_tags(&id3_tag);
+    let mut id3_tags = id3v2::to_audio_tags(&id3_tag);
+    crate::helper::string::legacy_codepage::repair_tags(&mut id3_tags);
 
     // Merge ID3 fields over DIIN ones (ID3 is generally richer when present)
     if id3_tags.title.is_some() {

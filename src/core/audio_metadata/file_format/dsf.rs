@@ -174,7 +174,9 @@ fn read_id3v2_at_offset(file: &mut File, offset: u64) -> Result<AudioTags, Extra
     }
 
     let parsed = id3v2::parse(&blob)?;
-    Ok(id3v2::to_audio_tags(&parsed))
+    let mut tags = id3v2::to_audio_tags(&parsed);
+    crate::helper::string::legacy_codepage::repair_tags(&mut tags);
+    Ok(tags)
 }
 
 // ─── Endianness helpers (no `byteorder` dependency) ──────────────────

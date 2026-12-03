@@ -360,6 +360,11 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
     if dl.progress().1.is_none() && hint > 0 && written < hint * 9 / 10 {
         return Err(format!("flux interrompu par le serveur ({} Ko sur ~{} Ko)", written / 1024, hint / 1024));
     }
+    // Plus court que la taille annoncée : un fichier tronqué n'entre pas dans le cache, où il
+    // passerait ensuite pour complet.
+    if let Some(total) = dl.progress().1.filter(|&t| written < t) {
+        return Err(format!("téléchargement interrompu : {} Ko sur {} Ko", written / 1024, total / 1024));
+    }
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
     tokio::fs::rename(&dl.part, &dl.path).await.map_err(|e| e.to_string())?;

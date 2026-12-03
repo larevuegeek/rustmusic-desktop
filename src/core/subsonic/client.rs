@@ -93,11 +93,14 @@ fn explain(code: i64, message: &str) -> String {
 const UNREACHABLE: &str = "serveur injoignable";
 
 /// Erreur de transport (serveur éteint, réseau coupé, proxy en panne, téléchargement coupé) :
-/// l'action peut être retentée.
+/// l'action peut être retentée. Une réponse HTTP ne l'est que si elle est passagère (408, 429,
+/// 5xx) : un autre refus se répéterait à l'identique et bloquerait la boîte d'envoi.
 pub fn is_unreachable(err: &str) -> bool {
-    err.starts_with(UNREACHABLE)
-        || err.starts_with("serveur : HTTP")
-        || ["injoignable", "téléchargement interrompu", "téléchargement figé"].iter().any(|m| err.contains(m))
+    if let Some(rest) = err.strip_prefix("serveur : HTTP ") {
+        let code: u16 = rest.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0);
+        return matches!(code, 408 | 429 | 500..=599);
+    }
+    err.starts_with(UNREACHABLE) || ["injoignable", "téléchargement interrompu", "téléchargement figé"].iter().any(|m| err.contains(m))
 }
 
 fn unwrap_response(json: Value) -> Result<Value, String> {
@@ -217,6 +220,16 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_request_is_not_retried() {
+        assert!(!is_unreachable("serveur : HTTP 400"));
+        assert!(!is_unreachable("serveur : HTTP 403 — Forbidden"));
+        assert!(is_unreachable("serveur : HTTP 408"));
+        assert!(is_unreachable("serveur : HTTP 429"));
+        assert!(is_unreachable("serveur : HTTP 503 (maintenance)"));
+        assert!(is_unreachable("serveur injoignable : connexion refusée"));
+    }
 
     #[test]
     fn token_is_md5_of_password_and_salt() {

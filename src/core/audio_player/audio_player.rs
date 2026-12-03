@@ -2375,6 +2375,15 @@ fn flush_resampler_tail<P: Producer<Item = f32>>(
 /// Erreurs de lecture d'affilée tolérées avant d'arrêter le morceau.
 const READ_RETRIES: u32 = 5;
 
+/// Plafond de la réservation du tampon complet (512 Mo de f32).
+const FULL_BUFFER_CAP: usize = 512 * 1024 * 1024 / std::mem::size_of::<f32>();
+
+/// Fichier coupé près de sa fin (5 % de la durée annoncée, au moins 2 s) : une source abîmée
+/// dont on a lu l'essentiel, pas une panne de lecture au milieu du morceau.
+fn ends_near_declared_duration(at: f64, total: f64) -> bool {
+    total > 0.0 && at < total && total - at <= (total * 0.05).max(2.0)
+}
+
 pub fn decode_thread<P>(
     mut format: Box<dyn FormatReader>,
     codec_params: AudioCodecParameters,
@@ -2425,6 +2434,20 @@ where
     // fin du fichier (`fill_pos` = prochain échantillon à écrire).
     let out_ch = output_channels as usize;
     let near = output_sample_rate as usize * out_ch;
+    // Tampon complet réservé d'après la durée annoncée : sans ça, il grandit par doublements, et
+    // la dernière recopie (des centaines de Mo en 192 kHz) se fait sous le verrou que la sortie
+    // prend toutes les 10 ms, d'où des craquements. La réservation se fait hors du verrou.
+    if !live {
+        let total = f64::from_bits(total_duration.load(Ordering::Relaxed));
+        let wanted = ((total.max(0.0) * near as f64 * 1.01) as usize).min(FULL_BUFFER_CAP);
+        let capacity = full_buffer_data.read().map(|fb| fb.capacity()).unwrap_or(0);
+        if wanted > capacity {
+            let mut reserved: Vec<f32> = Vec::with_capacity(wanted);
+            let mut fb = full_buffer_data.write().unwrap_or_else(|e| e.into_inner());
+            reserved.extend_from_slice(&fb);
+            *fb = reserved;
+        }
+    }
     let mut hole_end: usize = 0;
     let mut fill_pos: Option<usize> = None;
     let mut deferred_seek: Option<usize> = None;
@@ -2619,6 +2642,22 @@ where
                     continue;
                 }
                 let total = f64::from_bits(total_duration.load(Ordering::Relaxed));
+                if !live && hole_end == 0 && ends_near_declared_duration(at, total) {
+                    log::warn!("⚠️ Fichier incomplet : fin à {at:.1}s sur {total:.1}s annoncées, le morceau s'arrête là ({e:?})");
+                    total_duration.store(at.to_bits(), Ordering::Relaxed);
+                    if !is_stopped.load(Ordering::Relaxed) && seek_position.load(Ordering::Relaxed) == u64::MAX {
+                        flush_resampler_tail(
+                            &mut resampler,
+                            channels,
+                            output_channels,
+                            &full_buffer_data,
+                            &current_source,
+                            &mut producer,
+                            &is_stopped,
+                        );
+                    }
+                    break;
+                }
                 log::error!("❌ Lecture arrêtée à {at:.1}s sur {total:.1}s : {e:?}");
                 break;
             }
@@ -2709,13 +2748,15 @@ where
             fb.extend_from_slice(&adapted_samples);
 
             if !is_full_buffer_ready.load(Ordering::Relaxed) {
-                const SAFETY_MARGIN: usize = 2000;
+                // Un quart de seconde d'avance : 2000 échantillons ne faisaient que 5 ms en
+                // 192 kHz stéréo, au moindre retard du décodeur la sortie tombait à sec.
+                let safety_margin = near / 4;
 
                 // On calcule le nombre de samples déjà joués grâce à l'AtomicUsize
                 let played_frames: usize = current_position_frames.load(Ordering::Relaxed);
                 let played_samples: usize = played_frames * output_channels as usize;
 
-                if fb.len() > played_samples + SAFETY_MARGIN {
+                if fb.len() > played_samples + safety_margin {
                     // Le FullBuffer reprend là où en est la lecture. Tant qu'on
                     // lit le ring buffer, le curseur ne bouge pas : resté à 0, il
                     // faisait repartir le morceau du début dès que la bascule
@@ -2794,7 +2835,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::decode_thread;
+    use super::{decode_thread, ends_near_declared_duration};
     use ringbuf::traits::Split;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize};
     use std::sync::{Arc, RwLock};
@@ -2946,6 +2987,24 @@ mod tests {
         let decoded = flaky(2);
         assert_eq!(decoded.len(), reference.len(), "le morceau s'est arrêté à l'erreur de lecture");
         assert!(decoded == reference, "la reprise a sauté ou doublé des échantillons");
+    }
+
+    #[test]
+    fn the_full_buffer_is_reserved_from_the_declared_duration() {
+        let decoded = decode_all(RATE, None);
+        let len = decoded.len();
+        assert_eq!(len, (RATE * SECONDS * 2) as usize);
+        // Réservé d'avance (1 % de marge), pas agrandi par doublements.
+        assert!(decoded.capacity() <= len + len / 50, "capacité {} pour {len}", decoded.capacity());
+    }
+
+    #[test]
+    fn a_cut_near_the_end_is_a_short_file_not_a_failure() {
+        assert!(ends_near_declared_duration(236.0, 241.0));
+        assert!(ends_near_declared_duration(9.0, 10.0));
+        assert!(!ends_near_declared_duration(120.0, 241.0));
+        assert!(!ends_near_declared_duration(5.0, 10.0));
+        assert!(!ends_near_declared_duration(10.0, 0.0));
     }
 
     #[test]
