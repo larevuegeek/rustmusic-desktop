@@ -114,13 +114,15 @@ fn cutoff(mode: SyncMode, filters: bool, last: Option<chrono::DateTime<chrono::U
 }
 
 /// Synchronise la bibliothèque distante `library_id` ; s'arrête entre deux lots si `token` est annulé.
+/// Passe incrémentale dès qu'une date est connue : la première synchronisation, sans date, relit
+/// tout d'elle-même dans `cutoff()`.
 pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library_id: i64, token: &TaskToken) -> Result<(), String> {
     let start = Instant::now();
     let library = LibraryRepository::find_library_by_id(pool, library_id).await.map_err(|e| e.to_string())?;
     let label = library.server_name.clone().unwrap_or_else(|| library.name.clone());
     let _ = app.emit("import-start", ImportStart { library_id, directory: label.clone() });
     let covers_dir = create_context(app.clone(), pool).covers_dir;
-    let result = run(pool, &covers_dir, library_id, token, SyncMode::Full, |step| match step {
+    let result = run(pool, &covers_dir, library_id, token, SyncMode::Incremental, |step| match step {
         Step::Listing(found) => {
             let _ = app.emit("import-listing", ImportListing { library_id, directory: label.clone(), found });
         }
@@ -150,21 +152,6 @@ pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library
         skipped: 0,
     });
     result.map(|_| ())
-}
-
-/// Rafraîchissement de fond : ne demande au serveur que les fiches réenregistrées depuis la
-/// dernière synchronisation réussie, et ne montre rien (pas de bandeau de progression). Rend le
-/// nombre de morceaux écrits — zéro quand rien n'a bougé, ce qui est le cas courant.
-pub async fn refresh_library(pool: &SqlitePool, library_id: i64, token: &TaskToken) -> Result<usize, String> {
-    let covers_dir = crate::app::platform::paths::covers_dir();
-    let mut written = 0usize;
-    run(pool, &covers_dir, library_id, token, SyncMode::Incremental, |step| {
-        if let Step::Progress { written: n, .. } = step {
-            written = n;
-        }
-    })
-    .await?;
-    Ok(written)
 }
 
 /// Le cœur, sans l'appli : rend (morceaux examinés, interrompu).
