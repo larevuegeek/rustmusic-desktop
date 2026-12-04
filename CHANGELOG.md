@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.5.0] - bêta
+## [0.5.0] - 2026-12-04
 
 RustMusic devient une application native. Toute l'interface est réécrite en Rust
 avec karbon-ui, sans moteur web : l'installeur Windows passe d'environ 24 Mo à
@@ -35,6 +35,15 @@ quels ; au premier lancement, la base de la 0.4 est copiée à part
   plus repartir sur le volume et la sortie par défaut.
 - Sur une machine virtuelle de 4 cœurs ou plus, le profil audio automatique ne
   retarde plus le volume et la pause d'une demi-seconde.
+
+### Depuis la bêta 15
+- **Synchronisation Emby et Jellyfin en quelques secondes** : le bouton Synchroniser ne relit
+  plus tout le catalogue du serveur, seulement les morceaux ajoutés, retagués ou déplacés
+  depuis la dernière fois. Sur une bibliothèque de 72 000 morceaux sans changement, elle
+  passe de six minutes à moins d'une seconde. Les favoris changés depuis un autre appareil
+  sont relus à part. La synchronisation complète, qui retire les morceaux supprimés du
+  serveur, a lieu la première fois puis au moins une fois par semaine. Merci à @backtracker
+  (#54).
 
 ### Depuis la bêta 14
 - **Synchronisation Emby bloquée** : derrière certains proxys, Emby refusait les écoutes et

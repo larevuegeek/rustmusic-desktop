@@ -160,6 +160,28 @@ impl Backend {
         }
     }
 
+    /// Le serveur sait ne lister que les morceaux réenregistrés depuis une date (Jellyfin et
+    /// Emby, `MinDateLastSaved`) et donner ses favoris à part.
+    pub fn lists_changes_since(&self) -> bool {
+        matches!(self, Backend::Jellyfin(_))
+    }
+
+    /// Les morceaux réenregistrés depuis `since` ; tout le catalogue si le serveur ne sait pas filtrer.
+    pub async fn songs_since(&self, folder_id: &str, since: chrono::DateTime<chrono::Utc>, progress: impl FnMut(usize)) -> Result<Vec<RemoteSong>, String> {
+        match self {
+            Backend::Jellyfin(j) => j.songs_since(folder_id, since, progress).await,
+            _ => self.all_songs(folder_id, progress).await,
+        }
+    }
+
+    /// Les favoris d'une bibliothèque, sans lister le reste (Jellyfin et Emby seulement).
+    pub async fn favorite_songs(&self, folder_id: &str) -> Result<Vec<RemoteSong>, String> {
+        match self {
+            Backend::Jellyfin(j) => j.favorite_songs(folder_id).await,
+            _ => Err("favoris non listables à part sur ce serveur".into()),
+        }
+    }
+
     pub async fn cover_art(&self, id: &str, size: u32) -> Option<Vec<u8>> {
         match self {
             Backend::Subsonic(s) => s.cover_art(id, size).await,

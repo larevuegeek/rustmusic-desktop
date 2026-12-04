@@ -271,9 +271,62 @@ pub async fn apply_server_state(pool: &SqlitePool, server_id: i64, songs: &[Remo
     Ok((likes, ratings))
 }
 
+/// Favoris relus sans lister tout le catalogue : `favorites`, la liste complète des favoris de la
+/// bibliothèque sur le serveur, fait foi. Un changement encore en attente d'envoi garde son état
+/// local. Rend le nombre de j'aime ajoutés ou retirés.
+pub async fn apply_server_favorites(pool: &SqlitePool, server_id: i64, library_id: i64, favorites: &[RemoteSong]) -> Result<u64, sqlx::Error> {
+    let Some(profile_id) = ServerRepository::profile_of(pool, server_id).await? else {
+        return Ok(0);
+    };
+    let pending: std::collections::HashSet<String> = ServerOutboxRepository::pending_likes(pool, server_id).await?.into_iter().collect();
+    let wanted: std::collections::HashSet<String> =
+        favorites.iter().filter(|song| !pending.contains(&song.id)).map(|song| song_path(server_id, song)).collect();
+    let liked = TrackLikedRepository::paths_in_library(pool, profile_id, library_id).await?;
+    let mut changes = 0;
+    let mut tx = pool.begin().await?;
+    for path in &wanted {
+        changes += TrackLikedRepository::like_from_server(&mut *tx, path, profile_id, server_id).await?;
+    }
+    for path in liked.iter().filter(|path| !wanted.contains(*path)) {
+        let song_id = path.rsplit('/').next().unwrap_or_default();
+        if !pending.contains(song_id) {
+            changes += TrackLikedRepository::remove_track_liked(&mut *tx, path, profile_id).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(changes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn favorites_listed_apart_replace_the_local_likes_of_the_library() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO media_servers (id, profil_id, name, url, username) VALUES (1, 1, 'NAS', 'http://nas', 'd')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library (id, profil_id, name, server_id) VALUES (5, 1, 'L', 1)").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library (id, profil_id, name, server_id) VALUES (6, 1, 'Autre', 1)").execute(&pool).await.unwrap();
+        // Bibliothèque 5 : a, b, c, d ; bibliothèque 6 : z. Aimés en local : a, b, d et z.
+        for (i, (library, id, liked)) in [(5, "a", true), (5, "b", true), (5, "c", false), (5, "d", true), (6, "z", true)].iter().enumerate() {
+            let path = format!("remote://1/al/{id}");
+            sqlx::query("INSERT INTO library_files (id, library_id, path, filename) VALUES (?, ?, ?, 'x')").bind(format!("f{i}")).bind(library).bind(&path).execute(&pool).await.unwrap();
+            if *liked {
+                sqlx::query("INSERT INTO track_liked (path, profil_id) VALUES (?, 1)").bind(&path).execute(&pool).await.unwrap();
+            }
+        }
+        // d a été aimé hors connexion : l'envoi attend encore.
+        sqlx::query("INSERT INTO server_outbox (server_id, song_id, action) VALUES (1, 'd', 'star')").execute(&pool).await.unwrap();
+        // Serveur : a et c en favoris (b retiré ailleurs).
+        let favorite = |id: &str| RemoteSong { id: id.into(), album_id: Some("al".into()), starred: true, ..Default::default() };
+        let changes = apply_server_favorites(&pool, 1, 5, &[favorite("a"), favorite("c")]).await.unwrap();
+
+        let liked: Vec<String> = sqlx::query_scalar("SELECT path FROM track_liked ORDER BY path").fetch_all(&pool).await.unwrap();
+        assert_eq!(liked, vec!["remote://1/al/a", "remote://1/al/c", "remote://1/al/d", "remote://1/al/z"]);
+        assert_eq!(changes, 2, "c aimé, b retiré");
+    }
     use sqlx::sqlite::SqlitePoolOptions;
 
     #[test]

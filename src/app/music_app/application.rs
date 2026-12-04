@@ -61,7 +61,7 @@ use crate::mapper::settings::guide_terms;
 use crate::mapper::settings::guide_modes;
 use crate::mapper::tags::issue_label;
 use crate::mapper::settings::amp_line;
-use crate::mapper::settings::{active_icon, version_line, version_tag};
+use crate::mapper::settings::{active_icon, is_prerelease, version_line, version_tag};
 use crate::models::settings::ScrobbleMsg;
 use crate::models::tracks::TrackMsg;
 use crate::models::tracks::TrackMenuAt;

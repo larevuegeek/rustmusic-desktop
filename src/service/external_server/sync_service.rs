@@ -22,6 +22,27 @@ use crate::service::library::library_service::{create_context, save_analysed_to_
 /// Écritures validées par lots : une transaction par paquet de morceaux.
 const BATCH: usize = 100;
 
+/// Marge sous le début de la dernière lecture : l'horloge du serveur n'est pas la nôtre.
+const OVERLAP: chrono::TimeDelta = chrono::TimeDelta::hours(1);
+/// Une lecture complète au moins à cet intervalle : seule elle voit les morceaux supprimés.
+const FULL_EVERY: chrono::TimeDelta = chrono::TimeDelta::days(7);
+
+/// Date à partir de laquelle ne lister que les fiches réenregistrées par le serveur ; `None` :
+/// tout le catalogue (serveur qui ne sait pas filtrer, bibliothèque jamais lue en entier, ou
+/// dernière lecture complète trop ancienne).
+fn listing_cutoff(
+    filters: bool,
+    listed: Option<chrono::DateTime<chrono::Utc>>,
+    full: Option<chrono::DateTime<chrono::Utc>>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Option<chrono::DateTime<chrono::Utc>> {
+    if !filters {
+        return None;
+    }
+    let (listed, full) = (listed?, full?);
+    (now - full < FULL_EVERY).then(|| listed - OVERLAP)
+}
+
 /// Chemin d'un morceau distant : `remote://<server>/<album>/<morceau>` (l'album groupe comme un dossier).
 pub fn song_path(server_id: i64, song: &RemoteSong) -> String {
     format!("{}{server_id}/{}/{}", crate::core::remote::SCHEME, song.album_id.as_deref().unwrap_or("_"), song.id)
@@ -131,7 +152,7 @@ pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library
     result.map(|_| ())
 }
 
-/// Le cœur, sans l'appli : rend (morceaux sur le serveur, interrompu).
+/// Le cœur, sans l'appli : rend (morceaux listés, interrompu).
 async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &TaskToken, mut report: impl FnMut(Step)) -> Result<(usize, bool), String> {
     let start = Instant::now();
     let library = LibraryRepository::find_library_by_id(pool, library_id).await.map_err(|e| e.to_string())?;
@@ -144,11 +165,24 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
     if let Err(e) = feedback_service::flush(pool, server_id, &server).await {
         log::warn!("☁️  Actions en attente non renvoyées : {e}");
     }
-    let songs = server.all_songs(&folder_id, |found| report(Step::Listing(found))).await?;
+    // Jellyfin et Emby : seules les fiches réenregistrées depuis la dernière lecture, une
+    // bibliothèque inchangée répond aussitôt. Une lecture complète par semaine voit les suppressions.
+    let started = chrono::Utc::now();
+    let (listed, full) = LibraryRepository::remote_listed_at(pool, library_id).await.map_err(|e| e.to_string())?;
+    let since = listing_cutoff(server.lists_changes_since(), listed, full, started);
+    let complete = since.is_none();
+    let songs = match since {
+        Some(since) => server.songs_since(&folder_id, since, |found| report(Step::Listing(found))).await?,
+        None => server.all_songs(&folder_id, |found| report(Step::Listing(found))).await?,
+    };
     let total = songs.len();
-    log::info!("☁️  {} : {total} morceaux sur le serveur", library.name);
+    if complete {
+        log::info!("☁️  {} : {total} morceaux sur le serveur", library.name);
+    } else {
+        log::info!("☁️  {} : {total} morceaux changés sur le serveur", library.name);
+    }
 
-    let indexes = LibraryFilesRepository::indexed_by_path(pool, library_id).await.unwrap_or_default();
+    let indexes = if total == 0 { HashMap::new() } else { LibraryFilesRepository::indexed_by_path(pool, library_id).await.unwrap_or_default() };
     // Une pochette par album : Navidrome en donne une par morceau, identique.
     let mut covers: HashMap<String, Option<String>> = HashMap::new();
     let mut seen: HashSet<String> = HashSet::with_capacity(total);
@@ -195,25 +229,38 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
         }
     }
 
-    // Disparus du serveur (synchronisation complète seulement) : retirés, avec les albums vidés.
-    let removed = if cancelled { 0 } else { remove_missing(pool, library_id, &seen).await.unwrap_or(0) };
+    // Disparus du serveur (lecture complète seulement) : retirés, avec les albums vidés.
+    let removed = if cancelled || !complete { 0 } else { remove_missing(pool, library_id, &seen).await.unwrap_or(0) };
     // Compilations éclatées par le serveur : réunies comme en local.
-    if !cancelled {
+    if !cancelled && (complete || written > 0) {
         if let Err(e) = super::album_regroup::regroup(pool, library_id).await {
             log::warn!("💿 Albums distants non réunis : {e}");
         }
     }
     if !cancelled {
-        match feedback_service::apply_server_state(pool, server_id, &songs, server.has_ratings()).await {
-            Ok((likes, ratings)) if likes + ratings > 0 => log::info!("☁️  Depuis le serveur : {likes} favori(s), {ratings} note(s)"),
-            Ok(_) => {}
-            Err(e) => log::warn!("☁️  Favoris et notes du serveur non appliqués : {e}"),
+        if complete {
+            match feedback_service::apply_server_state(pool, server_id, &songs, server.has_ratings()).await {
+                Ok((likes, ratings)) if likes + ratings > 0 => log::info!("☁️  Depuis le serveur : {likes} favori(s), {ratings} note(s)"),
+                Ok(_) => {}
+                Err(e) => log::warn!("☁️  Favoris et notes du serveur non appliqués : {e}"),
+            }
+        } else {
+            // Un favori ne réenregistre pas la fiche : la liste des favoris est relue à part.
+            match server.favorite_songs(&folder_id).await {
+                Ok(favorites) => match feedback_service::apply_server_favorites(pool, server_id, library_id, &favorites).await {
+                    Ok(changes) if changes > 0 => log::info!("☁️  Depuis le serveur : {changes} favori(s) changé(s)"),
+                    Ok(_) => {}
+                    Err(e) => log::warn!("☁️  Favoris du serveur non appliqués : {e}"),
+                },
+                Err(e) => log::warn!("☁️  Favoris du serveur non relus : {e}"),
+            }
         }
         match playlist_service::apply_server_playlists(pool, server_id, &server).await {
             Ok(n) => log::info!("☁️  {n} playlist(s) du serveur à jour"),
             Err(e) => log::warn!("☁️  Playlists du serveur non synchronisées : {e}"),
         }
         let _ = ServerRepository::set_synced(pool, server_id).await;
+        let _ = LibraryRepository::set_remote_listed_at(pool, library_id, started, complete).await;
     }
     log::info!("☁️  {} synchronisée en {:.1} s : {written} écrits, {removed} retirés", library.name, start.elapsed().as_secs_f64());
     Ok((total, cancelled))
@@ -244,6 +291,23 @@ async fn remove_missing(pool: &SqlitePool, library_id: i64, seen: &HashSet<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_changes_are_listed_between_two_weekly_full_listings() {
+        let at = |s: &str| chrono::DateTime::parse_from_rfc3339(s).unwrap().to_utc();
+        let now = at("2026-12-04T12:00:00Z");
+        let listed = Some(at("2026-12-04T09:00:00Z"));
+        let full = Some(at("2026-12-01T09:00:00Z"));
+        // Lue il y a trois heures, en entier il y a trois jours : les changements, avec une heure de marge.
+        assert_eq!(listing_cutoff(true, listed, full, now), Some(at("2026-12-04T08:00:00Z")));
+        // Serveur sans filtre (Subsonic, DLNA, RustMusic Server) : tout le catalogue.
+        assert_eq!(listing_cutoff(false, listed, full, now), None);
+        // Bibliothèque jamais lue en entier (nouvelle, ou avant cette version) : tout le catalogue.
+        assert_eq!(listing_cutoff(true, None, None, now), None);
+        assert_eq!(listing_cutoff(true, listed, None, now), None);
+        // Dernière lecture complète il y a une semaine : tout le catalogue, suppressions comprises.
+        assert_eq!(listing_cutoff(true, listed, Some(at("2026-11-27T12:00:00Z")), now), None);
+    }
 
     #[test]
     fn paths_group_songs_by_album() {
@@ -469,6 +533,17 @@ mod tests {
         let token = TASK.start().unwrap();
         let (total, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
         assert!(total > 0);
+        // Seconde passe : seules les fiches réenregistrées depuis la première (MinDateLastSaved).
+        let tracks = LibraryRepository::find_library_by_id(&pool, lib.id).await.unwrap().total_tracks;
+        let t0 = Instant::now();
+        let (changed, _) = run(&pool, &covers, lib.id, &token, |_| {}).await.unwrap();
+        println!("{total} morceaux, puis {changed} changés en {:?}", t0.elapsed());
+        assert!(changed < total, "passe incrémentale");
+        assert_eq!(LibraryRepository::find_library_by_id(&pool, lib.id).await.unwrap().total_tracks, tracks, "rien de retiré");
+        // Le filtre trie bien : depuis une date ancienne, tout le catalogue revient.
+        let long_ago = chrono::DateTime::parse_from_rfc3339("2000-01-01T00:00:00Z").unwrap().to_utc();
+        assert_eq!(server.songs_since(&folder.id, long_ago, |_| {}).await.unwrap().len(), total);
+        server.favorite_songs(&folder.id).await.unwrap();
         let path: String = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? LIMIT 1").bind(lib.id).fetch_one(&pool).await.unwrap();
         prepare(&pool, Path::new(&path), Wait::Whole).await.unwrap();
         let (_, ext) = crate::core::subsonic::stream::open(Path::new(&path)).unwrap().unwrap();

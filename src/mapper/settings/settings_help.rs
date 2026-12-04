@@ -79,9 +79,15 @@ pub fn amp_line(amp: &crate::core::amp_remote::model::Amp) -> String {
     format!("{} · {}", super::brand_label(&amp.brand), amp.ip)
 }
 
-/// « RustMusic 0.5.0 bêta ».
+/// La version en cours est une pré-version (« 0.5.0-beta.15 »).
+pub fn is_prerelease() -> bool {
+    env!("CARGO_PKG_VERSION").contains('-')
+}
+
+/// « RustMusic 0.5.0 », suivi de « bêta » pour une pré-version.
 pub fn version_line() -> String {
-    format!("RustMusic {} {}", env!("CARGO_PKG_VERSION"), t("settings.beta"))
+    let version = format!("RustMusic {}", env!("CARGO_PKG_VERSION"));
+    if is_prerelease() { format!("{version} {}", t("settings.beta")) } else { version }
 }
 
 /// « v0.5.0 ».
