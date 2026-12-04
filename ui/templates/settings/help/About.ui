@@ -6,7 +6,9 @@
             <p class="m-0 mt-1.5 text-sm text-(--rg-mu)">{t("about.tagline")}</p>
             <div class="mt-3.5 flex flex-wrap items-center gap-2">
                 <SettingsBadge text={version_tag()} tone={"green".to_string()} />
-                <SettingsBadge text={t("settings.beta_badge")} tone={"amber".to_string()} />
+                {#if is_prerelease()}
+                    <SettingsBadge text={t("settings.beta_badge")} tone={"amber".to_string()} />
+                {/if}
                 <div class="text-[13px] text-(--rg-mu)">{self.update_label()}</div>
             </div>
             <div class="mt-3.5 flex items-center gap-1 text-[13px] text-(--rg-mu)">

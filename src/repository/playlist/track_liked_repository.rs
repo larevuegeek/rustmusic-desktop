@@ -108,6 +108,15 @@ impl TrackLikedRepository {
         Ok(done.rows_affected())
     }
 
+    /// Chemins aimés par le profil parmi les fichiers de la bibliothèque.
+    pub async fn paths_in_library(pool: &sqlx::SqlitePool, profile_id: i64, library_id: i64) -> Result<Vec<String>, sqlx::Error> {
+        sqlx::query_scalar("SELECT path FROM track_liked WHERE profil_id = ? AND path IN (SELECT path FROM library_files WHERE library_id = ?)")
+            .bind(profile_id)
+            .bind(library_id)
+            .fetch_all(pool)
+            .await
+    }
+
     /// J'aime venu du serveur (source : le serveur lui-même) ; rend 1 s'il est nouveau.
     pub async fn like_from_server<'e, E>(exec: E, path: &str, profile_id: i64, server_id: i64) -> Result<u64, sqlx::Error>
     where

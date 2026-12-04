@@ -2,6 +2,9 @@ use crate::entity::library::library::{Library, LibraryCreate};
 
 pub struct LibraryRepository;
 
+/// Dates des lectures du catalogue distant, en UTC, comme `CURRENT_TIMESTAMP`.
+const LISTED_AT_FORMAT: &str = "%Y-%m-%d %H:%M:%S";
+
 impl LibraryRepository {
 
     pub async fn insert_library<'e, E>(
@@ -202,7 +205,7 @@ impl LibraryRepository {
             -- Serveur désactivé : ses bibliothèques disparaissent, sans rien perdre.
             WHERE profil_id = ?
               AND (server_id IS NULL OR server_id IN (SELECT id FROM media_servers WHERE enabled = 1))
-            ORDER BY position ASC
+            ORDER BY position ASC, id ASC
             "#
         )
         .bind(profile_id)
@@ -322,6 +325,25 @@ impl LibraryRepository {
     }
 
     /// Dossier du serveur synchronisé dans cette bibliothèque (aucun pour une bibliothèque locale).
+    /// Débuts des dernières lectures réussies du catalogue distant : (toutes, complètes).
+    pub async fn remote_listed_at(pool: &sqlx::SqlitePool, library_id: i64) -> Result<(Option<chrono::DateTime<chrono::Utc>>, Option<chrono::DateTime<chrono::Utc>>), sqlx::Error> {
+        let row: Option<(Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT remote_listed_at, remote_full_listed_at FROM library WHERE id = ?").bind(library_id).fetch_optional(pool).await?;
+        let parse = |stamp: Option<String>| stamp.and_then(|s| chrono::NaiveDateTime::parse_from_str(s.trim(), LISTED_AT_FORMAT).ok()).map(|d| d.and_utc());
+        Ok(row.map_or((None, None), |(listed, full)| (parse(listed), parse(full))))
+    }
+
+    /// Lecture du catalogue distant commencée à `at` et menée à bien ; `complete` : tout le catalogue.
+    pub async fn set_remote_listed_at(pool: &sqlx::SqlitePool, library_id: i64, at: chrono::DateTime<chrono::Utc>, complete: bool) -> Result<(), sqlx::Error> {
+        let stamp = at.format(LISTED_AT_FORMAT).to_string();
+        let sql = if complete {
+            "UPDATE library SET remote_listed_at = ?1, remote_full_listed_at = ?1 WHERE id = ?2"
+        } else {
+            "UPDATE library SET remote_listed_at = ?1 WHERE id = ?2"
+        };
+        sqlx::query(sql).bind(stamp).bind(library_id).execute(pool).await.map(|_| ())
+    }
+
     pub async fn remote_folder_id<'e, E>(exec: E, library_id: i64) -> Result<Option<String>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
