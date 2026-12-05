@@ -10,4 +10,8 @@ pub struct RootItem {
     pub state: String,
     /// `ok`, `scanning`, `error`.
     pub class: &'static str,
+    /// Clic : ouvrir le dossier, ou le cocher en sélection.
+    pub open: crate::models::app::Msg,
+    /// En sélection : coché ou non.
+    pub checked: Option<bool>,
 }

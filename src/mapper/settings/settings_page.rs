@@ -55,7 +55,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("podcast_refresh", "6h"), ("podcast_cleanup", "24h"), ("network_players", "false"), ("airplay", "false"),
     ("artist_check_auto", "false"), ("accent_color", ""), ("mini_volume_layout", "vertical"),
     ("blurred_backgrounds", "precomputed"), ("visual_effects", "auto"), ("shortcuts", ""),
-    ("show_sidebar_playlists", "true"),
+    ("show_sidebar_playlists", "true"), ("home_hidden", "[]"), ("home_order", "[]"),
 ];
 
 /// Page, adresse, icône, libellé, sous-titre, phrase d'en-tête, réglages
@@ -68,7 +68,7 @@ pub const SECTIONS: &[(SettingsPage, &str, &str, &str, &str, &str, &[&str], Opti
     (SettingsPage::Appearance, "appearance", "material-symbols:palette-outline-rounded", "settings.appearance", "settings.appearance_hint", "settings.appearance_desc",
      &["theme", "contrast", "show_help_bubbles", "show_open_buttons", "show_pinned_albums", "show_pinned_artists", "show_liked_in_playlists",
        "show_recent_in_playlists", "show_recent_in_home", "show_favorites", "library_tabs_position", "library_tabs", "sidebar_order",
-       "sidebar_playlists_order", "pins_hint_dismissed", "window_controls_style", "window_controls_position"], None),
+       "sidebar_playlists_order", "pins_hint_dismissed", "window_controls_style", "window_controls_position", "home_hidden", "home_order"], None),
     (SettingsPage::Audio, "audio", "material-symbols:speaker-outline-rounded", "settings.audio", "settings.audio_hint", "settings.audio_desc", &["wasapi_exclusive", "dsd_dop"], None),
     (SettingsPage::Network, "network", "material-symbols:cast-rounded", "settings.network", "settings.network_hint", "settings.network_desc", &[], None),
     (SettingsPage::Servers, "servers", "material-symbols:dns-outline-rounded", "settings.servers", "settings.servers_hint", "settings.servers_desc", &[], None),

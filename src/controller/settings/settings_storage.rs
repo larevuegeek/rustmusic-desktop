@@ -2,7 +2,7 @@ use crate::models::settings::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::layout::ToastKind;
-use crate::commands::library::{artist_split_command, library_command};
+use crate::commands::library::library_command;
 
 impl MusicApp {
     pub(crate) fn settings_storage_update(&mut self, task: StorageTask) -> bool {
@@ -99,11 +99,8 @@ impl MusicApp {
                     true
                 });
             }
-            StorageTask::ArtistCheck => {
-                self.backend.fire(async move {
-                    let _ = artist_split_command::artist_check_start(app.clone(), app.state()).await;
-                });
-            }
+            // Même fenêtre que depuis la bibliothèque : la progression se voit.
+            StorageTask::ArtistCheck => return self.artist_check_update(crate::models::artists::ArtistCheckMsg::Start),
             StorageTask::OpenData => {
                 let dir = crate::app::platform::paths::app_data_dir();
                 if let Err(e) = std::process::Command::new(if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" })

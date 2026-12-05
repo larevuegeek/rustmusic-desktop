@@ -6,6 +6,7 @@ pub(crate) mod artists;
 pub(crate) mod folders;
 pub(crate) mod genres;
 pub(crate) mod handle;
+pub(crate) mod home;
 pub(crate) mod layout;
 pub(crate) mod library;
 pub(crate) mod mixes;

@@ -41,6 +41,9 @@ impl MusicApp {
                 Some(self.genres_visible().iter().map(|g| CollectionSource::Genre(g.name.clone())).collect())
             }
             Route::Playlists => Some(self.playlists_visible().iter().map(|p| CollectionSource::Playlist(p.id)).collect()),
+            Route::Library(Section::Folders) if self.views.folders.as_ref().is_some_and(|f| f.path.is_none()) => {
+                Some(self.folders_root_dirs().iter().map(|d| CollectionSource::Folder(d.path.clone())).collect())
+            }
             _ => None,
         }
     }

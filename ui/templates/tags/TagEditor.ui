@@ -116,11 +116,14 @@
 </div>
 
 {#if let Some(zs) = &e.zoomed.and_then(|z| e.slots.get(z))}
-    <div class="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 p-10 bg-black/88 backdrop-blur-md cursor-pointer animate-[popin-fade-in_150ms_linear]" data-exit="popin-fade-out 150ms linear" onclick={Msg::TagEditor(TagEditorMsg::Zoom(None))}>
-        <img class="max-w-full max-h-[72vh] object-contain rounded-xl shadow-2xl ring-1 ring-white/10" src={cx.resources.cover(&zs.src)} alt={tag_editor_type(zs.picture_type)}>
-        <div class="text-center">
-            <p class="m-0 text-sm font-medium text-white/90">{tag_editor_type(zs.picture_type)}</p>
-            <p class="m-0 text-[11px] text-white/50">{zs.zoom_summary()}</p>
-        </div>
-    </div>
+    <dialog class="w-auto p-0 bg-transparent shadow-none border-0" closedby="any" onclose={Msg::TagEditor(TagEditorMsg::Zoom(None))} backdrop="rgba(0,0,0,0.88)" aria-label={tag_editor_type(zs.picture_type)}>
+        <button class="flex flex-col items-center gap-3 cursor-pointer animate-[popin-scale-in_200ms_cubic-bezier(0.33,1,0.68,1)]" data-exit="popin-scale-out 160ms cubic-bezier(0.33, 1, 0.68, 1)"
+                aria-label={t("common.close")} onclick={Msg::TagEditor(TagEditorMsg::Zoom(None))}>
+            <img class="max-w-[80vw] max-h-[72vh] object-contain rounded-xl shadow-2xl ring-1 ring-white/10" src={cx.resources.cover(&zs.src)} alt={tag_editor_type(zs.picture_type)}>
+            <div class="flex flex-col items-center">
+                <div class="text-sm font-medium text-white/90">{tag_editor_type(zs.picture_type)}</div>
+                <div class="text-[11px] text-white/50">{zs.zoom_summary()}</div>
+            </div>
+        </button>
+    </dialog>
 {/if}

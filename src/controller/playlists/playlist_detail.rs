@@ -21,7 +21,7 @@ pub(crate) fn outside_library(path: &str, title: Option<&str>, artist: Option<&s
         "status": "",
         "is_available": true,
         "title": title,
-        "title_normalized": title.to_lowercase(),
+        "title_normalized": crate::helper::string::string::sort_title(&title),
         "artist": artist,
         "album": album,
         "disc_number": 1,

@@ -44,6 +44,27 @@ pub(crate) fn mix_black(c: Color, part: f32) -> Color {
     Color::rgba(m(c.red), m(c.green), m(c.blue), 255)
 }
 
+/// Cases sans pochette (dégradés autour de la teinte `h`) et fondu du bas de la mosaïque.
+pub(crate) fn mosaic(h: f32, chroma: f32, color: Color) -> ([Vec<Background>; 4], Vec<Background>) {
+    let tiles = std::array::from_fn(|k| {
+        let kf = k as f32;
+        let hk = (h + kf * 23.) % 360.;
+        gradient(45. + kf * 40., Color::oklch(0.55 - kf * 0.06, 0.1 * chroma, hk, 1.), Color::oklch(0.2, 0.04 * chroma, hk, 1.))
+    });
+    let fade = vec![
+        // CSS 180deg (vers le bas) : l'API compte depuis la droite (CSS − 90°).
+        LinearGradient::new(
+            90.,
+            [
+                GradientStop { position: 0.35, color: Color::rgba(0, 0, 0, 0) },
+                GradientStop { position: 1., color: mix_black(color, 0.35) },
+            ],
+        )
+        .into(),
+    ];
+    (tiles, fade)
+}
+
 /// `formatNumber(part, part < 1 ? 1 : 0)` : « 12 », « 0,4 ».
 pub(crate) fn share(p: f64) -> String {
     if p < 1. {
@@ -91,23 +112,8 @@ impl MusicApp {
         let h = if special { 0. } else { hue(&g.name) };
         let chroma = if special { 0. } else { 1. };
         let color = if special { Color::rgba(0x8a, 0x93, 0x8e, 255) } else { Color::oklch(0.7, 0.17, h, 1.) };
-        let tiles = std::array::from_fn(|k| {
-            let kf = k as f32;
-            let hk = (h + kf * 23.) % 360.;
-            gradient(45. + kf * 40., Color::oklch(0.55 - kf * 0.06, 0.1 * chroma, hk, 1.), Color::oklch(0.2, 0.04 * chroma, hk, 1.))
-        });
+        let (tiles, fade) = mosaic(h, chroma, color);
         let covers = std::array::from_fn(|k| g.covers.get(k).cloned());
-        let fade = vec![
-            // CSS 180deg (vers le bas) : l'API compte depuis la droite (CSS − 90°).
-            LinearGradient::new(
-                90.,
-                [
-                    GradientStop { position: 0.35, color: Color::rgba(0, 0, 0, 0) },
-                    GradientStop { position: 1., color: mix_black(color, 0.35) },
-                ],
-            )
-            .into(),
-        ];
         let part = g.total_tracks as f64 / total.max(1) as f64 * 100.;
         let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
         let open = if special { Msg::Genres(GenresMsg::OpenUntagged) } else { Msg::Go(Route::Genre(g.name.clone())) };

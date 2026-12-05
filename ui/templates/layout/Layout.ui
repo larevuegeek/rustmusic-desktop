@@ -45,68 +45,8 @@
                 {@include "LibraryTopTabs.ui"}
             {/if}
             <div class="flex-1 overflow-hidden">
-                {#if matches!(self.route(), Route::Library(_)) && vm.import.as_ref().is_some_and(|p| p.loader)}
-                    {@include "../library/LibraryImportingLoader.ui"}
-                {:else if *self.route() == Route::Home}
-                    {@include "../home/Home.ui"}
-                {:else if *self.route() == Route::Library(Section::Tracks)}
-                    {@include "../tracks/TrackList.ui"}
-                {:else if *self.route() == Route::Library(Section::Albums)}
-                    {@include "../albums/AlbumList.ui"}
-                {:else if *self.route() == Route::Library(Section::Artists)}
-                    {@include "../artists/ArtistList.ui"}
-                {:else if *self.route() == Route::Library(Section::Genres)}
-                    {@include "../genres/GenreList.ui"}
-                {:else if *self.route() == Route::Podcasts}
-                    {@include "../podcasts/PodcastList.ui"}
-                {:else if *self.route() == Route::PodcastSubscriptions}
-                    {@include "../podcasts/PodcastSubscriptions.ui"}
-                {:else if matches!(self.route(), Route::Settings(_))}
-                    {@include "../settings/Settings.ui"}
-                {:else if *self.route() == Route::Stats}
-                    {@include "../library/LibraryStats.ui"}
-                {:else if *self.route() == Route::PodcastDownloads}
-                    {@include "../podcasts/PodcastDownloads.ui"}
-                {:else if matches!(self.route(), Route::Podcast(_))}
-                    {@include "../podcasts/PodcastShow.ui"}
-                {:else if *self.route() == Route::Radios}
-                    {@include "../radios/RadioList.ui"}
-                {:else if matches!(self.route(), Route::Search(_))}
-                    {@include "../search/SearchPage.ui"}
-                {:else if matches!(self.route(), Route::Playlist(_) | Route::Liked | Route::Recent)}
-                    {@include "../playlists/PlaylistDetail.ui"}
-                {:else if *self.route() == Route::Import}
-                    {@include "../library/LibraryImport.ui"}
-                {:else if *self.route() == Route::Feedback}
-                    {@include "../feedback/Feedback.ui"}
-                {:else if *self.route() == Route::Playlists}
-                    {@include "../playlists/PlaylistList.ui"}
-                {:else if *self.route() == Route::Library(Section::Mixes)}
-                    {@include "../mixes/Mixes.ui"}
-                {:else if *self.route() == Route::Library(Section::Folders)}
-                    {@include "../folders/Folders.ui"}
-                {:else if *self.route() == Route::Library(Section::Years)}
-                    {@include "../years/Years.ui"}
-                {:else if matches!(self.route(), Route::Genre(_) | Route::Decade(_) | Route::Composer(_))}
-                    {@include "../genres/GenreDetail.ui"}
-                {:else if matches!(self.route(), Route::Artist(_))}
-                    {@include "../artists/ArtistDetail.ui"}
-                {:else if matches!(self.route(), Route::Tags(_))}
-                    {@include "../tags/TagWorkshop.ui"}
-                {:else if matches!(self.route(), Route::Track(_))}
-                    {@include "../tracks/TrackDetail.ui"}
-                {:else if matches!(self.route(), Route::Album(_))}
-                    {@include "../albums/AlbumDetail.ui"}
-                {:else}
-                    {#if let Some(page) = self.current_page()}
-                        {#if page.kind == PageKind::Tracks}
-                            {@include "../tracks/TrackPage.ui"}
-                        {:else if page.kind == PageKind::Loading}
-                            <div class="h-full flex items-center justify-center text-[15px] text-neutral-500 dark:text-[#9aa39e]">{t("common.loading")}</div>
-                        {:else}
-                            {@include "Placeholder.ui"}
-                        {/if}
-                    {/if}
+                {#if let Some(page) = self.page_view(&cx, &vm)}
+                    {@element page}
                 {/if}
             </div>
         </div>
@@ -132,7 +72,9 @@
     {@include "../tracks/TrackSelectionBar.ui"}
     {@include "../tracks/TrackColumns.ui"}
     {@include "../library/LibraryFolders.ui"}
-    {@include "Popin.ui"}
+    {#if let Some(popin) = self.popin_view(&cx)}
+        {@element popin}
+    {/if}
     {@include "TypedConfirm.ui"}
     {@include "../settings/audio/DeviceDetails.ui"}
     {@include "../albums/AlbumCoverSearch.ui"}

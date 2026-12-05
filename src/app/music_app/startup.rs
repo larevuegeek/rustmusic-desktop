@@ -340,6 +340,9 @@ impl MusicApp {
                 },
             );
         }
+        // Les rangées de l'accueil : vos mix et les décennies.
+        let (_, custom, _, decades) = self.mix_specs();
+        self.draw_mix_tiles(custom.into_iter().chain(decades).collect());
     }
 
     pub(crate) fn load_devices(&mut self) {

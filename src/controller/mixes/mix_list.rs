@@ -21,9 +21,14 @@ impl MusicApp {
 
     /// Tire les mix qui n'ont pas encore leur liste du jour.
     pub(crate) fn mixes_open(&mut self) {
-        let Some(library) = self.data.library_id else { return };
         let (a, b, c, d) = self.mix_specs();
-        for spec in a.into_iter().chain(b).chain(c).chain(d) {
+        self.draw_mix_tiles(a.into_iter().chain(b).chain(c).chain(d).collect());
+    }
+
+    /// Tire ceux de ces mix qui n'ont pas encore leur liste du jour.
+    pub(crate) fn draw_mix_tiles(&mut self, specs: Vec<MixTile>) {
+        let Some(library) = self.data.library_id else { return };
+        for spec in specs {
             if self.data.mixes.contains_key(&spec.key) {
                 continue;
             }

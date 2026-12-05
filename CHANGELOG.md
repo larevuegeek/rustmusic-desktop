@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.1] - 2026-12-05
+
+L'accueil se compose à la main, l'onglet Années passe en grille comme les genres,
+et les retours sur la 0.5.0 sont corrigés : plantage en agrandissant une pochette,
+avatar du profil, menu d'un morceau coupé, titres vietnamiens rangés en fin de liste.
+
+### Nouveautés
+- **Accueil personnalisable** : le bouton « Personnaliser » de l'accueil montre
+  chaque bloc (reprendre l'écoute, pour vous, vos mix, décennies, playlists, genres,
+  ajouts et écoutes récents) avec un interrupteur pour l'afficher ou le masquer et
+  des flèches pour changer son ordre ; « Terminé » revient à l'accueil.
+- **Années en liste ou en grille** : comme l'onglet Genres, l'onglet Années propose
+  une liste (les décennies et leurs années, sans les albums) ou une grille où chaque
+  décennie et chaque année a sa vignette ; un clic ouvre sa page.
+- **Dossiers** : en mode sélection, les dossiers de la racine se cochent eux aussi.
+
+### Corrections
+- Agrandir une pochette dans l'éditeur de tags ne fait plus planter l'application
+  (#55, merci à @TheDatThai).
+- L'avatar choisi sur l'ordinateur s'affiche dans la pastille du profil, en haut de
+  la fenêtre (#55).
+- Le menu « … » d'un morceau défile quand il manque de place, au lieu d'être coupé
+  (#55).
+- Les titres qui commencent par une lettre accentuée (« Đ », « É », « Ł »…) sont
+  rangés avec leur lettre, et non plus à la fin de la liste ; le tri des morceaux
+  déjà en bibliothèque est recalculé au premier lancement (#56, merci à @TheDatThai).
+- La colonne Note garde la place de ses cinq étoiles.
+- « Vérifier les artistes », lancé depuis Réglages → Stockage & données, montre sa
+  progression comme depuis la bibliothèque.
+- Une ligne cochée reste marquée quand la souris passe dessus.
+
 ## [0.5.0] - 2026-12-04
 
 RustMusic devient une application native. Toute l'interface est réécrite en Rust

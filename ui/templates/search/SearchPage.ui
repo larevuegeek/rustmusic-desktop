@@ -1,5 +1,5 @@
-{@const sv = self.search_view()}
 <div class="biblio-maquette flex flex-col h-full">
+    {@const sv = self.search_view()}
     <div class="shrink-0 flex flex-wrap items-center gap-x-5 gap-y-4 px-4 md:pl-8 md:pr-14 pt-6 pb-4">
         <div class="w-16 h-16 shrink-0 rounded-2xl border flex items-center justify-center text-(--rg-g) bg-(--rg-gbg) border-(--rg-gbd)
                     dark:bg-linear-145 dark:from-[#15402a] dark:to-[#0e2519]">

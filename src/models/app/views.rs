@@ -1,6 +1,8 @@
 /// L'état des pages traduites à l'identique, une par route.
 #[derive(Default)]
 pub struct Views {
+    /// L'accueil en mode « Personnaliser » : chaque bloc se masque ou se déplace.
+    pub home_customizing: bool,
     /// Dialogue de fichiers ouvert et ce que deviendra son choix.
     pub dialog: Option<crate::models::layout::Choice>,
     /// Ordre de la file avant l'aléatoire, rendu en le quittant.

@@ -20,6 +20,7 @@ impl MusicApp {
         }
         self.views.carousels.clear();
         self.views.carousel_view += 1;
+        self.views.home_customizing = false;
         self.load_page();
         true
     }

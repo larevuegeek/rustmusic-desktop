@@ -160,6 +160,13 @@ impl AppState {
             log::error!("⚠️ Rassemblement des albums : {e}");
         }
 
+        // Titres scannés avant le tri sans accents latins (« Đ » rangé sous D).
+        match crate::service::library::track_sort_title::refresh_sort_titles(&pool).await {
+            Ok(0) => {}
+            Ok(n) => log::info!("🔤 Clés de tri recalculées : {n} titres"),
+            Err(e) => log::error!("⚠️ Clés de tri des titres : {e}"),
+        }
+
         Ok(Self {
             pool,
             dlna_server: Arc::new(Mutex::new(None)),

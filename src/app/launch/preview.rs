@@ -35,6 +35,10 @@ pub fn export(
         "network" => Some(crate::models::app::Menu::Network),
         _ => None,
     });
+    // Accueil en mode « Personnaliser » (« --open home-customize »).
+    if value("--open").as_deref() == Some("home-customize") {
+        music.export_msgs.push(crate::models::app::Msg::Home(crate::models::home::HomeMsg::Customize(true)));
+    }
     // Mini-lecteur (« --open mini-player[:queue|:lyrics|:volume] ») et micro-lecteur
     // (« --open micro-player ») : la vue du mode, à la taille donnée par --size.
     if let Some(o) = value("--open").filter(|o| o.starts_with("mini-player") || o == "micro-player") {
@@ -171,6 +175,12 @@ pub fn export(
     // Éditeur de tags d'un fichier (« --open tags-edit:<chemin> »).
     if let Some(p) = value("--open").and_then(|o| o.strip_prefix("tags-edit:").map(str::to_string)) {
         music.export_msgs.push(crate::models::app::Msg::TagEditor(crate::models::tags::TagEditorMsg::Open(p)));
+    }
+    // Éditeur de tags d'un fichier, première image agrandie (« --open tags-zoom:<chemin> »).
+    if let Some(p) = value("--open").and_then(|o| o.strip_prefix("tags-zoom:").map(str::to_string)) {
+        use crate::models::tags::TagEditorMsg;
+        music.export_msgs.push(crate::models::app::Msg::TagEditor(TagEditorMsg::Open(p)));
+        music.export_msgs.push(crate::models::app::Msg::TagEditor(TagEditorMsg::Zoom(Some(0))));
     }
     // Édition de plusieurs fichiers (« --open batch-edit:<chemin>|<chemin> »).
     if let Some(p) = value("--open").and_then(|o| o.strip_prefix("batch-edit:").map(str::to_string)) {

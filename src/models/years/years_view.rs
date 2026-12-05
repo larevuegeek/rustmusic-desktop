@@ -7,4 +7,5 @@ pub struct YearsView {
     pub order_label: String,
     pub order_icon: &'static str,
     pub orders: Vec<Choice>,
+    pub views: Vec<Choice>,
 }

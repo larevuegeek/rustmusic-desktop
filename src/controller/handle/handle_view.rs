@@ -120,6 +120,7 @@ impl MusicApp {
             Msg::Genres(m) => return self.genres_update(m),
             Msg::Genre(m) => return self.genre_update(m),
             Msg::Years(m) => return self.years_update(m),
+            Msg::Home(m) => return self.home_update(m),
             Msg::Folders(m) => return self.folders_update(m),
             Msg::Mixes(m) => return self.mixes_update(m),
             Msg::Playlists(m) => return self.playlists_update(m),

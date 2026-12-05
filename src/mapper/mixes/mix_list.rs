@@ -143,15 +143,33 @@ impl MusicApp {
 
     pub(crate) fn mixes_covers(&self) -> Vec<String> {
         let v = self.mixes_view();
-        let small = crate::app::resources::assets::small_key;
-        v.for_you
-            .iter()
-            .chain(&v.custom)
-            .chain(&v.genres)
-            .chain(&v.decades)
-            .flat_map(|m| if m.covers_list.len() >= 4 { m.covers_list.iter().map(|p| small(p)).collect::<Vec<_>>() } else { m.covers_list.iter().take(1).cloned().collect() })
-            .collect()
+        tile_covers(v.for_you.iter().chain(&v.custom).chain(&v.genres).chain(&v.decades))
     }
+
+    /// Les pochettes des rangées de mix de l'accueil.
+    pub(crate) fn home_mix_covers(&self) -> Vec<String> {
+        let v = self.mixes_view();
+        tile_covers(v.custom.iter().chain(&v.decades))
+    }
+
+    /// La rangée de mix du bloc `widget` de l'accueil (« custom_mixes » ou « decades »),
+    /// absente si elle n'a aucun mix.
+    pub fn home_mix_row(&self, widget: &str) -> Option<MixRow> {
+        use crate::models::app::{Msg, Route, Section};
+        let v = self.mixes_view();
+        let (id, title, subtitle, route, link, tiles) = match widget {
+            "custom_mixes" => ("home.custom_mixes", "mix_view.yours", "mix_view.yours_desc", Route::Library(Section::Mixes), "mix_view.all", v.custom),
+            "decades" => ("home.decades", "home.decades", "home.decades_desc", Route::Library(Section::Years), "home.all_years", v.decades),
+            _ => return None,
+        };
+        (!tiles.is_empty()).then(|| MixRow { carousel: self.carousel(id, t(title), t(subtitle), tiles), link: Msg::Go(route), link_label: t(link) })
+    }
+}
+
+/// Mosaïque de quatre petites pochettes, ou la seule pochette du mix.
+fn tile_covers<'a>(tiles: impl Iterator<Item = &'a MixTile>) -> Vec<String> {
+    let small = crate::app::resources::assets::small_key;
+    tiles.flat_map(|m| if m.covers_list.len() >= 4 { m.covers_list.iter().map(|p| small(p)).collect::<Vec<_>>() } else { m.covers_list.iter().take(1).cloned().collect() }).collect()
 }
 
 /// Les actions du menu « … » d'un mix de « Pour vous » (rang `index`) : lire, ajouter à

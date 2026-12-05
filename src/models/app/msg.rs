@@ -47,6 +47,7 @@ pub enum Msg {
     Genres(crate::models::genres::GenresMsg),
     Genre(crate::models::genres::GenreMsg),
     Years(crate::models::years::YearsMsg),
+    Home(crate::models::home::HomeMsg),
     Folders(crate::models::folders::FoldersMsg),
     Mixes(crate::models::mixes::MixesMsg),
     Playlists(crate::models::playlists::PlaylistsMsg),

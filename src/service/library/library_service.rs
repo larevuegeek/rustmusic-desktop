@@ -724,7 +724,7 @@ pub(crate) async fn save_analysed_to_db(
     let title = audio_tags.title.as_deref().unwrap_or(&library_file.filename).to_string();
     let disc_number = audio_tags.disc_number.unwrap_or(1) as i32;
     let track_number = audio_tags.track_number.map(|n| n as i32);
-    let title_normalized = title.to_lowercase();
+    let title_normalized = crate::helper::string::string::sort_title(&title);
 
     let previous_album = LibraryTrackRepository::album_of_file(&mut *conn, library_file.library_id, &library_file.id)
         .await.map_err(|e| format!("Failed to read track: {}", e))?;
@@ -984,7 +984,7 @@ pub async fn save_track_to_library_tx(
         let title = audio_tags.title.as_deref().unwrap_or(&library_file.filename).to_string();
         let disc_number = audio_tags.disc_number.unwrap_or(1) as i32;
         let track_number = audio_tags.track_number.map(|n| n as i32);
-        let title_normalized = title.to_lowercase();
+        let title_normalized = crate::helper::string::string::sort_title(&title);
 
         let previous_album = LibraryTrackRepository::album_of_file(&mut *conn, library_file.library_id, &library_file.id)
             .await.map_err(|e| format!("Failed to read track: {}", e))?;

@@ -32,6 +32,29 @@ pub fn normalize_name(name: &str) -> String {
         .join(" ")
 }
 
+/// Les lettres latines accentuées ramenées à leur lettre de base (« é » → « e »,
+/// « Đ » → « D », « ờ » → « o », « æ » → « ae ») ; les autres écritures restent telles
+/// quelles, pour ne pas mêler une translittération à l'alphabet latin.
+pub fn fold_latin(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if ('\u{00C0}'..='\u{024F}').contains(&c) || ('\u{1E00}'..='\u{1EFF}').contains(&c) {
+            match unidecode::unidecode_char(c) {
+                "" => out.push(c),
+                folded => out.push_str(folded),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Clé de tri d'un titre de morceau (`title_normalized`) : sans accents latins, en minuscules.
+pub fn sort_title(title: &str) -> String {
+    fold_latin(title).to_lowercase()
+}
+
 pub fn normalize_sort_name(name: &str) -> String {
     let name = name.trim();
     
@@ -204,5 +227,21 @@ mod display_tests {
         assert_eq!(display_title(Some("  "), "", "?"), "?");
         assert_eq!(hue("pop"), 305.);
         assert_eq!(hue("rock"), 341.);
+    }
+
+    #[test]
+    fn latin_letters_lose_their_accents_other_scripts_stay() {
+        assert_eq!(sort_title("Đôi Bờ"), "doi bo");
+        assert_eq!(sort_title("Địa Đàng"), "dia dang");
+        assert_eq!(sort_title("Élise, Œuvre, Straße"), "elise, oeuvre, strasse");
+        assert_eq!(sort_title("Łódź"), "lodz");
+        assert_eq!(sort_title("東京 Ποτάμι"), "東京 ποτάμι");
+    }
+
+    #[test]
+    fn vietnamese_titles_sort_among_their_letter() {
+        let mut titles = ["Đôi Bờ", "Zombie", "Tình Khúc Vàng", "Dancing", "Địa Đàng", "Em"];
+        titles.sort_by_key(|t| sort_title(t));
+        assert_eq!(titles, ["Dancing", "Địa Đàng", "Đôi Bờ", "Em", "Tình Khúc Vàng", "Zombie"]);
     }
 }

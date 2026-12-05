@@ -133,7 +133,8 @@ impl MusicApp {
                 }
                 Widget::Index => widths.get(&c.key).copied().unwrap_or(c.width).max(28.),
                 _ if c.key == "duration" => widths.get(&c.key).copied().unwrap_or(c.width).max(44.),
-                _ => widths.get(&c.key).copied().unwrap_or(c.width),
+                // Une largeur enregistrée plus étroite que le contenu (note) est relevée.
+                _ => widths.get(&c.key).copied().unwrap_or(c.width).max(c.min_width),
             }
         };
         let flexible = cols.iter().position(|c| c.flexible && !widths.contains_key(&c.key));

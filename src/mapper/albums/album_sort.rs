@@ -4,21 +4,7 @@ use crate::mapper::tracks::track_list::LETTERS;
 
 /// Sans accents, sans article de tête, en minuscules.
 pub fn sort_key(text: &str) -> String {
-    let folded: String = text
-        .chars()
-        .map(|c| match c {
-            'à' | 'â' | 'ä' | 'á' | 'ã' | 'À' | 'Â' | 'Ä' | 'Á' => 'a',
-            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
-            'î' | 'ï' | 'í' | 'Î' | 'Ï' => 'i',
-            'ô' | 'ö' | 'ó' | 'õ' | 'Ô' | 'Ö' => 'o',
-            'ù' | 'û' | 'ü' | 'ú' | 'Ù' | 'Û' | 'Ü' => 'u',
-            'ç' | 'Ç' => 'c',
-            'ñ' | 'Ñ' => 'n',
-            _ => c,
-        })
-        .collect::<String>()
-        .trim()
-        .to_lowercase();
+    let folded = crate::helper::string::string::fold_latin(text).trim().to_lowercase();
     for article in ["the ", "le ", "la ", "les ", "l'"] {
         if let Some(rest) = folded.strip_prefix(article) {
             return rest.trim_start().to_string();

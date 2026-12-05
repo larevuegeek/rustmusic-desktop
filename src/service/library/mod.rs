@@ -10,3 +10,4 @@ pub mod missing_files;
 pub mod move_service;
 pub mod relocate;
 pub mod scan_finish;
+pub mod track_sort_title;

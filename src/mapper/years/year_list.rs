@@ -2,23 +2,22 @@
 
 use crate::models::years::*;
 use crate::models::app::Choice;
-use crate::models::genres::PeriodHead;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
+use karbon_ui::ui::prelude::*;
 use crate::models::app::Msg;
-use crate::mapper::albums::album_detail::album_item;
+use crate::models::albums::AlbumsMsg;
+use crate::models::albums::ViewMode;
+use crate::models::library::CollectionSource;
+use crate::models::tracks::TrackMenuAt;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::genres::genre_detail::decade_hue;
 use crate::mapper::genres::genre_detail::short_decade;
+use crate::mapper::genres::genre_list::mosaic;
 use crate::query::album::album_list_row::AlbumListRow;
-
-/// Cartes rendues à la fois dans un carrousel (≈ la largeur visible).
-pub(crate) const PAGE: usize = 6;
-
-/// Au-delà, le carrousel « Tout » s'arrête : une année montre le reste.
-pub(crate) const CEILING: usize = 40;
 
 /// Avant 1900, une année est absente ou fantaisiste.
 pub(crate) fn dated(y: Option<i32>) -> Option<i64> {
@@ -40,9 +39,110 @@ pub(crate) fn albums_by_decade(albums: &[AlbumListRow], recent: bool) -> Vec<(i6
     by
 }
 
+/// Les années d'une décennie qui ont des albums, dans l'ordre de la page.
+pub(crate) fn albums_by_year<'a>(albums: &[&'a AlbumListRow], recent: bool) -> Vec<(i64, Vec<&'a AlbumListRow>)> {
+    let mut by: Vec<(i64, Vec<&AlbumListRow>)> = Vec::new();
+    for a in albums {
+        let Some(y) = dated(a.year) else { continue };
+        match by.iter_mut().find(|(k, _)| *k == y) {
+            Some((_, l)) => l.push(a),
+            None => by.push((y, vec![a])),
+        }
+    }
+    by.sort_by(|x, y| if recent { y.0.cmp(&x.0) } else { x.0.cmp(&y.0) });
+    by
+}
+
+/// Les artistes les plus présents (en albums), `n` au plus.
+pub(crate) fn top_artists<'a>(albums: &[&'a AlbumListRow], n: usize) -> Vec<&'a str> {
+    let mut count: HashMap<&str, usize> = HashMap::new();
+    for a in albums.iter().filter(|a| !a.artist.is_empty()) {
+        *count.entry(a.artist.as_str()).or_default() += 1;
+    }
+    let mut list: Vec<(&str, usize)> = count.into_iter().collect();
+    list.sort_by(|x, y| y.1.cmp(&x.1).then(natural_cmp(x.0, y.0)));
+    list.into_iter().take(n).map(|(name, _)| name).collect()
+}
+
+/// Quatre pochettes pour la mosaïque, d'artistes différents tant que possible.
+pub(crate) fn mosaic_covers(albums: &[&AlbumListRow]) -> [Option<String>; 4] {
+    let mut sorted: Vec<&AlbumListRow> = albums.iter().copied().filter(|a| a.cover_url.is_some()).collect();
+    sorted.sort_by(|x, y| y.total_tracks.cmp(&x.total_tracks).then(natural_cmp(&x.artist, &y.artist)).then(natural_cmp(&x.title, &y.title)));
+    let mut picked: Vec<&AlbumListRow> = Vec::new();
+    let mut artists: HashSet<&str> = HashSet::new();
+    for a in &sorted {
+        if picked.len() < 4 && artists.insert(a.artist.as_str()) {
+            picked.push(a);
+        }
+    }
+    for a in &sorted {
+        if picked.len() < 4 && !picked.iter().any(|p| p.id == a.id) {
+            picked.push(a);
+        }
+    }
+    std::array::from_fn(|k| picked.get(k).and_then(|a| a.cover_url.clone()))
+}
+
+impl PeriodTile {
+    /// La fiche de la période.
+    pub fn open(&self) -> Msg {
+        Msg::Years(YearsMsg::Open(self.decade, self.year))
+    }
+
+    pub fn play(&self) -> Msg {
+        Msg::Years(YearsMsg::Mix(self.decade, self.year))
+    }
+
+    /// Ancre du « … » de la carte.
+    pub fn more_id(&self) -> String {
+        format!("period.more.{}.{}", self.decade, self.year.unwrap_or(0))
+    }
+
+    pub fn menu(&self) -> Msg {
+        let source = match self.year {
+            Some(y) => CollectionSource::Period(y, y),
+            None => CollectionSource::Period(self.decade, self.decade + 9),
+        };
+        Msg::CollOpen(TrackMenuAt::Named(self.more_id()), self.label.clone(), source)
+    }
+}
+
+/// Une carte de la grille : la décennie `d` (année `None`) ou l'une de ses années.
+fn period_tile(d: i64, year: Option<i64>, albums: &[&AlbumListRow]) -> PeriodTile {
+    let h = decade_hue(d);
+    let color = Color::oklch(0.7, 0.17, h, 1.);
+    let (tiles, fade) = mosaic(h, 1., color);
+    let tracks: i64 = albums.iter().map(|a| a.total_tracks).sum();
+    let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+    let decade = short_decade(d);
+    PeriodTile {
+        decade: d,
+        year,
+        kicker: t(if year.is_some() { "period_view.kicker_year" } else { "period_view.kicker_decade" }),
+        label: match year {
+            Some(y) => y.to_string(),
+            None => t_with("home.decade_name", &[("d", &decade)]),
+        },
+        covers: mosaic_covers(albums),
+        tiles,
+        color,
+        fade,
+        albums_n: intl::number(albums.len() as i64),
+        albums_label: pl(albums.len() as i64, "library_head.albums_one", "library_head.albums_n"),
+        tracks_n: intl::number(tracks),
+        tracks_label: pl(tracks, "library_head.tracks_one", "library_head.tracks_n"),
+        artists: top_artists(albums, 3).join(", "),
+        mix: match year {
+            Some(y) => t_with("years_view.mix_year", &[("y", &y.to_string())]),
+            None => t_with("years_view.mix_decade", &[("d", &decade)]),
+        },
+    }
+}
+
 impl MusicApp {
     pub fn years_view(&self) -> Option<YearsView> {
         let page = self.views.years.as_ref()?;
+        let grid = self.views.view_mode == ViewMode::Grid;
         let by = albums_by_decade(&self.data.albums, page.recent_items);
         let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), t(if n == 1 { one } else { many }));
         let index = by
@@ -53,55 +153,35 @@ impl MusicApp {
             .into_iter()
             .skip_while(|(d, _)| page.since.is_some_and(|x| x != *d))
             .map(|(d, albums)| {
-                let year = page.choice.get(&d).copied().flatten();
-                let mut list: Vec<&AlbumListRow> = albums.iter().copied().filter(|a| year.is_none_or(|y| dated(a.year) == Some(y))).collect();
-                list.sort_by(|x, y| {
-                    let o = x.year.cmp(&y.year);
-                    (if page.recent_items { o.reverse() } else { o }).then(natural_cmp(&x.artist, &y.artist)).then(natural_cmp(&x.title, &y.title))
-                });
-                let list_total = list.len();
-                let ceiling = if year.is_none() { CEILING.min(list_total) } else { list_total };
-                let start = page.start.get(&d).copied().unwrap_or(0).min(ceiling.saturating_sub(1));
-                let cards = list.iter().take(ceiling).skip(start).take(PAGE + 1).map(|a| album_item(a)).collect();
                 let tracks_count: i64 = albums.iter().map(|a| a.total_tracks).sum();
                 let artists: HashSet<&str> = albums.iter().map(|a| a.artist_id.as_deref().unwrap_or(a.artist.as_str())).filter(|s| !s.is_empty()).collect();
-                let name = t_with("home.decade_name", &[("d", &short_decade(d))]);
+                let tiles = if grid {
+                    std::iter::once(period_tile(d, None, &albums))
+                        .chain(albums_by_year(&albums, page.recent_items).into_iter().map(|(y, list)| period_tile(d, Some(y), &list)))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 DecadeView {
                     d,
                     short: short_decade(d),
                     hue: decade_hue(d),
+                    name: t_with("home.decade_name", &[("d", &short_decade(d))]),
                     albums_n: pl(albums.len(), "library_head.albums_one", "library_head.albums_n"),
                     tracks_n: (intl::number(tracks_count), t(if tracks_count == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })),
                     artists_n: pl(artists.len(), "library_head.artists_one", "library_head.artists_n"),
-                    head: PeriodHead {
-                        big: short_decade(d),
-                        decade: d,
-                        year,
-                        total: intl::number(albums.len() as i64),
-                        label: name.clone(),
-                        chips: (d..d + 10)
-                            .map(|yy| {
-                                let n = albums.iter().filter(|a| dated(a.year) == Some(yy)).count();
-                                (yy, n, match n {
-                                    0 => t("years_view.year_empty"),
-                                    1 => t("years_view.year_album"),
-                                    n => t_with("years_view.year_albums", &[("n", &intl::number(n as i64))]),
-                                })
+                    chips: (d..d + 10)
+                        .map(|yy| {
+                            let n = albums.iter().filter(|a| dated(a.year) == Some(yy)).count();
+                            (yy, n, match n {
+                                0 => t("years_view.year_empty"),
+                                1 => t("years_view.year_album"),
+                                n => t_with("years_view.year_albums", &[("n", &intl::number(n as i64))]),
                             })
-                            .collect(),
-                    },
-                    mix: match year {
-                        Some(y) => t_with("years_view.mix_year", &[("y", &y.to_string())]),
-                        None => t_with("years_view.mix_decade", &[("d", &short_decade(d))]),
-                    },
-                    cards,
-                    start,
-                    total: ceiling,
-                    see: match year {
-                        Some(y) => t_with("years_view.see_year", &[("y", &y.to_string())]),
-                        None => t_with("period_view.see_albums", &[("n", &intl::number(list_total as i64))]),
-                    },
-                    name,
+                        })
+                        .collect(),
+                    mix: t_with("years_view.mix_decade", &[("d", &short_decade(d))]),
+                    tiles,
                 }
             })
             .collect();
@@ -109,18 +189,29 @@ impl MusicApp {
             .into_iter()
             .map(|(r, l, i)| Choice { label: t(l), icon: i.into(), active: page.recent_items == r, msg: Msg::Years(YearsMsg::Order(r)), icon_only: false })
             .collect();
+        let views = [(ViewMode::Grid, "albums_view.grid", "material-symbols:grid-view-outline-rounded"), (ViewMode::List, "albums_view.list", "material-symbols:view-list-outline-rounded")]
+            .into_iter()
+            .map(|(mode, l, i)| Choice { label: t(l), icon: i.into(), active: self.views.view_mode == mode, msg: Msg::Albums(AlbumsMsg::View(mode)), icon_only: true })
+            .collect();
         Some(YearsView {
             decades,
             index,
             order_label: t(if page.recent_items { "years_view.newest_first" } else { "years_view.oldest_first" }),
             order_icon: if page.recent_items { "material-symbols:arrow-downward-rounded" } else { "material-symbols:arrow-upward-rounded" },
             orders,
+            views,
         })
     }
 
     pub(crate) fn years_covers(&self) -> Vec<String> {
         self.years_view()
-            .map(|v| v.decades.into_iter().flat_map(|d| d.cards.into_iter().filter_map(|a| a.cover)).collect())
+            .map(|v| {
+                v.decades
+                    .into_iter()
+                    .flat_map(|d| d.tiles.into_iter().flat_map(|t| t.covers.into_iter().flatten()))
+                    .map(|p| crate::app::resources::assets::small_key(&p))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
