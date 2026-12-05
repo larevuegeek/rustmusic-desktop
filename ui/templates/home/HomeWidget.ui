@@ -1,0 +1,15 @@
+{#if w.key == "resume"}
+    {@include "HomeResume.ui"}
+{:else if w.key == "for_you"}
+    {@include "HomeMixes.ui"}
+{:else if w.key == "custom_mixes" || w.key == "decades"}
+    {@include "HomeMixRows.ui"}
+{:else if w.key == "playlists"}
+    {@include "HomePlaylists.ui"}
+{:else if w.key == "genres"}
+    {@include "HomeGenres.ui"}
+{:else if w.key == "recently_added"}
+    {@include "HomeRecentlyAdded.ui"}
+{:else if vm.show_recent}
+    {@include "HomeRecents.ui"}
+{/if}

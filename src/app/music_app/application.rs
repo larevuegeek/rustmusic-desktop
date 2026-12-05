@@ -37,6 +37,7 @@ use crate::models::artists::ArtistMsg;
 use crate::models::genres::GenreMsg;
 use crate::models::genres::GenresMsg;
 use crate::models::years::YearsMsg;
+use crate::models::home::HomeMsg;
 use crate::models::folders::FoldersMsg;
 use crate::models::amp_remote::{AmpRemoteMsg, AmpTab};
 use crate::core::amp_remote::model::{Command, NavKey, Transport, Zone};
@@ -191,6 +192,63 @@ use crate::models::home::ViewModel;
 use karbon_ui::ui::drag_drop::DropEvent;
 use super::*;
 
+/// La page et la popin sont compilées à part de la fenêtre : un seul gabarit pour tout
+/// dépasse la limite de jetons d'une macro dans rust-analyzer.
+impl MusicApp {
+    fn page_view(&self, cx: &TemplateContext<'_, Assets>, vm: &ViewModel) -> Option<Element> {
+        let route = self.route();
+        if let (Route::Library(_), Some(p)) = (route, vm.import.as_ref().filter(|p| p.loader)) {
+            return Some(ui_file!("/ui/templates/library/LibraryImportingLoader.ui", context = cx, styles = css));
+        }
+        Some(match route {
+            Route::Home => ui_file!("/ui/templates/home/Home.ui", context = cx, styles = css),
+            Route::Library(Section::Tracks) => ui_file!("/ui/templates/tracks/TrackList.ui", context = cx, styles = css),
+            Route::Library(Section::Albums) => ui_file!("/ui/templates/albums/AlbumList.ui", context = cx, styles = css),
+            Route::Library(Section::Artists) => ui_file!("/ui/templates/artists/ArtistList.ui", context = cx, styles = css),
+            Route::Library(Section::Genres) => ui_file!("/ui/templates/genres/GenreList.ui", context = cx, styles = css),
+            Route::Podcasts => ui_file!("/ui/templates/podcasts/PodcastList.ui", context = cx, styles = css),
+            Route::PodcastSubscriptions => ui_file!("/ui/templates/podcasts/PodcastSubscriptions.ui", context = cx, styles = css),
+            Route::Settings(_) => {
+                let sv = self.active_settings_view()?;
+                ui_file!("/ui/templates/settings/Settings.ui", context = cx, styles = css)
+            }
+            Route::Stats => ui_file!("/ui/templates/library/LibraryStats.ui", context = cx, styles = css),
+            Route::PodcastDownloads => ui_file!("/ui/templates/podcasts/PodcastDownloads.ui", context = cx, styles = css),
+            Route::Podcast(_) => ui_file!("/ui/templates/podcasts/PodcastShow.ui", context = cx, styles = css),
+            Route::Radios => ui_file!("/ui/templates/radios/RadioList.ui", context = cx, styles = css),
+            Route::Search(_) => ui_file!("/ui/templates/search/SearchPage.ui", context = cx, styles = css),
+            Route::Playlist(_) | Route::Liked | Route::Recent => ui_file!("/ui/templates/playlists/PlaylistDetail.ui", context = cx, styles = css),
+            Route::Import => ui_file!("/ui/templates/library/LibraryImport.ui", context = cx, styles = css),
+            Route::Feedback => ui_file!("/ui/templates/feedback/Feedback.ui", context = cx, styles = css),
+            Route::Playlists => ui_file!("/ui/templates/playlists/PlaylistList.ui", context = cx, styles = css),
+            Route::Library(Section::Mixes) => ui_file!("/ui/templates/mixes/Mixes.ui", context = cx, styles = css),
+            Route::Library(Section::Folders) => ui_file!("/ui/templates/folders/Folders.ui", context = cx, styles = css),
+            Route::Library(Section::Years) => ui_file!("/ui/templates/years/Years.ui", context = cx, styles = css),
+            Route::Genre(_) | Route::Decade(_) | Route::Composer(_) => ui_file!("/ui/templates/genres/GenreDetail.ui", context = cx, styles = css),
+            Route::Artist(_) => ui_file!("/ui/templates/artists/ArtistDetail.ui", context = cx, styles = css),
+            Route::Tags(_) => ui_file!("/ui/templates/tags/TagWorkshop.ui", context = cx, styles = css),
+            Route::Track(_) => ui_file!("/ui/templates/tracks/TrackDetail.ui", context = cx, styles = css),
+            Route::Album(_) => ui_file!("/ui/templates/albums/AlbumDetail.ui", context = cx, styles = css),
+            _ => {
+                let page = self.current_page()?;
+                match page.kind {
+                    PageKind::Tracks => ui_file!("/ui/templates/tracks/TrackPage.ui", context = cx, styles = css),
+                    PageKind::Loading => ui_file!("/ui/templates/layout/PageLoading.ui", context = cx, styles = css),
+                    PageKind::Placeholder => {
+                        let route_title = route.title();
+                        ui_file!("/ui/templates/layout/Placeholder.ui", context = cx, styles = css)
+                    }
+                }
+            }
+        })
+    }
+
+    fn popin_view(&self, cx: &TemplateContext<'_, Assets>) -> Option<Element> {
+        let popin = self.views.popin.as_ref()?;
+        Some(ui_file!("/ui/templates/layout/Popin.ui", context = cx, styles = css))
+    }
+}
+
 impl Application for MusicApp {
     type Message = Msg;
 
@@ -271,7 +329,6 @@ impl Application for MusicApp {
         let volume = (f64::from(self.data.volume) / 100.) as f32;
         let muted = self.data.volume == 0;
         let full_page = self.route().is_full_page();
-        let route_title = self.route().title();
         let progress = if vm.details.duration > 0. {
             (self.data.player.position / vm.details.duration * 100.).clamp(0., 100.) as f32
         } else {

@@ -374,6 +374,7 @@ impl ViewModel {
             out.extend(m.covers_list.iter().map(String::as_str));
         }
         out.extend(self.podcast_covers.iter().map(String::as_str));
+        out.extend(crate::mapper::profiles::profile_list::avatar_image(&self.profile_avatar).map(String::as_str));
         out
     }
 }

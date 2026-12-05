@@ -1,7 +1,6 @@
 //! Les années : chargement des données et réponse aux messages.
 
 use crate::models::years::*;
-use crate::mapper::years::year_list::*;
 use crate::app::music_app::MusicApp;
 use crate::models::app::Msg;
 use crate::models::app::Route;
@@ -34,18 +33,9 @@ impl MusicApp {
         match msg {
             YearsMsg::Order(r) => {
                 page.recent_items = r;
-                page.start.clear();
                 self.menu = None;
             }
-            YearsMsg::Year(d, y) => {
-                page.choice.insert(d, y);
-                page.start.remove(&d);
-            }
             YearsMsg::Jump(d) => page.since = d,
-            YearsMsg::Slide(d, before) => {
-                let start = page.start.entry(d).or_default();
-                *start = if before { *start + PAGE } else { start.saturating_sub(PAGE) };
-            }
             YearsMsg::Mix(..) | YearsMsg::Open(..) => {}
         }
         true

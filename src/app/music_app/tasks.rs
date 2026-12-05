@@ -32,6 +32,7 @@ impl MusicApp {
                 Route::Library(Section::Years) => self.years_covers(),
                 Route::Library(Section::Folders) => self.folders_covers(),
                 Route::Library(Section::Mixes) => self.mixes_covers(),
+                Route::Home => self.home_mix_covers(),
                 Route::Playlists => self.playlists_covers(),
                 Route::Playlist(_) | Route::Liked | Route::Recent => self.playlist_covers(),
                 Route::Search(_) => self.search_covers(),

@@ -33,15 +33,28 @@
                     {/each}
                 </div>
                 <div class="flex-1"></div>
-                <MenuSelect anchor="years.order" open={self.popup("years.order")} label={yv.order_label.clone()} icon={yv.order_icon} options={yv.orders.clone()} />
+                <div class="flex items-center gap-2.5">
+                    <MenuSelect anchor="years.order" open={self.popup("years.order")} label={yv.order_label.clone()} icon={yv.order_icon} options={yv.orders.clone()} />
+                    <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={yv.views.clone()} />
+                </div>
             </div>
         </div>
 
         <div class="flex-1 relative min-h-0">
             <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
-                {#each yv.decades as dec (dec.d)}
-                    <section class="pt-6 pb-9 border-b border-(--rg-line) last:border-b-0">{@include "Decade.ui"}</section>
-                {/each}
+                {#if self.views.view_mode == ViewMode::Grid}
+                    {#each yv.decades as dec (dec.d)}
+                        <section class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-6 pb-8 border-b border-(--rg-line) last:border-b-0">
+                            {#each dec.tiles as tile (tile.year.unwrap_or(0))}
+                                <div class="relative min-w-0">{@include "PeriodCard.ui"}</div>
+                            {/each}
+                        </section>
+                    {/each}
+                {:else}
+                    {#each yv.decades as dec (dec.d)}
+                        <section class="pt-6 pb-7 border-b border-(--rg-line) last:border-b-0">{@include "Decade.ui"}</section>
+                    {/each}
+                {/if}
             </div>
         </div>
     </div>

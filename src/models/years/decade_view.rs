@@ -1,5 +1,4 @@
-use crate::models::albums::AlbumItem;
-use crate::models::genres::PeriodHead;
+use crate::models::years::PeriodTile;
 
 pub struct DecadeView {
     pub d: i64,
@@ -9,10 +8,9 @@ pub struct DecadeView {
     pub albums_n: (String, String),
     pub tracks_n: (String, String),
     pub artists_n: (String, String),
-    pub head: PeriodHead,
+    /// (année, nombre d'albums, nombre lisible).
+    pub chips: Vec<(i64, usize, String)>,
     pub mix: String,
-    pub cards: Vec<AlbumItem>,
-    pub start: usize,
-    pub total: usize,
-    pub see: String,
+    /// En grille : la décennie puis ses années ayant des albums.
+    pub tiles: Vec<PeriodTile>,
 }

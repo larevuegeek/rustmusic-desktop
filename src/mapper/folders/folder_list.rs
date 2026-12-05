@@ -165,14 +165,22 @@ impl MusicApp {
     }
 
 
+    /// Les dossiers racines, filtrés et triés comme à l'écran.
+    pub(crate) fn folders_root_dirs(&self) -> Vec<&LibraryDir> {
+        let Some(page) = self.views.folders.as_ref() else { return Vec::new() };
+        let sort = if SORTS.iter().any(|x| x.0 == page.sort) { page.sort } else { "name" };
+        let q = page.search.trim().to_lowercase();
+        let mut root_dirs: Vec<&LibraryDir> = self.data.library_dirs.iter().filter(|d| q.is_empty() || format!("{} {}", d.name, d.path).to_lowercase().contains(&q)).collect();
+        sort_library_dirs(&mut root_dirs, sort);
+        root_dirs
+    }
+
     pub fn folders_view(&self) -> Option<FoldersView> {
         let page = self.views.folders.as_ref()?;
         let is_root = page.path.is_none();
         let available: Vec<_> = SORTS.iter().filter(|x| is_root || !x.3).collect();
         let sort = if available.iter().any(|x| x.0 == page.sort) { page.sort } else { "name" };
-        let q = page.search.trim().to_lowercase();
-        let mut root_dirs: Vec<&LibraryDir> = self.data.library_dirs.iter().filter(|d| q.is_empty() || format!("{} {}", d.name, d.path).to_lowercase().contains(&q)).collect();
-        sort_library_dirs(&mut root_dirs, sort);
+        let root_dirs = self.folders_root_dirs();
         let now = Utc::now();
         let roots = root_dirs
             .iter()
@@ -183,6 +191,8 @@ impl MusicApp {
                     "error" => (t("library_head.status_error"), "error"),
                     _ => (t("library_head.status_ok"), "ok"),
                 };
+                let source = crate::models::library::CollectionSource::Folder(d.path.clone());
+                let (open, checked) = self.pickable(Some(source), Msg::Folders(FoldersMsg::Open(d.path.clone(), d.name.clone())));
                 RootItem {
                     id: d.id.clone(),
                     name: d.name.clone(),
@@ -193,6 +203,8 @@ impl MusicApp {
                     when: d.last_scan_at.map(|w| intl::relative_time_short(elapsed_seconds(&w.to_rfc3339(), now).unwrap_or(0))).unwrap_or_default(),
                     state,
                     class,
+                    open,
+                    checked,
                 }
             })
             .collect();

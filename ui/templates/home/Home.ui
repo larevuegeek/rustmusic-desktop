@@ -8,24 +8,21 @@
         {@const loading = vm.home_loading || self.export_skeleton}
         {#if loading}
             {@include "HomeSkeletonTop.ui"}
+            {#if self.data.home_widget_on("playlists")}{@include "HomePlaylists.ui"}{/if}
+            {@include "HomeSkeletonBottom.ui"}
+            {#if vm.show_recent}{@include "HomeRecents.ui"}{/if}
         {:else if vm.home_empty}
             {@include "HomeWelcome.ui"}
+            {#if self.data.home_widget_on("playlists")}{@include "HomePlaylists.ui"}{/if}
+            {#if vm.show_recent}{@include "HomeRecents.ui"}{/if}
+        {:else if self.views.home_customizing}
+            {#each self.home_widgets() as w (w.key)}
+                {@include "HomeWidgetEdit.ui"}
+            {/each}
         {:else}
-            {@include "HomeResume.ui"}
-            {@include "HomeMixes.ui"}
-        {/if}
-
-        {@include "HomePlaylists.ui"}
-
-        {#if loading}
-            {@include "HomeSkeletonBottom.ui"}
-        {:else if !vm.home_empty}
-            {@include "HomeGenres.ui"}
-            {@include "HomeRecentlyAdded.ui"}
-        {/if}
-
-        {#if vm.show_recent}
-            {@include "HomeRecents.ui"}
+            {#each self.home_widgets() as w (w.key)}
+                {#if w.visible}{@include "HomeWidget.ui"}{/if}
+            {/each}
         {/if}
     </div>
 </div>

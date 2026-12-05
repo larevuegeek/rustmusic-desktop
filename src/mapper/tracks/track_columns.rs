@@ -68,13 +68,10 @@ pub fn fitted_width(col: &TableColumn, texts: impl Iterator<Item = String>) -> f
 }
 
 /// Largeur d'une colonne tirée de `dx` depuis `start`, au pixel près et dans ses bornes
-/// (le titre va plus loin et garde sa largeur minimale).
+/// (le titre va plus loin ; le titre et la note gardent leur largeur minimale).
 pub fn resized_width(col: &TableColumn, start: f32, dx: f32) -> f32 {
-    let (min, max) = if col.flexible {
-        (WIDTH_MIN.max(col.min_width), WIDTH_MAX_FLEXIBLE)
-    } else {
-        (WIDTH_MIN, WIDTH_MAX)
-    };
+    let max = if col.flexible { WIDTH_MAX_FLEXIBLE } else { WIDTH_MAX };
+    let min = WIDTH_MIN.max(col.min_width);
     (start + dx).round().clamp(min, max)
 }
 
@@ -117,6 +114,9 @@ pub fn fixed() -> Vec<TableColumn> {
     let mut title = col("title", 240., false, false, Title, |t| Some(t.title.clone()));
     title.flexible = true;
     title.min_width = 180.;
+    // Cinq étoiles de 16 px, 2 px entre elles.
+    let mut rating = col("rating", 88., false, false, Rating, none);
+    rating.min_width = 88.;
     vec![
         col("index", 20., true, true, Index, none),
         col("cover", 32., false, false, Cover, none),
@@ -126,7 +126,7 @@ pub fn fixed() -> Vec<TableColumn> {
         col("album_artist", 160., false, false, Text, |t| t.album_artist.clone()),
         col("year", 56., false, true, Text, |t| t.year.clone()),
         col("genre", 112., false, false, Text, |t| t.genre.clone()),
-        col("rating", 80., false, false, Rating, none),
+        rating,
         col("duration", 48., true, true, Text, none),
         col("track_number", 48., true, true, Text, |t| t.track_number.filter(|n| *n > 0).map(|n| n.to_string())),
         col("disc_number", 48., true, true, Text, |t| (t.disc_number > 0).then(|| t.disc_number.to_string())),
@@ -288,6 +288,9 @@ mod tests {
         let title = column("title");
         assert_eq!(resized_width(&title, 900., 400.), 1300.);
         assert_eq!(resized_width(&title, 120., -200.), WIDTH_MIN.max(title.min_width));
+        // La note garde la place de ses cinq étoiles.
+        let rating = column("rating");
+        assert_eq!(resized_width(&rating, 88., -50.), 88.);
     }
 
     #[test]
