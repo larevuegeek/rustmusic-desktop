@@ -9,6 +9,7 @@ pub(crate) mod handle;
 pub(crate) mod home;
 pub(crate) mod layout;
 pub(crate) mod library;
+pub(crate) mod maintenance;
 pub(crate) mod mixes;
 pub(crate) mod player;
 pub(crate) mod playlists;

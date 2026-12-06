@@ -55,7 +55,8 @@ impl MusicApp {
                 wasapi_command::set_dop_preference(me.data.flag("dsd_dop"));
                 podcast_command::set_podcasts_enabled(me.data.flag("podcasts"));
                 radio_command::set_radios_enabled(me.data.flag("radios"));
-                me.load_profile_data();
+                // Une question de mise à jour (genres combinés) passe avant la bibliothèque.
+                me.maintenance_check();
                 me.load_devices();
                 me.amp_remote_refresh();
                 me.amp_remote_cover();

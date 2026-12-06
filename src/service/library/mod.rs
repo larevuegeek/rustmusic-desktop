@@ -5,9 +5,13 @@ pub mod artist_link_repair;
 pub mod artist_split;
 pub mod composer;
 pub mod folder_preview;
+pub mod genre_index;
 pub mod library_service;
 pub mod missing_files;
 pub mod move_service;
 pub mod relocate;
 pub mod scan_finish;
 pub mod track_sort_title;
+
+#[cfg(test)]
+mod tests;

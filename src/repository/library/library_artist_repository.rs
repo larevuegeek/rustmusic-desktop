@@ -1,5 +1,7 @@
 use uuid::Uuid;
 
+use crate::helper::library::genre_split::genre_split_sql;
+
 use crate::entity::library::library_artist::LibraryArtist;
 use crate::entity::library::library_artist::LibraryArtistCreate;
 use crate::query::artist::artist_detail_row::ArtistDetailRow;
@@ -129,19 +131,22 @@ impl LibraryArtistRepository {
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>
     {
-        sqlx::query_as::<_, ArtistListRow>(
+        // Un album compte pour chacun des genres de son tag.
+        let (source, name) = genre_split_sql("la.genre");
+        sqlx::query_as::<_, ArtistListRow>(sqlx::AssertSqlSafe(format!(
             r#"
             WITH genres AS (
-                SELECT DISTINCT LOWER(genre) AS genre
-                FROM library_albums
-                WHERE artist_id = ?2 AND library_id = ?1 AND genre IS NOT NULL
+                SELECT DISTINCT LOWER({name}) AS genre
+                FROM library_albums la
+                JOIN {source}
+                WHERE la.artist_id = ?2 AND la.library_id = ?1 AND la.genre IS NOT NULL AND {name} IS NOT NULL
             ),
             picked AS (
                 SELECT la.artist_id AS id
                 FROM library_albums la
                 WHERE la.library_id = ?1
                   AND la.artist_id != ?2
-                  AND LOWER(la.genre) IN (SELECT genre FROM genres)
+                  AND EXISTS (SELECT 1 FROM {source} WHERE LOWER({name}) IN (SELECT genre FROM genres))
                   AND EXISTS (SELECT 1 FROM library_artists lart WHERE lart.artist_id = la.artist_id AND lart.library_id = ?1)
                 GROUP BY la.artist_id
                 ORDER BY RANDOM()
@@ -168,7 +173,7 @@ impl LibraryArtistRepository {
             INNER JOIN artists a ON a.id = p.id
             ORDER BY RANDOM()
             "#
-        )
+        )))
         .bind(library_id)
         .bind(artist_id)
         .bind(limit)

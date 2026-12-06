@@ -45,7 +45,7 @@ fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilter
         cover_clause.push_str(" AND (lf.path, lt.library_id) IN (SELECT tl.path, l.id FROM track_liked tl JOIN library l ON l.profil_id = tl.profil_id)");
     }
     if extra.genre.is_some() {
-        cover_clause.push_str(" AND LOWER(lc.genre) = LOWER(?)");
+        cover_clause.push_str(" AND EXISTS (SELECT 1 FROM library_track_genres g WHERE g.track_id = lt.id AND g.k = LOWER(?))");
     }
     (filter_clause, cover_clause, like_pattern)
 }
@@ -1041,7 +1041,7 @@ impl LibraryTrackRepository {
             "hasard" => "1 = 1".into(),
             "genre" if genre.is_some() => {
                 texts.push(genre.unwrap_or_default().to_string());
-                "LOWER(lc.genre) = LOWER(?)".into()
+                "EXISTS (SELECT 1 FROM library_track_genres g WHERE g.track_id = lt.id AND g.k = LOWER(?))".into()
             }
             // L'année de l'album d'abord : c'est elle qui range les albums par décennie.
             "decennie" if decade.is_some() => "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) BETWEEN ? AND ? + 9".into(),
@@ -1126,7 +1126,7 @@ impl LibraryTrackRepository {
             LEFT JOIN library_albums la ON la.id = lt.library_album_id
             LEFT JOIN artists a ON a.id = lt.artist_id
             LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
-            WHERE lt.library_id = ? AND LOWER(lc.genre) = LOWER(?)
+            WHERE lt.library_id = ?1 AND lt.id IN (SELECT track_id FROM library_track_genres WHERE library_id = ?1 AND k = LOWER(?2))
             ORDER BY la.title, disc_number, track_number
             "#
         )
@@ -1482,7 +1482,7 @@ mod tests {
         let search = joins(Some("nirvana"), false, TrackFilters { quality: None, favorites: false, genre: None });
         assert!(search.contains("library_albums la") && search.contains("artists a") && !search.contains("library_cache"));
         let genre = joins(None, false, TrackFilters { quality: None, favorites: false, genre: Some("Rock") });
-        assert!(genre.contains("library_cache lc") && !genre.contains("artists a"));
+        assert_eq!(genre, "");
         assert!(joins(None, true, TrackFilters { quality: None, favorites: false, genre: None }).contains("library_cache lc"));
         assert_eq!(joins(None, false, TrackFilters { quality: None, favorites: true, genre: None }), "");
     }

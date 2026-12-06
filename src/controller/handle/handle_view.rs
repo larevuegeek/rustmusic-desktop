@@ -174,6 +174,7 @@ impl MusicApp {
             Msg::BatchCancel => return self.batch_cancel(),
             Msg::PlaylistForm(m) => return self.playlist_form_update(m),
             Msg::WhatsNew(m) => return self.whats_new(m),
+            Msg::Maintenance(m) => return self.maintenance_update(m),
             Msg::Smart(m) => return self.smart_update(m),
             Msg::Profiles(m) => return self.profiles_update(m),
             Msg::Typed(m) => return self.typed_update(m),

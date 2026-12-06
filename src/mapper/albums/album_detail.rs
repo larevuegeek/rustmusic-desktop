@@ -2,6 +2,7 @@
 //! et les pochettes à charger.
 
 use crate::models::albums::*;
+use crate::helper::library::genre_split::split_genres;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -238,14 +239,15 @@ impl MusicApp {
         let count_label = t(if nb == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" });
         let mut genres: Vec<String> = Vec::new();
         for x in tracks {
-            if let Some(g) = x.genre.as_ref().map(|g| g.trim()).filter(|g| !g.is_empty()) {
-                if !genres.iter().any(|v| v == g) {
+            for g in x.genre.as_deref().map(split_genres).unwrap_or_default() {
+                let g = g.trim();
+                if !g.is_empty() && !genres.iter().any(|v| v == g) {
                     genres.push(g.to_string());
                 }
             }
         }
         if genres.is_empty() {
-            genres.extend(album.genre.clone());
+            genres.extend(album.genre.as_deref().map(split_genres).unwrap_or_default());
         }
         genres.truncate(4);
 
@@ -325,7 +327,7 @@ impl MusicApp {
             c.by_year_msg = Some((Msg::Album(AlbumMsg::OthersByYear(true)), Msg::Album(AlbumMsg::OthersByYear(false))));
             c
         });
-        let same_genre = t_with("album_view.same_genre", &[("g", album.genre.as_deref().unwrap_or(""))]);
+        let same_genre = t_with("album_view.same_genre", &[("g", &album.genre.as_deref().map(split_genres).unwrap_or_default().join(", "))]);
         let similar: Vec<AlbumItem> = page
             .similar
             .iter()

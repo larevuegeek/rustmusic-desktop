@@ -8,6 +8,8 @@ use crate::models::settings::Ghost;
 use crate::models::settings::OptionGroup;
 use crate::models::settings::OptionRow;
 use crate::models::settings::SettingsMsg;
+use crate::helper::library::genre_split::delimiters;
+use crate::mapper::maintenance::maintenance_view::delimiter_pills;
 
 impl MusicApp {
     pub(crate) fn settings_storage(&self) -> Vec<OptionGroup> {
@@ -70,6 +72,21 @@ impl MusicApp {
                     self.toggle_row("artist_check_auto", t("artist_split.auto"), t("artist_split.auto_desc"), "artistes musicbrainz scan automatique"),
                     button("artist_review", "artist_split.review", "artist_split.review_desc", "artistes annuler corrections", Ghost::new("lucide:undo-2", t("artist_split.review_btn"), Msg::ArtistCheck(crate::models::artists::ArtistCheckMsg::Report))),
                 ],
+            ),
+            self.option_group(
+                "genres",
+                Some(t("genre_split.title")),
+                Some(t("genre_split.group_hint")),
+                Some("settings.genre_split_group"),
+                vec![self.keep(
+                    OptionRow::new(
+                        "genre_delimiters",
+                        t("genre_split.delimiters"),
+                        t("genre_split.delimiters_desc"),
+                        Control::PillsBlock(delimiter_pills(&delimiters(), st.genres, |c| task(StorageTask::GenreDelimiter(c)))),
+                    ),
+                    "genres multiples séparateurs point-virgule barre oblique virgule",
+                )],
             ),
         ];
         groups.push(self.settings_auto_export());

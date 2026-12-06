@@ -197,7 +197,7 @@ pub fn to_audio_tags(tag: &Id3v2Tag) -> AudioTags {
 
             // ─── Album / classement ─────────────────────────────────
             (b"TALB", Id3v2FrameKind::Text(v)) => tags.album = Some(v.clone()),
-            (b"TCON", Id3v2FrameKind::Text(v)) => tags.genre = Some(clean_genre(v)),
+            (b"TCON", Id3v2FrameKind::Text(v)) => tags.genre = Some(join_genres(v, &crate::helper::library::genre_split::delimiters())),
             (b"TDRC", Id3v2FrameKind::Text(v)) | (b"TYER", Id3v2FrameKind::Text(v)) => {
                 tags.year = normalize_year(Some(v.clone()));
             }
@@ -561,6 +561,15 @@ fn parse_slash_pair(s: &str) -> (Option<u16>, Option<u16>) {
 
 /// Strip ID3v1 genre numeric prefixes like `(17)Rock` → `Rock`,
 /// `(17)` (alone) → `Rock` via lookup, `(RX)` → `Remix`, `(CR)` → `Cover`.
+/// TCON en ID3v2.4 : plusieurs genres séparés par un caractère nul, réunis par « ; » quand le
+/// point-virgule sépare les genres ; sinon le champ entier, comme avant.
+fn join_genres(raw: &str, delimiters: &str) -> String {
+    if !raw.contains('\0') || !delimiters.contains(';') {
+        return clean_genre(raw);
+    }
+    raw.split('\0').fold(None, |acc, v| Some(crate::helper::library::genre_split::add_genre_value(acc, &clean_genre(v), delimiters))).unwrap_or_default()
+}
+
 fn clean_genre(raw: &str) -> String {
     let trimmed = raw.trim();
     if !trimmed.starts_with('(') {
@@ -834,5 +843,19 @@ mod tests_popm {
             assert!((0.0..=5.0).contains(&current), "hors bornes à {byte}");
             previous_item = current;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_genre {
+    use super::join_genres;
+
+    /// ID3v2.4 : « Jazz\0Funk » devient « Jazz; Funk » quand le point-virgule sépare les genres.
+    #[test]
+    fn null_separated_genres_are_joined_only_when_split() {
+        assert_eq!(join_genres("Jazz\0Funk\0jazz", ";"), "Jazz; Funk");
+        assert_eq!(join_genres("(17)\0Funk", ";/"), "Rock; Funk");
+        assert_eq!(join_genres("Jazz\0Funk", ""), "Jazz\0Funk");
+        assert_eq!(join_genres("(17)", ";"), "Rock");
     }
 }

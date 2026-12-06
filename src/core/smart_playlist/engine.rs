@@ -327,6 +327,26 @@ mod tests {
         assert_eq!(count(&pool, &rg, None).await.expect("comptage"), 2);
     }
 
+    /// « Genre est Jazz » retient « Jazz; Funk » quand les genres se découpent ; « contient »
+    /// lit toujours le tag entier.
+    #[tokio::test]
+    async fn genre_is_matches_one_of_several_genres() {
+        let pool = base().await;
+        insert_track(&pool, "t1", "Un", "Miles", "Jazz; Funk", None, 0, None).await;
+        insert_track(&pool, "t2", "Deux", "Queen", "Rock", None, 0, None).await;
+        insert_track(&pool, "t3", "Trois", "Nina", "Acid Jazz", None, 0, None).await;
+        let is = |op, v: &str| make_rules(Match::All, vec![r("genre", op, Some(Value::Text(v.into())))], None);
+
+        // Sans séparateur, comme avant : le tag entier.
+        assert_eq!(count(&pool, &is(Op::Is, "jazz"), None).await.unwrap(), 0);
+        assert_eq!(count(&pool, &is(Op::Is, "Jazz; Funk"), None).await.unwrap(), 1);
+
+        crate::service::library::genre_index::rebuild(&pool, ";").await.unwrap();
+        assert_eq!(count(&pool, &is(Op::Is, "jazz"), None).await.unwrap(), 1);
+        assert_eq!(count(&pool, &is(Op::IsNot, "Jazz"), None).await.unwrap(), 2);
+        assert_eq!(count(&pool, &is(Op::Contains, "jazz"), None).await.unwrap(), 2);
+    }
+
     #[tokio::test]
     async fn a_rule_targets_a_free_tag() {
         // Le cœur de la richesse : filtrer sur un tag que seul le fichier porte.

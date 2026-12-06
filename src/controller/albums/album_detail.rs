@@ -1,6 +1,7 @@
 //! La fiche d'un album : chargement des données et réponse aux messages.
 
 use crate::models::albums::*;
+use crate::helper::library::genre_split::{delimiters, split_genres_with};
 use crate::mapper::albums::album_detail::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
@@ -52,14 +53,20 @@ impl MusicApp {
     pub(crate) fn album_draw_neighbours(&mut self) {
         let Some(page) = self.views.album.as_ref() else { return };
         let Some(album) = page.album.as_ref() else { return };
-        let Some(genre) = album.genre.as_ref().map(|g| g.to_lowercase()) else {
+        let Some(raw) = album.genre.as_ref() else {
             return;
         };
+        // Un album à plusieurs genres a pour voisins ceux qui en partagent au moins un.
+        let delimiters = delimiters();
+        let genres: Vec<String> = split_genres_with(raw, &delimiters).iter().map(|g| g.to_lowercase()).collect();
         let same_genre: Vec<&AlbumListRow> = self
             .data
             .albums
             .iter()
-            .filter(|x| x.genre.as_ref().is_some_and(|g| g.to_lowercase() == genre) && x.artist_id.as_deref() != Some(album.artist_id.as_str()))
+            .filter(|x| {
+                x.genre.as_ref().is_some_and(|g| split_genres_with(g, &delimiters).iter().any(|p| genres.contains(&p.to_lowercase())))
+                    && x.artist_id.as_deref() != Some(album.artist_id.as_str())
+            })
             .collect();
         let similar = random_sample(&same_genre.iter().map(|a| a.id.clone()).collect::<Vec<_>>(), 10);
         let ids: std::collections::HashSet<&str> = same_genre.iter().filter_map(|x| x.artist_id.as_deref()).collect();

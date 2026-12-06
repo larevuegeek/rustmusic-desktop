@@ -274,7 +274,11 @@ impl AudioAnalyser {
                         });
                     }
                     StandardTag::Album(v) => tags.album = Some(v.to_string()),
-                    StandardTag::Genre(v) => tags.genre = Some(v.to_string()),
+                    // Plusieurs champs GENRE : réunis si le point-virgule sépare les genres.
+                    StandardTag::Genre(v) => {
+                        let delimiters = crate::helper::library::genre_split::delimiters();
+                        tags.genre = Some(crate::helper::library::genre_split::add_genre_value(tags.genre.take(), &v.to_string(), &delimiters));
+                    }
                     // 0.5 "Date" → 0.6 décliné en ReleaseDate/RecordingDate/…
                     StandardTag::ReleaseDate(v) | StandardTag::RecordingDate(v) => {
                         if tags.year.is_none() {

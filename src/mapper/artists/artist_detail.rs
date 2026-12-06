@@ -2,6 +2,7 @@
 //! et les pochettes à charger.
 
 use crate::models::artists::*;
+use crate::helper::library::genre_split::split_genres;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -112,7 +113,11 @@ impl MusicApp {
         };
         let mut count: Vec<(String, usize)> = Vec::new();
         for x in tracks {
-            if let Some(g) = x.genre.as_ref().map(|g| g.trim()).filter(|g| !g.is_empty()) {
+            for g in x.genre.as_deref().map(split_genres).unwrap_or_default() {
+                let g = g.trim();
+                if g.is_empty() {
+                    continue;
+                }
                 match count.iter_mut().find(|(k, _)| k == g) {
                     Some((_, n)) => *n += 1,
                     None => count.push((g.to_string(), 1)),

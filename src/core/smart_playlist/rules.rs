@@ -292,6 +292,13 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
             };
             binds.push(Bind::Text(pattern.to_lowercase()));
             let negation = matches!(rule.op, NotContains | IsNot);
+            // « Genre est Jazz » : l'un des genres du tag, découpé comme la page Genres.
+            if rule.field == "genre" && matches!(rule.op, Is | IsNot) {
+                return Ok(format!(
+                    "{}EXISTS (SELECT 1 FROM library_track_genres g WHERE g.track_id = lt.id AND LOWER(g.name) LIKE ? ESCAPE '\\')",
+                    if negation { "NOT " } else { "" }
+                ));
+            }
             // Un champ NULL ne « contient » rien, mais il « ne contient pas » —
             // sans le COALESCE, la négation laisserait filer les NULL.
             format!(

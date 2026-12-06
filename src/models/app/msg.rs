@@ -148,6 +148,8 @@ pub enum Msg {
     PlaylistForm(crate::models::playlists::PlaylistFormMsg),
     /// Les nouveautés de la version.
     WhatsNew(crate::models::updates::WhatsNewMsg),
+    /// Écran de mise à jour du démarrage.
+    Maintenance(crate::models::maintenance::MaintenanceMsg),
     /// Playlist auto ou mix : règles, recettes, compte vivant.
     Smart(crate::models::playlists::SmartMsg),
     /// L'écran des profils.

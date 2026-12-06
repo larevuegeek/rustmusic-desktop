@@ -64,9 +64,7 @@ impl LibraryStatsRepository {
 
     pub async fn count_genres(pool: &SqlitePool, library_id: i64) -> i64 {
         sqlx::query_scalar::<_, i64>(
-            r#"SELECT COUNT(DISTINCT LOWER(lc.genre)) FROM library_cache lc
-               INNER JOIN library_tracks lt ON lt.cache_id = lc.id
-               WHERE lt.library_id = ? AND lc.genre IS NOT NULL AND lc.genre != ''"#,
+            "SELECT COUNT(DISTINCT k) FROM library_track_genres WHERE library_id = ?",
         )
         .bind(library_id)
         .fetch_one(pool)

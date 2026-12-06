@@ -1,12 +1,132 @@
 {#if (self.booting && !self.export) || self.export_boot}
     <div class="absolute inset-0 z-[300] flex items-center justify-center bg-(--c-fond) dark:bg-[#0b0d0c]"
          aria-label="RustMusic" data-exit="popin-fade-out 250ms ease">
-        <div class="flex flex-col items-center gap-7">
-            <div class="flex items-center justify-center gap-1.5">
+        <div class="w-full max-w-[620px] max-h-full mx-6 py-8 flex flex-col items-center gap-7">
+            <div class="shrink-0 flex items-center justify-center gap-1.5">
                 <div class="flex text-[#16a34a] dark:text-[#2bcc63]"><Icon icon="ph:headphones-fill" width={34} /></div>
                 <p class="m-0 whitespace-nowrap font-sans text-[30px] font-extrabold leading-none tracking-[-1.6px] text-[#1a1c1a] dark:text-neutral-100">Rust<span class="text-[#16a34a] dark:text-[#22c55e]">Music</span></p>
             </div>
-            <div class="flex justify-center text-[#16a34a] dark:text-[#22c55e]"><Spinner width={30.} /></div>
+            {#if let Some(q) = self.genre_question_view()}
+                <div class="w-full min-h-0 flex flex-col rounded-[20px] overflow-hidden text-(--rg-tx) bg-(--rg-carte) border border-(--rg-bd) dark:border-[#2a312d] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.18)] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] animate-[popin-scale-in_220ms_cubic-bezier(0.33,1,0.68,1)]"
+                     aria-label={t("genre_split.question_title")}>
+                    <div class="min-h-0 overflow-y-auto scrollbar-none flex flex-col">
+                        <div class="px-7 pt-6 pb-5 flex flex-col gap-2">
+                            <p class="m-0 text-[22px] font-extrabold leading-tight tracking-[-0.02em]">{t("genre_split.question_title")}</p>
+                            <p class="m-0 text-sm leading-relaxed text-(--rg-tx2)">{t("genre_split.question_intro")}</p>
+                        </div>
+                        {#if let Some(h) = &q.hero}
+                            <div class="mx-7 px-6 pt-5 pb-5 flex flex-col gap-4 rounded-2xl border border-(--rg-gbd) bg-linear-160 from-green-600/10 dark:from-green-500/12 to-transparent to-75%">
+                                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[30px] font-extrabold leading-tight tracking-[-0.02em]">
+                                    {#each h.segments as (k, s) (k)}
+                                        {#if s.delimiter}
+                                            {#if s.cut}
+                                                <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[17px] font-black bg-(--rg-g) text-(--rg-on-g) shadow-[0_4px_14px_-4px_rgba(22,163,74,0.6)] transition-colors">{s.text}</div>
+                                            {:else}
+                                                <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[17px] font-bold text-(--rg-mu) border border-(--rg-bd) transition-colors">{s.text}</div>
+                                            {/if}
+                                        {:else}
+                                            <div class="min-w-0">{s.text}</div>
+                                        {/if}
+                                    {/each}
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <div class="flex shrink-0 text-(--rg-gtx)"><Icon icon="material-symbols:arrow-forward-rounded" width={20} /></div>
+                                    {#if h.split}
+                                        <div class="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+                                            {#each h.parts as (j, part) (j)}
+                                                <div class="h-8 px-3.5 flex items-center gap-1.5 rounded-full text-sm font-bold bg-(--rg-carte) text-(--rg-gtx) border border-(--rg-gbd)">
+                                                    <Icon icon="material-symbols:sell-outline-rounded" width={14} /><div>{part}</div>
+                                                </div>
+                                            {/each}
+                                        </div>
+                                    {:else}
+                                        <div class="min-w-0 flex-1 flex">
+                                            <div class="h-8 px-3.5 flex items-center rounded-full text-sm font-semibold text-(--rg-mu) border border-(--rg-bd)">{t("genre_split.unchanged")}</div>
+                                        </div>
+                                    {/if}
+                                    <div class="shrink-0 text-[13px] font-semibold tabular-nums text-(--rg-tx2)">{h.tracks}</div>
+                                </div>
+                            </div>
+                        {/if}
+                        <div class="px-7 pt-5 flex flex-col gap-3">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                <div class="text-[13px] font-semibold text-(--rg-tx2)">{t("genre_split.split_on")}</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    {#each q.pills as p (p.label.as_str())}<TogglePill p={Some(Pill::clone(p))} />{/each}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-[13px] font-semibold text-(--rg-tx)">
+                                {#if q.can_split}
+                                    <div class="flex shrink-0 text-(--rg-gtx)"><Icon icon="material-symbols:check-circle-rounded" width={17} /></div>
+                                {:else}
+                                    <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:check-circle-outline-rounded" width={17} /></div>
+                                {/if}
+                                <div>{q.summary}</div>
+                            </div>
+                        </div>
+                        {#if !q.examples.is_empty()}
+                            <div class="px-7 pt-4 pb-1 flex flex-col">
+                                {#each q.examples as (i, e) (i)}
+                                    <div class="min-h-10 py-1.5 flex items-center gap-3 border-t border-(--rg-bd)">
+                                        <div class="w-48 shrink-0 flex items-center gap-1 overflow-hidden whitespace-nowrap text-[13px] font-semibold">
+                                            {#each e.segments as (k, s) (k)}
+                                                {#if s.delimiter}
+                                                    {#if s.cut}
+                                                        <div class="shrink-0 px-[3px] rounded-[5px] font-extrabold bg-(--rg-gbg) text-(--rg-gtx)">{s.text}</div>
+                                                    {:else}
+                                                        <div class="shrink-0 text-(--rg-mu)">{s.text}</div>
+                                                    {/if}
+                                                {:else}
+                                                    <div class="min-w-0 truncate">{s.text}</div>
+                                                {/if}
+                                            {/each}
+                                        </div>
+                                        <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:arrow-forward-rounded" width={14} /></div>
+                                        {#if e.split}
+                                            <div class="min-w-0 flex-1 flex flex-wrap items-center gap-1">
+                                                {#each e.parts as (j, part) (j)}
+                                                    <div class="h-6 px-2.5 flex items-center rounded-full text-[12px] font-semibold bg-(--rg-gbg) text-(--rg-gtx)">{part}</div>
+                                                {/each}
+                                            </div>
+                                        {:else}
+                                            <div class="min-w-0 flex-1 text-[12px] text-(--rg-mu)">{t("genre_split.unchanged")}</div>
+                                        {/if}
+                                        <div class="shrink-0 text-xs tabular-nums text-(--rg-mu)">{e.tracks}</div>
+                                    </div>
+                                {/each}
+                                {#if let Some(more) = &q.more}
+                                    <div class="py-2 border-t border-(--rg-bd) text-xs text-(--rg-mu)">{more}</div>
+                                {/if}
+                            </div>
+                        {/if}
+                        <div class="px-7 pt-3 pb-5 flex items-center gap-2 text-xs text-(--rg-mu)">
+                            <div class="flex shrink-0"><Icon icon="material-symbols:info-outline-rounded" width={15} /></div>
+                            <div>{t("genre_split.question_note")}</div>
+                        </div>
+                    </div>
+                    <div class="shrink-0 flex items-center justify-end gap-2 px-7 py-4 border-t border-(--rg-bd) bg-(--rg-creux)">
+                        <button class="shrink-0 h-10 px-4 flex items-center rounded-xl text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-hover) hover:text-(--rg-tx)"
+                                onclick={Msg::Maintenance(MaintenanceMsg::Keep)}><div>{t("genre_split.keep")}</div></button>
+                        {#if q.can_split}
+                            <button class="shrink-0 h-10 pl-4 pr-5 rounded-xl text-sm font-bold cursor-pointer flex items-center gap-2 bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
+                                    onclick={Msg::Maintenance(MaintenanceMsg::Split)}>
+                                <Icon icon="material-symbols:call-split-rounded" width={17} /><div>{t("genre_split.split")}</div>
+                            </button>
+                        {:else}
+                            <div class="shrink-0 h-10 pl-4 pr-5 rounded-xl text-sm font-bold flex items-center gap-2 bg-(--rg-g) text-(--rg-on-g) opacity-40">
+                                <Icon icon="material-symbols:call-split-rounded" width={17} /><div>{t("genre_split.split")}</div>
+                            </div>
+                        {/if}
+                    </div>
+                </div>
+            {:else}
+                <div class="flex flex-col items-center gap-3">
+                    <div class="flex justify-center text-[#16a34a] dark:text-[#22c55e]"><Spinner width={30.} /></div>
+                    {#if let Some(working) = self.maintenance_working()}
+                        <p class="m-0 text-sm font-semibold text-(--rg-tx2)">{working}</p>
+                    {/if}
+                </div>
+            {/if}
         </div>
     </div>
 {/if}
