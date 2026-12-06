@@ -3289,5 +3289,27 @@
     "playlist_where": "Wo erstellen",
     "playlist_where_hint": "Sie liegt auf dem Server: Nur dessen Titel können hinein, Änderungen werden dorthin übertragen.",
     "playlist_create_failed": "Der Server konnte die Playlist nicht erstellen (nicht erreichbar?)."
+  },
+  "genre_split": {
+    "title": "Genres",
+    "group_hint": "Ein Tag kann mehrere Genres enthalten.",
+    "delimiters": "Genre-Trennzeichen",
+    "delimiters_desc": "Ein Tag „Jazz; Funk“ zählt für Jazz und für Funk. Der Schrägstrich trennt auch „Singer/Songwriter“. Ihre Dateien werden nicht verändert.",
+    "semicolon": "Semikolon",
+    "slash": "Schrägstrich",
+    "comma": "Komma",
+    "bar": "Senkrechter Strich",
+    "question_title": "Ein Tag, mehrere Genres",
+    "question_intro": "Manche Titel speichern mehrere Genres in einem einzigen Tag. Getrennt zählen sie für jedes davon. Ihre Dateien bleiben unverändert.",
+    "split_on": "Trennen bei",
+    "unchanged": "Bleibt ganz",
+    "more": "und {n} weitere",
+    "question_note": "Jederzeit änderbar unter Einstellungen › Speicher & Daten.",
+    "keep": "Wie bisher lassen",
+    "split": "Genres trennen",
+    "working": "Genres werden getrennt…",
+    "summary": "Mit dieser Auswahl werden {tags} von {total} Tags getrennt ({tracks}).",
+    "summary_one": "Mit dieser Auswahl wird 1 von {total} Tags getrennt ({tracks}).",
+    "summary_none": "Mit dieser Auswahl wird kein Tag getrennt."
   }
 }

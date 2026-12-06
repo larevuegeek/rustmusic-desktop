@@ -3282,5 +3282,27 @@
         "playlist_where": "创建位置",
         "playlist_where_hint": "它保存在服务器上：只能添加该服务器的曲目，所做的更改也会同步回服务器。",
         "playlist_create_failed": "服务器无法创建播放列表（无法连接？）。"
+    },
+    "genre_split": {
+        "title": "流派",
+        "group_hint": "一个标签可以包含多个流派。",
+        "delimiters": "流派分隔符",
+        "delimiters_desc": "标签“Jazz; Funk”同时计入 Jazz 和 Funk。斜杠也会拆分“Singer/Songwriter”。不会修改你的文件。",
+        "semicolon": "分号",
+        "slash": "斜杠",
+        "comma": "逗号",
+        "bar": "竖线",
+        "question_title": "一个标签，多个流派",
+        "question_intro": "部分曲目在一个标签中存放了多个流派。拆分后，它们会分别计入每个流派。不会修改你的文件。",
+        "split_on": "按以下符号拆分",
+        "unchanged": "保持不变",
+        "more": "另有 {n} 个",
+        "question_note": "随时可在 设置 › 存储与数据 中更改。",
+        "keep": "保持原样",
+        "split": "拆分流派",
+        "working": "正在拆分流派…",
+        "summary": "按此选择，{total} 个标签中有 {tags} 个将被拆分（{tracks}）。",
+        "summary_one": "按此选择，{total} 个标签中有 1 个将被拆分（{tracks}）。",
+        "summary_none": "按此选择，没有标签会被拆分。"
     }
 }

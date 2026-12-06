@@ -33,7 +33,7 @@
             {/if}
             <div class="h-px mx-3 my-1 bg-(--rg-bd) dark:bg-white/8"></div>
             <button role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
-                    onclick={Msg::CollectionMenu(CollectionMenuMsg::SubPlaylists)}>
+                    aria-expanded={m.sub_playlists} onclick={Msg::CollectionMenu(CollectionMenuMsg::SubPlaylists)}>
                 <div class="flex items-center gap-2.5"><div class="flex opacity-60"><Icon icon="lucide:list-music" width={14} /></div><div>{t("menu.add_to_playlist")}</div></div>
                 {#if m.sub_playlists}<div class="flex opacity-40"><Icon icon="lucide:chevron-down" width={12} /></div>{:else}<div class="flex opacity-40"><Icon icon="lucide:chevron-right" width={12} /></div>{/if}
             </button>
@@ -70,7 +70,7 @@
                     </button>
                 {/if}
                 <button role="menuitem" class="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
-                        onclick={Msg::CollectionMenu(CollectionMenuMsg::SubCover)}>
+                        aria-expanded={m.sub_cover} onclick={Msg::CollectionMenu(CollectionMenuMsg::SubCover)}>
                     <div class="flex items-center gap-2.5"><div class="flex opacity-60"><Icon icon="lucide:image" width={14} /></div><div>{t("menu.change_cover")}</div></div>
                     {#if m.sub_cover}<div class="flex opacity-40"><Icon icon="lucide:chevron-down" width={12} /></div>{:else}<div class="flex opacity-40"><Icon icon="lucide:chevron-right" width={12} /></div>{/if}
                 </button>

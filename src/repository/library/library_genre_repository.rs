@@ -1,21 +1,24 @@
 use sqlx::SqlitePool;
 
+use crate::helper::library::genre_split::genre_split_sql;
+
 /// Genres des pistes de la bibliothèque (`?` = bibliothèque), un nom par genre sans tenir compte
 /// de la casse : l'orthographe la plus fréquente, à égalité celle à majuscule (« Classical »
 /// plutôt que « classical »). `LOWER` comme le filtre des morceaux, sinon une carte n'ouvrirait
-/// pas ce qu'elle annonce.
+/// pas ce qu'elle annonce. Une piste compte pour chacun de ses genres (`library_track_genres`).
 pub(crate) const GENRE_NAMES: &str = "
-    tagged AS (
-        SELECT lc.genre AS genre, LOWER(lc.genre) AS k, lt.id AS track_id, lt.library_album_id AS album_id,
+    tagged AS MATERIALIZED (
+        SELECT g.name AS genre, g.k AS k, lt.id AS track_id, la.id AS album_id,
                lt.artist_id AS artist_id, lt.last_played_at AS last_played_at
-        FROM library_cache lc
-        INNER JOIN library_tracks lt ON lt.cache_id = lc.id
-        WHERE lt.library_id = ? AND lc.genre IS NOT NULL AND lc.genre != ''
+        FROM library_track_genres g
+        INNER JOIN library_tracks lt ON lt.id = g.track_id
+        LEFT JOIN library_albums la ON la.id = lt.library_album_id
+        WHERE g.library_id = ?
     ),
+    spelled AS (SELECT k, genre, COUNT(*) AS c FROM tagged GROUP BY k, genre),
     names AS (
         SELECT k, genre AS name FROM (
-            SELECT k, genre, ROW_NUMBER() OVER (PARTITION BY k ORDER BY COUNT(*) DESC, genre) AS r
-            FROM tagged GROUP BY k, genre
+            SELECT k, genre, ROW_NUMBER() OVER (PARTITION BY k ORDER BY c DESC, genre) AS r FROM spelled
         ) WHERE r = 1
     )";
 
@@ -27,17 +30,19 @@ impl LibraryGenreRepository {
         pool: &SqlitePool,
         library_id: i64,
     ) -> Result<Vec<(String, i64, i64, Option<String>)>, sqlx::Error> {
+        // Comptes par genre d'abord, noms ensuite : joindre les noms à chaque ligne avant de
+        // grouper prenait des secondes sur 75 000 morceaux.
         sqlx::query_as::<_, (String, i64, i64, Option<String>)>(sqlx::AssertSqlSafe(format!(
-            "WITH {GENRE_NAMES}
-             SELECT n.name,
-                    COUNT(DISTINCT la.id) AS total_albums,
-                    COUNT(DISTINCT g.track_id) AS total_tracks,
-                    MAX(g.last_played_at) AS last_played_at
-             FROM tagged g
-             JOIN names n ON n.k = g.k
-             LEFT JOIN library_albums la ON la.id = g.album_id
-             GROUP BY g.k
-             ORDER BY total_tracks DESC"
+            "WITH {GENRE_NAMES},
+             per_k AS (
+                 SELECT k, COUNT(DISTINCT album_id) AS total_albums, COUNT(DISTINCT track_id) AS total_tracks,
+                        MAX(last_played_at) AS last_played_at
+                 FROM tagged GROUP BY k
+             )
+             SELECT n.name, p.total_albums, p.total_tracks, p.last_played_at
+             FROM per_k p
+             JOIN names n ON n.k = p.k
+             ORDER BY p.total_tracks DESC"
         )))
         .bind(library_id)
         .fetch_all(pool)
@@ -46,21 +51,22 @@ impl LibraryGenreRepository {
 
     /// Les 4 premières pochettes de chaque genre, en une requête (genre en minuscules, pochette).
     pub async fn find_all_covers(pool: &SqlitePool, library_id: i64) -> Vec<(String, String)> {
-        sqlx::query_as::<_, (String, String)>(
-            r#"
-            SELECT k, cover_url FROM (
+        let (source, name) = genre_split_sql("la.genre");
+        sqlx::query_as::<_, (String, String)>(sqlx::AssertSqlSafe(format!(
+            "SELECT k, cover_url FROM (
                 SELECT k, cover_url, ROW_NUMBER() OVER (PARTITION BY k ORDER BY premier) AS rang
                 FROM (
-                    SELECT LOWER(genre) AS k, cover_url, MIN(rowid) AS premier
-                    FROM library_albums
-                    WHERE library_id = ? AND genre IS NOT NULL AND cover_url IS NOT NULL AND cover_url != ''
-                    GROUP BY LOWER(genre), cover_url
+                    SELECT LOWER({name}) AS k, la.cover_url AS cover_url, MIN(la.rowid) AS premier
+                    FROM library_albums la
+                    JOIN {source}
+                    WHERE la.library_id = ? AND la.genre IS NOT NULL AND la.cover_url IS NOT NULL AND la.cover_url != ''
+                      AND {name} IS NOT NULL
+                    GROUP BY LOWER({name}), la.cover_url
                 )
             )
             WHERE rang <= 4
-            ORDER BY k, rang
-            "#,
-        )
+            ORDER BY k, rang"
+        )))
         .bind(library_id)
         .fetch_all(pool)
         .await
@@ -72,13 +78,13 @@ impl LibraryGenreRepository {
         sqlx::query_as::<_, (String, String)>(
             r#"
             SELECT k, name FROM (
-                SELECT LOWER(lc.genre) AS k, a.name AS name,
-                       ROW_NUMBER() OVER (PARTITION BY LOWER(lc.genre) ORDER BY COUNT(*) DESC, a.name) AS rang
-                FROM library_tracks lt
-                JOIN library_cache lc ON lc.id = lt.cache_id
+                SELECT g.k AS k, a.name AS name,
+                       ROW_NUMBER() OVER (PARTITION BY g.k ORDER BY COUNT(*) DESC, a.name) AS rang
+                FROM library_track_genres g
+                JOIN library_tracks lt ON lt.id = g.track_id
                 JOIN artists a ON a.id = lt.artist_id
-                WHERE lt.library_id = ? AND lc.genre IS NOT NULL AND lc.genre != ''
-                GROUP BY LOWER(lc.genre), a.id
+                WHERE g.library_id = ?
+                GROUP BY g.k, a.id
             )
             WHERE rang <= 3
             ORDER BY k, rang

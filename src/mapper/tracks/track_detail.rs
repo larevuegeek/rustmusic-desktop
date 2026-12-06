@@ -7,6 +7,7 @@ use karbon_ui::intl;
 use crate::helper::date::elapsed_seconds;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
+use crate::helper::library::genre_split::split_genres;
 use crate::mapper::albums::album_detail::best_quality;
 use crate::models::albums::AlbumTrack;
 use crate::helper::audio::dsd_label;
@@ -145,6 +146,10 @@ impl MusicApp {
         };
 
         // Tags.
+        // Un lien par genre quand le tag en porte plusieurs, comme les compositeurs.
+        let genre_links: Vec<(String, Route)> = track.genre.as_deref().map(split_genres).unwrap_or_default().into_iter().map(|g| (g.clone(), Route::Genre(g))).collect();
+        let genre_route = (genre_links.len() == 1).then(|| genre_links[0].1.clone());
+        let genre_links = if genre_links.len() > 1 { genre_links } else { Vec::new() };
         let mut tags = vec![
             InfoRow {
                 label: t("track_view.album_artist"),
@@ -155,7 +160,7 @@ impl MusicApp {
                 ruled: true,
                 links: Vec::new(),
             },
-            InfoRow { label: t("track_view.genre"), value: track.genre.clone().unwrap_or_else(|| "—".into()), route: track.genre.clone().map(Route::Genre), extra: None, subtle: false, ruled: true, links: Vec::new() },
+            InfoRow { label: t("track_view.genre"), value: track.genre.clone().unwrap_or_else(|| "—".into()), route: genre_route, extra: None, subtle: false, ruled: true, links: genre_links },
             line("track_view.year", track.year.clone().filter(|y| !y.is_empty()).unwrap_or_else(|| "—".into())),
             InfoRow { label: t("track_view.track"), value: track.track_number.map(|n| n.to_string()).unwrap_or_else(|| "—".into()), route: None, extra: total_tracks.map(|n| format!(" / {n}")), subtle: false, ruled: true, links: Vec::new() },
             InfoRow { label: t("track_view.disc"), value: track.disc_number.max(1).to_string(), route: None, extra: total_discs.map(|n| format!(" / {n}")), subtle: false, ruled: true, links: Vec::new() },

@@ -2,7 +2,8 @@ use crate::models::settings::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::layout::ToastKind;
-use crate::commands::library::library_command;
+use crate::commands::library::{genre_command, library_command};
+use crate::helper::library::genre_split::delimiters;
 
 impl MusicApp {
     pub(crate) fn settings_storage_update(&mut self, task: StorageTask) -> bool {
@@ -101,6 +102,28 @@ impl MusicApp {
             }
             // Même fenêtre que depuis la bibliothèque : la progression se voit.
             StorageTask::ArtistCheck => return self.artist_check_update(crate::models::artists::ArtistCheckMsg::Start),
+            // La table des genres se reconstruit, puis les genres et les playlists se rechargent.
+            StorageTask::GenreDelimiter(c) => {
+                if st.genres {
+                    return false;
+                }
+                let mut chosen = delimiters();
+                if chosen.contains(c) {
+                    chosen.retain(|x| x != c);
+                } else {
+                    chosen.push(c);
+                }
+                st.genres = true;
+                self.backend.call(async move { genre_command::set_genre_delimiters(app.state(), chosen).await }, |me, r| {
+                    me.views.settings.storage.genres = false;
+                    if let Err(e) = r {
+                        me.toast(ToastKind::Error, t("genre_split.title"), Some(e));
+                    }
+                    me.load_library_data();
+                    me.load_playlists();
+                    true
+                });
+            }
             StorageTask::OpenData => {
                 let dir = crate::app::platform::paths::app_data_dir();
                 if let Err(e) = std::process::Command::new(if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" })

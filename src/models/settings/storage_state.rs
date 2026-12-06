@@ -6,6 +6,8 @@ pub struct StorageState {
     pub covers: bool,
     pub cleaning: bool,
     pub repairing: bool,
+    /// Table des genres en reconstruction après un changement de séparateurs.
+    pub genres: bool,
     /// Export automatique des playlists : passe en cours, dernier compte rendu, dernière
     /// erreur montrée, rang de la dernière relance demandée.
     pub exporting: bool,

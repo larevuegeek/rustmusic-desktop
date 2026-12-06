@@ -7,4 +7,6 @@ pub enum StorageTask {
     Repair,
     ArtistCheck,
     OpenData,
+    /// Séparateur de genres coché ou décoché.
+    GenreDelimiter(char),
 }

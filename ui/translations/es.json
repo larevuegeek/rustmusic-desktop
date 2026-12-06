@@ -3289,5 +3289,27 @@
     "playlist_where": "Dónde crearla",
     "playlist_where_hint": "Vive en el servidor: solo pueden entrar sus canciones y los cambios se envían allí.",
     "playlist_create_failed": "El servidor no pudo crear la lista (¿inaccesible?)."
+  },
+  "genre_split": {
+    "title": "Géneros",
+    "group_hint": "Una misma etiqueta puede reunir varios géneros.",
+    "delimiters": "Separadores de géneros",
+    "delimiters_desc": "Una etiqueta «Jazz; Funk» cuenta para Jazz y para Funk. La barra también divide «Singer/Songwriter». Tus archivos no se modifican.",
+    "semicolon": "Punto y coma",
+    "slash": "Barra",
+    "comma": "Coma",
+    "bar": "Barra vertical",
+    "question_title": "Una etiqueta, varios géneros",
+    "question_intro": "Algunas pistas guardan varios géneros en una sola etiqueta. Separados, cuentan para cada uno. Tus archivos no cambian.",
+    "split_on": "Separar por",
+    "unchanged": "Queda entero",
+    "more": "y {n} más",
+    "question_note": "Puedes cambiarlo cuando quieras en Ajustes › Almacenamiento y datos.",
+    "keep": "Dejar como antes",
+    "split": "Separar géneros",
+    "working": "Separando géneros…",
+    "summary": "Con esta elección, se separarán {tags} de {total} etiquetas ({tracks}).",
+    "summary_one": "Con esta elección, se separará 1 de {total} etiquetas ({tracks}).",
+    "summary_none": "Con esta elección, no se separa ninguna etiqueta."
   }
 }

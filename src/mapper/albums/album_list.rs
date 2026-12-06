@@ -1,6 +1,7 @@
 //! La liste des albums : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
 use crate::models::albums::*;
+use crate::helper::library::genre_split::{delimiters, split_genres_with};
 use crate::mapper::albums::*;
 use crate::models::app::Choice;
 use crate::models::app::Msg;
@@ -70,6 +71,7 @@ impl AlbumsPage {
 /// Les albums que montrent les filtres de la page, dans l'ordre choisi, avec leur lettre.
 pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -> Vec<(&'a AlbumListRow, &'static str)> {
     let q = page.search_term.trim().to_lowercase();
+    let delimiters = delimiters();
     let mut list: Vec<(&AlbumListRow, String, &'static str)> = albums
         .iter()
         .map(|a| (a, sort_key(&a.title), sort_letter(&a.title)))
@@ -82,7 +84,7 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
                 && match page.genre.as_deref() {
                     None => true,
                     Some(NO_GENRE) => a.genre.is_none(),
-                    Some(g) => a.genre.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(g)),
+                    Some(g) => a.genre.as_deref().is_some_and(|x| split_genres_with(x, &delimiters).iter().any(|p| p.eq_ignore_ascii_case(g))),
                 }
                 && page.year.is_none_or(|y| a.year == Some(y))
         })
@@ -124,12 +126,15 @@ impl MusicApp {
             .collect();
         // Un genre par nom, sans la casse : l'orthographe la plus fréquente.
         let mut spellings: Vec<(String, std::collections::HashMap<String, usize>)> = Vec::new();
+        let delimiters = delimiters();
         for a in &self.data.albums {
-            let Some(g) = a.genre.as_ref() else { continue };
-            let key = g.to_lowercase();
-            match spellings.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, m)) => *m.entry(g.clone()).or_default() += 1,
-                None => spellings.push((key, [(g.clone(), 1)].into_iter().collect())),
+            let Some(raw) = a.genre.as_ref() else { continue };
+            for g in split_genres_with(raw, &delimiters) {
+                let key = g.to_lowercase();
+                match spellings.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, m)) => *m.entry(g).or_default() += 1,
+                    None => spellings.push((key, [(g, 1)].into_iter().collect())),
+                }
             }
         }
         let mut genres: Vec<(String, usize)> = spellings

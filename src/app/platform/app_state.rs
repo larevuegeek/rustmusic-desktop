@@ -74,6 +74,11 @@ impl AppState {
         // application qui « ne se lance pas » sans un mot d'explication.
         backup_before_migration(&pool, database_url).await;
         align_line_ending_checksums(&pool).await;
+        // Une migration qui reconstruit une table lue par ces déclencheurs échouerait ; ils sont
+        // remis après, table des genres reconstruite.
+        if migrations_pending(&pool).await {
+            crate::service::library::genre_index::drop_triggers(&pool).await;
+        }
 
         sqlx::migrate!("./SQL/").run(&pool).await?;
 
@@ -167,6 +172,13 @@ impl AppState {
             Err(e) => log::error!("⚠️ Clés de tri des titres : {e}"),
         }
 
+        // Genres de chaque piste (déclencheurs et table) selon les séparateurs choisis.
+        match crate::service::library::genre_index::ensure(&pool).await {
+            Ok(None) => {}
+            Ok(Some(n)) => log::info!("🏷️ Genres des pistes reconstruits : {n} lignes"),
+            Err(e) => log::error!("⚠️ Genres des pistes : {e}"),
+        }
+
         Ok(Self {
             pool,
             dlna_server: Arc::new(Mutex::new(None)),
@@ -228,6 +240,15 @@ async fn align_line_ending_checksums(pool: &SqlitePool) {
             Ok(_) => log::info!("🗄️  Migration {version} : empreinte réalignée (fins de ligne)"),
             Err(e) => log::warn!("🗄️  Migration {version} : empreinte non réalignée : {e}"),
         }
+    }
+}
+
+/// Vrai si une migration attend d'être appliquée (base existante seulement).
+async fn migrations_pending(pool: &SqlitePool) -> bool {
+    let last = sqlx::migrate!("./SQL/").migrations.last().map(|m| m.version).unwrap_or(0);
+    match sqlx::query_scalar::<_, Option<i64>>("SELECT MAX(version) FROM _sqlx_migrations").fetch_one(pool).await {
+        Ok(Some(applied)) => applied < last,
+        _ => false,
     }
 }
 

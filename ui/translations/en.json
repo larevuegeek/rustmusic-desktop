@@ -3289,5 +3289,27 @@
     "playlist_where": "Where to create it",
     "playlist_where_hint": "It lives on the server: only its tracks can go in, and changes are sent back to it.",
     "playlist_create_failed": "The server couldn't create the playlist (unreachable?)."
+  },
+  "genre_split": {
+    "title": "Genres",
+    "group_hint": "A single tag can hold several genres.",
+    "delimiters": "Genre separators",
+    "delimiters_desc": "A “Jazz; Funk” tag counts for Jazz and for Funk. The slash also splits “Singer/Songwriter”. Your files are not changed.",
+    "semicolon": "Semicolon",
+    "slash": "Slash",
+    "comma": "Comma",
+    "bar": "Vertical bar",
+    "question_title": "One tag, several genres",
+    "question_intro": "Some tracks store several genres in a single tag. Split, they count toward each one. Your files stay unchanged.",
+    "split_on": "Split on",
+    "unchanged": "Stays whole",
+    "more": "and {n} more",
+    "question_note": "You can change this anytime in Settings › Storage & data.",
+    "keep": "Keep as before",
+    "split": "Split genres",
+    "working": "Splitting genres…",
+    "summary": "With this choice, {tags} of {total} tags will be split ({tracks}).",
+    "summary_one": "With this choice, 1 of {total} tags will be split ({tracks}).",
+    "summary_none": "With this choice, no tag is split."
   }
 }

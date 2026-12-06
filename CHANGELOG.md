@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.2] - 2026-12-06
+
+Les tags qui réunissent plusieurs genres (« Jazz; Funk », « Rap/Hip Hop ») comptent
+désormais pour chacun d'eux, et l'ajout d'un morceau à une playlist depuis son menu
+fonctionne de nouveau.
+
+### Nouveautés
+- **Genres multiples** : un morceau tagué « Jazz; Funk » apparaît dans Jazz et dans
+  Funk, partout : liste et pages des genres, filtres, mix, playlists intelligentes,
+  fiches morceau, album et artiste. Le point-virgule sépare par défaut ; la barre
+  oblique, la virgule et la barre verticale se cochent dans Paramètres → Stockage &
+  données (#58).
+- **Bibliothèques existantes** : rien ne change sans votre accord. Au premier
+  lancement, un écran montre les tags concernés et leur résultat avant de séparer,
+  séparateur par séparateur ; « Garder comme avant » laisse les genres entiers. Une
+  nouvelle installation sépare d'office et ne voit jamais cet écran.
+- Les règles « Genre est » des playlists intelligentes portant sur un genre combiné
+  gardent leurs morceaux après la séparation.
+- La liste des genres s'ouvre bien plus vite sur les grandes bibliothèques.
+
+### Corrections
+- « Ajouter à une playlist » dans le menu « … » d'un morceau ou d'une collection
+  ouvre de nouveau la liste des playlists (#57).
+
 ## [0.5.1] - 2026-12-05
 
 L'accueil se compose à la main, l'onglet Années passe en grille comme les genres,

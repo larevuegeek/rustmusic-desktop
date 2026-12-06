@@ -48,6 +48,8 @@ pub struct MusicApp {
     pub player_motion: bool,
     /// Écran de chargement : levé une fois le profil et ses bibliothèques chargés.
     pub booting: bool,
+    /// Écran de mise à jour du démarrage (question, travail en cours), avant les données du profil.
+    pub(crate) maintenance: Option<crate::models::maintenance::MaintenanceState>,
     /// « Scanner au lancement » : une seule fois par session. Chaque fin de scan recharge
     /// les données du profil, qui relanceraient sinon un scan sans fin.
     pub(crate) launch_scan_pending: bool,
@@ -125,6 +127,7 @@ impl MusicApp {
             player_collapsed: false,
             player_motion: false,
             booting: true,
+            maintenance: None,
             launch_scan_pending: true,
             launch_play_pending: true,
             search: String::new(),

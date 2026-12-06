@@ -1,6 +1,7 @@
 //! La fiche d'un genre : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
 use crate::models::genres::*;
+use crate::helper::library::genre_split::{delimiters, split_genres_with};
 use karbon_ui::ui::prelude::*;
 use crate::models::app::Choice;
 use crate::models::albums::AlbumTrack;
@@ -88,7 +89,10 @@ pub(crate) fn genre_albums<'a>(page: &GenrePage, albums: &'a [AlbumListRow]) -> 
             let (a, b) = y.map(|y| (y as i32, y as i32)).unwrap_or((d as i32, d as i32 + 9));
             albums.iter().filter(|x| x.year.is_some_and(|y| y >= a && y <= b)).collect()
         }
-        None => albums.iter().filter(|a| a.genre.as_ref().is_some_and(|x| x.to_lowercase() == g)).collect(),
+        None => {
+            let delimiters = delimiters();
+            albums.iter().filter(|a| a.genre.as_ref().is_some_and(|x| split_genres_with(x, &delimiters).iter().any(|p| p.to_lowercase() == g))).collect()
+        }
     };
     let period = page.period.is_some();
     match page.sort_albums {

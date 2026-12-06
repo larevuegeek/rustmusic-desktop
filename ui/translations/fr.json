@@ -3289,5 +3289,27 @@
     "playlist_where": "Où la créer",
     "playlist_where_hint": "Elle vit sur le serveur : seuls ses morceaux peuvent y entrer, et ses changements y sont renvoyés.",
     "playlist_create_failed": "Le serveur n'a pas pu créer la playlist (injoignable ?)."
+  },
+  "genre_split": {
+    "title": "Genres",
+    "group_hint": "Un même tag peut réunir plusieurs genres.",
+    "delimiters": "Séparateurs de genres",
+    "delimiters_desc": "Un tag « Jazz; Funk » compte pour Jazz et pour Funk. La barre oblique coupe aussi « Singer/Songwriter ». Vos fichiers ne sont pas modifiés.",
+    "semicolon": "Point-virgule",
+    "slash": "Barre oblique",
+    "comma": "Virgule",
+    "bar": "Barre verticale",
+    "question_title": "Un tag, plusieurs genres",
+    "question_intro": "Certains morceaux rangent plusieurs genres dans un seul tag. Séparés, ils comptent pour chacun d'eux. Vos fichiers ne changent pas.",
+    "split_on": "Séparer sur",
+    "unchanged": "Reste entier",
+    "more": "et {n} autres",
+    "question_note": "Modifiable à tout moment dans Paramètres › Stockage & données.",
+    "keep": "Garder comme avant",
+    "split": "Séparer les genres",
+    "working": "Séparation des genres…",
+    "summary": "Avec ce choix, {tags} tags sur {total} seront séparés ({tracks}).",
+    "summary_one": "Avec ce choix, 1 tag sur {total} sera séparé ({tracks}).",
+    "summary_none": "Avec ce choix, aucun tag n'est séparé."
   }
 }
