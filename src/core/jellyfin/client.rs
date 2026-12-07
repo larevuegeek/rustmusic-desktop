@@ -48,16 +48,30 @@ pub struct Server {
     pub flavor: Flavor,
 }
 
+/// Une valeur de champ d'en-tête MediaBrowser : seuls les caractères ASCII imprimables
+/// sont autorisés dans un `HeaderValue` (voir `http::header::HeaderValue::from_str`).
+/// Un nom de machine non ASCII (ex. « RONG的笔记本 ») fait sinon échouer la construction
+/// de la requête : reqwest renvoie alors `ErrorKind::Builder` (« builder error »).
+/// Les caractères interdits sont remplacés par `_` ; on exclut aussi les guillemets et
+/// la barre oblique inverse, qui casserait la syntaxe `Clé="valeur"` de l'en-tête.
+fn header_value(raw: &str) -> String {
+    raw.chars()
+        .map(|c| if c.is_ascii() && !c.is_ascii_control() && c != '"' && c != '\\' { c } else { '_' })
+        .collect()
+}
+
 /// Identité de l'appli auprès du serveur (affichée dans ses « appareils »).
 fn authorization(token: Option<&str>) -> String {
-    let host = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "ordinateur".into());
-    let device_id = format!("{:x}", md5::compute(format!("rustmusic-{host}")));
+    let raw_host = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "ordinateur".into());
+    let host = header_value(&raw_host);
+    let host = if host.trim().is_empty() { "ordinateur".to_string() } else { host };
+    let device_id = format!("{:x}", md5::compute(format!("rustmusic-{raw_host}")));
     let mut h = format!(
         "MediaBrowser Client=\"RustMusic\", Device=\"{host}\", DeviceId=\"{device_id}\", Version=\"{}\"",
         env!("CARGO_PKG_VERSION")
     );
     if let Some(t) = token {
-        h.push_str(&format!(", Token=\"{t}\""));
+        h.push_str(&format!(", Token=\"{}\"", header_value(t)));
     }
     h
 }
@@ -244,6 +258,33 @@ mod tests {
         let h = authorization(Some("abc"));
         assert!(h.starts_with("MediaBrowser Client=\"RustMusic\""));
         assert!(h.ends_with("Token=\"abc\""));
+    }
+
+    #[test]
+    fn nonascii_host_is_sanitized_into_a_valid_header() {
+        // Un nom de machine chinois (ex. celui de l'utilisateur) doit produire un
+        // en-tête ASCII valide, sinon reqwest échoue avec « builder error ».
+        assert_eq!(header_value("RONG的笔记本"), "RONG____");
+        assert_eq!(header_value("PC\"\\truc"), "PC__truc");
+        assert_eq!(header_value("ascii-PC_01"), "ascii-PC_01");
+        assert_eq!(header_value("\n\t"), "__");
+
+        let h = authorization(Some("abc"));
+        assert!(h.is_ascii(), "en-tête non ASCII : {h}");
+        assert!(h.ends_with("Token=\"abc\""));
+    }
+
+    #[test]
+    fn nonascii_host_still_builds_a_reqwest_request() {
+        // Vérification de bout en bout : avec un Device non ASCII, la requête devait
+        // être rejetée par reqwest (ErrorKind::Builder) ; après sanitization elle passe.
+        let safe = header_value("RONG的笔记本");
+        let h = format!("MediaBrowser Client=\"RustMusic\", Device=\"{safe}\"");
+        let req = reqwest::Client::new()
+            .get("http://127.0.0.1:1/System/Info/Public")
+            .header("X-Emby-Authorization", &h)
+            .build();
+        assert!(req.is_ok(), "la requête doit être construite : {req:?}");
     }
 
     #[tokio::test]
