@@ -1,5 +1,12 @@
 # Changelog
 
+## [Non publié]
+
+### Corrections
+- Emby et Jellyfin : la connexion n'échoue plus (« builder error ») quand le nom de
+  l'ordinateur contient des caractères non latins (#64, merci à @backtracker pour
+  l'analyse).
+
 ## [0.5.3] - 2026-12-07
 
 Un onglet Qualité range les albums du DSD au MP3, l'accueil se compose en grille, les

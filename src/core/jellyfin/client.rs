@@ -51,15 +51,29 @@ pub struct Server {
 /// Identité de l'appli auprès du serveur (affichée dans ses « appareils »).
 fn authorization(token: Option<&str>) -> String {
     let host = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "ordinateur".into());
+    authorization_for(&host, token)
+}
+
+/// L'en-tête pour ce nom d'ordinateur. L'identifiant d'appareil vient du nom brut : le serveur
+/// reconnaît le même appareil qu'avant.
+fn authorization_for(host: &str, token: Option<&str>) -> String {
     let device_id = format!("{:x}", md5::compute(format!("rustmusic-{host}")));
+    let device = header_field(host);
+    let device = if device.is_empty() { "ordinateur".into() } else { device };
     let mut h = format!(
-        "MediaBrowser Client=\"RustMusic\", Device=\"{host}\", DeviceId=\"{device_id}\", Version=\"{}\"",
+        "MediaBrowser Client=\"RustMusic\", Device=\"{device}\", DeviceId=\"{device_id}\", Version=\"{}\"",
         env!("CARGO_PKG_VERSION")
     );
     if let Some(t) = token {
-        h.push_str(&format!(", Token=\"{t}\""));
+        h.push_str(&format!(", Token=\"{}\"", header_field(t)));
     }
     h
+}
+
+/// Un en-tête HTTP n'accepte que l'ASCII visible (sinon reqwest refuse de construire la
+/// requête : « builder error ») ; guillemets et barres obliques inverses casseraient `Clé="valeur"`.
+fn header_field(raw: &str) -> String {
+    raw.trim().chars().map(|c| if (c.is_ascii_graphic() || c == ' ') && c != '"' && c != '\\' { c } else { '_' }).collect()
 }
 
 /// Adresse saisie → base : sans `/web` ni `/` final.
@@ -244,6 +258,17 @@ mod tests {
         let h = authorization(Some("abc"));
         assert!(h.starts_with("MediaBrowser Client=\"RustMusic\""));
         assert!(h.ends_with("Token=\"abc\""));
+    }
+
+    #[test]
+    fn a_non_ascii_computer_name_still_builds_the_request() {
+        let h = authorization_for("RONG的笔记本", Some("abc"));
+        assert!(h.contains("Device=\"RONG____\""));
+        assert!(reqwest::Client::new().get("http://localhost").header("Authorization", h.as_str()).build().is_ok());
+        // Même appareil pour le serveur qu'avant la correction : l'identifiant vient du nom brut.
+        assert!(h.contains(&format!("DeviceId=\"{:x}\"", md5::compute("rustmusic-RONG的笔记本"))));
+        assert!(authorization_for("a\"b\\c", None).contains("Device=\"a_b_c\""));
+        assert!(authorization_for("  ", None).contains("Device=\"ordinateur\""));
     }
 
     #[tokio::test]
