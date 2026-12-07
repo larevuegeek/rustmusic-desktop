@@ -15,7 +15,7 @@ impl LyricsRepository {
     {
         let row = sqlx::query_as::<_, Lyrics>(
             r#"
-            SELECT track_id, plain, synced, source, fetched_at, lrclib_id
+            SELECT track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile
             FROM lyrics
             WHERE track_id = ?
             "#
@@ -40,15 +40,16 @@ impl LyricsRepository {
 
         let row = sqlx::query_as::<_, Lyrics>(
             r#"
-            INSERT INTO lyrics (track_id, plain, synced, source, fetched_at, lrclib_id)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO lyrics (track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(track_id) DO UPDATE SET
                 plain      = excluded.plain,
                 synced     = excluded.synced,
                 source     = excluded.source,
                 fetched_at = excluded.fetched_at,
-                lrclib_id  = excluded.lrclib_id
-            RETURNING track_id, plain, synced, source, fetched_at, lrclib_id
+                lrclib_id  = excluded.lrclib_id,
+                lyricsfile = excluded.lyricsfile
+            RETURNING track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile
             "#
         )
         .bind(&data.track_id)
@@ -57,6 +58,7 @@ impl LyricsRepository {
         .bind(&data.source)
         .bind(now)
         .bind(data.lrclib_id)
+        .bind(&data.lyricsfile)
         .fetch_one(exec)
         .await?;
 
@@ -75,8 +77,8 @@ impl LyricsRepository {
 
         sqlx::query(
             r#"
-            INSERT INTO lyrics (track_id, plain, synced, source, fetched_at, lrclib_id)
-            VALUES (?, NULL, NULL, ?, ?, NULL)
+            INSERT INTO lyrics (track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile)
+            VALUES (?, NULL, NULL, ?, ?, NULL, NULL)
             ON CONFLICT(track_id) DO UPDATE SET
                 source     = excluded.source,
                 fetched_at = excluded.fetched_at

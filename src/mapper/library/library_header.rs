@@ -156,6 +156,18 @@ impl MusicApp {
                     Some(("material-symbols:shuffle-rounded", "genres_view.random_mix")),
                 ))
             }
+            Route::Library(Section::Quality) => {
+                let tiers = crate::mapper::quality::quality_list::albums_by_tier(&self.data.albums);
+                let unknown = tiers.iter().find(|(t, _)| *t == crate::models::quality::QualityTier::Unknown).map_or(0, |(_, l)| l.len()) as i64;
+                Some((
+                    vec![
+                        (tiers.len() as i64, "library_head.levels_one", "library_head.levels_n"),
+                        (self.data.albums.len() as i64 - unknown, "library_head.albums_one", "library_head.albums_n"),
+                        (unknown, "library_head.no_quality_one", "library_head.no_quality_n"),
+                    ],
+                    Some(("material-symbols:shuffle-rounded", "genres_view.random_mix")),
+                ))
+            }
             _ => None,
         }
     }

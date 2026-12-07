@@ -138,6 +138,7 @@ impl MusicApp {
     pub(crate) fn play_now(&mut self, path: String, duration: f64) {
         self.radio_detach();
         self.data.player.path = Some(path.clone());
+        self.data.player.closed = false;
         self.data.player.audio = None;
         self.data.player.position = 0.;
         self.data.player.duration = duration;
@@ -213,6 +214,32 @@ impl MusicApp {
         });
     }
 
+    /// Le morceau quitte le lecteur : plus de rang courant dans la file, rien de chargé.
+    pub(crate) fn close_track(&mut self) {
+        if self.data.player.radio.is_some() {
+            return self.radio_stop();
+        }
+        self.stop();
+        let player = &mut self.data.player;
+        player.path = None;
+        player.audio = None;
+        player.duration = 0.;
+        player.preparing = false;
+        player.seek_when_ready = None;
+        player.stale_output = false;
+        player.announced_next = None;
+        player.closed = true;
+        self.data.queue.current_index = -1;
+        if let Some(profile) = self.data.profile_id() {
+            let app = self.backend.app.clone();
+            self.backend.fire(async move {
+                let _ = queue_command::update_queue_state_index(app.state(), profile, -1).await;
+            });
+        }
+        // Le système garderait le titre fermé : les contrôles se rouvrent à la prochaine lecture.
+        self.media_controls_clear();
+    }
+
     pub(crate) fn next(&mut self) {
         if self.data.player.radio.is_some() {
             return self.radio_step(true);
@@ -252,6 +279,7 @@ impl MusicApp {
         let position = position.clamp(0., self.data.player.duration.max(0.));
         self.data.player.position = position;
         self.backend.fire(async move { player_command::seek_to(position).await });
+        self.media_controls_sync();
     }
 
     /// `playback-ended` : le morceau suivant, selon la répétition.
@@ -333,6 +361,7 @@ impl MusicApp {
             return self.sleep_end.is_some();
         }
         let lyrics = self.lyrics_sync() | self.sidebar_sync() | self.episode_sync();
+        self.backend.set_fast(self.lyrics_fast());
         if !self.playing() || self.data.player.preparing {
             return self.sleep_end.is_some() || lyrics;
         }

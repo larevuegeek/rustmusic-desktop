@@ -3,6 +3,12 @@
                onclose={Msg::TrackMenu(TrackMenuMsg::Close)}
                class="w-60 py-1.5 bg-(--rg-s2) border border-(--rg-bd) dark:border-[#2a312d] rounded-xl shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)] overflow-hidden">
         <div class="flex flex-col max-h-full overflow-y-auto scrollbar-app">
+            {#if m.playlists_only}
+            <div class="px-3.5 pt-1 pb-2 flex items-center gap-2.5 text-sm font-semibold text-(--rg-tx)">
+                <div class="flex opacity-60"><Icon icon="lucide:list-plus" width={14} /></div><div class="truncate">{t("menu.add_to_playlist")}</div>
+            </div>
+            {@include "TrackMenuPlaylists.ui"}
+            {:else}
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-green-500/15 hover:text-(--rg-gtx) transition-colors"
                     onclick={Msg::TrackMenu(TrackMenuMsg::Play)}>
                 <div class="flex opacity-60"><Icon icon="lucide:play" width={14} /></div><div>{t("actions.play_now")}</div>
@@ -35,21 +41,7 @@
                 {#if m.sub}<div class="flex opacity-40"><Icon icon="lucide:chevron-down" width={12} /></div>{:else}<div class="flex opacity-40"><Icon icon="lucide:chevron-right" width={12} /></div>{/if}
             </button>
             {#if m.sub}
-                <div class="border-t border-neutral-200/60 dark:border-white/6 bg-(--rg-hover)">
-                    <button role="menuitem" class="w-full flex items-center gap-2.5 pl-6 pr-3 py-2 text-left text-[13px] cursor-pointer text-(--rg-tx2) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
-                            onclick={Msg::TrackMenu(TrackMenuMsg::NewPlaylist)}>
-                        <div class="flex opacity-60"><Icon icon="lucide:plus" width={13} /></div><div class="flex-1 truncate">{t("playlist.new")}</div>
-                    </button>
-                    {#each self.track_menu_playlists() as (_i, pl) (pl.id)}
-                        <div class="h-px mx-2 bg-white/8"></div>
-                        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3 py-2 text-[12px] text-left cursor-pointer text-(--rg-tx2) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
-                                onclick={Msg::TrackMenu(TrackMenuMsg::AddTo(pl.id))}>
-                            <div class="flex opacity-70" style:color={hex(&pl.color)}><Icon icon={if pl.icon.is_empty() { "lucide:list-music" } else { pl.icon.as_str() }} width={13} /></div>
-                            <div class="truncate">{pl.name}</div>
-                            <div class="ml-auto text-[10px] text-(--rg-mu2)">{pl.track_count}</div>
-                        </button>
-                    {/each}
-                </div>
+                {@include "TrackMenuPlaylists.ui"}
             {/if}
             {#if m.nav}
                 <div class="h-px mx-2 my-1 bg-(--rg-bd) dark:bg-white/8"></div>
@@ -102,6 +94,7 @@
                         onclick={Msg::TrackMenu(TrackMenuMsg::Remove)}>
                     <div class="flex"><Icon icon="lucide:list-x" width={14} /></div><div>{label}</div>
                 </button>
+            {/if}
             {/if}
         </div>
     </k-popover>

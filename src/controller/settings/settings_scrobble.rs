@@ -5,12 +5,14 @@ use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::commands::online::scrobble_command;
 
-/// Le code d'erreur traduit s'il est connu, sinon tel quel.
-pub(crate) fn translate(prefix: &str, codes: &[&str], e: String) -> String {
-    if codes.contains(&e.as_str()) {
-        t(&format!("{prefix}.error_{e}"))
+/// L'erreur d'un service d'écoute (`prefix` : `lastfm`, `scrobble`) : injoignable, dit par
+/// le service ; sinon le message traduit et son détail.
+pub(crate) fn service_error(prefix: &str, e: String) -> String {
+    use crate::helper::error::app_error::{AppError, UNREACHABLE};
+    if e == UNREACHABLE {
+        t(&format!("{prefix}.error_unreachable"))
     } else {
-        e
+        AppError::from(e).full()
     }
 }
 
@@ -71,7 +73,7 @@ impl MusicApp {
                             s.lb_token.clear();
                             me.settings_scrobble_load();
                         }
-                        Err(e) => s.lb_error = Some(translate("scrobble", &["unreachable", "token_refused", "no_account"], e)),
+                        Err(e) => s.lb_error = Some(service_error("scrobble", e)),
                     }
                     true
                 });
@@ -126,7 +128,7 @@ impl MusicApp {
                             s.lf_round += 1;
                             me.lastfm_poll(profile, me.views.settings.scrobble.lf_round);
                         }
-                        Err(e) => s.lf_error = Some(translate("lastfm", &["unreachable", "bad_key", "expired", "no_key"], e)),
+                        Err(e) => s.lf_error = Some(service_error("lastfm", e)),
                     }
                     true
                 });
@@ -196,7 +198,7 @@ impl MusicApp {
                         s.lf_own = false;
                         me.settings_scrobble_load();
                     }
-                    Err(e) => s.lf_error = Some(translate("lastfm", &["unreachable", "bad_key", "expired", "no_key"], e)),
+                    Err(e) => s.lf_error = Some(service_error("lastfm", e)),
                 }
                 true
             },

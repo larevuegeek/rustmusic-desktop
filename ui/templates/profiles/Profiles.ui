@@ -38,7 +38,7 @@
                     {#each self.profile_list() as p (p.id)}
                         <button class="pf-tile flex flex-col items-center gap-4.5 cursor-pointer" role="listitem" aria-label={p.name.clone()}
                                 onclick={if ps.managing { Msg::Profiles(ProfileMsg::Edit(p.id)) } else { Msg::Profiles(ProfileMsg::Select(p.id)) }}>
-                            <div class="pf-face relative w-44 h-44 rounded-[36px] overflow-hidden flex items-center justify-center"
+                            <div class="pf-face relative w-44 h-44 rounded-full overflow-hidden flex items-center justify-center"
                                  class:pf-face-on={self.is_current_profile(p.id) && !ps.managing}
                                  style:background_color={hex(&p.color)} style:--pf-glow={profile_tint(&p.color, 140)}>
                                 {@include "ProfileAvatar.ui"}
@@ -57,7 +57,7 @@
                         </button>
                     {/each}
                     <button class="pf-tile flex flex-col items-center gap-4.5 cursor-pointer" role="listitem" onclick={Msg::Profiles(ProfileMsg::Create)}>
-                        <div class="pf-add w-44 h-44 rounded-[36px] flex items-center justify-center border-[1.5px] border-(--rg-bd2) bg-(--rg-creux)">
+                        <div class="pf-add w-44 h-44 rounded-full flex items-center justify-center border-[1.5px] border-(--rg-bd2) bg-(--rg-creux)">
                             <div class="w-15 h-15 rounded-full flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
                                 <Icon icon="lucide:plus" width={26} />
                             </div>

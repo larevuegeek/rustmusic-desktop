@@ -6,4 +6,6 @@ pub struct LibraryFolders {
     pub dirs: Vec<LibraryDir>,
     pub loading: bool,
     pub rescanning: Option<String>,
+    /// Chemin du dossier en cours d'import (ajout ou scan lancé ailleurs).
+    pub importing: Option<String>,
 }

@@ -26,7 +26,7 @@ pub(crate) fn set_pinned(me: &mut MusicApp, kind: PinKind, library: i64, id: Str
                     me.toast(ToastKind::Success, title, Some(t(if pinned { "sidebar.pinned" } else { "sidebar.unpinned" })));
                     me.sidebar_load_pins();
                 }
-                Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                Err(e) => me.toast_error(t("notify.error"), e),
             }
             true
         },
@@ -68,7 +68,7 @@ impl MusicApp {
                         }
                         Ok(_) => false,
                         Err(e) => {
-                            me.toast(ToastKind::Error, t("notify.error"), Some(e));
+                            me.toast_error(t("notify.error"), e);
                             true
                         }
                     },

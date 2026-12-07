@@ -54,6 +54,7 @@ impl AlbumsPage {
             without_cover: false,
             genre: None,
             year: None,
+            quality: None,
             window: ListWindow::default(),
         }
     }
@@ -65,6 +66,7 @@ impl AlbumsPage {
             || self.without_cover
             || self.genre.is_some()
             || self.year.is_some()
+            || self.quality.is_some()
     }
 }
 
@@ -87,6 +89,7 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
                     Some(g) => a.genre.as_deref().is_some_and(|x| split_genres_with(x, &delimiters).iter().any(|p| p.eq_ignore_ascii_case(g))),
                 }
                 && page.year.is_none_or(|y| a.year == Some(y))
+                && page.quality.as_ref().is_none_or(|q| q.matches(a))
         })
         .collect();
     match page.sort.as_str() {
@@ -201,7 +204,8 @@ impl MusicApp {
             && !page.hires
             && !page.compilations
             && !page.without_cover
-            && page.genre.is_none();
+            && page.genre.is_none()
+            && page.quality.is_none();
         let empty = match page.year {
             Some(y) if year_only => t_with("library.year_none", &[("y", &y.to_string())]),
             _ => t("albums_view.no_match"),

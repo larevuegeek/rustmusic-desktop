@@ -65,7 +65,7 @@ pub struct ViewModel {
     pub library_summary: String,
     pub results: Vec<SearchHit>,
     pub tiles: Vec<Tile>,
-    pub tabs: [bool; 7],
+    pub tabs: [bool; crate::models::app::Section::ALL.len()],
     pub scan: String,
     /// Bibliothèque d'un serveur : le pied le synchronise et ouvre ses bibliothèques.
     pub scan_server: Option<i64>,

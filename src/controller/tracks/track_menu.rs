@@ -12,7 +12,7 @@ impl MusicApp {
     pub(crate) fn track_menu_open(&mut self, at: TrackMenuAt, track: TrackListRow, nav: bool) -> bool {
         self.menu = None;
         let path = track.path.clone();
-        self.views.track_menu = Some(TrackMenu { at, track, sub: false, nav, remove: None, writable: false });
+        self.views.track_menu = Some(TrackMenu { at, track, sub: false, nav, remove: None, writable: false, playlists_only: false });
         self.check_writable(path.clone(), move |me, ok| {
             let Some(m) = me.views.track_menu.as_mut().filter(|m| m.track.path == path) else { return false };
             m.writable = ok;
@@ -53,10 +53,7 @@ impl MusicApp {
                             me.toast(ToastKind::Success, t("notify.added"), Some(t("notify.added_to").replace("{name}", &name)));
                             me.load_playlists();
                         }
-                        Err(e) => {
-                            let message = if e == "server_playlist_foreign_track" { t("servers.playlist_foreign") } else { e };
-                            me.toast(ToastKind::Error, t("notify.error"), Some(message));
-                        }
+                        Err(e) => me.toast_error(t("notify.error"), e),
                     }
                     true
                 });

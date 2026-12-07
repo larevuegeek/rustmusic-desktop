@@ -89,9 +89,8 @@ impl MusicApp {
                 }
                 let (a, b, c, d) = self.mix_specs();
                 let name = a.into_iter().chain(b).chain(c).chain(d).find(|m| m.key == key).map(|m| m.name).unwrap_or_default();
-                const MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
                 let now = Utc::now().with_timezone(&chrono::Local);
-                let date = format!("{} {}", chrono::Datelike::day(&now), MONTHS[chrono::Datelike::month0(&now) as usize]);
+                let date = crate::helper::date::day_month(chrono::Datelike::day(&now), chrono::Datelike::month(&now));
                 let name = t_with("mix_view.keep_name", &[("name", &name), ("date", &date)]);
                 let app = self.backend.app.clone();
                 self.backend.call(

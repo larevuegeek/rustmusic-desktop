@@ -1,4 +1,5 @@
-{#if self.controls == "windows"}
+{#if !self.mini}
+{:else if self.controls == "windows"}
     <button class="flex items-center justify-center w-11 h-full cursor-pointer transition-colors
                    text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200/60 dark:hover:bg-white/8
                    hover:text-neutral-700 dark:hover:text-neutral-200"

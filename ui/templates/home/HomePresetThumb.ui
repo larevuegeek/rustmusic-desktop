@@ -1,0 +1,14 @@
+<div class="flex flex-col gap-[3px] mb-1.5">
+    {#each p.2 as (i, row) (i)}
+        <div class="grid grid-cols-4 gap-[3px]">
+            {#each row as (j, span) (j)}
+                {#if i == 0}
+                    <div class="h-3.5 rounded-[2px] bg-[#c48a2a]/60" style:span={*span as usize}></div>
+                {:else}
+                    <div class="h-[7px] rounded-[2px] bg-(--rg-bd2)" style:span={*span as usize}></div>
+                {/if}
+            {/each}
+        </div>
+    {/each}
+</div>
+<div class="text-[11px] font-semibold text-(--rg-tx) truncate">{p.1}</div>

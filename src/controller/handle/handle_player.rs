@@ -16,6 +16,7 @@ impl MusicApp {
         match message {
             Msg::TogglePlay => self.toggle_play(),
             Msg::Stop => self.stop(),
+            Msg::CloseTrack => self.close_track(),
             Msg::Next => self.next(),
             Msg::Previous => self.previous(),
             Msg::Seek(position) => self.seek(position),
@@ -28,6 +29,7 @@ impl MusicApp {
                 crate::controller::settings::open_url(&url);
                 return false;
             }
+            Msg::PlayerAddToPlaylist(path) => return self.player_add_to_playlist(path),
             Msg::Like(path) => {
                 let Some(profile) = self.data.profile_id() else {
                     return false;

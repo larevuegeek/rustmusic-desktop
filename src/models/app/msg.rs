@@ -47,6 +47,7 @@ pub enum Msg {
     Genres(crate::models::genres::GenresMsg),
     Genre(crate::models::genres::GenreMsg),
     Years(crate::models::years::YearsMsg),
+    Quality(crate::models::quality::QualityMsg),
     Home(crate::models::home::HomeMsg),
     Folders(crate::models::folders::FoldersMsg),
     Mixes(crate::models::mixes::MixesMsg),
@@ -79,6 +80,8 @@ pub enum Msg {
     /// Lecture / pause du morceau chargé ; sans morceau, le premier de la file.
     TogglePlay,
     Stop,
+    /// Arrête et décharge le morceau du lecteur ; la file reste.
+    CloseTrack,
     Next,
     Previous,
     Seek(f64),
@@ -101,6 +104,8 @@ pub enum Msg {
     Mute,
     /// Aime ou n'aime plus ce morceau (chemin).
     Like(String),
+    /// Bouton du lecteur : le morceau affiché (chemin) dans une playlist.
+    PlayerAddToPlaylist(String),
     /// Titres confirmés : aimés (`true`) ou retirés des titres likés.
     LikeMany(Vec<String>, bool),
     /// Épisode en cours : nouvelle vitesse ; début d'un chapitre.
@@ -141,6 +146,9 @@ pub enum Msg {
     /// Paroles : chercher à nouveau (en ligne), réessayer après une erreur.
     LyricsRefresh,
     LyricsRetry,
+    /// Paroles : écrire à côté du morceau, suivre les mots (`true`) ou les lignes.
+    LyricsSave,
+    LyricsWords(bool),
     /// Panneau des lots : annuler, fermer.
     BatchCancel,
     BatchDismiss,

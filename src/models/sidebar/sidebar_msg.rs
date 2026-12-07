@@ -22,4 +22,10 @@ pub enum SidebarMsg {
     Shift(usize, bool),
     DropSection(DropEvent),
     DropPlaylist(DropEvent),
+    /// Mode édition des tuiles : entrer, sortir.
+    EditTiles(bool),
+    DropTile(DropEvent),
+    /// Masque ou rajoute la tuile d'un onglet (clé de `LIBRARY_TABS`).
+    HideTile(&'static str),
+    ShowTile(&'static str),
 }

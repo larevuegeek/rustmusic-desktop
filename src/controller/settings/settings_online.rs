@@ -44,7 +44,7 @@ impl MusicApp {
                         let kind = if r.added + r.existing > 0 { ToastKind::Success } else { ToastKind::Error };
                         me.toast(kind, t("podcasts.opml_import"), Some(message));
                     }
-                    Err(e) => me.toast(ToastKind::Error, t("podcasts.opml_import"), Some(e)),
+                    Err(e) => me.toast_error(t("podcasts.opml_import"), e),
                 }
                 true
             },
@@ -60,7 +60,7 @@ impl MusicApp {
             me.views.settings.file_busy = None;
             match r {
                 Ok(n) => me.toast(ToastKind::Success, t("podcasts.opml_export"), Some(t("podcasts.opml_exported").replace("{n}", &n.to_string()))),
-                Err(e) => me.toast(ToastKind::Error, t("podcasts.opml_export"), Some(e)),
+                Err(e) => me.toast_error(t("podcasts.opml_export"), e),
             }
             true
         });

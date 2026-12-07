@@ -48,7 +48,7 @@ pub fn parse_lrc(content: &str) -> Vec<LyricLine> {
         let text = rest.trim().to_string();
         let start = lines.len();
         for t in instants {
-            lines.push(LyricLine { at: (t + offset).max(0.), text: text.clone(), translation: Vec::new() });
+            lines.push(LyricLine { at: (t + offset).max(0.), text: text.clone(), ..Default::default() });
         }
         last = start..lines.len();
     }

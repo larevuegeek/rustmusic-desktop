@@ -29,9 +29,17 @@ impl ArtistsPage {
 }
 
 impl MusicApp {
+    /// Le mode de la liste : `artists` (tous), `album_artists` ou `composers` (s'il y en a).
+    pub(crate) fn artists_mode(&self) -> &'static str {
+        match self.data.setting("artists_tab") {
+            Some("composers") if self.views.artists.as_ref().is_some_and(|p| !p.composers.is_empty()) => "composers",
+            Some("album_artists") => "album_artists",
+            _ => "artists",
+        }
+    }
+
     pub(crate) fn by_composer(&self) -> bool {
-        self.data.setting("artists_tab") == Some("composers")
-            && self.views.artists.as_ref().is_some_and(|p| !p.composers.is_empty())
+        self.artists_mode() == "composers"
     }
 
     pub(crate) fn artists_filtered(&self) -> Vec<Entry> {
@@ -51,9 +59,12 @@ impl MusicApp {
                 })
                 .collect()
         } else {
+            // Artiste d'album : au moins un album à son nom dans la bibliothèque.
+            let album_only = self.artists_mode() == "album_artists";
             self.data
                 .artists
                 .iter()
+                .filter(|a| !album_only || a.total_albums > 0)
                 .map(|a| Entry {
                     item: ArtistItem::from_view(a),
                     key: sort_key(&a.name),
@@ -120,9 +131,21 @@ impl MusicApp {
                 icon_only: true,
             })
             .collect();
-        let n = if by_composer { page.composers.len() } else { self.data.artists.len() };
+        let mode = self.artists_mode();
+        let album_artists = self.data.artists.iter().filter(|a| a.total_albums > 0).count();
+        let mut modes = vec![
+            ("artists", "composers_view.mode_artists", "material-symbols:artist-outline-rounded", self.data.artists.len()),
+            ("album_artists", "composers_view.mode_album_artists", "material-symbols:album-outline-rounded", album_artists),
+        ];
+        if !page.composers.is_empty() {
+            modes.push(("composers", "composers_view.mode_composers", "material-symbols:stylus-note-rounded", page.composers.len()));
+        }
+        let n = modes.iter().find(|m| m.0 == mode).map(|m| m.3).unwrap_or(0);
         let placeholder = t_with(if by_composer { "composers_view.filter" } else { "artists_view.filter" }, &[("n", &intl::number(n as i64))]);
-        let modes = (!page.composers.is_empty()).then(|| (intl::number(self.data.artists.len() as i64), intl::number(page.composers.len() as i64)));
+        let modes = modes
+            .into_iter()
+            .map(|(key, label, icon, count)| ArtistMode { key, label: t(label), icon, count: intl::number(count as i64), active: key == mode })
+            .collect();
         Some(ArtistsView {
             target: page.window.target_slot().and_then(|k| items.get(k)).map(|it| it.id.clone()),
             items,

@@ -77,7 +77,9 @@ impl MusicApp {
                     self.data.player.announced_next = None;
                     if let Some(index) = next {
                         self.data.queue.current_index = index as i32;
-                        self.data.player.path = Some(path.to_string());
+                        // Chemin vidé : `restore_current_track` le repose et recharge la fiche
+                        // audio, la durée et les contrôles média (sinon la ligne d'état reste vide).
+                        self.data.player.path = None;
                         self.data.player.position = 0.;
                         self.data.player.audio = None;
                         self.restore_current_track();
@@ -99,6 +101,11 @@ impl MusicApp {
                     started: Some(std::time::Instant::now()),
                     ..Default::default()
                 });
+                // Fenêtre des dossiers ouverte : le dossier ajouté y paraît tout de suite, « en cours ».
+                if let Some(f) = self.views.library_folders.as_mut() {
+                    f.importing = payload.get("directory").and_then(|v| v.as_str()).map(String::from);
+                    self.library_folders_load();
+                }
                 true
             }
             "import-listing" => {
@@ -145,6 +152,10 @@ impl MusicApp {
             }
             "rescan-complete" | "import-complete" => {
                 self.data.scan = None;
+                if let Some(f) = self.views.library_folders.as_mut() {
+                    f.importing = None;
+                    self.library_folders_load();
+                }
                 if let Some(assets) = self.assets.as_mut() {
                     assets.covers.forget_failures();
                 }

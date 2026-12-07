@@ -1,5 +1,5 @@
 //! Les infos cliquables de la barre du lecteur : la fiche du morceau, de son artiste, de
-//! son album et de son année.
+//! son album, de son année et de ses genres.
 
 use crate::app::music_app::MusicApp;
 use crate::models::app::{Msg, Route};
@@ -21,6 +21,12 @@ impl MusicApp {
             PlayingLink::Album => Route::Album(self.playing_place()?.library_album_id.clone()?),
         };
         Some(Msg::Go(route))
+    }
+
+    /// La page d'un genre du morceau, dans la bibliothèque ouverte.
+    pub fn playing_genre_link(&self, genre: &str) -> Option<Msg> {
+        self.data.library_id?;
+        Some(Msg::Go(Route::Genre(genre.to_string())))
     }
 
     /// Le lieu du morceau en cours, s'il est dans la bibliothèque ouverte.

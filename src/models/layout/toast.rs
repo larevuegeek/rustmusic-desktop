@@ -6,4 +6,6 @@ pub struct Toast {
     pub kind: ToastKind,
     pub title: String,
     pub message: Option<String>,
+    /// Texte technique d'une erreur, en petit sous le message.
+    pub detail: Option<String>,
 }

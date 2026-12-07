@@ -25,12 +25,21 @@ pub fn readable_artists(value: Option<&str>) -> Option<String> {
     (!seen.is_empty()).then(|| seen.join(", "))
 }
 
-/// « Bonjour » / « Bonsoir » selon l'heure locale, et le prénom.
+/// Salutation du moment (matin, après-midi, soir) à l'heure locale, et le prénom.
 pub(crate) fn greeting(data: &Data, now: chrono::DateTime<Utc>) -> (String, String) {
     let hour = now.with_timezone(&chrono::Local).format("%H").to_string().parse::<u32>().unwrap_or(12);
-    let g = intl::t(if (5..18).contains(&hour) { "home.greeting_morning" } else { "home.greeting_evening" });
+    let g = intl::t(greeting_key(hour));
     let first_name = data.profile.as_ref().map(|p| p.name.clone()).unwrap_or_default();
     (g, first_name)
+}
+
+/// Matin de 5 h à midi, après-midi jusqu'à 18 h, soir ensuite (« bonne nuit » est un adieu).
+pub(super) fn greeting_key(hour: u32) -> &'static str {
+    match hour {
+        5..=11 => "home.greeting_morning",
+        12..=17 => "home.greeting_afternoon",
+        _ => "home.greeting_evening",
+    }
 }
 
 pub(crate) fn stats(data: &Data) -> Vec<Stat> {
@@ -49,7 +58,7 @@ pub(crate) fn recently_added(data: &Data) -> Vec<AlbumCard> {
     albums.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     albums
         .into_iter()
-        .take(6)
+        .take(16)
         .map(|a| {
             let year = a.year.map(|y| y.to_string()).unwrap_or_default();
             AlbumCard {
@@ -64,7 +73,7 @@ pub(crate) fn recently_added(data: &Data) -> Vec<AlbumCard> {
         .collect()
 }
 
-/// La vedette (le dernier écouté hors hero) et la bande des albums d'avant.
+/// La vedette (le dernier écouté hors hero) et les albums écoutés, vedette comprise (15 au plus).
 pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) -> (Vec<Featured>, Vec<AlbumStrip>) {
     let excluded = if data.player.path.is_some() {
         details.path.as_str()
@@ -121,7 +130,7 @@ pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) 
     for g in &mut groups {
         g.tracks_list = t_count(*counts.get(&g.key).unwrap_or(&1), "home.track_one", "home.tracks_n");
     }
-    let strip = groups.into_iter().skip(1).take(5).collect();
+    let strip = groups.into_iter().take(15).collect();
     (vec![featured], strip)
 }
 

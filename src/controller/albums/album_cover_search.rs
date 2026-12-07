@@ -43,7 +43,7 @@ impl MusicApp {
                             if let Some(c) = me.views.cover_search.as_mut() {
                                 c.applying = false;
                             }
-                            me.toast(ToastKind::Error, t("popins.error_title"), Some(e));
+                            me.toast_error(t("popins.error_title"), e);
                         }
                     }
                     true
@@ -87,7 +87,7 @@ impl MusicApp {
                         });
                     }
                 }
-                Err(e) => me.toast(ToastKind::Error, t("popins.error_title"), Some(e)),
+                Err(e) => me.toast_error(t("popins.error_title"), e),
             }
             true
         });

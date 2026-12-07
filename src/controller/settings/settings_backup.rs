@@ -32,7 +32,7 @@ impl MusicApp {
                     );
                     me.toast(ToastKind::Success, t("settings.export_done"), Some(message));
                 }
-                Err(e) => me.toast(ToastKind::Error, t("settings.export_failed"), Some(e)),
+                Err(e) => me.toast_error(t("settings.export_failed"), e),
             }
             true
         });
@@ -50,7 +50,7 @@ impl MusicApp {
                     let body = PopinBody::ImportPreview(Box::new(ImportPreview { path, report, replace: false, busy: false }));
                     me.open_popin(Popin { icon: Some("material-symbols:upload-rounded"), flush: true, size: PopinSize::Md, ..Popin::new(t("settings.import_preview_title"), body) });
                 }
-                Err(e) => me.toast(ToastKind::Error, t("settings.import_rejected"), Some(e)),
+                Err(e) => me.toast_error(t("settings.import_rejected"), e),
             }
             true
         });
@@ -95,7 +95,7 @@ impl MusicApp {
                     if let Some(p) = me.import_preview() {
                         p.busy = false;
                     }
-                    me.toast(ToastKind::Error, t("settings.import_failed"), Some(e));
+                    me.toast_error(t("settings.import_failed"), e);
                 }
             }
             true

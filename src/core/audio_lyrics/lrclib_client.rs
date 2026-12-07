@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 const LRCLIB_GET_URL: &str = "https://lrclib.net/api/get";
 const LRCLIB_SEARCH_URL: &str = "https://lrclib.net/api/search";
-const USER_AGENT: &str = "RustMusic/0.1.4 (https://rustmusic.dev)";
+const USER_AGENT: &str = concat!("RustMusic/", env!("CARGO_PKG_VERSION"), " (https://rustmusic.dev)");
 
 /// Réponse brute renvoyée par LRCLIB.
 #[derive(Debug, Deserialize, Clone)]
@@ -14,6 +14,49 @@ pub struct LrclibResponse {
     pub synced_lyrics: Option<String>,
     pub instrumental: Option<bool>,
     pub duration: Option<f64>,
+    /// Le Lyricsfile porte des instants par mot.
+    #[serde(rename = "hasWordSync", default)]
+    pub has_word_sync: bool,
+    /// Document Lyricsfile (YAML), présent sur chaque enregistrement.
+    pub lyricsfile: Option<String>,
+}
+
+impl LrclibResponse {
+    fn has_synced(&self) -> bool {
+        self.synced_lyrics.as_ref().is_some_and(|s| !s.is_empty())
+    }
+
+    /// Le Lyricsfile s'il est mot à mot, sinon vide (demandé, rien de mot à mot).
+    pub fn word_lyricsfile(&self) -> String {
+        match &self.lyricsfile {
+            Some(l) if self.has_word_sync => l.clone(),
+            _ => String::new(),
+        }
+    }
+}
+
+/// Un enregistrement par son identifiant LRCLIB : `None` s'il n'existe plus.
+pub async fn fetch_by_id(id: i64) -> Result<Option<LrclibResponse>, String> {
+    let response = client()?
+        .get(format!("{LRCLIB_GET_URL}/{id}"))
+        .send()
+        .await
+        .map_err(|e| format!("LRCLIB /get/{id} failed: {e}"))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    if !response.status().is_success() {
+        return Err(format!("LRCLIB /get/{id} returned {}", response.status()));
+    }
+    response.json().await.map(Some).map_err(|e| format!("LRCLIB /get/{id} JSON parse error: {e}"))
+}
+
+fn client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("HTTP client error: {}", e))
 }
 
 /// Récupère les paroles d'un morceau sur LRCLIB avec stratégie en cascade :
@@ -30,20 +73,14 @@ pub async fn fetch_lyrics(
     duration: u32,
 ) -> Result<Option<LrclibResponse>, String> {
 
-    let client = reqwest::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| format!("HTTP client error: {}", e))?;
+    let client = client()?;
 
     // ─── 1. Tentative /api/get strict ───
     let get_result = try_get(&client, artist, title, album, duration).await?;
 
     // Si on a déjà du synced, on ne va pas plus loin
-    if let Some(ref resp) = get_result {
-        if resp.synced_lyrics.as_ref().map(|s| !s.is_empty()).unwrap_or(false) {
-            return Ok(get_result);
-        }
+    if get_result.as_ref().is_some_and(LrclibResponse::has_synced) {
+        return Ok(get_result);
     }
 
     // ─── 2. Fallback /api/search pour trouver une version avec synced ───
@@ -54,10 +91,8 @@ pub async fn fetch_lyrics(
     let best = pick_best(&search_results, duration);
 
     // Si on a trouvé une meilleure version (avec synced) → on la prend
-    if let Some(found) = best {
-        if found.synced_lyrics.as_ref().map(|s| !s.is_empty()).unwrap_or(false) {
-            return Ok(Some(found));
-        }
+    if let Some(found) = best.filter(LrclibResponse::has_synced) {
+        return Ok(Some(found));
     }
 
     // Sinon on garde ce qu'on avait au /get (plain seulement)
@@ -147,37 +182,67 @@ async fn try_search(
     Ok(results)
 }
 
+/// Écart de durée en deçà duquel deux versions passent pour le même enregistrement.
+const SAME_DURATION: f64 = 3.;
+
 /// Choisit le meilleur record parmi les résultats de search.
 /// Préfère :
 /// 1. Ceux avec syncedLyrics non-vide
-/// 2. Durée la plus proche de la nôtre (tolérance 5s)
+/// 2. À durée voisine (3 s), une version mot à mot
+/// 3. Durée la plus proche de la nôtre
 fn pick_best(results: &[LrclibResponse], target_duration: u32) -> Option<LrclibResponse> {
-    if results.is_empty() {
-        return None;
+    let synced = results.iter().any(LrclibResponse::has_synced);
+    let pool = results.iter().filter(|r| !synced || r.has_synced());
+    let gap = |r: &LrclibResponse| if target_duration == 0 { 0. } else { (r.duration.unwrap_or(0.) - target_duration as f64).abs() };
+    pool.min_by(|a, b| {
+        let key = |r: &LrclibResponse| (gap(r) > SAME_DURATION, !r.has_word_sync);
+        key(a).cmp(&key(b)).then(gap(a).total_cmp(&gap(b)))
+    })
+    .cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(id: i64, duration: f64, synced: bool, words: bool) -> LrclibResponse {
+        LrclibResponse {
+            id: Some(id),
+            plain_lyrics: Some("Un".into()),
+            synced_lyrics: synced.then(|| "[00:01.00] Un".into()),
+            instrumental: Some(false),
+            duration: Some(duration),
+            has_word_sync: words,
+            lyricsfile: Some("version: '1.0'".into()),
+        }
     }
 
-    // Filtrer ceux qui ont du synced d'abord
-    let with_synced: Vec<&LrclibResponse> = results
-        .iter()
-        .filter(|r| r.synced_lyrics.as_ref().map(|s| !s.is_empty()).unwrap_or(false))
-        .collect();
-
-    let pool = if !with_synced.is_empty() {
-        with_synced
-    } else {
-        results.iter().collect()
-    };
-
-    if target_duration == 0 {
-        return Some(pool[0].clone());
+    #[test]
+    fn a_word_synced_version_wins_at_the_same_duration() {
+        let results = [record(1, 200., true, false), record(2, 201., true, true), record(3, 200., false, false)];
+        assert_eq!(pick_best(&results, 200).and_then(|r| r.id), Some(2));
     }
 
-    let target = target_duration as f64;
-    pool.into_iter()
-        .min_by(|a, b| {
-            let da = (a.duration.unwrap_or(0.0) - target).abs();
-            let db = (b.duration.unwrap_or(0.0) - target).abs();
-            da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .cloned()
+    #[test]
+    fn the_duration_still_comes_before_word_sync() {
+        let results = [record(1, 200., true, false), record(2, 260., true, true)];
+        assert_eq!(pick_best(&results, 200).and_then(|r| r.id), Some(1));
+        assert_eq!(pick_best(&[], 200).map(|r| r.id), None);
+    }
+
+    #[test]
+    fn only_a_word_synced_record_keeps_its_lyricsfile() {
+        assert_eq!(record(1, 200., true, false).word_lyricsfile(), "");
+        assert_eq!(record(1, 200., true, true).word_lyricsfile(), "version: '1.0'");
+    }
+
+    #[test]
+    fn the_api_fields_are_read() {
+        let json = r#"{"id":7,"plainLyrics":"Un","syncedLyrics":"[00:01.00] Un","instrumental":false,"duration":200,"hasWordSync":true,"lyricsfile":"version: '1.0'"}"#;
+        let r: LrclibResponse = serde_json::from_str(json).unwrap();
+        assert!(r.has_word_sync);
+        assert_eq!(r.word_lyricsfile(), "version: '1.0'");
+        let old: LrclibResponse = serde_json::from_str(r#"{"id":7,"plainLyrics":"Un"}"#).unwrap();
+        assert!(!old.has_word_sync);
+    }
 }

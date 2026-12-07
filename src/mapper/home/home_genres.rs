@@ -101,7 +101,7 @@ pub(crate) fn genres(data: &Data) -> Vec<GenreTile> {
     genres.sort_by(|a, b| b.total_tracks.cmp(&a.total_tracks));
     genres
         .into_iter()
-        .take(6)
+        .take(12)
         .map(|g| GenreTile {
             name: g.name.clone(),
             total: g.total_tracks,
@@ -110,27 +110,22 @@ pub(crate) fn genres(data: &Data) -> Vec<GenreTile> {
         .collect()
 }
 
-/// Les onglets affichés, et pour le menu d'affichage l'état de chacun.
-pub(crate) fn tiles(data: &Data, route: &Route) -> (Vec<Tile>, [bool; 7]) {
+/// Les onglets affichés, et pour le menu d'affichage l'état de chacun. Une section masquée
+/// ne s'ajoute pas quand on l'ouvre en passant (année du lecteur, lien d'artiste).
+pub(crate) fn tiles(data: &Data, route: &Route) -> (Vec<Tile>, [bool; Section::ALL.len()]) {
     let shown = data.library_tabs();
-    let mut flags = [false; 7];
+    let mut flags = [false; Section::ALL.len()];
     for (i, (s, ..)) in Section::ALL.iter().enumerate() {
         flags[i] = shown.contains(s);
     }
-    let current = route.section();
-    let mut tiles: Vec<Tile> = Section::ALL
-        .iter()
-        .filter(|(s, ..)| shown.contains(s) || current == Some(*s))
-        .map(|(s, key, _, icon)| Tile {
-            key,
-            label: s.label(),
-            icon,
-            route: Route::Library(*s),
-            active: current == Some(*s),
-        })
-        .collect();
-    if data.playlists_tab() {
-        tiles.push(Tile {
+    let tiles = data.tab_keys().into_iter().filter_map(|k| tile(k, route)).collect();
+    (tiles, flags)
+}
+
+/// La tuile d'un onglet (section ou « playlists »), allumée si sa page est ouverte.
+pub(crate) fn tile(key: &str, route: &Route) -> Option<Tile> {
+    if key == "playlists" {
+        return Some(Tile {
             key: "playlists",
             label: karbon_ui::intl::t("nav.playlists"),
             icon: "material-symbols:queue-music-rounded",
@@ -138,5 +133,16 @@ pub(crate) fn tiles(data: &Data, route: &Route) -> (Vec<Tile>, [bool; 7]) {
             active: matches!(route, Route::Playlists | Route::Playlist(_)),
         });
     }
-    (tiles, flags)
+    let (s, key, _, icon) = Section::ALL.iter().find(|(_, k, ..)| *k == key)?;
+    Some(Tile { key, label: s.label(), icon, route: Route::Library(*s), active: route.section() == Some(*s) })
+}
+
+/// Les onglets masqués, dans l'ordre de référence : le mode édition les propose.
+pub(crate) fn hidden_tiles(data: &Data, route: &Route) -> Vec<Tile> {
+    let shown = data.tab_keys();
+    crate::mapper::settings::LIBRARY_TABS
+        .iter()
+        .filter(|(k, _)| !shown.contains(k))
+        .filter_map(|(k, _)| tile(k, route))
+        .collect()
 }

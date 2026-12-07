@@ -1043,6 +1043,11 @@ impl LibraryTrackRepository {
                 texts.push(genre.unwrap_or_default().to_string());
                 "EXISTS (SELECT 1 FROM library_track_genres g WHERE g.track_id = lt.id AND g.k = LOWER(?))".into()
             }
+            // `genre` porte alors la liste JSON des albums (onglet Qualité).
+            "albums" if genre.is_some() => {
+                texts.push(genre.unwrap_or_default().to_string());
+                "lt.library_album_id IN (SELECT value FROM json_each(?))".into()
+            }
             // L'année de l'album d'abord : c'est elle qui range les albums par décennie.
             "decennie" if decade.is_some() => "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) BETWEEN ? AND ? + 9".into(),
             "annee" if year.is_some() => "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) = ?".into(),

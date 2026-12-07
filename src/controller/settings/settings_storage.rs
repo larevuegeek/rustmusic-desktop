@@ -36,7 +36,7 @@ impl MusicApp {
                 self.backend.call(async move { library_command::fetch_all_artist_images(app.clone(), app.state(), Some(true)).await }, |me, r| {
                     me.views.settings.storage.portraits = false;
                     if let Err(e) = r {
-                        me.toast(ToastKind::Error, t("settings.storage_artist_images"), Some(e));
+                        me.toast_error(t("settings.storage_artist_images"), e);
                     }
                     true
                 });
@@ -72,7 +72,7 @@ impl MusicApp {
                             };
                             me.toast(ToastKind::Success, t("settings.clean_images"), Some(message));
                         }
-                        Err(e) => me.toast(ToastKind::Error, t("settings.clean_images"), Some(e)),
+                        Err(e) => me.toast_error(t("settings.clean_images"), e),
                     }
                     true
                 });
@@ -95,7 +95,7 @@ impl MusicApp {
                             me.toast(ToastKind::Success, t("settings.repair_links"), Some(message));
                             me.load_library_data();
                         }
-                        Err(e) => me.toast(ToastKind::Error, t("settings.repair_links"), Some(e)),
+                        Err(e) => me.toast_error(t("settings.repair_links"), e),
                     }
                     true
                 });
@@ -117,7 +117,7 @@ impl MusicApp {
                 self.backend.call(async move { genre_command::set_genre_delimiters(app.state(), chosen).await }, |me, r| {
                     me.views.settings.storage.genres = false;
                     if let Err(e) = r {
-                        me.toast(ToastKind::Error, t("genre_split.title"), Some(e));
+                        me.toast_error(t("genre_split.title"), e);
                     }
                     me.load_library_data();
                     me.load_playlists();

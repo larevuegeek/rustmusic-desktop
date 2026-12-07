@@ -26,6 +26,21 @@ pub struct AlbumListRow {
     pub max_bits: Option<i64>,
     #[sqlx(default)]
     pub max_sample_rate: Option<i64>,
+    /// Niveaux de qualité du morceau le plus faible et du meilleur (voir `TRACK_QUALITY_RANK`).
+    #[sqlx(default)]
+    pub quality_min: Option<i64>,
+    #[sqlx(default)]
+    pub quality_max: Option<i64>,
+    #[sqlx(default)]
+    pub min_bits: Option<i64>,
+    #[sqlx(default)]
+    pub min_sample_rate: Option<i64>,
+    /// Débit moyen des morceaux avec perte, en kbit/s.
+    #[sqlx(default)]
+    pub lossy_bitrate: Option<f64>,
+    /// Formats des morceaux, en capitales, séparés par des virgules.
+    #[sqlx(default)]
+    pub formats: Option<String>,
 
     // ===== Timestamps =====
     pub created_at: DateTime<Utc>,

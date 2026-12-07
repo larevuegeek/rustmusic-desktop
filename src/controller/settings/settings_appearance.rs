@@ -2,17 +2,23 @@ use crate::mapper::settings::*;
 use crate::app::music_app::MusicApp;
 
 impl MusicApp {
-    /// Garde l'ordre d'origine ; la dernière section reste.
+    /// Garde l'ordre choisi, un onglet rajouté va à la fin ; la dernière section reste.
     pub(crate) fn toggle_library_tab(&mut self, key: &str) {
         let kept_items = self.library_tab_keys();
         let next_item: Vec<&str> = if kept_items.contains(&key) {
             kept_items.iter().copied().filter(|c| *c != key).collect()
         } else {
-            LIBRARY_TABS.iter().map(|(k, _)| *k).filter(|c| *c == key || kept_items.contains(c)).collect()
+            let Some((known, _)) = LIBRARY_TABS.iter().find(|(k, _)| *k == key) else { return };
+            kept_items.iter().copied().chain([*known]).collect()
         };
-        if next_item.is_empty() {
+        if !next_item.iter().any(|k| crate::models::app::Section::from_key(k).is_some()) {
             return;
         }
         self.set_setting("library_tabs", serde_json::to_string(&next_item).unwrap_or_default());
+    }
+
+    /// Les onglets affichés dans l'ordre donné (glisser-déposer du mode édition).
+    pub(crate) fn set_library_tabs(&mut self, keys: &[&str]) {
+        self.set_setting("library_tabs", serde_json::to_string(keys).unwrap_or_default());
     }
 }

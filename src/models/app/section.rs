@@ -6,6 +6,7 @@ pub enum Section {
     Albums,
     Genres,
     Years,
+    Quality,
     Folders,
     Mixes,
 }

@@ -37,6 +37,21 @@
 
 <div class="h-px mx-2 my-1.5 bg-neutral-200/80 dark:bg-white/8" role="separator"></div>
 
+{#if self.tabs_in_sidebar() && !self.sidebar_collapsed}
+<button class="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl cursor-pointer text-left transition-colors
+               hover:bg-neutral-100 dark:hover:bg-white/5 dark:focus-visible:bg-white/5"
+        onclick={Msg::Sidebar(SidebarMsg::EditTiles(true))}>
+    <div class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center
+                bg-neutral-100 dark:bg-white/5 border border-neutral-200/80 dark:border-white/8
+                text-neutral-500 dark:text-neutral-400">
+        <Icon icon="material-symbols:apps-rounded" width={15} />
+    </div>
+    <div class="flex-1 min-w-0">
+        <div class="text-[13px] text-neutral-700 dark:text-neutral-200">{t("sidebar.edit_tiles")}</div>
+        <div class="text-[11px] leading-snug text-neutral-400 dark:text-neutral-500">{t("sidebar.edit_tiles_note")}</div>
+    </div>
+</button>
+{:else}
 <div class="px-2.5 pt-1.5 pb-2 text-[10px] font-semibold uppercase tracking-widest text-neutral-400 dark:text-neutral-500">{t("settings.library_tabs_shown")}</div>
 {#each Section::ALL as (i, tab) (tab.1)}
     <button class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl cursor-pointer text-left transition-colors
@@ -63,3 +78,4 @@
         </div>
     </button>
 {/each}
+{/if}

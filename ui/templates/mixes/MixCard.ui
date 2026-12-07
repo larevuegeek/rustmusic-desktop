@@ -1,52 +1,56 @@
 <div class="group relative min-w-0" style:--h={mix.h}>
-    <button class="flex text-left cursor-pointer min-w-0 w-full disabled:cursor-default
-                   flex-row items-center gap-4 @4xl:flex-col @4xl:items-stretch @4xl:gap-3"
-            onclick={Msg::PlayMix(self.index)} title={mix.help.as_str()}>
-
-        <div class="relative aspect-square overflow-hidden shrink-0
-                    shadow-[0_12px_32px_rgba(0,0,0,0.28)] ring-1 ring-black/5 dark:ring-white/[0.07]
-                    transition-transform duration-300 group-hover:-translate-y-1
-                    w-32 rounded-xl @4xl:w-full @4xl:rounded-2xl">
-            {#if !mix.ready}
-                <div class="absolute inset-0 bg-neutral-200 dark:bg-white/6 animate-pulse"></div>
-            {:else if let Some(four) = mosaic(&mix.covers_list)}
-                <div class="absolute inset-0 grid grid-cols-2 grid-rows-2">
-                    {#each four as p (p)}
-                        <img class="w-full aspect-square object-cover" src={cx.resources.cover(p)} alt="">
-                    {/each}
-                </div>
-            {:else if let Some(cover) = mix.covers_list.first()}
+    {#if self.line}
+        <button class="relative w-full h-18 flex flex-col justify-center gap-0.5 px-4 rounded-xl overflow-hidden text-left cursor-pointer min-w-0
+                       ring-1 ring-black/5 dark:ring-white/[0.07]"
+                onclick={Msg::PlayMix(self.index)} title={mix.help.as_str()}>
+            {#if let Some(cover) = mix.covers_list.first()}
                 <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover(cover)} alt="">
             {:else}
-                <div class="genre-backdrop absolute inset-0 flex items-center justify-center text-white/80">
-                    <Icon icon="material-symbols:shuffle-rounded" width={44} />
-                </div>
+                <div class="genre-backdrop absolute inset-0"></div>
             {/if}
-
-            <div class="mix-voile absolute inset-0 hidden @4xl:block"></div>
-
-            <div class="absolute left-4 right-16 bottom-4 flex-col gap-0.5 hidden @4xl:flex @4xl:flex-col">
-                <div class="mix-accent text-[11px] font-bold uppercase tracking-[0.1em] truncate">{mix.kind}</div>
-                <div class="text-[22px] @6xl:text-[26px] font-extrabold tracking-[-0.02em] leading-[1.1] text-white line-clamp-2">{mix.name}</div>
+            <div class="absolute inset-0 bg-black/55"></div>
+            <div class="relative mix-accent text-[10px] font-bold uppercase tracking-[0.12em] truncate">{mix.kind}</div>
+            <div class="relative text-[17px] font-extrabold tracking-[-0.01em] leading-tight text-white truncate pr-10">{mix.name}</div>
+        </button>
+    {:else}
+        <button class="w-full flex flex-col gap-3 text-left cursor-pointer min-w-0 disabled:cursor-default"
+                onclick={Msg::PlayMix(self.index)} title={mix.help.as_str()}>
+            <div class="relative w-full aspect-square overflow-hidden shrink-0 rounded-2xl
+                        shadow-[0_12px_32px_rgba(0,0,0,0.28)] ring-1 ring-black/5 dark:ring-white/[0.07]
+                        transition-transform duration-300 group-hover:-translate-y-1">
+                {#if !mix.ready}
+                    <div class="absolute inset-0 bg-neutral-200 dark:bg-white/6 animate-pulse"></div>
+                {:else if let Some(four) = mosaic(&mix.covers_list)}
+                    <div class="absolute inset-0 grid grid-cols-2 grid-rows-2">
+                        {#each four as p (p)}
+                            <img class="w-full aspect-square object-cover" src={cx.resources.cover(p)} alt="">
+                        {/each}
+                    </div>
+                {:else if let Some(cover) = mix.covers_list.first()}
+                    <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover(cover)} alt="">
+                {:else}
+                    <div class="genre-backdrop absolute inset-0 flex items-center justify-center text-white/80">
+                        <Icon icon="material-symbols:shuffle-rounded" width={44} />
+                    </div>
+                {/if}
+                <div class="mix-voile absolute inset-0"></div>
+                <div class="absolute left-4 right-16 bottom-4 flex flex-col gap-0.5">
+                    <div class="mix-accent text-[11px] font-bold uppercase tracking-[0.1em] truncate">{mix.kind}</div>
+                    <div class="text-[22px] font-extrabold tracking-[-0.02em] leading-[1.1] text-white line-clamp-2">{mix.name}</div>
+                </div>
+                <div class="absolute rounded-full bg-accent-500 text-(--rg-on-g) flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200
+                            right-3.5 bottom-3.5 w-12 h-12 opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0">
+                    <Icon icon="mynaui:play-solid" width={20} />
+                </div>
             </div>
-
-            <div class="absolute rounded-full bg-accent-500 text-(--rg-on-g)
-                        flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200
-                        right-3.5 bottom-3.5 w-9 h-9 @4xl:w-12 @4xl:h-12
-                        opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0">
-                <Icon icon="mynaui:play-solid" width={20} />
+            <div class="flex flex-col gap-1 px-0.5 min-w-0 flex-1">
+                <div class="text-[14px] leading-snug text-neutral-700 dark:text-neutral-200 line-clamp-2">{if mix.ready {mix.description.clone()} else {t("mix_view.drawing")}}</div>
+                <div class="text-[12.5px] text-neutral-500 dark:text-[#9aa39e]">{mix.meta}</div>
             </div>
-        </div>
+        </button>
+    {/if}
 
-        <div class="flex flex-col gap-1 px-0.5 min-w-0 flex-1">
-            <div class="@4xl:hidden accent-teinte text-[11px] font-bold uppercase tracking-[0.1em] truncate">{mix.kind}</div>
-            <div class="@4xl:hidden text-xl font-extrabold tracking-[-0.02em] leading-tight truncate text-neutral-900 dark:text-white">{mix.name}</div>
-            <div class="text-[14px] leading-snug text-neutral-700 dark:text-neutral-200 line-clamp-2">{if mix.ready {mix.description.clone()} else {t("mix_view.drawing")}}</div>
-            <div class="text-[12.5px] text-neutral-500 dark:text-[#9aa39e]">{mix.meta}</div>
-        </div>
-    </button>
-
-    <div class="absolute right-2.5 top-2.5">
+    <div class="absolute right-2.5" class:top-2.5={!self.line} class:top-5={self.line}>
         <button id={mix.key.as_str()}
                 class="w-8 h-8 flex items-center justify-center rounded-full cursor-pointer bg-black/55 text-white backdrop-blur-sm hover:bg-black/75 transition"
                 class:opacity-0={!self.menu} class:group-hover:opacity-100={!self.menu} class:focus-visible:opacity-100={!self.menu}

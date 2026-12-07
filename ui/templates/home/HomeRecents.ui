@@ -1,90 +1,39 @@
-{#each vm.featured as v (v.path.as_str())}
-<section id="recemment-joues" class="scroll-mt-6 flex flex-col gap-5">
+{#if !vm.strip.is_empty()}
+<section id="recemment-joues" class="scroll-mt-6 flex flex-col gap-4">
     <div class="flex items-start justify-between gap-4">
-        <h2 class="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("home.recently_played")}</h2>
-        <div class="flex items-center gap-6 mt-[9.5px]">
-            <button class="text-sm text-neutral-500 dark:text-[#9aa39e] hover:text-neutral-800 dark:hover:text-neutral-200 cursor-pointer transition-colors"
-                    onclick={Msg::ClearHistory}><div>{t("home.clear_history")}</div></button>
+        <h2 class="min-w-0 truncate text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("home.recently_played")}</h2>
+        <div class="shrink-0 flex items-center gap-5 mt-[9.5px]">
+            {#if w.tier() >= 1}
+                <button class="text-sm text-neutral-500 dark:text-[#9aa39e] hover:text-neutral-800 dark:hover:text-neutral-200 cursor-pointer transition-colors"
+                        onclick={Msg::ClearHistory}><div>{t("home.clear_history")}</div></button>
+            {/if}
             <button class="text-sm font-semibold text-emerald-600 dark:text-accent-500 hover:underline cursor-pointer"
                     onclick={Msg::Go(Route::Recent)}><div>{t("home.see_all")}</div></button>
         </div>
     </div>
-
-    <div class="grid grid-cols-1 @3xl:grid-cols-[340px_minmax(0,1fr)] @6xl:grid-cols-[400px_minmax(0,1fr)] gap-7 items-start">
-
-        <div class="recent-vedette relative overflow-hidden flex flex-col gap-4 p-5 rounded-2xl border min-w-0 bg-[#f6f2ee] border-black/5 dark:bg-[#121614] dark:border-white/10" role="group">
-            <div class="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-                <div class="w-full h-full scale-125">
-                    <img class="w-full h-full object-cover opacity-95 blur-[36px] saturate-[1.8]" src={cx.resources.cover_opt(&v.cover_path)} alt="">
-                </div>
-            </div>
-            <div class="vedette-voile absolute inset-0 pointer-events-none" aria-hidden="true"></div>
-
-            <div class="relative flex items-center gap-4.5 min-w-0">
-                <button class="group relative w-30 h-30 rounded-[10px] overflow-hidden shrink-0 cursor-pointer
-                               bg-neutral-200 dark:bg-neutral-800 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
-                        onclick={Msg::PlayAlbumOf(v.path.clone(), false)} aria-label={v.title.as_str()}>
-                    <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&v.cover_path)} alt="">
-                    <div class="absolute inset-0 flex items-center justify-center bg-black/40 text-white
-                                opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-                        <Icon icon="mynaui:play-solid" width={30} />
+    {@const n = if w.tier() == 0 { 1 } else { w.fit(280., 24.) }}
+    {@const total = if w.tier() == 0 { 5 } else { (n * 3).min(if vm.strip.len() < n { n } else { vm.strip.len() / n * n }) }}
+    <div class="grid gap-x-6 gap-y-0.5" style:columns={n} role="list" aria-label={t("home.recents_aria")}>
+        {#each vm.strip as (i, a) (a.key.as_str())}
+            {#if i < total}
+                <button class="group w-full min-w-0 grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 p-1.5 rounded-xl text-left cursor-pointer transition-colors
+                               hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                        role="listitem" onclick={Msg::PlayAlbumOf(a.path.clone(), false)} title={t("home.resume_album")}
+                        aria-label={t_with("home.resume_album_named", &[("name", &a.title)])}>
+                    <div class="relative w-12 h-12 rounded-lg overflow-hidden bg-neutral-200 dark:bg-neutral-800">
+                        <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&a.cover_path)} alt="">
+                        <div class="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                            <Icon icon="mynaui:play-solid" width={16} />
+                        </div>
                     </div>
+                    <div class="min-w-0 flex flex-col gap-0.5">
+                        <div class="text-[14px] font-semibold truncate text-neutral-900 dark:text-white">{a.title}</div>
+                        <div class="text-[12.5px] truncate text-neutral-500 dark:text-[#9aa39e]">{a.subtitle}</div>
+                    </div>
+                    <div class="text-[12px] whitespace-nowrap text-neutral-500 dark:text-[#9aa39e]">{a.tracks_list}</div>
                 </button>
-
-                <div class="flex flex-col gap-1 min-w-0">
-                    <div class="text-[12px] font-bold uppercase tracking-widest truncate text-accent-700 dark:text-accent-400">{t_with("home.listened", &[("when", &v.listen)])}</div>
-                    <div class="text-[24px] font-extrabold tracking-[-0.01em] leading-[1.1] line-clamp-2 text-neutral-900 dark:text-white hover:underline"
-                         onclick={Msg::PlayAlbumOf(v.path.clone(), false)}>{v.title}</div>
-                    <div class="text-[15px] truncate text-neutral-600 dark:text-white/70">{[v.artist_name.as_str(), v.album.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")}</div>
-                </div>
-            </div>
-
-            <div class="relative flex items-center gap-2.5 min-w-0">
-                <button class="h-11 px-5 rounded-full bg-accent-500 hover:bg-accent-400 text-(--rg-on-g) font-bold text-[15px]
-                               flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer transition-colors
-                               disabled:opacity-60 disabled:cursor-wait"
-                        onclick={Msg::PlayAlbumOf(v.path.clone(), false)}>
-                    <Icon icon="mynaui:play-solid" width={18} />
-                    <div>{t("home.replay")}</div>
-                </button>
-                <button class="h-11 px-4.5 rounded-full font-semibold text-[15px] min-w-0 cursor-pointer transition-colors
-                               disabled:opacity-60 disabled:cursor-wait bg-black/6 hover:bg-black/10 text-neutral-900 dark:bg-white/10 dark:hover:bg-white/16 dark:text-white flex items-center"
-                        onclick={Msg::PlayAlbumOf(v.path.clone(), true)}>
-                    <div class="block truncate">{t("library.play_album")}</div>
-                </button>
-                {#if v.liked}
-                    <button class="favori shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors
-                                   bg-black/6 hover:bg-black/10 text-pink-500 dark:bg-white/10 dark:hover:bg-white/16 dark:text-pink-400"
-                            onclick={Msg::Like(v.path.clone())} aria-label={t("home.like")} title={t("home.like")}>
-                        <Icon icon="mynaui:heart-solid" width={18} />
-                    </button>
-                {:else}
-                    <button class="favori shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors
-                                   bg-black/6 hover:bg-black/10 text-neutral-900 dark:bg-white/10 dark:hover:bg-white/16 dark:text-white"
-                            onclick={Msg::Like(v.path.clone())} aria-label={t("home.like")} title={t("home.like")}>
-                        <Icon icon="mynaui:heart" width={18} />
-                    </button>
-                {/if}
-            </div>
-        </div>
-
-        <div class="grid grid-cols-3 @6xl:grid-cols-4 @7xl:grid-cols-5 gap-4" role="list" aria-label={t("home.recents_aria")}>
-            {#each vm.strip as (i, a) (a.key.as_str())}
-                {#if i < 3}
-                    <div class="flex-col gap-2 min-w-0 flex" role="listitem">
-                        {@include "HomeRecentsAlbum.ui"}
-                    </div>
-                {:else if i == 3}
-                    <div class="flex-col gap-2 min-w-0 hidden @6xl:flex @6xl:flex-col" role="listitem">
-                        {@include "HomeRecentsAlbum.ui"}
-                    </div>
-                {:else}
-                    <div class="flex-col gap-2 min-w-0 hidden @7xl:flex @7xl:flex-col" role="listitem">
-                        {@include "HomeRecentsAlbum.ui"}
-                    </div>
-                {/if}
-            {/each}
-        </div>
+            {/if}
+        {/each}
     </div>
 </section>
-{/each}
+{/if}

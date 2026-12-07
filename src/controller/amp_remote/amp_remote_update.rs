@@ -7,7 +7,7 @@ use crate::core::amp_remote::model::{Command, Zone};
 use crate::core::amp_remote::session;
 use crate::models::amp_remote::*;
 use crate::models::app::{Msg, Route, SettingsPage};
-use crate::models::layout::ToastKind;
+use karbon_ui::intl::t;
 use crate::mapper::amp_remote::amp_remote_view::{clamp_top, dock_setting, is_network, DOCK_EDGE, SNAP_ZONE};
 use karbon_ui::ui::drag_drop::{PanEvent, PanPhase};
 
@@ -191,7 +191,7 @@ impl MusicApp {
     /// Commande envoyée à l'ampli ; l'état revient par l'ampli lui-même.
     fn amp_send(&mut self, cmd: Command) {
         if let Err(e) = amp_remote_command::amp_remote_send(cmd) {
-            self.toast(ToastKind::Error, e, None);
+            self.toast_error(t("notify.error"), e);
         }
     }
 

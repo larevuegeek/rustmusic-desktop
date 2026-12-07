@@ -41,7 +41,7 @@ impl MusicApp {
             me.views.settings.storage.exporting = false;
             match r {
                 Ok(report) => me.auto_export_report(report),
-                Err(e) => me.toast(ToastKind::Error, t("playlist_export.title"), Some(e)),
+                Err(e) => me.toast_error(t("playlist_export.title"), e),
             }
             true
         });
@@ -51,7 +51,7 @@ impl MusicApp {
     fn auto_export_report(&mut self, report: ExportReport) {
         let message = report.errors.join(" · ");
         if !message.is_empty() && message != self.views.settings.storage.export_error {
-            self.toast(ToastKind::Error, t("playlist_export.title"), Some(message.clone()));
+            self.toast_error(t("playlist_export.title"), message.clone());
         }
         self.views.settings.storage.export_error = message;
         self.views.settings.storage.export_report = Some(report);
@@ -111,7 +111,7 @@ impl MusicApp {
                     me.toast(ToastKind::Success, name, Some(t(if enabled { "playlist_export.enabled" } else { "playlist_export.disabled" })));
                     me.load_playlists();
                 }
-                Err(e) => me.toast(ToastKind::Error, t("playlist_export.title"), Some(e)),
+                Err(e) => me.toast_error(t("playlist_export.title"), e),
             }
             true
         });

@@ -27,12 +27,14 @@ impl Default for PlayerState {
             media_sent: None,
             notified: None,
             media_unavailable: false,
+            media_position: None,
             saved_position: 0.,
             counted: false,
             scrobbled: false,
             listen_started_at: 0,
             resumed_once: false,
             radio: None,
+            closed: false,
         }
     }
 }
@@ -150,39 +152,36 @@ impl Data {
             .map(|l| l.id)
     }
 
-    /// Les sections de bibliothèque affichées, dans l'ordre de référence.
-    pub fn library_tabs(&self) -> Vec<crate::models::app::Section> {
+    /// Les onglets affichés (sections et « playlists »), dans l'ordre choisi par
+    /// l'utilisateur ; abîmé ou sans aucune section, le défaut.
+    pub fn tab_keys(&self) -> Vec<&'static str> {
+        use crate::mapper::settings::LIBRARY_TABS;
         use crate::models::app::Section;
-        let default = || {
-            Section::ALL
-                .iter()
-                .map(|(s, ..)| *s)
-                .filter(|s| !matches!(s, Section::Years | Section::Mixes))
-                .collect::<Vec<_>>()
-        };
-        let Some(raw) = self.setting("library_tabs") else {
+        let default = || vec!["tracks", "artists", "albums", "genres", "folders"];
+        let Some(keys) = self.setting("library_tabs").and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok()) else {
             return default();
         };
-        let Ok(keys) = serde_json::from_str::<Vec<String>>(raw) else {
+        let mut out: Vec<&'static str> = Vec::new();
+        for (key, _) in keys.iter().filter_map(|k| LIBRARY_TABS.iter().find(|(c, _)| c == k)) {
+            if !out.contains(key) {
+                out.push(key);
+            }
+        }
+        if !out.iter().any(|k| Section::from_key(k).is_some()) {
             return default();
-        };
-        let mut out: Vec<Section> = Section::ALL
-            .iter()
-            .map(|(s, ..)| *s)
-            .filter(|s| keys.iter().any(|k| k == s.key()))
-            .collect();
-        if out.is_empty() {
-            out = default();
         }
         out
     }
 
-    /// L'onglet « Playlists » est coché dans l'apparence : il mène à la page des playlists,
+    /// Les sections de bibliothèque affichées, dans l'ordre choisi.
+    pub fn library_tabs(&self) -> Vec<crate::models::app::Section> {
+        self.tab_keys().into_iter().filter_map(crate::models::app::Section::from_key).collect()
+    }
+
+    /// L'onglet « Playlists » est affiché : il mène à la page des playlists,
     /// hors des sections de la bibliothèque.
     pub fn playlists_tab(&self) -> bool {
-        self.setting("library_tabs")
-            .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok())
-            .is_some_and(|keys| keys.iter().any(|k| k == "playlists"))
+        self.tab_keys().contains(&"playlists")
     }
 
     /// 0 à gauche (barre), 1 en haut, 2 les deux (défaut).
@@ -197,7 +196,7 @@ impl Data {
 
 impl Section {
     /// Clé, clé de traduction du libellé et icône de chaque onglet, dans l'ordre de référence.
-    pub const ALL: [(Section, &'static str, &'static str, &'static str); 7] = [
+    pub const ALL: [(Section, &'static str, &'static str, &'static str); 8] = [
         (Section::Tracks, "tracks", "library.tracks", "material-symbols:music-note-rounded"),
         (
             Section::Artists,
@@ -213,6 +212,7 @@ impl Section {
             "library.years",
             "material-symbols:calendar-month-outline-rounded",
         ),
+        (Section::Quality, "quality", "library.quality", "material-symbols:graphic-eq-rounded"),
         (Section::Folders, "folders", "nav.folders", "material-symbols:folder-outline-rounded"),
         (Section::Mixes, "mixes", "library.mixes", "material-symbols:shuffle-rounded"),
     ];

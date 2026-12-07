@@ -37,6 +37,13 @@ impl MusicApp {
             t("settings.listen_threshold_desc"),
             Control::Select("listen_threshold", self.setting_or_default("listen_threshold"), thresholds),
         );
+        let formats = ["lrc", "lyricsfile", "both"].map(|f| (f.to_string(), txt(&format!("lyrics_format_{f}")))).to_vec();
+        let save_format = OptionRow::new(
+            "lyrics_save_format",
+            txt("lyrics_save_format"),
+            txt("lyrics_save_format_desc"),
+            Control::Select("lyrics_save_format", self.setting_or_default("lyrics_save_format"), formats),
+        );
         let row = |key: &'static str, title: &str, desc: &str, words: &str| self.toggle_row(key, txt(title), txt(desc), words);
         vec![
             self.option_group(
@@ -86,6 +93,17 @@ impl MusicApp {
                     row("show_whats_new_button", "show_whats_new_button", "show_whats_new_button_desc", "nouveautés mégaphone annonces"),
                     row("show_whats_new_at_startup", "show_whats_new_at_startup", "show_whats_new_at_startup_desc", "nouveautés annonces démarrage lancement"),
                     row("show_theme_toggle", "show_theme_toggle", "show_theme_toggle_desc", "thème clair sombre"),
+                ],
+            ),
+            self.option_group(
+                "lyrics",
+                Some(txt("group_lyrics")),
+                Some(txt("group_lyrics_hint")),
+                Some("general-3"),
+                vec![
+                    row("lyrics_word_sync", "lyrics_word_sync", "lyrics_word_sync_desc", "paroles lyrics karaoké mot word lyricsfile"),
+                    row("lyrics_autosave", "lyrics_autosave", "lyrics_autosave_desc", "paroles lyrics lrclib lrc enregistrer save"),
+                    matches(search, &save_format.title, &save_format.desc, "paroles lyrics lrc lyricsfile yaml format fichier").then_some(save_format),
                 ],
             ),
         ]

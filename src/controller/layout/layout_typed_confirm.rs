@@ -2,7 +2,6 @@ use crate::models::layout::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::app::Msg;
-use crate::models::layout::ToastKind;
 use crate::commands::app::settings_command;
 
 impl MusicApp {
@@ -70,7 +69,7 @@ impl MusicApp {
                             if let Some(d) = me.views.typed.as_mut() {
                                 d.busy = false;
                             }
-                            me.toast(ToastKind::Error, t("notify.error"), Some(e));
+                            me.toast_error(t("notify.error"), e);
                         }
                     }
                     true

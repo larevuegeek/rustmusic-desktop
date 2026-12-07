@@ -1,0 +1,28 @@
+{#if b.wide}
+    {#if b.checked}
+        <div class="h-9 px-4 my-2 rounded-full flex items-center gap-2 text-[13px] font-semibold whitespace-nowrap bg-(--rg-s2) text-(--rg-tx)">
+            {#each b.icons as ic (*ic)}<div class="flex text-accent-600 dark:text-accent-500"><Icon icon={*ic} width={16} /></div>{/each}
+            <div>{b.label}</div>
+        </div>
+    {:else}
+        <div class="h-9 px-4 my-2 rounded-full flex items-center gap-2 text-[13px] font-semibold whitespace-nowrap border border-(--rg-bd) text-(--rg-mu2)">
+            <div class="flex"><Icon icon="material-symbols:visibility-off-outline-rounded" width={16} /></div>
+            <div>{b.label}</div>
+        </div>
+    {/if}
+{:else}
+    {#if b.checked}
+        <div class="h-9 min-w-9 px-1.5 rounded-full flex items-center justify-center bg-(--rg-s2) text-(--rg-tx)">
+            {#each b.icons as ic (*ic)}<Icon icon={*ic} width={20} />{/each}
+        </div>
+        <div class="w-full text-center text-[11.5px] font-semibold leading-tight text-(--rg-tx2)">{b.label}</div>
+    {:else}
+        <div class="relative h-9 min-w-9 px-1.5 rounded-full flex items-center justify-center border border-(--rg-bd) text-(--rg-mu2)">
+            <div class="flex opacity-40">{#each b.icons as ic (*ic)}<Icon icon={*ic} width={20} />{/each}</div>
+            <div class="absolute -right-1 -bottom-1 w-4.5 h-4.5 rounded-full flex items-center justify-center bg-(--rg-creux) text-(--rg-mu)">
+                <Icon icon="material-symbols:visibility-off-outline-rounded" width={12} />
+            </div>
+        </div>
+        <div class="w-full text-center text-[11.5px] font-semibold leading-tight text-(--rg-mu2)">{b.label}</div>
+    {/if}
+{/if}

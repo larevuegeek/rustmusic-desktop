@@ -106,7 +106,7 @@ impl MusicApp {
                                     return me.handle(Msg::Go(Route::Podcast(s.id)));
                                 }
                             }
-                            Err(e) => me.toast(ToastKind::Error, t("podcasts.error_follow"), Some(e)),
+                            Err(e) => me.toast_error(t("podcasts.error_follow"), e),
                         }
                         true
                     },

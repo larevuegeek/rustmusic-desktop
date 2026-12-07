@@ -6,7 +6,7 @@
             <div>{t("profil.back")}</div>
         </button>
         <div class="flex-1 flex flex-col items-center justify-center gap-5.5 pl-2">
-            <div class="pf-preview relative w-44 h-44 rounded-[36px] overflow-hidden flex items-center justify-center"
+            <div class="pf-preview relative w-44 h-44 rounded-full overflow-hidden flex items-center justify-center"
                  style:background_color={hex(ps.color_hex())} style:--pf-glow={profile_tint(ps.color_hex(), 153)}>
                 {#if let Some(img) = profile_avatar_image(&ps.avatar)}
                     <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover(img)} alt="">

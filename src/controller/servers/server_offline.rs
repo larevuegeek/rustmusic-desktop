@@ -39,7 +39,7 @@ impl MusicApp {
                     let message = title.unwrap_or_else(|| count(n as usize, "servers.offline_added_one", "servers.offline_added_n"));
                     me.toast(ToastKind::Success, t("servers.offline_keep"), Some(message));
                 }
-                Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                Err(e) => me.toast_error(t("notify.error"), e),
             }
             true
         });
@@ -52,7 +52,7 @@ impl MusicApp {
         let app = self.backend.app.clone();
         self.backend.call(async move { server_command::offline_remove(app.clone(), app.state(), paths).await }, |me, r| {
             if let Err(e) = r {
-                me.toast(ToastKind::Error, t("notify.error"), Some(e));
+                me.toast_error(t("notify.error"), e);
             }
             true
         });

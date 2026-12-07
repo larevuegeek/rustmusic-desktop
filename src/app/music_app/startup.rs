@@ -198,6 +198,7 @@ impl MusicApp {
             return;
         }
         self.data.player.path = Some(track.path.clone());
+        self.data.player.closed = false;
         self.data.player.duration = track.duration.unwrap_or(0.);
         self.media_controls_sync();
         let app = self.backend.app.clone();

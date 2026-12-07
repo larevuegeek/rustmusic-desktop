@@ -83,6 +83,7 @@ impl MusicApp {
                 page.year = y;
                 self.menu = None;
             }
+            AlbumsMsg::Quality(q) => page.quality = q,
             AlbumsMsg::ClearFilters => {
                 page.search.clear();
                 page.search_term.clear();
@@ -91,6 +92,7 @@ impl MusicApp {
                 page.without_cover = false;
                 page.genre = None;
                 page.year = None;
+                page.quality = None;
             }
             AlbumsMsg::SearchSettled(n) => {
                 if n != page.search_gen {

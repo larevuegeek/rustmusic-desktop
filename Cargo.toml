@@ -1,6 +1,6 @@
 [package]
 name = "rustmusic"
-version = "0.5.2"
+version = "0.5.3"
 description = "Audiophile-grade desktop music player with native DSD playback, multichannel SACD support, DLNA server, synced lyrics, and OS media controls."
 authors = ["LaRevueGeeK <contact@rustmusic.dev>"]
 edition = "2021"
@@ -24,14 +24,16 @@ crate-type = ["rlib"]
 #   karbon-ui = { path = "../karbon-ui" }
 #   karbon-ui-macros = { path = "../karbon-ui/crates/ui-macros" }
 #   karbon-updater = { path = "../karbon-ui/crates/updater" }
-karbon-ui = "0.3.38"
+karbon-ui = "0.3.39"
 # Mises à jour automatiques : même serveur, même clé et mêmes paquets que la 0.4.4.
-karbon-updater = "0.3.38"
+karbon-updater = "0.3.39"
 # Allocateur plus rapide que le tas de Windows : la construction des vues alloue beaucoup
 # de petits objets (essai de fluidité, accord du propriétaire le 2026-11-09).
 mimalloc = { version = "0.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.154"
+# Paroles mot à mot (Lyricsfile, YAML) : lecture seule, sans panique, limites de taille.
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
 # Tags en code page Windows (1250, 1251, 1252) annoncés en ISO-8859-1.
 encoding_rs = "0.8"
 base64 = "0.23.1"

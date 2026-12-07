@@ -1,0 +1,11 @@
+<button class="group w-full min-w-0 grid grid-cols-[48px_minmax(0,1fr)] items-center gap-3 p-1.5 rounded-xl text-left cursor-pointer transition-colors
+               hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+        onclick={row_msg.clone()} title={row_title.as_str()}>
+    <div class="w-12 h-12 rounded-lg overflow-hidden bg-neutral-200 dark:bg-neutral-800">
+        <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&row_cover)} alt="">
+    </div>
+    <div class="min-w-0 flex flex-col gap-0.5">
+        <div class="text-[14px] font-semibold truncate text-neutral-900 dark:text-white">{row_title}</div>
+        <div class="text-[12.5px] truncate text-neutral-500 dark:text-[#9aa39e]">{row_detail}</div>
+    </div>
+</button>

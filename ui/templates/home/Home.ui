@@ -1,28 +1,30 @@
 <div class="home-maquette h-full overflow-y-auto overscroll-contain scrollbar-app">
-    <div class="@container max-w-[1480px] mx-auto flex flex-col gap-10 py-6 px-4 md:px-10 pb-16" style:margin_top={-self.export_offset}>
+    <div class="@container flex flex-col gap-6 py-6 px-4 md:px-10 pb-16" style:margin_top={-self.export_offset}>
 
-        <div class="-mb-4">
-            {@include "HomeHeader.ui"}
-        </div>
+        {@include "HomeHeader.ui"}
 
         {@const loading = vm.home_loading || self.export_skeleton}
+        {@const w = self.home_wide("playlists")}
         {#if loading}
             {@include "HomeSkeletonTop.ui"}
             {#if self.data.home_widget_on("playlists")}{@include "HomePlaylists.ui"}{/if}
             {@include "HomeSkeletonBottom.ui"}
-            {#if vm.show_recent}{@include "HomeRecents.ui"}{/if}
         {:else if vm.home_empty}
             {@include "HomeWelcome.ui"}
             {#if self.data.home_widget_on("playlists")}{@include "HomePlaylists.ui"}{/if}
-            {#if vm.show_recent}{@include "HomeRecents.ui"}{/if}
-        {:else if self.views.home_customizing}
-            {#each self.home_widgets() as w (w.key)}
-                {@include "HomeWidgetEdit.ui"}
-            {/each}
         {:else}
-            {#each self.home_widgets() as w (w.key)}
-                {#if w.visible}{@include "HomeWidget.ui"}{/if}
-            {/each}
+            {#if self.views.home_customizing}{@include "HomeEditBar.ui"}{/if}
+            {@const grid = self.home_grid(&vm)}
+            <div class="grid items-stretch" class:gap-4.5={grid.cols == 1} class:gap-5.5={grid.cols == 2} class:gap-7={grid.cols > 2}
+                 class:mt-2={self.views.home_customizing} style:columns={grid.cols as usize}>
+                {#each grid.cells as cell (cell.key())}
+                    {#if let HomeCell::Block(w) = cell}
+                        {@include "HomeBlock.ui"}
+                    {:else if let HomeCell::Free { span, index, .. } = cell}
+                        {@include "HomeFreeSlot.ui"}
+                    {/if}
+                {/each}
+            </div>
         {/if}
     </div>
 </div>

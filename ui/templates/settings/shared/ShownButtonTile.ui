@@ -1,0 +1,15 @@
+<div class="flex shrink-0">
+{#if let Some(b) = &self.b}
+{#if b.disabled}
+    <div class="flex flex-col items-center gap-1 px-1.5 pt-1.5 pb-1 rounded-xl cursor-not-allowed opacity-45"
+         class:w-22={!b.wide} role="switch" aria-checked="false" aria-label={b.label.as_str()} title={b.tooltip()}>
+        {@include "ShownButtonFace.ui"}
+    </div>
+{:else}
+    <button class="flex flex-col items-center gap-1 px-1.5 pt-1.5 pb-1 rounded-xl cursor-pointer transition-colors hover:bg-(--rg-hover)"
+            class:w-22={!b.wide} role="switch" aria-checked={b.checked} aria-label={b.label.as_str()} title={b.tooltip()} onclick={b.msg.clone()}>
+        {@include "ShownButtonFace.ui"}
+    </button>
+{/if}
+{/if}
+</div>

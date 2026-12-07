@@ -64,7 +64,7 @@ impl MusicApp {
             }
             LibraryMsg::Primary => match self.route() {
                 Route::Library(Section::Tracks) => self.tracks_play_all(),
-                Route::Library(Section::Genres) | Route::Library(Section::Years) => self.random_mix(),
+                Route::Library(Section::Genres) | Route::Library(Section::Years) | Route::Library(Section::Quality) => self.random_mix(),
                 _ => {
                     let Some(library) = self.data.library_id else { return false };
                     self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: false });

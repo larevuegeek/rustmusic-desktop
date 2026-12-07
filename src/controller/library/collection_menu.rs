@@ -45,7 +45,7 @@ impl MusicApp {
                     me.load_library_data();
                     me.load_page();
                 }
-                Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                Err(e) => me.toast_error(t("notify.error"), e),
             }
             true
         });
@@ -85,6 +85,17 @@ impl MusicApp {
         );
     }
 
+    /// Toute la collection dans la file, lecture depuis le premier morceau.
+    pub(crate) fn play_collection(&mut self, source: CollectionSource) {
+        let profile = self.data.profile_id().unwrap_or(0);
+        self.collection_with_tracks(source, move |me, tracks_list| {
+            let file = crate::controller::tracks::track_rows::to_queue(profile, &tracks_list);
+            let first = tracks_list[0].path.clone();
+            me.play_list(file, &first);
+            true
+        })
+    }
+
     pub(crate) fn collection_menu_update(&mut self, msg: CollectionMenuMsg) -> bool {
         let Some(m) = self.views.collection_menu.as_mut() else { return false };
         match msg {
@@ -101,12 +112,7 @@ impl MusicApp {
         let Some(m) = self.views.collection_menu.take() else { return false };
         let profile = self.data.profile_id().unwrap_or(0);
         match msg {
-            CollectionMenuMsg::PlayAll => self.collection_with_tracks(m.source, move |me, tracks_list| {
-                let file = crate::controller::tracks::track_rows::to_queue(profile, &tracks_list);
-                let first = tracks_list[0].path.clone();
-                me.play_list(file, &first);
-                true
-            }),
+            CollectionMenuMsg::PlayAll => self.play_collection(m.source),
             CollectionMenuMsg::PlayNext => self.collection_with_tracks(m.source, move |me, tracks_list| {
                 // Insérés un à un après le morceau en cours : le dernier ajouté passe en premier.
                 for q in crate::controller::tracks::track_rows::to_queue(profile, &tracks_list).into_iter().rev() {
@@ -163,7 +169,7 @@ impl MusicApp {
                                 // La section des épinglés de la barre suit.
                                 me.sidebar_load_pins();
                             }
-                            Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                            Err(e) => me.toast_error(t("notify.error"), e),
                         }
                         true
                     },
@@ -180,7 +186,7 @@ impl MusicApp {
                             me.load_library_data();
                         }
                         Ok(None) => me.toast(ToastKind::Error, t("tags.cover"), Some(t("notify.cover_not_found"))),
-                        Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                        Err(e) => me.toast_error(t("notify.error"), e),
                     }
                     true
                 });

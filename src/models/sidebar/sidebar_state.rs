@@ -12,6 +12,8 @@ pub struct SidebarState {
     pub place: Option<(String, Option<TrackLocation>)>,
     /// Mode « Organiser ».
     pub organize: bool,
+    /// Mode édition des tuiles de navigation (ordre, affichage).
+    pub edit_tiles: bool,
     /// Le menu d'un épinglé ouvert.
     pub item_menu: Option<ItemMenu>,
 }

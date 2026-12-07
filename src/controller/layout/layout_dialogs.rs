@@ -241,9 +241,10 @@ impl MusicApp {
                         me.toast(ToastKind::Success, t("notify.files_added"), Some(t(key).replace("{n}", &intl::number(n as i64))));
                     }
                     Err(e) => {
+                        let busy = crate::helper::error::app_error::AppError::from(e) == crate::helper::error::app_error::ErrorCode::ImportBusy.into();
                         let key = if !folder {
                             "notify.add_files_failed"
-                        } else if e == "deja_en_cours" {
+                        } else if busy {
                             "notify.import_busy"
                         } else {
                             "notify.add_folder_failed"

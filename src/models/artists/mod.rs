@@ -1,6 +1,7 @@
 pub(crate) mod artist_check_msg;
 pub(crate) mod artist_check;
 pub(crate) mod artist_item;
+pub(crate) mod artist_mode;
 pub(crate) mod artist_msg;
 pub(crate) mod artist_page;
 pub(crate) mod artist_view;
@@ -20,6 +21,7 @@ pub(crate) mod rule_view;
 pub(crate) use artist_check_msg::*;
 pub(crate) use artist_check::*;
 pub(crate) use artist_item::*;
+pub(crate) use artist_mode::*;
 pub(crate) use artist_msg::*;
 pub(crate) use artist_page::*;
 pub(crate) use artist_view::*;

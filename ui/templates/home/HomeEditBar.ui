@@ -1,0 +1,72 @@
+<div class="flex flex-wrap items-center gap-x-6 gap-y-3.5 p-4 rounded-[20px] border
+            bg-(--rg-carte) border-(--rg-bd) shadow-[0_18px_50px_rgba(0,0,0,0.10)] dark:shadow-[0_18px_50px_rgba(0,0,0,0.55)]">
+    <div class="flex flex-col gap-0.5 min-w-0 max-w-72">
+        <div class="text-[15px] font-bold text-(--rg-tx)">{t("home.customize_title")}</div>
+        <div class="text-[12.5px] leading-snug text-(--rg-mu)">{t("home.customize_help")}</div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+        <div class="text-[11px] font-bold text-(--rg-mu)">{t("home.layouts")}</div>
+        <div class="flex gap-2">
+            {#each self.home_presets() as p (p.0)}
+                {#if p.3}
+                    <button class="w-23 p-1.5 rounded-xl border-2 cursor-pointer bg-(--rg-creux) border-accent-500"
+                            aria-pressed="true" onclick={Msg::Home(HomeMsg::Preset(p.0))}>
+                        {@include "HomePresetThumb.ui"}
+                    </button>
+                {:else}
+                    <button class="w-23 p-1.5 rounded-xl border-2 cursor-pointer transition-colors bg-(--rg-creux) border-(--rg-bd) hover:border-accent-500/60"
+                            aria-pressed="false" onclick={Msg::Home(HomeMsg::Preset(p.0))}>
+                        {@include "HomePresetThumb.ui"}
+                    </button>
+                {/if}
+            {/each}
+        </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5 min-w-0 max-w-90">
+        <div class="text-[11px] font-bold text-(--rg-mu)">{t("home.hidden_blocks")}</div>
+        <div class="flex flex-wrap gap-1.5">
+            {@const hidden = self.home_hidden_blocks()}
+            {#if hidden.is_empty()}
+                <div class="h-7 flex items-center text-[12.5px] text-(--rg-mu)">{t("home.no_hidden_block")}</div>
+            {/if}
+            {#each hidden as h (h.0)}
+                <button class="h-7 flex items-center gap-1 pl-1.5 pr-2.5 rounded-full border text-[12px] font-semibold cursor-pointer transition-colors
+                               border-(--rg-bd2) text-(--rg-tx2) hover:border-accent-500 hover:text-accent-600 dark:hover:text-accent-400"
+                        title={t("home.widget_show")} onclick={Msg::Home(HomeMsg::Show(h.0, true))}>
+                    <Icon icon="material-symbols:add-rounded" width={15} />
+                    <div>{h.1}</div>
+                </button>
+            {/each}
+        </div>
+    </div>
+
+    <div class="flex-1"></div>
+
+    <div class="flex items-center gap-1.5">
+        <button class="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer transition-colors
+                       bg-(--rg-s2) text-(--rg-tx) hover:bg-(--rg-bd) disabled:opacity-30 disabled:cursor-default"
+                disabled={self.views.home_edit.undo.is_empty()} title={t("home.undo")} aria-label={t("home.undo")}
+                onclick={Msg::Home(HomeMsg::Undo)}>
+            <Icon icon="material-symbols:undo-rounded" width={19} />
+        </button>
+        <button class="w-10 h-10 flex items-center justify-center rounded-full cursor-pointer transition-colors
+                       bg-(--rg-s2) text-(--rg-tx) hover:bg-(--rg-bd) disabled:opacity-30 disabled:cursor-default"
+                disabled={self.views.home_edit.redo.is_empty()} title={t("home.redo")} aria-label={t("home.redo")}
+                onclick={Msg::Home(HomeMsg::Redo)}>
+            <Icon icon="material-symbols:redo-rounded" width={19} />
+        </button>
+        <button class="h-10 px-4 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors
+                       bg-(--rg-s2) text-(--rg-tx) hover:bg-(--rg-bd)"
+                onclick={Msg::Home(HomeMsg::Reset)}>
+            <div>{t("home.layout_default")}</div>
+        </button>
+        <button class="h-10 px-4 rounded-full text-sm font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap
+                       bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
+                onclick={Msg::Home(HomeMsg::Customize(false))}>
+            <Icon icon="material-symbols:check-rounded" width={18} />
+            <div>{t("home.customize_done")}</div>
+        </button>
+    </div>
+</div>

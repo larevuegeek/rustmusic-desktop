@@ -22,6 +22,12 @@ pub fn export(
     music.export = true;
     music.export_radio = value("--radio");
     music.export_episode = value("--episode");
+    music.export_toast = value("--open").as_deref() == Some("error-toast");
+    music.export_lyrics = value("--open").and_then(|o| match o.as_str() {
+        "lyrics-words" => Some(false),
+        "lyrics-words:mini" => Some(true),
+        _ => None,
+    });
     music.export_open = value("--open").and_then(|m| match m.as_str() {
         "sleep" => Some(crate::models::app::Menu::Timer),
         "profile" => Some(crate::models::app::Menu::Profile),
@@ -35,6 +41,13 @@ pub fn export(
         "network" => Some(crate::models::app::Menu::Network),
         _ => None,
     });
+    // Morceau fermé par la croix de la ligne d'état (« --open close-track »), une fois la file chargée.
+    if value("--open").as_deref() == Some("close-track") {
+        music.backend.call(async { tokio::time::sleep(std::time::Duration::from_millis(800)).await }, |me, ()| {
+            me.close_track();
+            true
+        });
+    }
     // Accueil en mode « Personnaliser » (« --open home-customize »).
     if value("--open").as_deref() == Some("home-customize") {
         music.export_msgs.push(crate::models::app::Msg::Home(crate::models::home::HomeMsg::Customize(true)));
@@ -95,6 +108,10 @@ pub fn export(
     // Paroles : ouvertes par un message, qui lance aussi leur chargement.
     if value("--open").as_deref() == Some("lyrics") {
         music.export_msgs.push(crate::models::app::Msg::Menu(crate::models::app::Menu::Lyrics));
+    }
+    // Bouton « Ajouter à une playlist » du lecteur, menu ouvert.
+    if value("--open").as_deref() == Some("player-add") {
+        music.export_msgs.push(crate::models::app::Msg::PlayerAddToPlaylist(String::new()));
     }
     // Nouveautés (« --open whats-new[:diapo] »).
     if let Some(i) = value("--open").and_then(|v| v.strip_prefix("whats-new").map(|r| r.trim_start_matches(':').parse().unwrap_or(0))) {
@@ -321,6 +338,17 @@ pub fn export(
             _ => {}
         }
     }
+    // Albums d'un niveau de qualité (« --open quality-pick:hires », « --open quality-pick:hires:24/96 »).
+    if let Some(pick) = value("--open").and_then(|o| o.strip_prefix("quality-pick:").map(str::to_string)) {
+        use crate::models::quality::{QualityPick, QualityTier};
+        let (tier, group) = match pick.split_once(':') {
+            Some((t, g)) => (t.to_string(), Some(g.to_string())),
+            None => (pick, None),
+        };
+        if let Some(tier) = QualityTier::from_key(&tier) {
+            music.export_msgs.push(crate::models::app::Msg::Quality(crate::models::quality::QualityMsg::Open(QualityPick { tier, group })));
+        }
+    }
     // Barre latérale : menus des lignes et des sections, « Organiser » (voir crate::ui::pages::sidebar).
     if let Some(o) = value("--open") {
         music.export_msgs.extend(crate::mapper::sidebar::export_msgs(&o));
@@ -344,6 +372,10 @@ pub fn export(
             _ => None,
         };
         music.export_picks.extend(choice.map(|c| (c, path.to_string())));
+        // Dossier ajouté à une bibliothèque (« --pick import-folder:<id>:<chemin> ») : écrit dans la copie.
+        if let Some((library, dir)) = path.split_once(':').filter(|_| kind == "import-folder").and_then(|(l, d)| Some((l.parse().ok()?, d))) {
+            music.export_picks.push((Choice::ImportFolder { library, redirect: false }, dir.to_string()));
+        }
     }
     music.export_offset = value("--offset").and_then(|v| v.parse().ok()).unwrap_or(0.);
     // Menu `Menu::Popup(id)` ouvert dans l'aperçu (« tracks.sort »…).

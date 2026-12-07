@@ -2,7 +2,10 @@
     <div class="min-w-0 flex-1">
         <p class="m-0 text-sm font-semibold">{toast.title}</p>
         {#if let Some(message) = &toast.message}
-            <p class="m-0 mt-1 text-sm text-neutral-300">{message}</p>
+            <p class="m-0 mt-1 text-sm text-neutral-600 dark:text-neutral-300">{message}</p>
+        {/if}
+        {#if let Some(detail) = &toast.detail}
+            <p class="m-0 mt-1.5 text-xs leading-snug text-neutral-500 dark:text-neutral-400">{detail}</p>
         {/if}
     </div>
     <button class="ml-1 flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer text-neutral-400 hover:text-white hover:bg-white/10"

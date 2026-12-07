@@ -1,0 +1,62 @@
+<div class="biblio-maquette flex flex-col h-full relative">
+    {@include "../library/LibraryHeader.ui"}
+    <div class="flex-1 min-h-0 overflow-hidden">
+    {#if let Some(qv) = self.quality_view()}
+    {#each self.views.quality.iter() as page (page.library_id)}
+    {#if qv.index.is_empty() && self.stats_loading()}
+        <div class="flex items-center justify-center py-20 text-(--rg-mu)"><Spinner width={26.} /></div>
+    {:else if qv.index.is_empty()}
+        <div class="flex flex-col items-center justify-center py-20 px-6 text-center">
+            <div class="w-16 h-16 mb-5 rounded-2xl border flex items-center justify-center bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-g)">
+                <Icon icon="material-symbols:graphic-eq-rounded" width={30} />
+            </div>
+            <h3 class="text-base font-semibold text-(--rg-tx) mb-1.5">{t("quality_view.empty")}</h3>
+            <p class="text-sm text-(--rg-mu) max-w-xs leading-relaxed">{t("quality_view.empty_desc")}</p>
+        </div>
+    {:else}
+    <div class="flex flex-col h-full">
+        <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex flex-wrap items-center gap-1.5" aria-label={t("quality_view.jump")}>
+                    {#each qv.index as q (q.0.key())}
+                        {#if page.only == Some(q.0)}
+                            <button class="h-8 px-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx)"
+                                    aria-pressed="true" onclick={Msg::Quality(QualityMsg::Jump(None))}>
+                                <div class="w-2 h-2 rounded-full rg-teinte-vive" style:--h={q.2}></div><div>{q.1}</div>
+                            </button>
+                        {:else}
+                            <button class="h-8 px-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer border-(--rg-bd) bg-(--rg-creux) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx)"
+                                    aria-pressed="false" onclick={Msg::Quality(QualityMsg::Jump(Some(q.0)))}>
+                                <div class="w-2 h-2 rounded-full rg-teinte-vive" style:--h={q.2}></div><div>{q.1}</div>
+                            </button>
+                        {/if}
+                    {/each}
+                </div>
+                <div class="flex-1"></div>
+                <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={qv.views.clone()} />
+            </div>
+        </div>
+
+        <div class="flex-1 relative min-h-0">
+            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
+                {#if self.views.view_mode == ViewMode::Grid}
+                    {#each qv.tiers as tier (tier.tier.key())}
+                        <section class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-6 pb-8 border-b border-(--rg-line) last:border-b-0">
+                            {#each tier.tiles as tile (tile.pick.group.clone().unwrap_or_default())}
+                                <div class="relative min-w-0">{@include "QualityCard.ui"}</div>
+                            {/each}
+                        </section>
+                    {/each}
+                {:else}
+                    {#each qv.tiers as tier (tier.tier.key())}
+                        <section class="pt-6 pb-7 border-b border-(--rg-line) last:border-b-0">{@include "QualityTier.ui"}</section>
+                    {/each}
+                {/if}
+            </div>
+        </div>
+    </div>
+    {/if}
+    {/each}
+    {/if}
+    </div>
+</div>

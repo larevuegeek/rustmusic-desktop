@@ -7,7 +7,7 @@
     {/if}
     <div class="sidebar flex items-center gap-1 h-full pl-5 pr-3 shrink-0">
         <div class="flex pointer-events-none">{@include "../shared/display/LogoRustMusic.ui"}</div>
-        {#if self.with_sidebar}
+        {#if self.with_sidebar && self.sidebar_toggle}
             <div id="titlebar.sidebar" class="hidden md:flex">
                 <SidebarButton icon={if self.collapsed {"material-symbols:left-panel-open-outline-rounded"} else {"material-symbols:left-panel-close-outline-rounded"}}
                                label={if self.collapsed {t("sidebar.expand")} else {t("sidebar.collapse")}}

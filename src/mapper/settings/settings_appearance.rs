@@ -32,15 +32,55 @@ pub const ACCENTS: [(&str, &str); 10] = [
 ];
 
 /// Clé et libellé, dans l'ordre de référence.
-pub const LIBRARY_TABS: [(&str, &str); 8] = [
+pub const LIBRARY_TABS: [(&str, &str); 9] = [
     ("tracks", "library.tracks"),
     ("artists", "library.artists"),
     ("albums", "library.albums"),
     ("genres", "library.genres"),
     ("years", "library.years"),
+    ("quality", "library.quality"),
     ("folders", "nav.folders"),
     ("mixes", "library.mixes"),
     ("playlists", "nav.playlists"),
+];
+
+/// Un bouton masquable : réglage, libellé, icônes du vrai bouton.
+type ShownSpec = (&'static str, &'static str, &'static [&'static str]);
+
+/// Boutons qu'on peut masquer, par zone : clé de la ligne, titre, puis les boutons.
+pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 4] = [
+    (
+        "buttons_home",
+        "settings.buttons_home",
+        &[("show_home_customize", "home.customize", &["material-symbols:tune-rounded"]), ("show_home_add_music", "home.add_music", &["lucide:plus"])],
+    ),
+    (
+        "buttons_top",
+        "settings.buttons_top",
+        &[
+            ("show_top_sidebar_toggle", "settings.buttons_sidebar_toggle", &["material-symbols:left-panel-close-outline-rounded"]),
+            ("show_top_history", "settings.buttons_history", &["heroicons:chevron-left", "heroicons:chevron-right"]),
+            ("show_top_mini", "settings.mini_group", &["lucide:picture-in-picture-2"]),
+        ],
+    ),
+    (
+        "buttons_collapsed",
+        "settings.buttons_collapsed",
+        &[
+            ("show_collapsed_library", "library_head.switch", &["material-symbols:hard-drive-outline"]),
+            ("show_collapsed_folders", "sidebar.library_folders", &["material-symbols:folder-open-outline-rounded"]),
+        ],
+    ),
+    (
+        "buttons_player",
+        "settings.buttons_player",
+        &[
+            ("show_player_like", "player.like", &["material-symbols-light:favorite-rounded"]),
+            ("show_player_queue", "player.queue", &["material-symbols-light:queue-music-rounded"]),
+            ("show_player_lyrics", "player.lyrics", &["material-symbols-light:lyrics-outline-rounded"]),
+            ("show_player_add", "menu.add_to_playlist", &["material-symbols-light:playlist-add-rounded"]),
+        ],
+    ),
 ];
 
 /// `palettes` de `ThemePreview` : clair ou sombre.
@@ -72,17 +112,9 @@ impl MusicApp {
         self.data.setting(key) != Some("false")
     }
 
-    /// Les clés retenues, dans l'ordre de référence ; abîmé ou vide, le défaut.
+    /// Les clés retenues, dans l'ordre choisi ; abîmé ou vide, le défaut.
     pub(crate) fn library_tab_keys(&self) -> Vec<&'static str> {
-        let default_value = || vec!["tracks", "artists", "albums", "genres", "folders"];
-        let Some(raw) = self.data.setting("library_tabs") else { return default_value() };
-        let Ok(keys) = serde_json::from_str::<Vec<String>>(raw) else { return default_value() };
-        let out: Vec<&'static str> = LIBRARY_TABS.iter().map(|(k, _)| *k).filter(|k| keys.iter().any(|c| c == k)).collect();
-        if out.is_empty() {
-            default_value()
-        } else {
-            out
-        }
+        self.data.tab_keys()
     }
 
     pub(crate) fn settings_appearance(&self) -> Vec<OptionGroup> {
@@ -212,6 +244,33 @@ impl MusicApp {
             .collect();
         let tabs_row = OptionRow::new("library_tabs", t("settings.library_tabs_shown"), t("settings.library_tabs_note"), Control::PillsBlock(tabs));
         let tab_words = LIBRARY_TABS.iter().map(|(_, k)| t(k)).collect::<Vec<_>>().join(" ");
+
+        // ─── Boutons affichés ───
+        let button_rows: Vec<Option<OptionRow>> = SHOWN_BUTTONS
+            .iter()
+            .enumerate()
+            .map(|(i, (row, title, buttons))| {
+                let shown = buttons
+                    .iter()
+                    .map(|(k, label, icons)| {
+                        // J'aime suit le réglage des favoris.
+                        let disabled = *k == "show_player_like" && !favorites;
+                        ShownButton {
+                            label: t(label),
+                            icons,
+                            wide: *row == "buttons_home",
+                            checked: self.visible(k) && !disabled,
+                            disabled,
+                            title: disabled.then(|| t("settings.liked_needs_favorites")),
+                            msg: toggle_msg(k),
+                        }
+                    })
+                    .collect();
+                let desc = if i == 0 { t("settings.buttons_note") } else { String::new() };
+                let words = buttons.iter().map(|(_, l, _)| t(l)).collect::<Vec<_>>().join(" ");
+                self.keep(OptionRow::new(row, t(title), desc, Control::Shown(shown)), &format!("{words} boutons buttons"))
+            })
+            .collect();
 
         // ─── Fenêtre : « Auto » montre le style du système détecté ───
         let (system, name) = if cfg!(target_os = "macos") {
@@ -350,6 +409,7 @@ impl MusicApp {
                 Some("settings.library_nav"),
                 vec![self.keep(nav_cards, &nav_words), self.keep(tabs_row, &tab_words)],
             ),
+            self.option_group("buttons", Some(t("settings.buttons_group")), Some(t("settings.buttons_group_hint")), Some("settings.buttons_group"), button_rows),
             self.option_group(
                 "window",
                 Some(t("settings.window_group")),

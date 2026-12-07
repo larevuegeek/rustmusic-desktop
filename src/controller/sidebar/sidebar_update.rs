@@ -113,6 +113,15 @@ impl MusicApp {
                 self.menu = None;
                 self.views.sidebar.organize = on && !self.sidebar_collapsed;
             }
+            SidebarMsg::EditTiles(on) => {
+                self.menu = None;
+                self.views.sidebar.edit_tiles = on && !self.sidebar_collapsed;
+            }
+            SidebarMsg::DropTile(e) => {
+                let keys = moved(&self.library_tab_keys(), e.source as usize, e.target as usize, e.position == DropPosition::After);
+                self.set_library_tabs(&keys);
+            }
+            SidebarMsg::HideTile(key) | SidebarMsg::ShowTile(key) => self.toggle_library_tab(key),
             SidebarMsg::Shift(i, up) => {
                 let sections = self.sidebar_sections();
                 let Some(to) = (if up { i.checked_sub(1) } else { Some(i + 1) }).and_then(|j| sections.get(j)) else { return false };

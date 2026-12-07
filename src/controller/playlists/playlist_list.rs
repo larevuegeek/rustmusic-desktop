@@ -24,7 +24,7 @@ impl MusicApp {
                     }
                     me.load_playlists();
                 }
-                Err(e) => me.toast(ToastKind::Error, t("playlists_view.import_m3u"), Some(e)),
+                Err(e) => me.toast_error(t("playlists_view.import_m3u"), e),
             }
             true
         });
@@ -43,7 +43,7 @@ impl MusicApp {
                     }
                     me.toast(ToastKind::Success, name, Some(message));
                 }
-                Err(e) => me.toast(ToastKind::Error, t("playlist.export_m3u"), Some(e)),
+                Err(e) => me.toast_error(t("playlist.export_m3u"), e),
             }
             true
         });
@@ -74,6 +74,10 @@ impl MusicApp {
                 self.backend.fire(async move {
                     let _ = playlist_command::set_playlist_pinned(app.state(), id, pinned).await;
                 });
+            }
+            PlaylistsMsg::Play(id) => {
+                self.play_collection(crate::models::library::CollectionSource::Playlist(id));
+                return false;
             }
         }
         true

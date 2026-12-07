@@ -162,13 +162,19 @@ pub fn device_name() -> String {
     let host = std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
         .ok()
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
-        .map(|h| h.trim().to_string())
-        .filter(|h| !h.is_empty());
-    match host {
-        Some(h) => format!("RustMusic · {h}"),
-        None => "RustMusic Desktop".into(),
-    }
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok());
+    device_label(host.as_deref())
+}
+
+/// Un en-tête HTTP n'accepte que l'ASCII visible : sinon reqwest refuse de construire la requête.
+fn device_label(host: Option<&str>) -> String {
+    let host: String = host
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_graphic() || c == ' ' { c } else { '_' })
+        .collect();
+    if host.is_empty() { "RustMusic Desktop".into() } else { format!("RustMusic - {host}") }
 }
 
 /// Une réponse JSON lue : l'enveloppe `{ valid, data, errors }`, ou le message d'une erreur HTTP.
@@ -471,5 +477,17 @@ mod tests {
         // Pas de serveur : l'erreur est classée « injoignable » (la boîte d'envoi réessaiera).
         let err = identify("http://127.0.0.1:9").await.unwrap_err();
         assert!(crate::core::subsonic::client::is_unreachable(&err), "{err}");
+    }
+
+    #[test]
+    fn the_device_header_always_builds() {
+        assert_eq!(device_label(Some("Bureau-Jérôme
+")), "RustMusic - Bureau-J_r_me");
+        assert_eq!(device_label(Some("  ")), "RustMusic Desktop");
+        assert_eq!(device_label(None), "RustMusic Desktop");
+        for host in [Some("Bureau-Jérôme"), Some("ノート"), None] {
+            let req = as_app(reqwest::Client::new().post("http://127.0.0.1/x")).header("X-Probe", device_label(host)).build();
+            assert!(req.is_ok(), "{host:?}");
+        }
     }
 }

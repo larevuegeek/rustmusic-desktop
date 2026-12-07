@@ -57,24 +57,10 @@ impl MusicApp {
                 );
             }
             Msg::ToggleTab(i) => {
-                let mut tabs = self.data.library_tabs();
-                let Some((section, ..)) = Section::ALL.get(i) else {
+                let Some((_, key, ..)) = Section::ALL.get(i) else {
                     return false;
                 };
-                if let Some(pos) = tabs.iter().position(|s| s == section) {
-                    // La dernière section affichée reste.
-                    if tabs.len() > 1 {
-                        tabs.remove(pos);
-                    }
-                } else {
-                    tabs.push(*section);
-                }
-                let keys: Vec<&str> = Section::ALL
-                    .iter()
-                    .filter(|(s, ..)| tabs.contains(s))
-                    .map(|(_, k, ..)| *k)
-                    .collect();
-                self.set_setting("library_tabs", serde_json::to_string(&keys).unwrap_or_default());
+                self.toggle_library_tab(key);
             }
             Msg::HideOpen => {
                 self.set_setting("show_open_buttons", "false");

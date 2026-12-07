@@ -204,7 +204,7 @@ impl MusicApp {
     /// Pied des paroles : synchronisées ou non, et leur source.
     pub fn mini_lyrics_footer(&self) -> String {
         let ly = &self.views.lyrics;
-        let kind = if ly.lines.is_empty() { t("mini.lyrics_plain") } else { t("mini.lyrics_synced") };
+        let kind = if self.lyrics_words() { t("lyrics.word_synced") } else if ly.lines.is_empty() { t("mini.lyrics_plain") } else { t("mini.lyrics_synced") };
         match ly.source.as_str() {
             "embedded" | "sidecar" | "lrclib" | "manual" | "server" => format!("{kind} · {}", t(&format!("mini.src_{}", ly.source))),
             _ => kind,

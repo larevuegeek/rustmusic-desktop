@@ -24,6 +24,15 @@ pub struct Lyrics {
     pub source: LyricsSource,
     pub fetched_at: i64,
     pub lrclib_id: Option<i64>,
+    /// Document Lyricsfile mot à mot ; vide s'il n'y en a pas, `None` s'il n'a pas été demandé.
+    pub lyricsfile: Option<String>,
+}
+
+impl Lyrics {
+    /// Le Lyricsfile mot à mot, s'il y en a un.
+    pub fn words(&self) -> Option<&str> {
+        self.lyricsfile.as_deref().filter(|l| !l.trim().is_empty())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -33,4 +42,5 @@ pub struct LyricsUpsert {
     pub synced: Option<String>,
     pub source: LyricsSource,
     pub lrclib_id: Option<i64>,
+    pub lyricsfile: Option<String>,
 }

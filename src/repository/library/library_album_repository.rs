@@ -149,6 +149,23 @@ impl LibraryAlbumRepository {
         .await
     }
 
+    /// Le niveau de qualité d'un morceau : 6 DSD, 5 Hi-Res, 4 sans perte, 3 avec perte
+    /// à 224 kbit/s ou plus, 2 en dessous, NULL quand rien ne permet de le dire.
+    /// 224 plutôt que 256 : un MP3 V0 (VBR, 220 à 260 kbit/s) reste en haute qualité.
+    pub(crate) const TRACK_QUALITY_RANK: &str = "(CASE
+                WHEN lc.bits_per_sample = 1 OR UPPER(lc.audio_format) IN ('DSF', 'DFF') THEN 6
+                WHEN UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'WAVPACK', 'TTA')
+                     AND (lc.bits_per_sample > 16 OR COALESCE(lt.sample_rate, lc.sample_rate) > 48000) THEN 5
+                WHEN UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'WAVPACK', 'TTA') THEN 4
+                WHEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) >= 224 THEN 3
+                WHEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) > 0 THEN 2
+            END)";
+
+    /// Niveau, bits et fréquence d'un morceau DSD ou Hi-Res, en un nombre : le minimum de
+    /// l'album donne bits et fréquence d'un même morceau, pris au niveau le plus faible.
+    const TRACK_RESOLUTION: &str = "(CASE WHEN lc.bits_per_sample > 0 AND COALESCE(lt.sample_rate, lc.sample_rate) > 0 THEN
+                {rank} * 100000000000 + lc.bits_per_sample * 100000000 + COALESCE(lt.sample_rate, lc.sample_rate) END)";
+
     pub async fn find_all_albums_by_library_id<'e, E>(
         exec: E,
         library_id: i64,
@@ -187,6 +204,16 @@ impl LibraryAlbumRepository {
                 MAX(COALESCE(lt.sample_rate, lc.sample_rate))  AS max_sample_rate,
 
                 -- =========================
+                -- Qualité (onglet Qualité)
+                -- =========================
+                MIN({rank})                                    AS quality_min,
+                MAX({rank})                                    AS quality_max,
+                MIN({resolution}) % 100000000000 / 100000000   AS min_bits,
+                MIN({resolution}) % 100000000                  AS min_sample_rate,
+                AVG(CASE WHEN {rank} IN (2, 3) THEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate) END) AS lossy_bitrate,
+                GROUP_CONCAT(DISTINCT UPPER(lc.audio_format))  AS formats,
+
+                -- =========================
                 -- Timestamps
                 -- =========================
                 la.created_at,
@@ -196,10 +223,10 @@ impl LibraryAlbumRepository {
             LEFT JOIN artists a ON a.id = la.artist_id
             LEFT JOIN library_tracks lt ON lt.library_album_id = la.id
             LEFT JOIN library_cache lc ON lc.id = lt.cache_id
-            WHERE la.library_id = ? {}
+            WHERE la.library_id = ? {where_query}
             GROUP BY la.id
             ORDER BY la.title_normalized ASC
-            "#, where_query);
+            "#, rank = Self::TRACK_QUALITY_RANK, resolution = Self::TRACK_RESOLUTION.replace("{rank}", Self::TRACK_QUALITY_RANK));
 
 
         let albums: Vec<AlbumListRow> = sqlx::query_as::<_, AlbumListRow>(sqlx::AssertSqlSafe(query_sql))

@@ -1,18 +1,21 @@
 <main style:--profil={hex(&vm.profile_color)} class="w-screen h-screen flex flex-col bg-(--c-fond) dark:bg-zinc-950 text-gray-900 dark:text-gray-100 overflow-hidden
              font-sans text-[16px]">
     <Titlebar with_sidebar={!full_page} collapsed={self.sidebar_collapsed}
+              sidebar_toggle={self.sidebar_collapsed || self.visible("show_top_sidebar_toggle")} mini={self.visible("show_top_mini")}
               controls={self.window_controls_style()} controls_left={self.window_controls_left()}>
         {#if !full_page}
-            <div class="hidden sm:flex items-center gap-0.5">
-                {#each [(t("common.back"), "heroicons:chevron-left", Msg::Back), (t("common.next"), "heroicons:chevron-right", Msg::Forward)] as nav (nav.1)}
-                    <button class="flex items-center justify-center w-8 h-8 rounded-lg cursor-pointer transition-colors
-                                   text-[#1a1c1a] dark:text-neutral-400 hover:text-black dark:hover:text-white
-                                   hover:bg-[#e5e1d8] dark:hover:bg-white/8"
-                            onclick={nav.2} aria-label={nav.0.clone()} title={nav.0}>
-                        <Icon icon={nav.1} width={20} />
-                    </button>
-                {/each}
-            </div>
+            {#if self.visible("show_top_history")}
+                <div class="hidden sm:flex items-center gap-0.5">
+                    {#each [(t("common.back"), "heroicons:chevron-left", Msg::Back), (t("common.next"), "heroicons:chevron-right", Msg::Forward)] as nav (nav.1)}
+                        <button class="flex items-center justify-center w-8 h-8 rounded-lg cursor-pointer transition-colors
+                                       text-[#1a1c1a] dark:text-neutral-400 hover:text-black dark:hover:text-white
+                                       hover:bg-[#e5e1d8] dark:hover:bg-white/8"
+                                onclick={nav.2} aria-label={nav.0.clone()} title={nav.0}>
+                            <Icon icon={nav.1} width={20} />
+                        </button>
+                    {/each}
+                </div>
+            {/if}
 
             <div class="flex-1 min-w-40 max-w-140" memo={self.search_key(&vm, cx.resources)}>
                 {@include "../search/SearchAutocomplete.ui"}

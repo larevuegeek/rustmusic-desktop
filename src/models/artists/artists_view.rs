@@ -14,7 +14,7 @@ pub struct ArtistsView {
     pub views: Vec<Choice>,
     pub placeholder: String,
     pub letters: Vec<(&'static str, bool)>,
-    /// Bascule artistes / compositeurs : leurs nombres, si la bibliothèque a des compositeurs.
-    pub modes: Option<(String, String)>,
+    /// Bascule tous les artistes / artistes d'album / compositeurs (s'il y en a).
+    pub modes: Vec<crate::models::artists::ArtistMode>,
     pub by_composer: bool,
 }

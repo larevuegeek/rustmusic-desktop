@@ -39,6 +39,7 @@ impl MusicApp {
             Route::Genre(name) => return self.genre_open(name.clone()),
             Route::Composer(name) => return self.composer_open(name.clone()),
             Route::Library(Section::Years) => return self.years_open(),
+            Route::Library(Section::Quality) => return self.quality_open(),
             Route::Decade(d) => return self.period_open(*d),
             Route::Library(Section::Folders) => return self.folders_open(),
             Route::Library(Section::Mixes) => return self.mixes_open(),

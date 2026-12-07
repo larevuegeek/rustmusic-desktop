@@ -120,6 +120,7 @@ impl MusicApp {
             Msg::Genres(m) => return self.genres_update(m),
             Msg::Genre(m) => return self.genre_update(m),
             Msg::Years(m) => return self.years_update(m),
+            Msg::Quality(m) => return self.quality_update(m),
             Msg::Home(m) => return self.home_update(m),
             Msg::Folders(m) => return self.folders_update(m),
             Msg::Mixes(m) => return self.mixes_update(m),
@@ -171,6 +172,11 @@ impl MusicApp {
                 let Some(path) = self.views.lyrics.path.clone() else { return false };
                 self.lyrics_fetch(path, false);
             }
+            Msg::LyricsSave => {
+                let Some(path) = self.views.lyrics.path.clone() else { return false };
+                self.lyrics_save(path, false);
+            }
+            Msg::LyricsWords(on) => self.set_setting("lyrics_word_sync", if on { "true" } else { "false" }),
             Msg::BatchCancel => return self.batch_cancel(),
             Msg::PlaylistForm(m) => return self.playlist_form_update(m),
             Msg::WhatsNew(m) => return self.whats_new(m),

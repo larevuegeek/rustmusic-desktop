@@ -54,11 +54,30 @@ impl crate::models::player::LyricsState {
 }
 
 impl MusicApp {
+    /// Les mots sont suivis : il y en a, et le réglage le veut.
+    pub fn lyrics_words(&self) -> bool {
+        !self.views.lyrics.words.is_empty() && self.setting_or_default("lyrics_word_sync") == "true"
+    }
+
+    /// Les lignes affichées : mot à mot, sinon ligne à ligne.
+    pub fn lyrics_lines(&self) -> &[crate::models::player::LyricLine] {
+        if self.lyrics_words() { &self.views.lyrics.words } else { &self.views.lyrics.lines }
+    }
+
+    /// Position de lecture (ms).
+    pub fn lyrics_ms(&self) -> f64 {
+        self.data.player.position * 1000.
+    }
+
     /// La dernière ligne commencée.
     pub fn lyrics_active(&self) -> Option<usize> {
-        let ms = self.data.player.position * 1000.;
-        let l = &self.views.lyrics.lines;
-        let n = l.iter().take_while(|l| l.at <= ms).count();
+        let ms = self.lyrics_ms();
+        let n = self.lyrics_lines().iter().take_while(|l| l.at <= ms).count();
         n.checked_sub(1)
+    }
+
+    /// Des paroles mot à mot sont à l'écran : l'horloge doit battre vite.
+    pub fn lyrics_fast(&self) -> bool {
+        (self.menu == Some(crate::models::app::Menu::Lyrics) || self.views.mini.lyrics_open()) && self.lyrics_words()
     }
 }

@@ -16,8 +16,10 @@ use crate::app::music_app::MusicApp;
 use crate::app::platform::runtime;
 use crate::app::{AppHandle, Event};
 
-/// Période de l'horloge de lecture (position du morceau).
-const TICK: Duration = Duration::from_millis(250);
+/// Période de l'horloge de lecture ; plus courte pendant des paroles mot à mot (un mot dure
+/// souvent moins de 250 ms).
+const SLOW: Duration = Duration::from_millis(250);
+const FAST: Duration = Duration::from_millis(100);
 
 /// La poignée du moteur et l'accès à la boîte aux lettres de l'application.
 #[derive(Clone)]
@@ -26,6 +28,8 @@ pub struct Backend {
     inbox: InboxSender<MusicApp>,
     /// L'horloge ne bat que pendant la lecture.
     playing: Arc<AtomicBool>,
+    /// L'horloge bat vite (paroles mot à mot à l'écran).
+    fast: Arc<AtomicBool>,
 }
 
 impl Backend {
@@ -33,6 +37,7 @@ impl Backend {
     /// relais des événements du moteur et l'horloge de lecture.
     pub fn new(app: AppHandle, events: Receiver<Event>, inbox: &Inbox<MusicApp>) -> Self {
         let playing = Arc::new(AtomicBool::new(false));
+        let fast = Arc::new(AtomicBool::new(false));
 
         // Les `emit` du moteur viennent de n'importe quel thread : un relais vers la
         // boîte, sur un thread dédié qui n'a rien d'autre à faire.
@@ -54,10 +59,10 @@ impl Backend {
         // L'horloge de lecture, sur le runtime.
         let tick = inbox.sender();
         let tick_playing = playing.clone();
+        let tick_fast = fast.clone();
         runtime::spawn(async move {
-            let mut interval = tokio::time::interval(TICK);
             loop {
-                interval.tick().await;
+                tokio::time::sleep(if tick_fast.load(Ordering::Relaxed) { FAST } else { SLOW }).await;
                 if tick.is_closed() {
                     break;
                 }
@@ -75,6 +80,7 @@ impl Backend {
             app,
             inbox: inbox.sender(),
             playing,
+            fast,
         }
     }
 
@@ -117,5 +123,10 @@ impl Backend {
     /// Fait battre (ou tait) l'horloge de lecture.
     pub fn set_playing(&self, playing: bool) {
         self.playing.store(playing, Ordering::Relaxed);
+    }
+
+    /// Fait battre l'horloge vite (paroles mot à mot) ou au pas ordinaire.
+    pub fn set_fast(&self, fast: bool) {
+        self.fast.store(fast, Ordering::Relaxed);
     }
 }

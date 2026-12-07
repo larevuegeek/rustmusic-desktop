@@ -17,6 +17,10 @@ pub struct Titlebar {
     pub controls: &'static str,
     /// Boutons de la fenêtre à gauche, avant la marque.
     pub controls_left: bool,
+    /// Bouton qui replie la barre latérale (toujours là quand elle est repliée).
+    pub sidebar_toggle: bool,
+    /// Bouton du mini-lecteur.
+    pub mini: bool,
 }
 
 impl Component<Assets> for Titlebar {

@@ -9,6 +9,7 @@ use crate::helper::string::string::display_title;
 use crate::helper::audio::khz;
 use crate::helper::files::path::split_path;
 use crate::helper::date::date_to_year;
+use crate::helper::library::genre_split::split_genres;
 use super::*;
 
 /// Ce qui joue, sinon le dernier morceau écouté.
@@ -25,11 +26,15 @@ pub(crate) fn details(data: &Data) -> Option<Record> {
             artist_name: readable_artists(tags.artist.as_deref()).unwrap_or_default(),
             album: tags.album.clone().unwrap_or_default(),
             year: tags.year.as_deref().map(date_to_year).unwrap_or_default(),
+            genres: tags.genre.as_deref().map(split_genres).unwrap_or_default(),
             duration: if data.player.duration > 0. { data.player.duration } else { f64::from(audio.duration) },
             duration_label: String::new(),
             cover_path,
         })
         .map(with_duration_label);
+    }
+    if data.player.closed {
+        return None;
     }
     let last = data.recent.first()?;
     Some(Record {
@@ -38,6 +43,7 @@ pub(crate) fn details(data: &Data) -> Option<Record> {
         artist_name: readable_artists(last.artist.as_deref()).unwrap_or_default(),
         album: last.album.clone().unwrap_or_default(),
         year: last.year.as_deref().map(date_to_year).unwrap_or_default(),
+        genres: last.genre.as_deref().map(split_genres).unwrap_or_default(),
         duration: last.duration.unwrap_or(0.),
         duration_label: String::new(),
         cover_path: last.thumbnail_path.clone(),

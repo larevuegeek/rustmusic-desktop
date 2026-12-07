@@ -83,6 +83,11 @@
                             {/if}
                         </div>
                     {/if}
+                    {#if let Some(q) = &page.quality}
+                        <FilterChip icon="material-symbols:graphic-eq-rounded" pressed={true} title={t("albums_view.quality_clear")} onclick={Msg::Albums(AlbumsMsg::Quality(None))}>
+                            <div class="w-auto">{q.label()}</div>
+                        </FilterChip>
+                    {/if}
                     {#if page.active_filters()}
                         <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("albums_view.clear_filters")} onclick={Msg::Albums(AlbumsMsg::ClearFilters)} />
                     {/if}

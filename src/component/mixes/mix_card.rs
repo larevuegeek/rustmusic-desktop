@@ -8,7 +8,7 @@ use karbon_ui::intl::t;
 use crate::helper::covers::mosaic;
 use karbon_ui::ui::prelude::*;
 
-/// Carte d'un mix, variante « horizontale », avec son menu d'actions.
+/// Carte d'un mix avec son menu d'actions : carrée, ou bandeau de 72 px (`line`).
 #[derive(Default)]
 pub struct MixCard {
     pub mix: Option<Mix>,
@@ -16,6 +16,8 @@ pub struct MixCard {
     pub index: usize,
     /// Le menu d'actions est ouvert.
     pub menu: bool,
+    /// Bandeau bas : type et nom sur la pochette, pour un bloc étroit.
+    pub line: bool,
 }
 
 impl Component<Assets> for MixCard {

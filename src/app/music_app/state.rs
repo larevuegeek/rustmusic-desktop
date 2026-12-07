@@ -90,6 +90,11 @@ pub struct MusicApp {
     pub export_radio: Option<String>,
     /// Aperçu d'un épisode chargé en pause (`--episode <chemin>`).
     pub export_episode: Option<String>,
+    /// Paroles mot à mot de démonstration (`--open lyrics-words[:mini]`) : `Some(true)` dans
+    /// le mini-lecteur.
+    pub export_lyrics: Option<bool>,
+    /// Avis d'erreur de démonstration (`--open error-toast`) : réseau avec détail, code connu.
+    pub export_toast: bool,
     /// Aperçu : l'écran de chargement gardé affiché (« --open boot »).
     pub export_boot: bool,
     /// Aperçu : l'accueil en cours de chargement (« --open home-loading »).
@@ -152,6 +157,8 @@ impl MusicApp {
             export_picks: Vec::new(),
             export_radio: None,
             export_episode: None,
+            export_lyrics: None,
+            export_toast: false,
             export_boot: false,
             export_skeleton: false,
             tray_player: None,
@@ -178,9 +185,9 @@ impl MusicApp {
     /// Titre du bouton du minuteur et sous-titre de son panneau.
     pub fn sleep_title(&self) -> String {
         match (self.sleep_timer, self.sleep_remaining()) {
-            (Some(SleepTimer::TrackEnd), _) => "Arrêt en fin de morceau".into(),
-            (_, Some(rest)) => format!("Veille dans {rest}"),
-            _ => "Minuteur de veille".into(),
+            (Some(SleepTimer::TrackEnd), _) => karbon_ui::intl::t("sleep.until_end"),
+            (_, Some(rest)) => karbon_ui::intl::t_with("sleep.remaining", &[("time", &rest)]),
+            _ => karbon_ui::intl::t("sleep.title"),
         }
     }
 
@@ -219,9 +226,9 @@ impl MusicApp {
             _ => self.data.flag("dlna_enabled"),
         };
         match (i, on) {
-            (_, false) => "Désactivé".into(),
-            (2, true) => "En ligne".into(),
-            _ => "Prêt : à choisir dans Sortie audio".into(),
+            (_, false) => karbon_ui::intl::t("network_player.menu_off"),
+            (2, true) => karbon_ui::intl::t("network_player.menu_online"),
+            _ => karbon_ui::intl::t("network_player.menu_ready"),
         }
     }
 }

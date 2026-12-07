@@ -25,8 +25,7 @@ impl MusicApp {
                         f.rescanning = None;
                     }
                     if let Err(e) = r {
-                        let msg = if e == "deja_en_cours" { t("notify.import_busy") } else { e };
-                        me.toast(crate::models::layout::ToastKind::Error, t("notify.error"), Some(msg));
+                        me.toast_error(t("notify.error"), e);
                     }
                     me.library_folders_load();
                     me.load_library_data();

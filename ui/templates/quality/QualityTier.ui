@@ -1,0 +1,28 @@
+<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <button class="rg-icone-teinte shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl text-lg font-extrabold tracking-tight cursor-pointer" style:--h={tier.hue}
+            title={tier.name.as_str()} onclick={Msg::Quality(QualityMsg::Open(QualityPick { tier: tier.tier, group: None }))}><div>{tier.short}</div></button>
+    <div class="min-w-0">
+        <div class="flex text-[26px] leading-tight font-extrabold tracking-[-0.01em] text-(--rg-tx)">
+            <button class="hover:underline cursor-pointer" onclick={Msg::Quality(QualityMsg::Open(QualityPick { tier: tier.tier, group: None }))}><div>{tier.name}</div></button>
+        </div>
+        <div class="flex flex-wrap gap-1 text-[13px] text-(--rg-mu)">
+            <div class="font-semibold text-(--rg-tx2)">{tier.albums_n.0}</div><div>{tier.albums_n.1}</div>
+            <div>·</div><div class="font-semibold text-(--rg-tx2)">{tier.tracks_n.0}</div><div>{tier.tracks_n.1}</div>
+            <div>·</div><div>{tier.rule}</div>
+        </div>
+    </div>
+    <div class="flex-1"></div>
+    <button class="h-10 pl-3.5 pr-4.5 inline-flex items-center gap-2 rounded-full cursor-pointer text-sm font-bold bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
+            onclick={Msg::Quality(QualityMsg::Mix(QualityPick { tier: tier.tier, group: None }))}>
+        <Icon icon="material-symbols:play-arrow-rounded" width={22} /><div>{tier.mix}</div>
+    </button>
+</div>
+
+<div class="mt-4 flex flex-wrap gap-1.5">
+    {#each tier.chips as chip (chip.0.as_str())}
+        <button class="h-8 px-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-gbd) hover:text-(--rg-gtx)"
+                onclick={Msg::Quality(QualityMsg::Open(QualityPick { tier: tier.tier, group: Some(chip.0.clone()) }))}>
+            <div>{chip.0}</div><div class="text-[11px] font-medium opacity-70">{chip.1}</div>
+        </button>
+    {/each}
+</div>

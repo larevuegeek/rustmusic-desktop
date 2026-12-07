@@ -10,6 +10,7 @@ pub struct AlbumsPage {
     pub without_cover: bool,
     pub genre: Option<String>,
     pub year: Option<i32>,
+    pub quality: Option<crate::models::quality::QualityPick>,
     /// Les éléments bâtis de la liste filtrée.
     pub window: ListWindow,
 }

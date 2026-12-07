@@ -52,7 +52,7 @@ impl MusicApp {
         let _ = write!(
             key,
             "|{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
-            sidebar.pins_library, sidebar.pins, sidebar.place, sidebar.organize, sidebar.item_menu, self.sidebar_podcast_favs(), tags, self.data.player.path, self.data.player.status,
+            sidebar.pins_library, sidebar.pins, sidebar.place, (sidebar.organize, sidebar.edit_tiles), sidebar.item_menu, self.sidebar_podcast_favs(), tags, self.data.player.path, self.data.player.status,
         );
         let _ = write!(
             key,

@@ -55,7 +55,10 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("podcast_refresh", "6h"), ("podcast_cleanup", "24h"), ("network_players", "false"), ("airplay", "false"),
     ("artist_check_auto", "false"), ("accent_color", ""), ("mini_volume_layout", "vertical"),
     ("blurred_backgrounds", "precomputed"), ("visual_effects", "auto"), ("shortcuts", ""),
-    ("show_sidebar_playlists", "true"), ("home_hidden", "[]"), ("home_order", "[]"),
+    ("show_sidebar_playlists", "true"), ("home_hidden", "[]"), ("home_order", "[]"), ("home_sizes", "{}"), ("home_heights", "{}"),
+    ("show_home_customize", "true"), ("show_home_add_music", "true"), ("show_top_sidebar_toggle", "true"), ("show_top_history", "true"), ("show_top_mini", "true"), ("show_collapsed_library", "true"),
+    ("show_collapsed_folders", "true"), ("show_player_like", "true"), ("show_player_queue", "true"), ("show_player_lyrics", "true"), ("show_player_add", "true"),
+    ("lyrics_word_sync", "true"), ("lyrics_autosave", "false"), ("lyrics_save_format", "lrc"),
 ];
 
 /// Page, adresse, icône, libellé, sous-titre, phrase d'en-tête, réglages
@@ -64,11 +67,13 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 pub const SECTIONS: &[(SettingsPage, &str, &str, &str, &str, &str, &[&str], Option<&str>)] = &[
     (SettingsPage::General, "general", "material-symbols:tune-rounded", "settings.general", "settings.general_hint", "settings.general_desc",
      &["auto_start", "check_updates", "minimize_to_tray", "scan_on_startup", "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "gapless",
-       "prevent_sleep", "system_media_controls", "show_notifications", "show_sleep_timer", "show_whats_new_button", "show_whats_new_at_startup", "show_theme_toggle"], None),
+       "prevent_sleep", "system_media_controls", "show_notifications", "show_sleep_timer", "show_whats_new_button", "show_whats_new_at_startup", "show_theme_toggle",
+       "lyrics_word_sync", "lyrics_autosave", "lyrics_save_format"], None),
     (SettingsPage::Appearance, "appearance", "material-symbols:palette-outline-rounded", "settings.appearance", "settings.appearance_hint", "settings.appearance_desc",
      &["theme", "contrast", "show_help_bubbles", "show_open_buttons", "show_pinned_albums", "show_pinned_artists", "show_liked_in_playlists",
        "show_recent_in_playlists", "show_recent_in_home", "show_favorites", "library_tabs_position", "library_tabs", "sidebar_order",
-       "sidebar_playlists_order", "pins_hint_dismissed", "window_controls_style", "window_controls_position", "home_hidden", "home_order"], None),
+       "sidebar_playlists_order", "pins_hint_dismissed", "window_controls_style", "window_controls_position", "home_hidden", "home_order", "home_sizes", "home_heights",
+       "show_home_customize", "show_home_add_music", "show_top_sidebar_toggle", "show_top_history", "show_top_mini", "show_collapsed_library", "show_collapsed_folders", "show_player_like", "show_player_queue", "show_player_lyrics", "show_player_add"], None),
     (SettingsPage::Audio, "audio", "material-symbols:speaker-outline-rounded", "settings.audio", "settings.audio_hint", "settings.audio_desc", &["wasapi_exclusive", "dsd_dop"], None),
     (SettingsPage::Network, "network", "material-symbols:cast-rounded", "settings.network", "settings.network_hint", "settings.network_desc", &[], None),
     (SettingsPage::Servers, "servers", "material-symbols:dns-outline-rounded", "settings.servers", "settings.servers_hint", "settings.servers_desc", &[], None),
@@ -231,6 +236,13 @@ impl OptionRow {
     pub fn pills(&self) -> Option<&Vec<Pill>> {
         match &self.control {
             Control::Pills(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn shown(&self) -> Option<&Vec<ShownButton>> {
+        match &self.control {
+            Control::Shown(b) => Some(b),
             _ => None,
         }
     }

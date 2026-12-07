@@ -3,12 +3,14 @@
         <div class="mini-paroles relative flex-1 min-h-0 overflow-y-auto scrollbar-app">
             {#if ly.0.status == LyricsStatus::Loading || ly.0.status == LyricsStatus::Idle}
                 <p class="m-0 py-24 text-center text-xs text-(--lc-mu)">{t("mini.lyrics_loading")}</p>
-            {:else if !ly.0.lines.is_empty()}
+            {:else if !self.lyrics_lines().is_empty()}
+                {@const words = self.lyrics_words()}
+                {@const ms = self.lyrics_ms()}
                 <div class="h-27.5"></div>
-                {#each ly.0.lines as (i, line) (i)}
+                {#each self.lyrics_lines() as (i, line) (i)}
                     {#if ly.1 == Some(i)}
                         <div class="block w-full text-left px-5 py-1.25 text-[17px] font-bold leading-[1.35] origin-left cursor-pointer transition-[color,transform] duration-250 hover:text-(--lc-tx2) text-(--lc-tx) scale-104 scroll-mt-[120px]"
-                             style:scroll_into_view={true} title={t("mini.jump_line")} onclick={Msg::Seek(line.at / 1000.)}><div>{if line.text.is_empty() { "♪".to_string() } else { line.text.clone() }}</div>{#each line.translation as (j, tr) (j)}<div class="text-[13px] font-medium leading-[1.3] opacity-70">{tr}</div>{/each}</div>
+                             style:scroll_into_view={true} title={t("mini.jump_line")} onclick={Msg::Seek(line.at / 1000.)}>{#if words && !line.words.is_empty()}<div>{#each line.words as (j, w) (j)}{#if w.end <= ms}<span class="text-(--lc-tx)">{w.text}</span>{:else if w.at <= ms}<span class="text-accent-500">{w.text}</span>{:else}<span class="text-(--lc-ly)">{w.text}</span>{/if}{/each}</div>{:else}<div>{if line.text.is_empty() { "♪".to_string() } else { line.text.clone() }}</div>{/if}{#each line.translation as (j, tr) (j)}<div class="text-[13px] font-medium leading-[1.3] opacity-70">{tr}</div>{/each}</div>
                     {:else if ly.1.is_some_and(|a| i < a)}
                         <div class="block w-full text-left px-5 py-1.25 text-[17px] font-bold leading-[1.35] origin-left cursor-pointer transition-[color,transform] duration-250 hover:text-(--lc-tx2) text-(--lc-ly-passe)"
                              title={t("mini.jump_line")} onclick={Msg::Seek(line.at / 1000.)}><div>{if line.text.is_empty() { "♪".to_string() } else { line.text.clone() }}</div>{#each line.translation as (j, tr) (j)}<div class="text-[13px] font-medium leading-[1.3] opacity-70">{tr}</div>{/each}</div>

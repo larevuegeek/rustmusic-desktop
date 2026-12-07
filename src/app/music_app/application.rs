@@ -37,7 +37,12 @@ use crate::models::artists::ArtistMsg;
 use crate::models::genres::GenreMsg;
 use crate::models::genres::GenresMsg;
 use crate::models::years::YearsMsg;
+use crate::models::quality::QualityMsg;
+use crate::models::quality::QualityPick;
 use crate::models::home::HomeMsg;
+use crate::models::home::HomeCell;
+use crate::mapper::home::DRAG_HOME;
+use crate::mapper::home::Size;
 use crate::models::folders::FoldersMsg;
 use crate::models::amp_remote::{AmpRemoteMsg, AmpTab};
 use crate::core::amp_remote::model::{Command, NavKey, Transport, Zone};
@@ -55,6 +60,7 @@ use crate::mapper::settings::note_color;
 use crate::models::settings::Card;
 use crate::models::settings::Ghost;
 use crate::models::settings::Pill;
+use crate::models::settings::ShownButton;
 use crate::models::maintenance::MaintenanceMsg;
 use crate::mapper::settings::about_support;
 use crate::mapper::settings::badge_keys as guide_badge_keys;
@@ -80,6 +86,7 @@ use crate::models::sidebar::SidebarMsg;
 use crate::models::sidebar::Section as SbSection;
 use crate::mapper::sidebar::DRAG_PLAYLISTS;
 use crate::mapper::sidebar::DRAG_SECTIONS;
+use crate::mapper::sidebar::DRAG_TILES;
 use crate::mapper::playlists::playlist_form::colors as playlist_form_colors;
 use crate::mapper::playlists::playlist_form::icon_label as playlist_form_icon_label;
 use crate::mapper::playlists::playlist_form::icons as playlist_form_icons;
@@ -225,6 +232,7 @@ impl MusicApp {
             Route::Library(Section::Mixes) => ui_file!("/ui/templates/mixes/Mixes.ui", context = cx, styles = css),
             Route::Library(Section::Folders) => ui_file!("/ui/templates/folders/Folders.ui", context = cx, styles = css),
             Route::Library(Section::Years) => ui_file!("/ui/templates/years/Years.ui", context = cx, styles = css),
+            Route::Library(Section::Quality) => ui_file!("/ui/templates/quality/Quality.ui", context = cx, styles = css),
             Route::Genre(_) | Route::Decade(_) | Route::Composer(_) => ui_file!("/ui/templates/genres/GenreDetail.ui", context = cx, styles = css),
             Route::Artist(_) => ui_file!("/ui/templates/artists/ArtistDetail.ui", context = cx, styles = css),
             Route::Tags(_) => ui_file!("/ui/templates/tags/TagWorkshop.ui", context = cx, styles = css),
@@ -282,6 +290,10 @@ impl Application for MusicApp {
                 self.episode_preview(path);
                 self.settle(std::time::Duration::from_secs(20));
             }
+            if let Some(mini) = self.export_lyrics.take() {
+                self.lyrics_preview(mini);
+                self.settle(std::time::Duration::from_secs(10));
+            }
             if let Some(query) = self.export_search.take() {
                 self.update(Msg::Search(query));
                 self.settle(std::time::Duration::from_secs(10));
@@ -294,6 +306,11 @@ impl Application for MusicApp {
                 if menu == Menu::Output {
                     self.settle(std::time::Duration::from_secs(5));
                 }
+            }
+            // En dernier : une attente de plus les retirerait.
+            if std::mem::take(&mut self.export_toast) {
+                self.toast_error(karbon_ui::intl::t("notify.error"), "serveur injoignable : builder error for url (http://nas:8096/Users)");
+                self.toast_error(karbon_ui::intl::t("notify.error"), "deja_en_cours");
             }
         }
         Ok(())

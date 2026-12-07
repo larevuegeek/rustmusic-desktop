@@ -58,7 +58,7 @@ impl MusicApp {
                 match selected {
                     Ok(selected) => me.data.network.selected = selected,
                     Err(e) => {
-                        me.toast(ToastKind::Error, t("network_player.error"), Some(e));
+                        me.toast_error(t("network_player.error"), e);
                         return true;
                     }
                 }
@@ -105,7 +105,7 @@ impl MusicApp {
     pub(crate) fn network_player_error(&mut self, message: String) {
         self.data.player.preparing = false;
         self.set_status(Status::Ended);
-        self.toast(ToastKind::Error, t("network_player.error"), Some(message));
+        self.toast_error(t("network_player.error"), message);
     }
 
     /// `playback-preparing` à faux : un morceau relancé sur une nouvelle sortie reprend à sa position.

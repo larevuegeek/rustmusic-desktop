@@ -90,11 +90,12 @@ impl LibraryStatsRepository {
         .unwrap_or_default()
     }
 
+    /// 24 bits et plus, ou DSD (1 bit).
     pub async fn count_quality_hires(pool: &SqlitePool, library_id: i64) -> i64 {
         sqlx::query_scalar::<_, i64>(
             r#"SELECT COUNT(*) FROM library_tracks lt
                LEFT JOIN library_cache lc ON lc.id = lt.cache_id
-               WHERE lt.library_id = ? AND lc.bits_per_sample >= 24"#,
+               WHERE lt.library_id = ? AND (lc.bits_per_sample >= 24 OR lc.bits_per_sample = 1)"#,
         )
         .bind(library_id)
         .fetch_one(pool)

@@ -1,0 +1,55 @@
+<div class="flex flex-col gap-2.5">
+    <div class="flex items-center gap-2 py-2 pl-2.5 pr-1.5 rounded-xl bg-(--sb-gbg) border border-(--sb-gbd)">
+        <div class="flex shrink-0 text-(--sb-g)"><Icon icon="material-symbols:apps-rounded" width={18} /></div>
+        <div class="flex-1 min-w-0 text-xs leading-snug text-(--sb-tx2)">{t("sidebar.tiles_hint")}</div>
+        <button class="shrink-0 h-7 px-2.5 rounded-lg cursor-pointer text-xs font-bold bg-(--sb-g) text-white hover:brightness-110 flex items-center"
+                onclick={Msg::Sidebar(SidebarMsg::EditTiles(false))}><div>{t("sidebar.organize_done")}</div></button>
+    </div>
+
+    <nav class="grid grid-cols-3 gap-1.5 pt-1.5 pl-1.5">
+        <div class="flex flex-col items-center justify-center gap-1 rounded-xl border text-xs font-semibold h-16.5 px-1 text-center opacity-60
+                    bg-(--sb-s1) border-(--sb-bd) text-(--sb-tx2)"
+             title={t("sidebar.tile_fixed")}>
+            <Icon icon="material-symbols:home-outline-rounded" width={22} thick />
+            <span class="max-w-full truncate w-auto">{t("nav.home")}</span>
+        </div>
+        {#each vm.tiles as (i, tile) (tile.key)}
+            <div ondrop={|e: DropEvent| Msg::Sidebar(SidebarMsg::DropTile(e))} dropzone={(DRAG_TILES, i as u64)} dropaxis="x">
+                <div class="cursor-grab active:cursor-grabbing" title={t("sidebar.move")} tabindex="-1" onclick={Msg::Noop} draggable={(DRAG_TILES, i as u64)}>
+                <div class="relative flex flex-col items-center justify-center gap-1 rounded-xl border text-xs font-semibold h-16.5 px-1 text-center
+                            bg-(--sb-s1) border-(--sb-bd2) text-(--sb-tx)"
+                     class:tile-wiggle={i % 2 == 0} class:tile-wiggle-b={i % 2 == 1}>
+                    <Icon icon={tile.icon} width={22} thick />
+                    <span class="max-w-full truncate w-auto">{tile.label}</span>
+                    {#if tile.key == "playlists" || vm.tiles.iter().filter(|x| x.key != "playlists").count() > 1}
+                        <button class="absolute -top-1.5 -left-1.5 z-2 w-5.5 h-5.5 rounded-full flex items-center justify-center cursor-pointer
+                                       bg-neutral-500 text-white border-2 border-(--sb-bg) hover:bg-red-500 transition-colors"
+                                title={t_with("sidebar.tile_hide", &[("name", &tile.label)])} aria-label={t_with("sidebar.tile_hide", &[("name", &tile.label)])}
+                                onclick={Msg::Sidebar(SidebarMsg::HideTile(tile.key))}>
+                            <Icon icon="lucide:minus" width={12} />
+                        </button>
+                    {/if}
+                </div>
+                </div>
+            </div>
+        {/each}
+    </nav>
+
+    {#if !self.sidebar_hidden_tiles().is_empty()}
+        <div class="px-1 pt-1 text-[11px] font-bold uppercase tracking-[.08em] text-(--sb-hd)">{t("sidebar.tiles_hidden")}</div>
+        <div class="grid grid-cols-3 gap-1.5 pt-1.5 pl-1.5">
+            {#each self.sidebar_hidden_tiles() as tile (tile.key)}
+                <button class="relative flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
+                               text-xs font-semibold h-16.5 px-1 text-center border-(--sb-bd) text-(--sb-mu) hover:text-(--sb-tx) hover:border-(--sb-gbd)"
+                        title={t_with("sidebar.tile_show", &[("name", &tile.label)])} aria-label={t_with("sidebar.tile_show", &[("name", &tile.label)])}
+                        onclick={Msg::Sidebar(SidebarMsg::ShowTile(tile.key))}>
+                    <Icon icon={tile.icon} width={22} thick />
+                    <span class="max-w-full truncate w-auto">{tile.label}</span>
+                    <div class="absolute -top-1.5 -left-1.5 w-5.5 h-5.5 rounded-full flex items-center justify-center bg-(--sb-g) text-white border-2 border-(--sb-bg)">
+                        <Icon icon="lucide:plus" width={12} />
+                    </div>
+                </button>
+            {/each}
+        </div>
+    {/if}
+</div>

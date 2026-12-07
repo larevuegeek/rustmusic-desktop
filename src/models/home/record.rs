@@ -6,6 +6,8 @@ pub struct Record {
     pub artist_name: String,
     pub album: String,
     pub year: String,
+    /// Les genres du tag, séparés comme dans la bibliothèque.
+    pub genres: Vec<String>,
     pub duration: f64,
     /// « 03:42 ».
     pub duration_label: String,

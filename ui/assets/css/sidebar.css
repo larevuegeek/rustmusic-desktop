@@ -50,3 +50,9 @@
 /* Contenu de la barre repliée ou dépliée : il glisse depuis la gauche pendant que la
    largeur suit (`transition-[width]` de la barre). */
 @keyframes sidebar-in { from { opacity: 0; transform: translateX(-12px); } }
+
+/* Mode édition des tuiles : léger tremblement, deux phases pour ne pas bouger d'un bloc. */
+@keyframes tile-wiggle { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+@keyframes tile-wiggle-b { 0%, 100% { transform: rotate(1.2deg); } 50% { transform: rotate(-1.2deg); } }
+.tile-wiggle { animation: tile-wiggle 280ms ease-in-out infinite; }
+.tile-wiggle-b { animation: tile-wiggle-b 280ms ease-in-out infinite; }

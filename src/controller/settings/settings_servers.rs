@@ -54,7 +54,7 @@ impl MusicApp {
                 me.views.settings.syncing = None;
                 match r {
                     Ok(()) => me.toast(ToastKind::Success, t("servers.synced_toast").replace("{name}", &name), None),
-                    Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                    Err(e) => me.toast_error(t("notify.error"), e),
                 }
                 me.reload_servers();
                 me.load_profile_data();
@@ -68,7 +68,7 @@ impl MusicApp {
         let app = self.backend.app.clone();
         let error = |me: &mut MusicApp, r: Result<(), String>| {
             if let Err(e) = r {
-                me.toast(ToastKind::Error, t("notify.error"), Some(e));
+                me.toast_error(t("notify.error"), e);
             }
             me.reload_servers();
             true

@@ -14,6 +14,16 @@ pub const DRAG_SECTIONS: u64 = 0x5b_01;
 
 pub const DRAG_PLAYLISTS: u64 = 0x5b_02;
 
+/// Groupe de glisser-déposer des tuiles de navigation (mode édition).
+pub const DRAG_TILES: u64 = 0x5b_03;
+
+impl MusicApp {
+    /// Les onglets masqués que le mode édition des tuiles propose de rajouter.
+    pub fn sidebar_hidden_tiles(&self) -> Vec<crate::models::home::Tile> {
+        crate::mapper::home::home_genres::hidden_tiles(&self.data, self.route())
+    }
+}
+
 /// Sous-titre d'un album épinglé : « Album · Artiste ».
 pub fn pin_subtitle(pin: &LibraryPinView) -> String {
     let album = karbon_ui::intl::t("sidebar.album");
@@ -51,6 +61,7 @@ pub fn export_msgs(open: &str) -> Vec<Msg> {
     match open {
         "lib-options" => vec![Msg::Menu(Menu::Popup("sidebar.library.options"))],
         "organize" => vec![Msg::Sidebar(SidebarMsg::Organize(true))],
+        "edit-tiles" => vec![Msg::Sidebar(SidebarMsg::EditTiles(true))],
         _ => Vec::new(),
     }
 }

@@ -63,7 +63,7 @@ impl MusicApp {
                         log::warn!("Radio : {e}");
                         r.phase = RadioPhase::Error;
                         me.set_status(Status::Ready);
-                        me.toast(ToastKind::Error, t("radios.error_play"), Some(e));
+                        me.toast_error(t("radios.error_play"), e);
                     }
                 }
                 true
@@ -136,7 +136,7 @@ impl MusicApp {
         let app = self.backend.app.clone();
         self.backend.call(async move { radio_command::radio_go_live(app).await }, |me, result| {
             let Err(e) = result else { return false };
-            me.toast(ToastKind::Error, t("radios.error_play"), Some(e));
+            me.toast_error(t("radios.error_play"), e);
             true
         });
     }

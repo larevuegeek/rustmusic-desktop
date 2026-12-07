@@ -37,13 +37,15 @@ pub struct MediaMetadataPayload {
     pub duration_secs: Option<f64>,
 }
 
+/// Les champs absents partent vides, et la pochette absente devient l'icône de l'application :
+/// Windows garde sinon ceux du morceau précédent.
 pub fn update_media_metadata(payload: MediaMetadataPayload) {
-    let cover_url: Option<String> = payload.cover_path.as_deref().and_then(cover_to_url);
+    let cover_url: Option<String> = payload.cover_path.as_deref().and_then(cover_to_url).or_else(media_controls::app_icon_url);
 
     media_controls::set_metadata(
         &payload.title,
-        payload.artist.as_deref(),
-        payload.album.as_deref(),
+        Some(payload.artist.as_deref().unwrap_or_default()),
+        Some(payload.album.as_deref().unwrap_or_default()),
         cover_url.as_deref(),
         payload.duration_secs,
     );

@@ -20,13 +20,7 @@
     {#if !vm.home_empty}
     <div class="@3xl:col-start-2 @3xl:row-start-1 self-center justify-self-start @3xl:justify-self-end mt-3 @3xl:mt-0 flex items-center gap-2">
         {#if self.views.home_customizing}
-            <button class="h-10 px-4 rounded-full text-sm font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap
-                           bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
-                    onclick={Msg::Home(HomeMsg::Customize(false))}>
-                <Icon icon="material-symbols:check-rounded" width={18} />
-                <div class="w-auto">{t("home.customize_done")}</div>
-            </button>
-        {:else}
+        {:else if self.visible("show_home_customize")}
             <button class="h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap
                            bg-neutral-900/6 hover:bg-neutral-900/10 text-neutral-900
                            dark:bg-white/10 dark:hover:bg-white/16 dark:text-white transition-colors"
@@ -35,13 +29,15 @@
                 <div class="w-auto">{t("home.customize")}</div>
             </button>
         {/if}
-        <button class="h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap
-                       bg-neutral-900/6 hover:bg-neutral-900/10 text-neutral-900
-                       dark:bg-white/10 dark:hover:bg-white/16 dark:text-white transition-colors"
-                onclick={Msg::AddMusic}>
-            <div class="text-accent-600 dark:text-accent-500"><Icon icon="lucide:plus" width={16} /></div>
-            <div class="w-auto">{t("home.add_music")}</div>
-        </button>
+        {#if self.visible("show_home_add_music")}
+            <button class="h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap
+                           bg-neutral-900/6 hover:bg-neutral-900/10 text-neutral-900
+                           dark:bg-white/10 dark:hover:bg-white/16 dark:text-white transition-colors"
+                    onclick={Msg::AddMusic}>
+                <div class="text-accent-600 dark:text-accent-500"><Icon icon="lucide:plus" width={16} /></div>
+                <div class="w-auto">{t("home.add_music")}</div>
+            </button>
+        {/if}
     </div>
     {/if}
 </header>

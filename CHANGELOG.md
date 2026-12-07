@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.5.3] - 2026-12-07
+
+Un onglet Qualité range les albums du DSD au MP3, l'accueil se compose en grille, les
+paroles suivent la voix mot à mot et s'enregistrent à côté des morceaux, et les tuiles
+de la bibliothèque se réorganisent à la main. Avec une série de corrections remontées
+par les testeurs.
+
+### Nouveautés
+- **Onglet Qualité** : les albums rangés par niveau (DSD, Hi-Res, qualité CD, haute
+  qualité à partir de 224 kbit/s, standard), puis par groupe : DSD64, DSD128, 24/96,
+  24/192, FLAC, ALAC, MP3 320… En grille ou en liste ; un clic ouvre les albums
+  filtrés, « Mix aléatoire » lance un mix du niveau ou du groupe. Un album est rangé
+  selon son morceau le plus faible. L'onglet s'active dans Réglages → Apparence ou
+  avec « Modifier les tuiles ».
+- **Modifier les tuiles** : depuis le menu « … » de la barre latérale, les tuiles de
+  la bibliothèque s'agitent comme sur un téléphone ; on les glisse pour changer leur
+  ordre, « − » en masque une, « + » la remet. Les onglets suivent le même ordre.
+- **Accueil en grille** : en mode Personnaliser, chaque bloc prend une taille (S, M,
+  L ou XL), se glisse à sa place et s'étire en hauteur ; des dispositions toutes
+  faites, et annuler / rétablir.
+- **Paroles mot à mot** : quand LRCLIB les propose, les paroles s'allument mot par
+  mot. Les paroles trouvées en ligne s'enregistrent à côté du morceau, en `.lrc`, en
+  Lyricsfile ou les deux, à la demande ou d'office (Réglages → Général → Paroles)
+  (#60).
+- **Boutons affichés** (Réglages → Apparence) : les boutons de l'accueil, de la barre
+  du haut, de la barre latérale repliée et du lecteur, montrés tels qu'ils
+  apparaissent ; un clic les masque ou les remet. Le lecteur gagne un bouton
+  « Ajouter à une playlist » (#61, merci à @Neo-Hamilton).
+- **Artistes** : l'onglet propose Tous les artistes, Artistes d'album et Compositeurs,
+  et retient le choix (#61).
+- **Contrôles multimédia du système** : l'album est transmis, un champ vide efface
+  celui du morceau précédent, l'icône de RustMusic remplace une pochette absente et
+  la position suit les déplacements dans le morceau, sous Linux aussi. Music Presence
+  reçoit ainsi des informations complètes (#59, merci à @MeterCraft).
+- Les genres du lecteur se cliquent après l'année, les cartes de playlists et
+  d'ajouts récents montrent ▶ au survol, et les avatars sont ronds dans les écrans
+  de profil (#61).
+
+### Corrections
+- Lecture sans blanc : le lecteur ne passe plus à « Inactif » en enchaînant le
+  morceau suivant (#62, merci à @Neo-Hamilton).
+- La croix de la ligne d'état retire vraiment le morceau du lecteur.
+- Dossiers synchronisés : un dossier ajouté à une bibliothèque qui en a déjà un
+  apparaît tout de suite, et la fenêtre se met à jour pendant et après l'import.
+- RustMusic Server : la connexion n'échoue plus quand le nom de l'ordinateur contient
+  un accent ou un caractère non latin.
+- Les messages d'erreur s'affichent traduits, au lieu de codes ou de textes bruts
+  (#63, merci à @backtracker).
+- Salutation de l'après-midi, mois des mix et textes du minuteur de veille traduits ;
+  une section masquée ne réapparaît plus après une visite ; le point vert du scan
+  s'éteint à la fin (#61).
+
 ## [0.5.2] - 2026-12-06
 
 Les tags qui réunissent plusieurs genres (« Jazz; Funk », « Rap/Hip Hop ») comptent

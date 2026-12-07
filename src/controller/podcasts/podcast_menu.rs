@@ -3,7 +3,6 @@ use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::app::Msg;
 use crate::models::app::Route;
-use crate::models::layout::ToastKind;
 use crate::models::podcasts::PodcastsMsg;
 use crate::commands::online::podcast_command;
 
@@ -50,7 +49,7 @@ impl MusicApp {
                     },
                     |me, r| {
                         if let Err(e) = r {
-                            me.toast(ToastKind::Error, t("notify.error"), Some(e));
+                            me.toast_error(t("notify.error"), e);
                         }
                         me.podcasts_latest();
                         true
@@ -74,7 +73,7 @@ impl MusicApp {
                     |me, r| {
                         match r {
                             Ok(l) => me.data.podcasts = l,
-                            Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                            Err(e) => me.toast_error(t("notify.error"), e),
                         }
                         true
                     },

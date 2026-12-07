@@ -1,12 +1,14 @@
 {#if self.sidebar_collapsed}
     <div class="shrink-0 w-full flex flex-col items-center gap-1 pt-2.5 border-t border-(--sb-sep) animate-[sidebar-in_320ms_cubic-bezier(0.32,0.72,0,1)]">
-        <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
-                       text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
-                       w-12 h-12 rounded-lg"
-                onclick={match vm.scan_server { Some(id) => Msg::ServerForm(ServerFormMsg::OpenFolders(id)), None => Msg::LibraryFolders(LibraryFoldersMsg::Open) }}
-                aria-label={vm.folders_title.as_str()} title={vm.folders_title.as_str()}>
-            <Icon icon="material-symbols:folder-open-outline-rounded" width={22} />
-        </button>
+        {#if self.visible("show_collapsed_folders")}
+            <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
+                           text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
+                           w-12 h-12 rounded-lg"
+                    onclick={match vm.scan_server { Some(id) => Msg::ServerForm(ServerFormMsg::OpenFolders(id)), None => Msg::LibraryFolders(LibraryFoldersMsg::Open) }}
+                    aria-label={vm.folders_title.as_str()} title={vm.folders_title.as_str()}>
+                <Icon icon="material-symbols:folder-open-outline-rounded" width={22} />
+            </button>
+        {/if}
         <button id="sidebar.footer.rescan"
                 class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
                        text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
@@ -15,8 +17,6 @@
                 aria-label={vm.rescan_title.as_str()}
                 title={vm.rescan_title.as_str()}>
             <Icon icon="material-symbols:refresh-rounded" width={22} />
-            <div class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full ring-2 ring-(--sb-bg) pointer-events-none bg-(--sb-point)"
-                 aria-hidden="true"></div>
         </button>
         <button id="sidebar.footer.profil" class="mt-1 cursor-pointer rounded-full flex" onclick={Msg::Profiles(ProfileMsg::Open)}
                 aria-label={t_with("sidebar.profile_title", &[("name", &vm.first_name)])} title={t_with("sidebar.profile_title", &[("name", &vm.first_name)])}>

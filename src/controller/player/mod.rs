@@ -6,5 +6,6 @@ pub(crate) mod media_controls;
 pub(crate) mod mini_window;
 pub(crate) mod network_players;
 pub(crate) mod playback;
+pub(crate) mod player_add_playlist;
 pub(crate) mod queue;
 pub(crate) mod track_notification;

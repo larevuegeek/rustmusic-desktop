@@ -1,0 +1,135 @@
+    <div class="hero-fond absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+        <div class="w-full h-full scale-125">
+            <img class="w-full h-full object-cover opacity-80 dark:hidden blur-[60px] saturate-[2.4]" src={cx.resources.cover_opt(&f.cover_path)} alt="">
+            <img class="w-full h-full object-cover opacity-80 hidden dark:block blur-[60px] saturate-[1.4]" src={cx.resources.cover_opt(&f.cover_path)} alt="">
+        </div>
+    </div>
+    <div class="hero-voile absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+
+    <button class="group relative w-full aspect-square rounded-xl overflow-hidden bg-white/5 cursor-pointer
+                   shadow-[0_18px_40px_rgba(0,0,0,0.2)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.5)] disabled:cursor-wait"
+            onclick={if vm.hero_loaded {Msg::TogglePlay} else {Msg::PlayRecent(f.path.clone())}}
+            aria-label={if vm.hero_loaded && self.playing() {t("home.pause_short")} else {t("home.play")}}>
+        <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&f.cover_path)} alt={f.album.as_str()}>
+        <div class="absolute inset-0 flex items-center justify-center bg-black/35
+                    opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <div class="w-[45%] aspect-square max-w-16 rounded-full bg-accent-500 text-(--rg-on-g) flex items-center justify-center shadow-xl">
+                <Icon icon={if vm.hero_loaded && self.playing() {"mynaui:pause-solid"} else {"mynaui:play-solid"}} width={28} />
+            </div>
+        </div>
+    </button>
+
+    <div class="relative flex flex-col gap-2.5 min-w-0">
+        {#if tier >= 1}<div class="text-[13px] font-semibold uppercase tracking-[0.08em] text-black/55 dark:text-white/75 truncate">{if !vm.hero_loaded {t("podcasts.resume_listening")} else if self.playing() {t("home.now_playing")} else {t("home.paused")}}</div>{/if}
+
+        {#if tier == 0}
+            <h2 class="text-[18px] font-extrabold tracking-[-0.02em] leading-[1.1] truncate" title={f.title.as_str()}>{f.title}</h2>
+        {:else}
+            {#if tier == 1}
+                <h2 class="text-[26px] font-extrabold tracking-[-0.025em] leading-[1.05] line-clamp-2" title={f.title.as_str()}>{f.title}</h2>
+            {:else if tier == 2}
+                <h2 class="text-[32px] font-extrabold tracking-[-0.025em] leading-[1.05] line-clamp-2" title={f.title.as_str()}>{f.title}</h2>
+            {:else}
+                <h2 class="text-[40px] font-extrabold tracking-[-0.025em] leading-[1.05] line-clamp-2" title={f.title.as_str()}>{f.title}</h2>
+            {/if}
+        {/if}
+
+        <div class="text-[#3d403c] dark:text-white/85 truncate" class:text-sm={tier == 0} class:text-base={tier == 1 || tier == 2} class:text-lg={tier == 3}
+             title={[f.artist_name.as_str(), f.album.as_str(), f.year.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")}>{[f.artist_name.as_str(), f.album.as_str(), f.year.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")}</div>
+
+        {#if tier >= 2}
+        <div class="flex items-center gap-3 mt-2.5 text-sm font-mono [.home-maquette_&]:font-(family-name:--font-mono) tabular-nums text-[#5e625d] dark:text-white/75">
+            <div class="whitespace-nowrap">{vm.hero_position_label}</div>
+            <div class="flex-1 h-[5px] rounded-full overflow-hidden bg-black/10 dark:bg-white/18">
+                <div class="h-full bg-[#1a1c1a] dark:bg-white rounded-full" style:width={Length::Percent(if f.duration > 0. {(vm.hero_position / f.duration * 100.).min(100.) as f32} else {0.})}></div>
+            </div>
+            <div class="whitespace-nowrap">{f.duration_label}</div>
+        </div>
+        {/if}
+
+        {#if tier == 0}
+            <div class="flex items-center gap-2 mt-1">
+                <button id="resume.play"
+                        class="h-9 px-4 rounded-full bg-[#1a1c1a] hover:bg-black text-white dark:bg-accent-500 dark:hover:bg-accent-400 dark:text-(--rg-on-g)
+                               font-bold text-[13px] flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                        onclick={if vm.hero_loaded {Msg::TogglePlay} else {Msg::PlayRecent(f.path.clone())}}>
+                    <Icon icon={if vm.hero_loaded && self.playing() {"mynaui:pause-solid"} else {"mynaui:play-solid"}} width={15} />
+                    <div class="whitespace-nowrap">{if vm.hero_loaded && self.playing() {t("home.pause_short")} else if vm.hero_loaded {t("home.play")} else {t("home.resume_at")}}</div>
+                </button>
+            </div>
+        {:else}
+        <div class="flex items-center gap-3 mt-3">
+            <button id="resume.play"
+                    class="rounded-full bg-[#1a1c1a] hover:bg-black text-white dark:bg-accent-500 dark:hover:bg-accent-400 dark:text-(--rg-on-g)
+                           font-bold flex items-center gap-2.5 cursor-pointer transition-colors shrink-0
+                           disabled:opacity-60 disabled:cursor-wait"
+                    class:h-11={tier < 3} class:px-5={tier < 3} class:text-base={tier < 3}
+                    class:h-13={tier == 3} class:px-6.5={tier == 3} class:text-lg={tier == 3}
+                    onclick={if vm.hero_loaded {Msg::TogglePlay} else {Msg::PlayRecent(f.path.clone())}}>
+                <Icon icon={if vm.hero_loaded && self.playing() {"mynaui:pause-solid"} else {"mynaui:play-solid"}} width={18} />
+                <div class="w-auto whitespace-nowrap">{if vm.hero_loaded && self.playing() {t("home.pause_short")} else if vm.hero_loaded {t("home.play")} else {t("home.resume_at")}}</div>
+            </button>
+
+            <button class="flex items-center rounded-full
+                           bg-white/70 hover:bg-white border border-black/8 text-[#1a1c1a]
+                           dark:bg-white/10 dark:hover:bg-white/16 dark:border-transparent dark:text-white whitespace-nowrap font-semibold
+                           cursor-pointer transition-colors min-w-0 disabled:opacity-60 disabled:cursor-wait"
+                    class:h-11={tier < 3} class:px-4.5={tier < 3} class:text-sm={tier < 3}
+                    class:h-13={tier == 3} class:px-5.5={tier == 3} class:text-base={tier == 3}
+                    onclick={Msg::PlayAlbumOf(f.path.clone(), true)} title={t("home.play_album")}>
+                <div class="truncate min-w-0">{t("home.play_album")}</div>
+            </button>
+
+            {#if self.is_liked(&f.path)}
+                <button class="favori shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer
+                               bg-white/70 hover:bg-white border border-black/8 dark:bg-white/10 dark:hover:bg-white/16 dark:border-transparent transition-colors
+                               text-pink-500 dark:text-pink-400"
+                        onclick={Msg::Like(f.path.clone())} aria-label={t("home.like")} title={t("home.like")}>
+                    <Icon icon="mynaui:heart-solid" width={19} />
+                </button>
+            {:else}
+                <button class="favori shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer
+                               bg-white/70 hover:bg-white border border-black/8 dark:bg-white/10 dark:hover:bg-white/16 dark:border-transparent transition-colors
+                               text-[#1a1c1a] dark:text-white"
+                        onclick={Msg::Like(f.path.clone())} aria-label={t("home.like")} title={t("home.like")}>
+                    <Icon icon="mynaui:heart" width={19} />
+                </button>
+            {/if}
+        </div>
+        {/if}
+    </div>
+
+    {#if tier >= 2 && !vm.up_next.is_empty()}
+    <div class="ensuite-panneau relative self-center min-w-0 rounded-2xl p-3.5">
+        <div class="flex items-center justify-between gap-3 px-1.5 mb-1.5">
+            <div class="text-[11.5px] font-bold uppercase tracking-[0.11em] text-[#5e625d] dark:text-white/60 truncate min-w-0">{t("home.up_next")}</div>
+            <button class="shrink-0 text-[12px] font-semibold text-accent-700 hover:text-accent-800 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer transition-colors"
+                    onclick={Msg::Menu(Menu::File)}><div>{t("home.see_queue")}</div></button>
+        </div>
+        <div class="flex flex-col">
+            {#each vm.up_next as (i, c) (c.key.as_str())}
+                {#if i < if tier == 3 { 4 } else { 3 }}
+                <button class="group grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 text-left
+                               rounded-xl px-1.5 py-1.5 cursor-pointer w-full min-w-0
+                               hover:bg-black/[0.04] dark:hover:bg-white/[0.07] transition-colors duration-150"
+                        onclick={c.launch.msg()} title={c.title.as_str()}>
+                    <div class="relative w-11 h-11 rounded-lg overflow-hidden bg-black/5 dark:bg-white/10
+                                shadow-[0_4px_10px_rgba(0,0,0,0.12)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.4)]">
+                        <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&c.cover_path)} alt="">
+                        <div class="absolute inset-0 flex items-center justify-center bg-black/55 text-white
+                                    opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                            <Icon icon="mynaui:play-solid" width={16} />
+                        </div>
+                    </div>
+                    <div class="min-w-0 flex flex-col gap-px">
+                        <div class="text-[14px] font-semibold leading-tight text-[#1a1c1a] dark:text-white truncate">{c.title}</div>
+                        <div class="text-[12.5px] leading-tight text-[#5e625d] dark:text-white/55 truncate">{c.artist_name}</div>
+                    </div>
+                    <span class="text-[12px] font-mono [.home-maquette_&]:font-(family-name:--font-mono) tabular-nums text-[#5e625d] group-hover:text-[#1a1c1a]
+                                 dark:text-white/45 dark:group-hover:text-white/80 transition-colors whitespace-nowrap">{c.duration_label}</span>
+                </button>
+                {/if}
+            {/each}
+        </div>
+    </div>
+    {/if}

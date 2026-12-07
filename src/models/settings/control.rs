@@ -15,6 +15,8 @@ pub enum Control {
     /// `SegmentedControl` (`subtle` ou `plein`).
     Segmented(Vec<Choice>, bool),
     Pills(Vec<Pill>),
+    /// Boutons qu'on peut masquer, montrés tels qu'à l'écran.
+    Shown(Vec<ShownButton>),
     Buttons(Vec<Ghost>),
     /// Contrôle propre à une page (curseur, champ, touches…), rendu par son gabarit.
     Custom(&'static str),

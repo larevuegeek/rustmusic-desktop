@@ -34,7 +34,7 @@ impl MusicApp {
                                 return me.handle(Msg::Go(Route::Home));
                             }
                         }
-                        Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                        Err(e) => me.toast_error(t("notify.error"), e),
                     }
                     true
                 });
@@ -78,7 +78,7 @@ impl MusicApp {
                                 let key = if n == 1 { "servers.offline_added_one" } else { "servers.offline_added_n" };
                                 me.toast(ToastKind::Success, t("servers.offline_keep"), Some(t(key).replace("{n}", &n.to_string())));
                             }
-                            Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                            Err(e) => me.toast_error(t("notify.error"), e),
                         }
                         true
                     },

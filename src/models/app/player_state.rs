@@ -20,8 +20,10 @@ pub struct PlayerState {
     pub volume_before_mute: u8,
     /// Morceau suivant annoncé au moteur (`Some(None)` : rien après) ; `None` : pas encore annoncé.
     pub announced_next: Option<Option<String>>,
-    /// Dernier morceau (`queue_id`) et état envoyés aux contrôles multimédia du système.
+    /// Dernier morceau (`queue_id` et album) et état envoyés aux contrôles multimédia du système.
     pub media_sent: Option<(Option<String>, Status)>,
+    /// Dernière position envoyée aux contrôles multimédia, et quand.
+    pub media_position: Option<(f64, std::time::Instant)>,
     /// Dernier morceau (`queue_id`) annoncé par une notification de bureau.
     pub notified: Option<String>,
     /// Les contrôles multimédia du système n'ont pas pu s'ouvrir : pas de nouvel essai avant
@@ -39,4 +41,6 @@ pub struct PlayerState {
     pub resumed_once: bool,
     /// La radio écoutée, à la place du morceau.
     pub radio: Option<crate::models::radios::RadioNow>,
+    /// Morceau fermé par la croix : le lecteur reste vide au lieu de proposer le dernier écouté.
+    pub closed: bool,
 }

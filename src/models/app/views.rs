@@ -3,6 +3,8 @@
 pub struct Views {
     /// L'accueil en mode « Personnaliser » : chaque bloc se masque ou se déplace.
     pub home_customizing: bool,
+    /// Historique et geste en cours du mode « Personnaliser ».
+    pub home_edit: crate::models::home::HomeEdit,
     /// Dialogue de fichiers ouvert et ce que deviendra son choix.
     pub dialog: Option<crate::models::layout::Choice>,
     /// Ordre de la file avant l'aléatoire, rendu en le quittant.
@@ -15,6 +17,7 @@ pub struct Views {
     pub genres: Option<crate::models::genres::GenresPage>,
     pub genre: Option<crate::models::genres::GenrePage>,
     pub years: Option<crate::models::years::YearsPage>,
+    pub quality: Option<crate::models::quality::QualityPage>,
     pub folders: Option<crate::models::folders::FoldersPage>,
     pub playlists: crate::models::playlists::PlaylistsPage,
     pub playlist: Option<crate::models::playlists::PlaylistPage>,

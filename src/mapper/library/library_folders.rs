@@ -34,7 +34,7 @@ impl LibraryFolders {
 
     /// Pastilles d'un dossier : fichiers, taille, état ; et l'état (0 fait, 1 en cours, 2 jamais).
     pub fn pills(&self, d: &LibraryDir) -> (Option<String>, Option<String>, String, u8) {
-        let busy = self.rescanning.as_deref() == Some(d.id.as_str()) || d.scan_status == "scanning";
+        let busy = self.rescanning.as_deref() == Some(d.id.as_str()) || self.importing.as_deref() == Some(d.path.as_str()) || d.scan_status == "scanning";
         let state = if busy {
             t("folders_popin.scanning")
         } else if d.scan_status == "cancelled" {

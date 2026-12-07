@@ -221,6 +221,16 @@ pub fn cover_url_for_path(file_path: &str) -> Option<String> {
     Some(format!("{}/{}", http.base_url, url_path))
 }
 
+/// L'icône de l'application, servie comme une pochette : affichée pour un morceau sans
+/// pochette, à la place de celle du morceau précédent.
+pub fn app_icon_url() -> Option<String> {
+    let icon = crate::app::platform::paths::covers_dir().join("rustmusic-app-icon.png");
+    if !icon.exists() {
+        std::fs::write(&icon, include_bytes!("../../../icons/128x128.png")).ok()?;
+    }
+    cover_url_for_path(&icon.to_string_lossy())
+}
+
 /// Bind un listener TCP sur `127.0.0.1:0` (port assigné par l'OS), spawn un
 /// `axum::serve` en background qui sert `covers/` à `/cover/...`, et stocke
 /// la base URL + le sender de shutdown dans `http_slot()`.

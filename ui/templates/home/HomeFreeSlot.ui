@@ -1,0 +1,9 @@
+<div class="min-h-24 flex items-center justify-center p-4 rounded-[22px] border-2 text-center text-[12.5px] font-semibold
+            border-(--rg-bd2) text-(--rg-mu)"
+     style:span={*span as usize}
+     ondrop={|e: DropEvent| Msg::Home(HomeMsg::Drop(e))} dropzone={(DRAG_HOME, *index)}>
+    <div class="flex flex-col items-center gap-1.5 max-w-60">
+        <Icon icon="material-symbols:add-rounded" width={20} />
+        <div>{t("home.free_space")}</div>
+    </div>
+</div>

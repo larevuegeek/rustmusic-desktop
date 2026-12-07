@@ -29,6 +29,11 @@
         {#each pills as p (p.label.as_str())}<TogglePill p={Some(Pill::clone(p))} />{/each}
     </div>
 {/if}
+{#if let Some(shown) = &r.shown()}
+    <div class="shrink-0 flex flex-wrap justify-end items-start gap-0.5 p-1 rounded-2xl bg-(--rg-creux) border border-(--rg-bd)">
+        {#each shown as b (b.label.as_str())}<ShownButtonTile b={Some(ShownButton::clone(b))} />{/each}
+    </div>
+{/if}
 {#if let Some(buttons) = &r.buttons()}
     <div class="shrink-0 flex flex-wrap gap-2">
         {#each buttons as g (g.label.as_str())}<GhostButton g={Some(Ghost::clone(g))} />{/each}

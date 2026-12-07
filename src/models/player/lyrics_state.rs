@@ -9,6 +9,11 @@ pub struct LyricsState {
     pub plain: Option<String>,
     /// Lignes synchronisées, triées par instant.
     pub lines: Vec<LyricLine>,
+    /// Lignes mot à mot (Lyricsfile), vide sans instants par mot.
+    pub words: Vec<LyricLine>,
     pub source: String,
     pub refreshing: bool,
+    /// Paroles LRCLIB d'un fichier local : elles peuvent être écrites à côté.
+    pub savable: bool,
+    pub saving: bool,
 }

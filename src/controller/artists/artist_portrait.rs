@@ -6,11 +6,6 @@ use karbon_ui::intl::t;
 use crate::models::layout::{Choice, Popin, PopinBody, PopinSize, ToastKind};
 use crate::commands::library::artist_image_command;
 
-/// « not_an_image » vient de la commande : le dire en clair.
-fn error_text(e: String) -> String {
-    if e == "not_an_image" { t("notify.not_an_image") } else { e }
-}
-
 impl MusicApp {
     pub(crate) fn portrait_editor(&mut self) -> Option<&mut PortraitEditor> {
         match self.views.popin.as_mut().map(|p| &mut p.body) {
@@ -95,7 +90,7 @@ impl MusicApp {
                                 me.artist_portrait_ready(&id, "");
                                 me.toast(ToastKind::Success, name, Some(t("notify.portrait_removed")));
                             }
-                            Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(e)),
+                            Err(e) => me.toast_error(t("notify.error"), e),
                         }
                         true
                     },
@@ -121,7 +116,7 @@ impl MusicApp {
                                 if let Some(p) = me.portrait_editor() {
                                     p.busy = false;
                                 }
-                                me.toast(ToastKind::Error, t("notify.error"), Some(error_text(e)));
+                                me.toast_error(t("notify.error"), e);
                             }
                         }
                         true
@@ -154,7 +149,7 @@ impl MusicApp {
                         me.artist_portrait_ready(&id, &path);
                         me.toast(ToastKind::Success, name, Some(t("notify.portrait_updated")));
                     }
-                    Err(e) => me.toast(ToastKind::Error, t("notify.error"), Some(error_text(e))),
+                    Err(e) => me.toast_error(t("notify.error"), e),
                 }
                 true
             },
