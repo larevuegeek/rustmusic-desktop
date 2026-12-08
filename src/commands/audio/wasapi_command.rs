@@ -59,7 +59,7 @@ pub fn wasapi_list_output_devices() -> Result<Vec<WasapiDeviceInfo>, AppError> {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        Err(NOT_WINDOWS_ERR.to_string())
+        Err(AppError::text(NOT_WINDOWS_ERR))
     }
 }
 
@@ -71,7 +71,7 @@ pub fn wasapi_default_device_name() -> Result<String, AppError> {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        Err(NOT_WINDOWS_ERR.to_string())
+        Err(AppError::text(NOT_WINDOWS_ERR))
     }
 }
 
@@ -116,7 +116,7 @@ pub fn wasapi_probe_device_capabilities(
     #[cfg(not(target_os = "windows"))]
     {
         let _ = device_id;
-        Err(NOT_WINDOWS_ERR.to_string())
+        Err(AppError::text(NOT_WINDOWS_ERR))
     }
 }
 
@@ -143,6 +143,6 @@ pub fn wasapi_test_format_negotiation(
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (source_rate, channels);
-        Err(NOT_WINDOWS_ERR.to_string())
+        Err(AppError::text(NOT_WINDOWS_ERR))
     }
 }
