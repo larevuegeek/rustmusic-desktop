@@ -5,6 +5,7 @@ use crate::core::smart_playlist::{engine, field, rules};
 use crate::query::playlist::playlist_track_row::PlaylistTrackRow;
 use crate::repository::playlist::playlist_repository::PlaylistRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Un opérateur, tel que l'interface le propose.
 #[derive(Debug, Serialize)]
@@ -95,8 +96,8 @@ pub async fn count_smart_playlist(
     state: State<'_, AppState>,
     rules: rules::SmartRules,
     source_id: Option<i64>,
-) -> Result<i64, String> {
-    engine::count(&state.pool, &rules, source_id).await
+) -> Result<i64, AppError> {
+    engine::count(&state.pool, &rules, source_id).await.map_err(AppError::from)
 }
 
 /// Rend un échantillon de ce que les règles donneraient.
@@ -104,8 +105,8 @@ pub async fn preview_smart_playlist(
     state: State<'_, AppState>,
     rules: rules::SmartRules,
     source_id: Option<i64>,
-) -> Result<Vec<PlaylistTrackRow>, String> {
-    engine::evaluate(&state.pool, 0, &rules, source_id).await
+) -> Result<Vec<PlaylistTrackRow>, AppError> {
+    engine::evaluate(&state.pool, 0, &rules, source_id).await.map_err(AppError::from)
 }
 
 /// Crée une playlist intelligente.
@@ -118,13 +119,13 @@ pub async fn create_smart_playlist(
     rules: rules::SmartRules,
     is_mix: Option<bool>,
     source_id: Option<i64>,
-) -> Result<i64, String> {
+) -> Result<i64, AppError> {
     // Les règles sont validées avant d'être enregistrées : une playlist qu'on
     // ne saurait pas évaluer ne doit pas exister.
     rules::build_where(&rules)?;
     rules::build_order(&rules.limit, 0)?;
 
-    let json = serde_json::to_string(&rules).map_err(|e| format!("Règles : {e}"))?;
+    let json = serde_json::to_string(&rules).map_err(AppError::from)?;
 
     let id = PlaylistRepository::insert_smart(
         &state.pool,
@@ -137,7 +138,7 @@ pub async fn create_smart_playlist(
         source_id.unwrap_or(0),
     )
     .await
-    .map_err(|e| format!("Création : {e}"))?;
+    .map_err(AppError::from)?;
 
     refresh_count(&state.pool, id, &rules).await;
 
@@ -152,15 +153,15 @@ pub async fn update_smart_playlist(
     color: Option<String>,
     icon: Option<String>,
     rules: rules::SmartRules,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     rules::build_where(&rules)?;
     rules::build_order(&rules.limit, 0)?;
 
-    let json = serde_json::to_string(&rules).map_err(|e| format!("Règles : {e}"))?;
+    let json = serde_json::to_string(&rules).map_err(AppError::from)?;
 
     PlaylistRepository::update_smart(&state.pool, playlist_id, name.as_deref(), color.as_deref(), icon.as_deref(), &json)
     .await
-    .map_err(|e| format!("Mise à jour : {e}"))?;
+    .map_err(AppError::from)?;
 
     refresh_count(&state.pool, playlist_id, &rules).await;
 
@@ -171,15 +172,15 @@ pub async fn update_smart_playlist(
 pub async fn get_smart_playlist_rules(
     state: State<'_, AppState>,
     playlist_id: i64,
-) -> Result<Option<rules::SmartRules>, String> {
+) -> Result<Option<rules::SmartRules>, AppError> {
     let json = PlaylistRepository::find_rules(&state.pool, playlist_id)
         .await
-        .map_err(|e| format!("Lecture : {e}"))?;
+        .map_err(AppError::from)?;
 
     match json {
         Some(j) => serde_json::from_str(&j)
             .map(Some)
-            .map_err(|e| format!("Règles illisibles : {e}")),
+            .map_err(AppError::from),
         None => Ok(None),
     }
 }

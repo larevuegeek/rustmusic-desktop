@@ -10,6 +10,7 @@ use crate::core::amp_remote::model::{Amp, Command};
 use crate::core::amp_remote::session::{self, View};
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Réglage « Télécommande » : désactivé par défaut, aucun ampli n'est contacté.
 const ENABLED_KEY: &str = "amp_remote";
@@ -33,12 +34,12 @@ pub async fn amp_remote_discover() -> Vec<Amp> {
 }
 
 /// Choisit l'ampli à piloter (`None` : aucun) et le mémorise.
-pub async fn amp_remote_select(state: State<'_, AppState>, amp: Option<Amp>) -> Result<Option<View>, String> {
+pub async fn amp_remote_select(state: State<'_, AppState>, amp: Option<Amp>) -> Result<Option<View>, AppError> {
     if amp.is_some() && !enabled() {
-        return Err("télécommande désactivée dans les réglages".into());
+        return Err(ErrorCode::AmpRemoteDisabled.into());
     }
     let json = amp.as_ref().map(|a| serde_json::to_string(a).unwrap_or_default()).unwrap_or_default();
-    SettingsRepository::set(&state.pool, DEVICE_KEY, &json).await.map_err(|e| e.to_string())?;
+    SettingsRepository::set(&state.pool, DEVICE_KEY, &json).await.map_err(AppError::from)?;
     session::select(amp);
     Ok(session::view())
 }
@@ -53,12 +54,12 @@ pub fn amp_remote_cover() -> Option<String> {
     session::cover()
 }
 
-pub fn amp_remote_send(command: Command) -> Result<(), String> {
-    session::send(command)
+pub fn amp_remote_send(command: Command) -> Result<(), AppError> {
+    session::send(command).map_err(AppError::from)
 }
 
 /// Active ou coupe la télécommande ; l'ampli mémorisé est gardé.
-pub async fn set_amp_remote_enabled(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
+pub async fn set_amp_remote_enabled(state: State<'_, AppState>, enabled: bool) -> Result<(), AppError> {
     ENABLED.store(enabled, Ordering::Relaxed);
     if enabled {
         restore(&state).await;

@@ -25,4 +25,7 @@ pub struct WorkshopPage {
     pub confirm_leave: bool,
     /// Fichiers versés depuis l'inventaire : en sortir y ramène.
     pub from_audit: bool,
+    /// Lignes bâties de la table : un gros lot (toute la bibliothèque) n'en bâtit qu'une
+    /// tranche.
+    pub window: crate::models::shared::ListWindow,
 }

@@ -4,9 +4,7 @@ use crate::app::music_app::MusicApp;
 use crate::mapper::genres::genre_list::mosaic;
 use crate::mapper::quality::quality_tier::{album_group, album_mixed, album_tier};
 use crate::mapper::years::year_list::{mosaic_covers, top_artists};
-use crate::models::albums::AlbumsMsg;
 use crate::models::albums::ViewMode;
-use crate::models::app::Choice;
 use crate::models::app::Msg;
 use crate::models::quality::*;
 use crate::query::album::album_list_row::AlbumListRow;
@@ -111,10 +109,7 @@ impl MusicApp {
                 }
             })
             .collect();
-        let views = [(ViewMode::Grid, "albums_view.grid", "material-symbols:grid-view-outline-rounded"), (ViewMode::List, "albums_view.list", "material-symbols:view-list-outline-rounded")]
-            .into_iter()
-            .map(|(mode, l, i)| Choice { label: t(l), icon: i.into(), active: self.views.view_mode == mode, msg: Msg::Albums(AlbumsMsg::View(mode)), icon_only: true })
-            .collect();
+        let views = self.view_choices();
         Some(QualityView { tiers, index, views })
     }
 

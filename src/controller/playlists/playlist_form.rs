@@ -6,6 +6,7 @@ use crate::models::layout::Popin;
 use crate::models::layout::PopinBody;
 use crate::models::layout::ToastKind;
 use crate::commands::playlist::playlist_command;
+use crate::helper::error::app_error::AppError;
 
 impl MusicApp {
     pub(crate) fn playlist_form(&mut self) -> Option<&mut PlaylistForm> {
@@ -81,12 +82,12 @@ impl MusicApp {
                 match edit {
                     Some(_) => match serde_json::from_value(payload) {
                         Ok(p) => playlist_command::update_playlist(app.state(), p).await,
-                        Err(e) => Err(e.to_string()),
+                        Err(e) => Err(AppError::from(e)),
                     },
                     None => {
                         let created_item = match serde_json::from_value(payload) {
                             Ok(p) => playlist_command::create_playlist(app.state(), p).await,
-                            Err(e) => Err(e.to_string()),
+                            Err(e) => Err(AppError::from(e)),
                         }?;
                         if let Some((id, path)) = then_add {
                             let _ = playlist_command::add_track_to_playlist(app.state(), created_item.id, Some(id), Some(path)).await;
@@ -107,7 +108,7 @@ impl MusicApp {
                     Err(e) => {
                         let Some(f) = me.playlist_form() else { return true };
                         f.busy = false;
-                        f.error = Some(t(if e.contains("UNIQUE") || e.contains("duplicate") { "popins.playlist_name_taken" } else { "forms.error_generic" }));
+                        f.error = Some(t(if e.is_duplicate() { "popins.playlist_name_taken" } else { "forms.error_generic" }));
                     }
                 }
                 true

@@ -135,7 +135,7 @@ impl MusicApp {
     /// `search/SearchAutocomplete.ui`.
     pub fn search_key(&self, vm: &ViewModel, assets: &Assets) -> String {
         let mut key = self.region_key();
-        let _ = write!(key, "|{:?}{:?}{:?}", self.search, self.suggestion, vm.results);
+        let _ = write!(key, "|{:?}{:?}{:?}{}", self.search, self.suggestion, vm.results, self.search_focus);
         Self::covers_key(assets, &mut key, vm.results.iter().map(|r| &r.cover_path));
         key
     }

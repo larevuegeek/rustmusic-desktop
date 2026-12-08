@@ -16,6 +16,7 @@ use crate::app::State;
 use crate::core::tag_audit::audit::{self, TrackRow};
 use crate::repository::library::library_audit_repository::LibraryAuditRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Une catégorie de constat, telle que l'interface la reçoit.
 #[derive(Debug, Serialize)]
@@ -42,13 +43,13 @@ pub struct AuditReport {
 pub async fn audit_library(
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<AuditReport, String> {
+) -> Result<AuditReport, AppError> {
     // `is_available = 1` : un fichier débranché avec le disque externe n'est
     // pas un fichier à corriger. Le signaler enverrait chercher des morceaux
     // que l'atelier ne saurait pas ouvrir.
     let rows = LibraryAuditRepository::scan(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Lecture de la bibliothèque : {e}"))?;
+        .map_err(AppError::from)?;
 
     let scanned = rows.len();
 
@@ -76,7 +77,7 @@ pub async fn audit_library(
     // temps de s'exécuter.
     let groups = tokio::task::spawn_blocking(move || audit::analyse(&tracks))
         .await
-        .map_err(|e| format!("Analyse de la bibliothèque : {e}"))?;
+        .map_err(AppError::from)?;
 
     Ok(AuditReport {
         scanned,

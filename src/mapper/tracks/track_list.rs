@@ -7,6 +7,8 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Choice;
 use crate::models::app::Msg;
+use crate::models::shared::Facet;
+use crate::mapper::shared::facet_filters::FacetSpec;
 
 /// Les tris proposés (`SORTS`) : clé, libellé, icône.
 pub const SORTS: [(&str, &str, &str); 6] = [
@@ -33,12 +35,11 @@ impl TracksPage {
             search: String::new(),
             sent: String::new(),
             search_gen: 0,
-            hires: false,
             lossless: false,
             favorites: false,
             without_cover: false,
-            genre: None,
-            genres: None,
+            facets: Default::default(),
+            quality_albums: None,
             tracks: Vec::new(),
             a_venir: Vec::new(),
             upcoming_start: None,
@@ -55,11 +56,10 @@ impl TracksPage {
 
     pub fn active_filters(&self) -> bool {
         !self.search.trim().is_empty()
-            || self.hires
             || self.lossless
             || self.favorites
             || self.without_cover
-            || self.genre.is_some()
+            || self.facets.is_active()
     }
 
     pub(crate) fn params(&self) -> Params {
@@ -68,15 +68,11 @@ impl TracksPage {
             sort_dir: Some(if self.asc { "asc" } else { "desc" }.to_string()),
             filter: (!self.sent.is_empty()).then(|| self.sent.clone()),
             missing_cover: Some(self.without_cover),
-            quality: if self.hires {
-                Some("hires".into())
-            } else if self.lossless {
-                Some("lossless".into())
-            } else {
-                None
-            },
+            quality: self.lossless.then(|| "lossless".into()),
             favorites: Some(self.favorites),
-            genre: self.genre.clone(),
+            genre: self.facets.genre.clone(),
+            years: self.facets.years.map(|s| s.bounds()),
+            albums: self.quality_albums.clone(),
             sort_by: Some(self.sort.clone()),
         }
     }
@@ -126,11 +122,8 @@ impl MusicApp {
                 icon_only: true,
             },
         ];
-        let genres = page.genres.as_ref().map(|g| {
-            g.iter()
-                .map(|g| (g.name.clone(), intl::number(g.total_tracks), page.genre.as_deref() == Some(g.name.as_str())))
-                .collect()
-        });
+        let scope: Vec<&crate::query::album::album_list_row::AlbumListRow> = self.data.albums.iter().collect();
+        let facets = self.facets_view(&page.facets, &scope, FacetSpec { shown: &[Facet::Genre, Facet::Year, Facet::Quality], tracks: true, untagged: false });
         let loaded = t_with(
             "tracks_view.loaded",
             &[
@@ -148,8 +141,7 @@ impl MusicApp {
             sort_icon,
             sorts,
             densities,
-            genre_label: page.genre.clone().unwrap_or_else(|| t("tracks_view.genre")),
-            genres,
+            facets,
             loaded,
             letters,
         })

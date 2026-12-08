@@ -3,6 +3,7 @@ use crate::app::resources::assets::Assets;
 use crate::app::resources::css;
 use crate::models::app::Menu;
 use crate::models::app::Msg;
+use crate::models::app::Route;
 use crate::models::home::Mix;
 use karbon_ui::intl::t;
 use crate::helper::covers::mosaic;

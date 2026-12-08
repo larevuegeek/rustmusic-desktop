@@ -63,11 +63,18 @@ impl MusicApp {
         if !self.data.player.counted && position >= threshold {
             self.data.player.counted = true;
             let (app, path) = (app.clone(), path.clone());
-            self.backend.fire(async move {
-                if let Err(e) = library_command::mark_track_played(app.state(), path).await {
-                    log::warn!("{e}");
-                }
-            });
+            self.backend.call(
+                async move {
+                    if let Err(e) = library_command::mark_track_played(app.state(), path).await {
+                        log::warn!("{e}");
+                    }
+                },
+                // Les statistiques (page et accueil) comptent cette écoute tout de suite.
+                |me, ()| {
+                    me.refresh_stats();
+                    false
+                },
+            );
         }
 
         if !self.data.player.scrobbled && scrobble_threshold(duration).is_some_and(|t| position >= t) {
@@ -110,9 +117,14 @@ impl MusicApp {
         if !first || !self.data.flag_default_on("resume_playback") {
             return;
         }
-        let saved = self.data.recent.iter().find(|r| r.path == path).and_then(|r| resume_point(r.last_position, r.duration));
+        let recent = self.data.recent.iter().find(|r| r.path == path);
+        let saved = recent.and_then(|r| resume_point(r.last_position, r.duration));
         if let Some(at) = saved {
             self.data.player.seek_when_ready = Some((path.to_string(), at));
+            // Reprise passé le seuil : l'écoute a déjà été comptée à la session précédente.
+            let duration = recent.and_then(|r| r.duration).unwrap_or(self.data.player.duration);
+            let threshold = listen_threshold(duration, self.data.setting("listen_threshold").unwrap_or("auto"));
+            self.data.player.counted = at >= threshold;
         }
     }
 }

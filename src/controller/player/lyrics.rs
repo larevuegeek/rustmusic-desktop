@@ -77,7 +77,7 @@ impl MusicApp {
                     Ok(None) => l.status = LyricsStatus::Empty,
                     Err(e) => {
                         l.status = LyricsStatus::Error;
-                        l.error = Some(e);
+                        l.error = Some(e.full());
                     }
                 }
                 true

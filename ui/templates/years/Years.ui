@@ -36,6 +36,7 @@
                 <div class="flex items-center gap-2.5">
                     <MenuSelect anchor="years.order" open={self.popup("years.order")} label={yv.order_label.clone()} icon={yv.order_icon} options={yv.orders.clone()} />
                     <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={yv.views.clone()} />
+                    <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
                 </div>
             </div>
         </div>

@@ -10,4 +10,8 @@ pub enum CollectionSource {
     Artist(String),
     /// Un dossier et ses sous-dossiers (vue Dossiers).
     Folder(String),
+    /// Le tirage du jour d'un mix (clé de la tuile), déjà en mémoire.
+    Mix(String),
+    /// Des albums choisis (un niveau de qualité).
+    Albums(Vec<String>),
 }

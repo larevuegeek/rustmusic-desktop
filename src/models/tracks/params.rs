@@ -8,5 +8,8 @@ pub(crate) struct Params {
     pub(crate) quality: Option<String>,
     pub(crate) favorites: Option<bool>,
     pub(crate) genre: Option<String>,
+    pub(crate) years: Option<(i64, i64)>,
+    /// Liste JSON des albums d'un niveau de qualité.
+    pub(crate) albums: Option<String>,
     pub(crate) sort_by: Option<String>,
 }

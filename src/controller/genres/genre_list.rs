@@ -42,7 +42,7 @@ impl MusicApp {
             GenresMsg::OpenUntagged => {
                 self.albums_open();
                 if let Some(a) = self.views.albums.as_mut() {
-                    a.genre = Some(NO_GENRE.into());
+                    a.facets = crate::models::shared::Facets { genre: Some(NO_GENRE.into()), ..Default::default() };
                     a.window.reset();
                 }
                 return self.handle(Msg::Go(Route::Library(Section::Albums)));

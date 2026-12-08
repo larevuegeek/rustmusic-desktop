@@ -1,11 +1,86 @@
 # Changelog
 
-## [Non publié]
+## [0.5.4] - 2026-12-08
+
+Des raccourcis globaux pilotent la lecture depuis n'importe quelle application, Albums,
+Morceaux et les fiches partagent des filtres Genre, Année et Qualité, la taille de
+l'interface et chaque bouton des barres se règlent, et un onglet Atelier réunit
+l'inventaire « À corriger » et l'éditeur de tags. Les raccourcis clavier refonctionnent,
+les statistiques se mettent à jour en direct (#68), RustMusic se lance de nouveau sur
+les Mac antérieurs à macOS 26, et la connexion à Emby et Jellyfin fonctionne avec un
+nom d'ordinateur non latin.
+
+### Nouveautés
+- **Raccourcis globaux** (#65) : lecture/pause, morceau suivant ou précédent, avance et
+  recul de 10 secondes, volume et sourdine, même quand une autre application est au
+  premier plan (un jeu, un navigateur), ou depuis un bouton de souris lié à une
+  combinaison. À activer dans Réglages → Raccourcis, puis « Choisir » et taper la
+  combinaison pour chaque action. Une combinaison déjà prise par une autre application
+  est signalée. Windows, macOS et Linux (X11 ; sous Wayland, le bureau demande
+  confirmation et peut ouvrir ses propres réglages). Merci à @serenadezzz pour l'idée.
+- **Sélection dans Années et Mix** : le bouton « Sélectionner » coche des décennies,
+  des années (en grille ou dans les pastilles de la liste) ou des mix, puis les lit, les
+  ajoute à la file, à une playlist ou les envoie aux tags et à l'atelier.
+- **Mix en liste** : l'onglet Mix passe de la grille à la liste avec le bouton habituel ;
+  chaque ligne montre la mosaïque, le genre, les artistes, le nombre de titres et la durée.
+- **Fiche d'un mix** : un clic sur un mix ouvre sa fiche, comme pour un genre ou une
+  année : le tirage du jour en morceaux, albums ou artistes, sa durée, ses années, ses
+  artistes principaux, un nouveau tirage et le menu du mix. Le bouton rond lit le mix
+  directement.
+- **Fiche d'un niveau de qualité** : un clic sur une carte de l'onglet Qualité (Hi-Res,
+  « 24/96 », « FLAC », « MP3 320 »…) ouvre sa fiche au lieu de l'onglet Albums filtré,
+  avec la règle du niveau et ses titres en albums, morceaux ou artistes.
+- **Filtres Genre, Année et Qualité** : Albums, Morceaux et les fiches (genre, décennie,
+  année, qualité, mix, compositeur) ont les mêmes trois menus. Le menu Année range les
+  années sous leur décennie, et chaque décennie se choisit d'un clic. Le menu Qualité
+  remplace le bouton « Hi-Res » et propose les niveaux et leurs groupes (« 24/96 »,
+  « FLAC »…). Chaque menu indique combien de choix restent avec les autres filtres, et
+  une fiche ne montre pas le filtre de son propre axe.
+- **Taille de l'interface** (Windows) : Réglages → Apparence agrandit ou réduit toute la
+  fenêtre, de 75 % à 200 %. Ctrl + et Ctrl − passent d'une taille à l'autre, Ctrl 0
+  revient à 100 % ; ces raccourcis se changent dans Réglages → Raccourcis. Le
+  mini-lecteur garde sa taille.
+- **Boutons affichés** : Réglages → Apparence → Boutons affichés règle bouton par bouton
+  toute la barre du haut (recherche, minuteur, nouveautés, thème, profil en plus), la
+  barre latérale dépliée (Fichier et Dossier, bibliothèque, dossiers, rescan, réglages)
+  et la barre repliée (rescan et profil en plus). La ligne de la disposition actuelle
+  est signalée. Les réglages restent toujours accessibles : le profil du haut et la roue
+  de la barre latérale ne peuvent pas être masqués tous les deux. Les boutons minuteur,
+  nouveautés et thème quittent Réglages → Général pour cette section.
+- **Barre du haut dans les réglages** : les réglages gardent la barre du haut (flèches,
+  recherche, profil et les autres boutons affichés) et les onglets du haut s'ils sont
+  activés, pour en sortir d'un clic vers n'importe quelle page.
+- **Onglet Atelier** : à ajouter dans Réglages → Apparence → Onglets affichés (ou en mode
+  édition de la barre latérale). Il ouvre l'inventaire « À corriger », ou les morceaux
+  en cours d'édition s'il y en a ; en sortir ramène à l'inventaire. L'inventaire est
+  redessiné : part de la bibliothèque en ordre, une carte par gravité avec ce qu'elle
+  veut dire, et une jauge par catégorie.
 
 ### Corrections
+- Les raccourcis clavier de l'application (Espace, flèches, Ctrl+K, Ctrl+Maj+M…) et
+  leur personnalisation fonctionnent de nouveau, sous Windows, macOS et Linux.
+- Atelier de tags : l'application ne se ferme plus quand on y envoie toute la
+  bibliothèque ; la table ne bâtit que les lignes proches de l'écran.
+- macOS : l'application se lance de nouveau sur les versions antérieures à macOS 26
+  (Sequoia, Sonoma…) ; elle s'arrêtait dès l'ouverture (#66).
 - Emby et Jellyfin : la connexion n'échoue plus (« builder error ») quand le nom de
   l'ordinateur contient des caractères non latins (#64, merci à @backtracker pour
   l'analyse).
+- Les erreurs des formulaires et des réglages (serveurs, scrobbling, DLNA, éditeur de
+  tags, playlists…) s'affichent aussi traduites, plus seulement les notifications (#63).
+- Sélection dans les listes de morceaux (onglet Morceaux, fiches artiste, album, genre,
+  année…) : les cases à cocher s'affichent même quand la colonne « # » est masquée.
+- Linux : les sorties audio d'une même carte ne portent plus le même nom tronqué
+  (« Core Ultra 200V Series Processors HD Au… » trois fois). Le nom de la sortie
+  (« Speaker + Headphones », « HDMI / DisplayPort 1 Output »…) passe en premier, la
+  carte en dessous.
+- Statistiques : les écoutes comptées apparaissent tout de suite, sur la page et à
+  l'accueil ; avant, les chiffres ne bougeaient qu'au redémarrage (#68). Un morceau
+  repris au lancement au-delà du seuil n'est plus compté une deuxième fois.
+- Atelier de tags : une catégorie de « À corriger » ou une grosse sélection s'ouvre tout
+  de suite ; les pochettes arrivent ensuite, les premières lignes d'abord. Avant,
+  l'atelier attendait la dernière vignette (une vingtaine de secondes pour mille
+  morceaux).
 
 ## [0.5.3] - 2026-12-07
 

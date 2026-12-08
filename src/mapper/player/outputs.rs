@@ -4,14 +4,31 @@ use crate::models::home::*;
 use crate::models::app::Data;
 use crate::entity::audio::audio_file::AudioFormat;
 use crate::commands::network::network_player_command::DeviceView;
+use crate::commands::audio::device_command::AudioDeviceInfo;
 
 pub(crate) fn is_dsd(format: &AudioFormat) -> bool {
     matches!(format, AudioFormat::DSF | AudioFormat::DFF)
 }
 
 
-/// Nom lisible, détail et icône d'une sortie.
-pub(crate) fn describe_output(d: &crate::commands::audio::device_command::AudioDeviceInfo) -> Output {
+/// Début de nom, en mots entiers, partagé avec les autres sorties : la carte son de
+/// « <carte> HDMI / DisplayPort 1 Output » (PipeWire). Deux mots au moins, et il reste
+/// un nom de sortie après ; le plus court, sinon deux sorties HDMI garderaient
+/// « HDMI / DisplayPort » dans la carte.
+fn shared_card<'a>(name: &'a str, all: &[AudioDeviceInfo]) -> Option<&'a str> {
+    all.iter()
+        .filter(|o| o.name != name)
+        .filter_map(|o| {
+            let words = name.split(' ').zip(o.name.split(' ')).take_while(|(a, b)| a == b).count();
+            let end = name.split(' ').take(words).map(str::len).sum::<usize>() + words.saturating_sub(1);
+            (words >= 2 && end < name.len()).then(|| &name[..end])
+        })
+        .min_by_key(|card| card.len())
+}
+
+/// Nom lisible, détail et icône d'une sortie ; `all` sert à reconnaître la carte commune
+/// à plusieurs sorties.
+pub(crate) fn describe_output(d: &AudioDeviceInfo, all: &[AudioDeviceInfo]) -> Output {
     fn split_name(name: &str) -> (String, Option<String>) {
         if !name.ends_with(')') {
             return (name.to_string(), None);
@@ -40,14 +57,21 @@ pub(crate) fn describe_output(d: &crate::commands::audio::device_command::AudioD
         before = a.to_string();
         inside = Some(b.to_string());
     }
-    let device = inside.map(|s| s.trim_start_matches(|c: char| c.is_ascii_digit() || c == '-' || c == ' ').to_string());
+    let mut device = inside.map(|s| s.trim_start_matches(|c: char| c.is_ascii_digit() || c == '-' || c == ' ').to_string());
+    if device.is_none() {
+        if let Some(card) = shared_card(&d.name, all) {
+            before = d.name[card.len()..].trim().to_string();
+            device = Some(card.to_string());
+        }
+    }
     let roles = [
         "haut-parleurs", "haut-parleur", "speakers", "speaker", "casque", "casques", "casque audio",
         "headphones", "headphone", "headset", "écouteurs", "earphones", "lautsprecher", "kopfhörer",
         "altavoces", "auriculares", "altoparlanti", "cuffie", "auricolari",
     ];
     let role = device.is_some() && roles.contains(&before.to_lowercase().as_str());
-    let detail = if role { before.clone() } else { device.clone().unwrap_or_default() };
+    let label = if role { device.clone().unwrap_or_default() } else { before.clone() };
+    let detail = if role { before.clone() } else { device.unwrap_or_default() };
     let detail = if detail.is_empty() {
         d.manufacturer.clone().or_else(|| d.driver.clone()).unwrap_or_default()
     } else {
@@ -66,7 +90,7 @@ pub(crate) fn describe_output(d: &crate::commands::audio::device_command::AudioD
         None
     };
     let detail = match link {
-        Some(l) if !detail.to_lowercase().contains(&l.to_lowercase()) => {
+        Some(l) if ![&detail, &label].iter().any(|s| s.to_lowercase().contains(&l.to_lowercase())) => {
             if detail.is_empty() { l.to_string() } else { format!("{detail} · {l}") }
         }
         _ => detail,
@@ -76,7 +100,7 @@ pub(crate) fn describe_output(d: &crate::commands::audio::device_command::AudioD
         .any(|w| before.to_lowercase().contains(w));
     Output {
         name: d.name.clone(),
-        label: if role { device.unwrap_or_default() } else { before },
+        label,
         detail,
         icon: if screen {
             "material-symbols:tv-outline-rounded"
@@ -90,7 +114,7 @@ pub(crate) fn describe_output(d: &crate::commands::audio::device_command::AudioD
 }
 
 pub(crate) fn outputs(data: &Data) -> (Vec<Output>, usize) {
-    let outputs: Vec<Output> = data.devices.iter().map(describe_output).collect();
+    let outputs: Vec<Output> = data.devices.iter().map(|d| describe_output(d, &data.devices)).collect();
     let selected = data
         .devices
         .iter()
@@ -141,3 +165,6 @@ pub(crate) fn network_icon(kind: &str) -> &'static str {
         "material-symbols-light:cast-rounded"
     }
 }
+
+#[cfg(test)]
+mod tests;

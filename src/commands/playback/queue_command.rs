@@ -16,15 +16,16 @@ use crate::{
     }, 
     app::platform::app_state::AppState
 };
+use crate::helper::error::app_error::AppError;
 
 pub async fn get_queue(
     state: State<'_, AppState>, 
     profile_id: i64
-) -> Result<QueueStateRow, String> {
+) -> Result<QueueStateRow, AppError> {
 
     let mut queue_state_view: QueueStateRow = QueueStateRepository::get_queue(&state.pool, profile_id)
             .await
-            .map_err(|e| format!("Failed to get queue state : {}", e))?;
+            .map_err(AppError::from)?;
 
     // Réparée une fois puis enregistrée : les lectures suivantes ne repassent plus par là.
     if repair_tracks(&state.pool, &mut queue_state_view.tracks).await {
@@ -94,11 +95,11 @@ pub async fn add_queue_track(
     state: State<'_, AppState>, 
     profile_id: i64,
     payload: QueueTrack
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     QueueTrackRepository::add_track(&state.pool, profile_id, payload)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -107,11 +108,11 @@ pub async fn update_queue_state_index(
     state: State<'_, AppState>, 
     profile_id: i64,
     current_index: i32
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     QueueStateRepository::update_current_index(&state.pool, profile_id, current_index)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -120,11 +121,11 @@ pub async fn update_queue_state_shuffled(
     state: State<'_, AppState>, 
     profile_id: i64,
     is_shuffled: bool
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     QueueStateRepository::update_is_shuffled(&state.pool, profile_id, is_shuffled)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -133,11 +134,11 @@ pub async fn update_queue_state_repeat_mode(
     state: State<'_, AppState>, 
     profile_id: i64,
     repeat_mode: &str
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     QueueStateRepository::update_repeat_mode(&state.pool, profile_id, repeat_mode)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -146,11 +147,11 @@ pub async fn remove_queue_track(
     state: State<'_, AppState>, 
     profile_id: i64,
     queue_id: String
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     QueueTrackRepository::remove_track(&state.pool, profile_id, &queue_id)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -159,10 +160,10 @@ pub async fn replace_queue_tracks(
     state: State<'_, AppState>, 
     profile_id: i64,
     payload: Vec<QueueTrack>
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     QueueTrackRepository::replace_all(&state.pool, profile_id, payload)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -170,11 +171,11 @@ pub async fn replace_queue_tracks(
 pub async fn clear_queue(
     state: State<'_, AppState>, 
     profile_id: i64
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     QueueStateRepository::clear_queue(&state.pool, profile_id)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }

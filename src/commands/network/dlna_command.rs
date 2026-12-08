@@ -16,6 +16,7 @@ use crate::core::dlna_server::net::detect_local_ipv4;
 use crate::core::dlna_server::server::DlnaServer;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 const KEY_ENABLED: &str = "dlna_enabled";
 const KEY_NAME: &str = "dlna_friendly_name";
@@ -49,27 +50,27 @@ pub struct DlnaSettings {
 
 /// Read all DLNA settings from the DB, generating sensible defaults for
 /// missing keys (and persisting the UUID once on first call).
-async fn load_settings(pool: &SqlitePool) -> Result<DlnaSettings, String> {
+async fn load_settings(pool: &SqlitePool) -> Result<DlnaSettings, AppError> {
     let enabled = SettingsRepository::get(pool, KEY_ENABLED)
         .await
-        .map_err(|e| format!("read dlna_enabled: {e}"))?
+        .map_err(AppError::from)?
         .map(|v| v == "true")
         .unwrap_or(false);
 
     let friendly_name = SettingsRepository::get(pool, KEY_NAME)
         .await
-        .map_err(|e| format!("read dlna_friendly_name: {e}"))?
+        .map_err(AppError::from)?
         .unwrap_or_else(|| DEFAULT_NAME.to_string());
 
     let port = SettingsRepository::get(pool, KEY_PORT)
         .await
-        .map_err(|e| format!("read dlna_port: {e}"))?
+        .map_err(AppError::from)?
         .and_then(|v| v.parse::<u16>().ok())
         .unwrap_or(DEFAULT_PORT);
 
     let uuid = match SettingsRepository::get(pool, KEY_UUID)
         .await
-        .map_err(|e| format!("read dlna_uuid: {e}"))?
+        .map_err(AppError::from)?
     {
         Some(u) => u,
         None => {
@@ -77,7 +78,7 @@ async fn load_settings(pool: &SqlitePool) -> Result<DlnaSettings, String> {
             let new_uuid = uuid::Uuid::new_v4().to_string();
             SettingsRepository::set(pool, KEY_UUID, &new_uuid)
                 .await
-                .map_err(|e| format!("write dlna_uuid: {e}"))?;
+                .map_err(AppError::from)?;
             new_uuid
         }
     };
@@ -116,17 +117,17 @@ fn build_status(settings: &DlnaSettings, running: bool) -> DlnaStatus {
 
 // ─── Tauri commands ────────────────────────────────────────────────────
 
-pub async fn dlna_get_settings(state: State<'_, AppState>) -> Result<DlnaSettings, String> {
+pub async fn dlna_get_settings(state: State<'_, AppState>) -> Result<DlnaSettings, AppError> {
     load_settings(&state.pool).await
 }
 
-pub async fn dlna_status(state: State<'_, AppState>) -> Result<DlnaStatus, String> {
+pub async fn dlna_status(state: State<'_, AppState>) -> Result<DlnaStatus, AppError> {
     let settings = load_settings(&state.pool).await?;
     let running = state.dlna_server.lock().await.is_some();
     Ok(build_status(&settings, running))
 }
 
-pub async fn dlna_start(state: State<'_, AppState>) -> Result<DlnaStatus, String> {
+pub async fn dlna_start(state: State<'_, AppState>) -> Result<DlnaStatus, AppError> {
     let mut guard = state.dlna_server.lock().await;
     if guard.is_some() {
         // Already running → just return current status
@@ -144,29 +145,29 @@ pub async fn dlna_start(state: State<'_, AppState>) -> Result<DlnaStatus, String
     server
         .start()
         .await
-        .map_err(|e| format!("DLNA start failed: {e}"))?;
+        .map_err(AppError::from)?;
     *guard = Some(server);
 
     // Persist enabled flag so the server auto-starts on next app launch
     SettingsRepository::set(&state.pool, KEY_ENABLED, "true")
         .await
-        .map_err(|e| format!("save dlna_enabled: {e}"))?;
+        .map_err(AppError::from)?;
 
     Ok(build_status(&settings, true))
 }
 
-pub async fn dlna_stop(state: State<'_, AppState>) -> Result<DlnaStatus, String> {
+pub async fn dlna_stop(state: State<'_, AppState>) -> Result<DlnaStatus, AppError> {
     let mut guard = state.dlna_server.lock().await;
     if let Some(mut server) = guard.take() {
         server
             .stop()
             .await
-            .map_err(|e| format!("DLNA stop failed: {e}"))?;
+            .map_err(AppError::from)?;
     }
 
     SettingsRepository::set(&state.pool, KEY_ENABLED, "false")
         .await
-        .map_err(|e| format!("save dlna_enabled: {e}"))?;
+        .map_err(AppError::from)?;
 
     let settings = load_settings(&state.pool).await?;
     Ok(build_status(&settings, false))
@@ -242,23 +243,23 @@ pub async fn dlna_update_settings(
     state: State<'_, AppState>,
     friendly_name: Option<String>,
     port: Option<u16>,
-) -> Result<DlnaStatus, String> {
+) -> Result<DlnaStatus, AppError> {
     if let Some(name) = &friendly_name {
         let trimmed = name.trim();
         if trimmed.is_empty() {
-            return Err("friendly_name cannot be empty".into());
+            return Err(ErrorCode::EmptyName.into());
         }
         SettingsRepository::set(&state.pool, KEY_NAME, trimmed)
             .await
-            .map_err(|e| format!("save dlna_friendly_name: {e}"))?;
+            .map_err(AppError::from)?;
     }
     if let Some(p) = port {
         if p == 0 {
-            return Err("port must be > 0".into());
+            return Err(ErrorCode::BadPort.into());
         }
         SettingsRepository::set(&state.pool, KEY_PORT, &p.to_string())
             .await
-            .map_err(|e| format!("save dlna_port: {e}"))?;
+            .map_err(AppError::from)?;
     }
 
     // If running, restart with new config
@@ -269,7 +270,7 @@ pub async fn dlna_update_settings(
             server
                 .stop()
                 .await
-                .map_err(|e| format!("DLNA restart (stop) failed: {e}"))?;
+                .map_err(AppError::from)?;
         }
 
         let settings = load_settings(&state.pool).await?;
@@ -281,7 +282,7 @@ pub async fn dlna_update_settings(
         server
             .start()
             .await
-            .map_err(|e| format!("DLNA restart (start) failed: {e}"))?;
+            .map_err(AppError::from)?;
         *guard = Some(server);
     }
 

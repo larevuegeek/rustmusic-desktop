@@ -27,7 +27,7 @@
     <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-4 md:-mx-8 px-4 md:px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
-                    onclick={Msg::Go(if gv.composer { Route::Library(Section::Artists) } else if gv.period.is_some() { Route::Library(Section::Years) } else { Route::Library(Section::Genres) })}>
+                    onclick={Msg::Go(gv.back_route.clone())}>
                 <Icon icon="material-symbols:arrow-back-rounded" width={20} />
                 <div>{gv.back}</div>
             </button>
@@ -82,6 +82,9 @@
                 {:else}
                     <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[72px]" title={gv.name.as_str()}>{gv.name}</h1>
                 {/if}
+                {#if let Some(s) = &gv.subtitle}
+                    <p class="m-0 text-[15px] text-(--rg-tx2)">{s}</p>
+                {/if}
 
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-(--rg-mu)">
                     {#if let Some(a) = &gv.albums_n}
@@ -100,8 +103,14 @@
                 <div class="flex flex-wrap items-center gap-2.5 mt-2">
                     <PlayButton large label={t("artist_view.play_all")} onclick={Msg::Genre(GenreMsg::PlayAll)} />
                     <RoundButton icon="material-symbols:shuffle-rounded" title={t("album_view.shuffle")} disabled={!gv.has_tracks} onclick={Msg::Genre(GenreMsg::Shuffle)} />
-                    <RoundButton icon="material-symbols:more-horiz" title={t("album_view.more")} anchor={DETAIL_MORE.to_string()}
-                                 onclick={Msg::CollOpen(TrackMenuAt::Named(DETAIL_MORE.into()), gv.name.clone(), page.collection_source())} />
+                    {#if let Some(m) = &gv.mix}
+                        <RoundButton icon="material-symbols:refresh-rounded" title={t("mix_view.redraw")} onclick={Msg::Mixes(MixesMsg::Redraw(Some(m.key.clone())))} />
+                        <RoundButton icon="material-symbols:more-horiz" title={t("mix_view.actions")} anchor={m.menu_id()} onclick={Msg::Mixes(MixesMsg::Menu(m.key.clone()))} />
+                        {#if m.menu}{@include "../mixes/MixMenu.ui"}{/if}
+                    {:else}
+                        <RoundButton icon="material-symbols:more-horiz" title={t("album_view.more")} anchor={DETAIL_MORE.to_string()}
+                                     onclick={Msg::CollOpen(TrackMenuAt::Named(DETAIL_MORE.into()), gv.name.clone(), page.collection_source())} />
+                    {/if}
                     {#if gv.composer}
                         <div class="flex flex-wrap gap-1.5 ml-1.5">
                             {#if let Some(a) = &gv.artist_page}
@@ -153,6 +162,7 @@
             {:else}
                 <SegmentedControl label={t("period_view.explore")} options={gv.tabs.clone()} />
             {/if}
+            <FacetFilters menus={gv.facets.menus.clone()} />
             <div class="flex-1"></div>
             {#if gv.view == "albums" && !gv.composer}
                 <SegmentedControl subtle label={t("common.sort")} options={gv.album_sorts.clone()} />

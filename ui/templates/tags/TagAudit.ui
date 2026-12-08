@@ -1,92 +1,86 @@
 {@const av = self.audit_view()}
-<div class="flex-1 min-h-0 overflow-y-auto [scrollbar-width:none]">
-    <div class="max-w-4xl mx-auto px-6 py-8">
-        <div class="flex items-start gap-3 mb-6">
-            <button class="w-9 h-9 -ml-1 shrink-0 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-carte) hover:text-(--rg-tx)"
+<div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-app">
+    <div class="max-w-[880px] mx-auto px-10 pt-10 pb-16 flex flex-col gap-8">
+        <div class="flex items-start gap-4">
+            <button class="w-10 h-10 mt-1 shrink-0 flex items-center justify-center rounded-xl cursor-pointer transition-colors bg-(--rg-champ) border border-(--rg-bd) hover:border-(--rg-bd2) text-(--rg-tx)"
                     title={t("workshop.back")} aria-label={t("workshop.back")} onclick={Msg::Tags(TagsMsg::Leave)}>
-                <Icon icon="material-symbols:arrow-back-rounded" width={22} />
+                <Icon icon="material-symbols:arrow-back-rounded" width={20} />
             </button>
-            <div class="min-w-0 flex-1 pt-0.5">
-                <h1 class="m-0 text-[18px] leading-tight font-extrabold tracking-[-0.01em] text-(--rg-tx)">{t("audit.title")}</h1>
-                <div class="mt-0.5 text-[12.5px] text-(--rg-mu)">{av.summary}</div>
+            <div class="min-w-0 flex-1">
+                <h1 class="m-0 text-[34px] leading-[1.15] font-extrabold tracking-[-0.02em] text-(--rg-tx)">{t("audit.title")}</h1>
+                <p class="m-0 mt-1.5 max-w-[580px] text-[15px] leading-[1.45] text-(--rg-sous)">{t("audit.subtitle")}</p>
             </div>
-            <button class="shrink-0 flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-[12.5px] cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-carte) hover:text-(--rg-tx)"
+            <button class="mt-1.5 shrink-0 flex items-center gap-2 h-9 px-3.5 rounded-[10px] cursor-pointer transition-colors border border-(--rg-bd) bg-(--rg-carte) hover:border-(--rg-bd2) text-[13px] font-semibold text-(--rg-tx2) hover:text-(--rg-tx)"
                     onclick={Msg::Tags(TagsMsg::AuditRefresh)}>
-                {#if av.loading}<div class="flex animate-spin"><Icon icon="lucide:refresh-cw" width={13} /></div>{:else}<Icon icon="lucide:refresh-cw" width={13} />{/if}
+                {#if av.loading}<div class="flex animate-spin"><Icon icon="lucide:refresh-cw" width={14} /></div>{:else}<Icon icon="lucide:refresh-cw" width={14} />{/if}
                 <div>{t("audit.rescan")}</div>
             </button>
         </div>
 
         {#if let Some(e) = &av.error}
-            <div class="flex items-start gap-2 px-3 py-2.5 rounded-lg text-[12.5px] bg-red-500/10 text-red-600 dark:text-red-400">
-                <div class="flex shrink-0"><Icon icon="material-symbols:error-outline-rounded" width={16} /></div>
+            <div class="flex items-start gap-2.5 px-4 py-3 rounded-xl text-[13px] bg-red-500/10 text-red-600 dark:text-red-400">
+                <div class="flex shrink-0"><Icon icon="material-symbols:error-outline-rounded" width={18} /></div>
                 <div class="flex-1 min-w-0">{e}</div>
             </div>
         {:else if av.skeleton}
-            <div class="flex flex-col gap-2">
-                <div class="h-14 rounded-xl animate-pulse bg-(--rg-carte)"></div>
-                <div class="h-14 rounded-xl animate-pulse bg-(--rg-carte)"></div>
-                <div class="h-14 rounded-xl animate-pulse bg-(--rg-carte)"></div>
-                <div class="h-14 rounded-xl animate-pulse bg-(--rg-carte)"></div>
-                <div class="h-14 rounded-xl animate-pulse bg-(--rg-carte)"></div>
+            <div class="flex flex-col gap-3">
+                <div class="h-24 rounded-2xl animate-pulse bg-(--rg-carte)"></div>
+                <div class="h-44 rounded-2xl animate-pulse bg-(--rg-carte)"></div>
+                <div class="h-44 rounded-2xl animate-pulse bg-(--rg-carte)"></div>
             </div>
         {:else if av.all_good}
-            <div class="flex flex-col items-center justify-center gap-3 py-20 text-center">
-                <div class="flex text-(--rg-g)"><Icon icon="lucide:check-circle-2" width={34} /></div>
-                <div class="text-[14px] font-semibold text-(--rg-tx)">{t("audit.all_good")}</div>
-                <div class="max-w-sm text-[12.5px] leading-relaxed text-(--rg-mu)">{t("audit.all_good_hint")}</div>
+            <div class="flex flex-col items-center justify-center gap-3 py-20 text-center rounded-2xl border border-(--rg-bd) bg-(--rg-carte)">
+                <div class="flex text-(--rg-g)"><Icon icon="lucide:check-circle-2" width={40} /></div>
+                <div class="text-[17px] font-bold text-(--rg-tx)">{t("audit.all_good")}</div>
+                <div class="max-w-sm text-[13.5px] leading-relaxed text-(--rg-mu)">{t("audit.all_good_hint")}</div>
             </div>
         {:else}
-            <div class="flex flex-col gap-6">
-                {#each av.sections as (_n, s) (s.severity)}
-                    <div>
-                        {#if s.severity == "essential"}
-                            <div class="flex items-center gap-2 mb-2 px-1 text-red-600 dark:text-red-400">
-                                <div class="flex shrink-0"><Icon icon={s.icon} width={13} /></div>
-                                <div class="text-[10.5px] font-bold uppercase tracking-widest">{s.label}</div>
-                                <div class="flex-1 h-px bg-(--rg-bd)"></div>
-                            </div>
-                        {:else if s.severity == "coherence"}
-                            <div class="flex items-center gap-2 mb-2 px-1 text-amber-700 dark:text-amber-400">
-                                <div class="flex shrink-0"><Icon icon={s.icon} width={13} /></div>
-                                <div class="text-[10.5px] font-bold uppercase tracking-widest">{s.label}</div>
-                                <div class="flex-1 h-px bg-(--rg-bd)"></div>
-                            </div>
-                        {:else if s.severity == "duplicate"}
-                            <div class="flex items-center gap-2 mb-2 px-1 text-violet-600 dark:text-violet-400">
-                                <div class="flex shrink-0"><Icon icon={s.icon} width={13} /></div>
-                                <div class="text-[10.5px] font-bold uppercase tracking-widest">{s.label}</div>
-                                <div class="flex-1 h-px bg-(--rg-bd)"></div>
-                            </div>
-                        {:else if s.severity == "incomplete"}
-                            <div class="flex items-center gap-2 mb-2 px-1 text-sky-700 dark:text-sky-400">
-                                <div class="flex shrink-0"><Icon icon={s.icon} width={13} /></div>
-                                <div class="text-[10.5px] font-bold uppercase tracking-widest">{s.label}</div>
-                                <div class="flex-1 h-px bg-(--rg-bd)"></div>
-                            </div>
-                        {:else}
-                            <div class="flex items-center gap-2 mb-2 px-1 text-(--rg-mu)">
-                                <div class="flex shrink-0"><Icon icon={s.icon} width={13} /></div>
-                                <div class="text-[10.5px] font-bold uppercase tracking-widest">{s.label}</div>
-                                <div class="flex-1 h-px bg-(--rg-bd)"></div>
-                            </div>
-                        {/if}
-                        <div class="flex flex-col gap-1.5">
-                            {#each s.lines as (_m, g) (g.index)}
-                                <button class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left cursor-pointer transition-colors border border-(--rg-bd) bg-(--rg-carte) hover:border-(--rg-bd2) hover:bg-(--rg-s2)"
-                                        onclick={Msg::Tags(TagsMsg::AuditPick(g.index))}>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[13.5px] font-semibold truncate text-(--rg-tx)">{g.label}</div>
-                                        <div class="text-[11.5px] truncate text-(--rg-mu)">{g.samples}</div>
-                                    </div>
-                                    <div class="shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-semibold tabular-nums bg-(--rg-s2) text-(--rg-tx2)">{g.count}</div>
-                                    <div class="flex shrink-0 text-(--rg-mu2)"><Icon icon="lucide:arrow-right" width={14} /></div>
-                                </button>
-                            {/each}
+            {#if let Some(h) = &av.health}
+                <div class="flex items-center gap-8 px-7 py-6 rounded-2xl border border-(--rg-bd) bg-(--rg-carte)">
+                    <div class="shrink-0 flex flex-col">
+                        <div class="text-[46px] leading-none font-extrabold tracking-[-0.03em] tabular-nums text-(--rg-tx)">{h.percent}</div>
+                        <div class="mt-1.5 text-[13px] font-semibold text-(--rg-gtx)">{t("audit.healthy")}</div>
+                    </div>
+                    <div class="flex-1 min-w-0 flex flex-col gap-3">
+                        <div class="h-2.5 rounded-full overflow-hidden bg-(--rg-s2)">
+                            <div class="h-full rounded-full bg-(--rg-g)" style:width={Length::Percent(h.bar)}></div>
+                        </div>
+                        <div class="text-[13.5px] text-(--rg-sous)">{h.detail}</div>
+                    </div>
+                </div>
+            {/if}
+            {#each av.sections as (_n, s) (s.severity)}
+                <div class="flex flex-col gap-3">
+                    <div class="flex items-center gap-3 px-1">
+                        <div class="relative w-9 h-9 shrink-0 flex items-center justify-center rounded-[11px] overflow-hidden" style:color={hex(s.color)}>
+                            <div class="absolute inset-0 opacity-15" style:background_color={hex(s.color)}></div>
+                            <div class="relative flex"><Icon icon={s.icon} width={17} /></div>
+                        </div>
+                        <div class="min-w-0">
+                            <h2 class="m-0 text-[16px] leading-tight font-bold text-(--rg-tx)">{s.label}</h2>
+                            <p class="m-0 mt-0.5 text-[12.5px] leading-snug text-(--rg-mu)">{s.hint}</p>
                         </div>
                     </div>
-                {/each}
-            </div>
+                    <div class="flex flex-col rounded-2xl overflow-hidden border border-(--rg-bd) bg-(--rg-carte)">
+                        {#each s.lines as (m, g) (g.index)}
+                            <button class="group w-full flex items-center gap-5 px-5 py-3.5 text-left cursor-pointer transition-colors border-(--rg-bd) hover:bg-(--rg-s2)" class:border-t={m > 0}
+                                    onclick={Msg::Tags(TagsMsg::AuditPick(g.index))}>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-[14.5px] font-semibold truncate text-(--rg-tx)">{g.label}</div>
+                                    <div class="mt-0.5 text-[12px] truncate text-(--rg-mu)">{g.samples}</div>
+                                </div>
+                                <div class="shrink-0 w-32 flex flex-col items-end gap-2">
+                                    <div class="text-[15px] leading-none font-bold tabular-nums text-(--rg-tx)">{g.count}</div>
+                                    <div class="w-full h-1 rounded-full overflow-hidden bg-(--rg-s2)">
+                                        <div class="h-full rounded-full" style:width={Length::Percent(g.share)} style:background_color={hex(s.color)}></div>
+                                    </div>
+                                </div>
+                                <div class="flex shrink-0 text-(--rg-mu2) group-hover:text-(--rg-tx) transition-colors"><Icon icon="lucide:chevron-right" width={18} /></div>
+                            </button>
+                        {/each}
+                    </div>
+                </div>
+            {/each}
         {/if}
     </div>
 </div>

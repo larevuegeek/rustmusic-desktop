@@ -85,6 +85,11 @@ pub(crate) fn page_route(p: &str) -> Route {
             Some(("playlist", id)) => Route::Playlist(id.parse().unwrap_or(0)),
             Some(("genre", g)) => Route::Genre(g.to_string()),
             Some(("decade", d)) => Route::Decade(d.parse().unwrap_or(0)),
+            Some(("mix", k)) => Route::Mix(k.to_string()),
+            Some(("quality", q)) => {
+                let (tier, group) = q.split_once(':').map_or((q, None), |(t, g)| (t, Some(g.to_string())));
+                crate::models::quality::QualityTier::from_key(tier).map_or(Route::Home, |tier| Route::Quality(crate::models::quality::QualityPick { tier, group }))
+            }
             Some(("composer", c)) => Route::Composer(c.to_string()),
             Some(("podcast", id)) => Route::Podcast(id.parse().unwrap_or(0)),
             _ => Section::from_key(other).map(Route::Library).unwrap_or(Route::Home),
@@ -232,7 +237,8 @@ impl Section {
 }
 
 impl Route {
-    /// `/settings…` : les pages pleine largeur, sans barre latérale ni recherche.
+    /// `/settings…` : les pages pleine largeur, sans la barre latérale de l'app ; la barre du
+    /// haut et les onglets restent.
     pub fn is_full_page(&self) -> bool {
         matches!(self, Route::Settings(_))
     }
@@ -245,6 +251,8 @@ impl Route {
             Route::Artist(_) | Route::Composer(_) => Some(Section::Artists),
             Route::Genre(_) => Some(Section::Genres),
             Route::Decade(_) => Some(Section::Years),
+            Route::Mix(_) => Some(Section::Mixes),
+            Route::Quality(_) => Some(Section::Quality),
             Route::Folder(..) => Some(Section::Folders),
             Route::Track(_) => Some(Section::Tracks),
             // L'atelier d'un album ; versé depuis un dossier ou une sélection, aucun onglet.
@@ -264,6 +272,8 @@ impl Route {
             Route::Genre(g) => named("genre_view.kicker", g),
             Route::Composer(c) => named("composers_view.kicker", c),
             Route::Decade(d) => t_with("home.decade_name", &[("d", &d.to_string())]),
+            Route::Mix(_) => t("library.mixes"),
+            Route::Quality(pick) => pick.label(),
             Route::Track(id) => named("track_view.kicker", id),
             Route::Tags(_) => t("workshop.title"),
             Route::Folder(_, name) => name.clone(),

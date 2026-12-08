@@ -1,0 +1,10 @@
+<k-popover anchor={Anchor::Element(ElementId::named(&m.menu_id()))} menu placement="bottom-end" offset="6"
+           aria-label={t("mix_view.actions")} onclose={Msg::CloseMenu} class="rg-menu w-60">
+    <MenuItem icon="material-symbols:queue-music-rounded" onclick={Msg::Mixes(MixesMsg::Enqueue(m.key.clone()))}>{t("albums_view.enqueue")}</MenuItem>
+    <MenuItem icon="material-symbols:refresh-rounded" onclick={Msg::Mixes(MixesMsg::Redraw(Some(m.key.clone())))}>{t("mix_view.redraw")}</MenuItem>
+    <MenuItem icon="material-symbols:playlist-add-rounded" onclick={Msg::Mixes(MixesMsg::Keep(m.key.clone()))}>{t("mix_view.keep")}</MenuItem>
+    {#each m.playlist.iter() as id (*id)}
+        <MenuItem icon="material-symbols:tune-rounded" onclick={Msg::Smart(SmartMsg::Open(Some(*id), true))}>{t("mix_view.edit")}</MenuItem>
+        <MenuItem icon="material-symbols:delete-outline-rounded" danger onclick={Msg::Mixes(MixesMsg::Delete(*id))}>{t("mix_view.delete")}</MenuItem>
+    {/each}
+</k-popover>

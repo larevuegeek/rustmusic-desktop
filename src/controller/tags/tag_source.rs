@@ -124,7 +124,7 @@ impl MusicApp {
                         });
                     }
                 }
-                Err(e) => s.error = Some(e),
+                Err(e) => s.error = Some(e.full()),
             }
             true
         });
@@ -178,7 +178,7 @@ impl MusicApp {
                         });
                     }
                 }
-                Err(e) => s.error = Some(e),
+                Err(e) => s.error = Some(e.full()),
             }
             true
         });

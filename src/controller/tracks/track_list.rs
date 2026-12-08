@@ -85,7 +85,7 @@ impl MusicApp {
             async move {
                 library_command::get_tracks_paginated(
                     app.state(), p.library, start_point, PAGE, p.sort_by, p.sort_dir, p.filter, p.missing_cover, p.quality,
-                    p.favorites, p.genre,
+                    p.favorites, p.genre, p.years, p.albums,
                 )
                 .await
             },
@@ -119,7 +119,7 @@ impl MusicApp {
         self.backend.call(
             async move {
                 library_command::get_track_letter_offsets(
-                    app.state(), p.library, p.sort_dir, p.filter, p.missing_cover, p.quality, p.favorites, p.genre,
+                    app.state(), p.library, p.sort_dir, p.filter, p.missing_cover, p.quality, p.favorites, p.genre, p.years, p.albums,
                 )
                 .await
             },
@@ -148,7 +148,7 @@ impl MusicApp {
             async move {
                 library_command::get_tracks_paginated(
                     app.state(), p.library, 0, PLAYBACK_CEILING, p.sort_by, p.sort_dir, p.filter, p.missing_cover,
-                    p.quality, p.favorites, p.genre,
+                    p.quality, p.favorites, p.genre, p.years, p.albums,
                 )
                 .await
             },
@@ -201,43 +201,17 @@ impl MusicApp {
                 page.detailed = on;
                 reload = false;
             }
-            TracksMsg::Hires => page.hires = !page.hires,
             TracksMsg::Lossless => page.lossless = !page.lossless,
             TracksMsg::Favorites => page.favorites = !page.favorites,
             TracksMsg::NoCover => page.without_cover = !page.without_cover,
-            TracksMsg::GenreMenu => {
-                reload = false;
-                let need = page.genres.is_none();
-                let id = page.library_id;
-                let open = self.popup("tracks.genre");
-                self.menu = if open { None } else { Some(crate::models::app::Menu::Popup("tracks.genre")) };
-                if need {
-                    let app = self.backend.app.clone();
-                    self.backend.call(
-                        async move { library_command::get_genres(app.state(), id).await },
-                        |me, genres| {
-                            if let Some(page) = me.views.tracks.as_mut() {
-                                let mut g = genres.unwrap_or_default();
-                                g.sort_by(|a, b| b.total_tracks.cmp(&a.total_tracks));
-                                page.genres = Some(g);
-                            }
-                            true
-                        },
-                    );
-                }
-            }
-            TracksMsg::Genre(g) => {
-                page.genre = g;
-                self.menu = None;
-            }
             TracksMsg::ClearFilters => {
                 page.search.clear();
                 page.sent.clear();
-                page.hires = false;
                 page.lossless = false;
                 page.favorites = false;
                 page.without_cover = false;
-                page.genre = None;
+                page.facets = Default::default();
+                page.quality_albums = None;
             }
             TracksMsg::SearchSettled(n) => {
                 if n != page.search_gen {
@@ -263,7 +237,7 @@ impl MusicApp {
                     async move {
                         library_command::get_tracks_paginated(
                             app.state(), p.library, offset, PAGE, p.sort_by, p.sort_dir, p.filter, p.missing_cover,
-                            p.quality, p.favorites, p.genre,
+                            p.quality, p.favorites, p.genre, p.years, p.albums,
                         )
                         .await
                     },
@@ -299,7 +273,7 @@ impl MusicApp {
                     async move {
                         library_command::get_tracks_paginated(
                             app.state(), p.library, start_point, limit, p.sort_by, p.sort_dir, p.filter, p.missing_cover,
-                            p.quality, p.favorites, p.genre,
+                            p.quality, p.favorites, p.genre, p.years, p.albums,
                         )
                         .await
                     },

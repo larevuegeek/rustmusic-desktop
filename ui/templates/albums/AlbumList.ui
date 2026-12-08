@@ -29,65 +29,13 @@
                              placeholder={av.placeholder.clone()} clear_label={t("albums_view.clear_filters")} field={Field::AlbumsSearch} />
 
                 <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-                    <FilterChip icon="material-symbols:high-quality-outline-rounded" pressed={page.hires} title={t("albums_view.hires")} onclick={Msg::Albums(AlbumsMsg::Hires)}>
-                        <div class="w-auto @max-xl:hidden">{t("albums_view.hires")}</div>
-                    </FilterChip>
                     <FilterChip icon="material-symbols:library-music-outline-rounded" pressed={page.compilations} title={t("albums_view.compilations")} onclick={Msg::Albums(AlbumsMsg::Compilations)}>
                         <div class="w-auto @max-xl:hidden">{t("albums_view.compilations")}</div>
                     </FilterChip>
                     <FilterChip icon="material-symbols:hide-image-outline-rounded" pressed={page.without_cover} title={t("albums_view.no_cover")} onclick={Msg::Albums(AlbumsMsg::NoCover)}>
                         <div class="w-auto @max-xl:hidden">{t("albums_view.no_cover")}</div>
                     </FilterChip>
-                    {#if !av.genres.is_empty()}
-                        <div class="relative">
-                            <FilterChip anchor="albums.genre" icon="material-symbols:sell-outline-rounded" pressed={page.genre.is_some()} menu
-                                        title={t("albums_view.genre")} onclick={Msg::Albums(AlbumsMsg::GenreMenu)}>
-                                <div class="w-auto max-w-40 truncate">{av.genre_label}</div>
-                            </FilterChip>
-                            {#if self.popup("albums.genre")}
-                                <k-popover anchor="albums.genre" menu placement="bottom-start" offset="8" aria-label={t("albums_view.genre")}
-                                           onclose={Msg::CloseMenu} class="rg-menu w-60">
-                                    <div class="flex flex-col max-h-80 overflow-y-auto scrollbar-app">
-                                        <MenuItem active={page.genre.is_none()} onclick={Msg::Albums(AlbumsMsg::Genre(None))}>{t("albums_view.all_genres")}</MenuItem>
-                                        <MenuItem active={page.genre.as_deref() == Some(NO_GENRE)} onclick={Msg::Albums(AlbumsMsg::Genre(Some(NO_GENRE.to_string())))}>{t("albums_view.untagged")}</MenuItem>
-                                        {#each av.genres as g (g.0.as_str())}
-                                            <MenuItem active={g.2} onclick={Msg::Albums(AlbumsMsg::Genre(Some(g.0.clone())))}>
-                                                {g.0}
-                                                <div slot="fin" class="font-mono text-[11px] text-(--rg-mu2)">{g.1}</div>
-                                            </MenuItem>
-                                        {/each}
-                                    </div>
-                                </k-popover>
-                            {/if}
-                        </div>
-                    {/if}
-                    {#if !av.years.is_empty() || page.year.is_some()}
-                        <div class="relative">
-                            <FilterChip anchor="albums.year" icon="material-symbols:calendar-month-outline-rounded" pressed={page.year.is_some()} menu
-                                        title={t("albums_view.year")} onclick={Msg::Albums(AlbumsMsg::YearMenu)}>
-                                <div class="w-auto">{page.year_label()}</div>
-                            </FilterChip>
-                            {#if self.popup("albums.year")}
-                                <k-popover anchor="albums.year" menu placement="bottom-start" offset="8" aria-label={t("albums_view.year")}
-                                           onclose={Msg::CloseMenu} class="rg-menu w-48">
-                                    <div class="flex flex-col max-h-80 overflow-y-auto scrollbar-app">
-                                        <MenuItem active={page.year.is_none()} onclick={Msg::Albums(AlbumsMsg::Year(None))}>{t("albums_view.all_years")}</MenuItem>
-                                        {#each av.years as y (y.0)}
-                                            <MenuItem active={y.2} onclick={Msg::Albums(AlbumsMsg::Year(Some(y.0)))}>
-                                                <div class="tabular-nums">{y.0}</div>
-                                                <div slot="fin" class="font-mono text-[11px] text-(--rg-mu2)">{y.1}</div>
-                                            </MenuItem>
-                                        {/each}
-                                    </div>
-                                </k-popover>
-                            {/if}
-                        </div>
-                    {/if}
-                    {#if let Some(q) = &page.quality}
-                        <FilterChip icon="material-symbols:graphic-eq-rounded" pressed={true} title={t("albums_view.quality_clear")} onclick={Msg::Albums(AlbumsMsg::Quality(None))}>
-                            <div class="w-auto">{q.label()}</div>
-                        </FilterChip>
-                    {/if}
+                    <FacetFilters menus={av.facets.menus.clone()} />
                     {#if page.active_filters()}
                         <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("albums_view.clear_filters")} onclick={Msg::Albums(AlbumsMsg::ClearFilters)} />
                     {/if}

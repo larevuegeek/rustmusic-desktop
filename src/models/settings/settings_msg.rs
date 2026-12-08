@@ -34,6 +34,10 @@ pub enum SettingsMsg {
     ShortcutEdit(&'static str),
     ShortcutReset(&'static str),
     ShortcutResetAll,
+    /// Raccourcis globaux : saisie d'une action, retrait de sa combinaison, réglages du bureau.
+    GlobalEdit(&'static str),
+    GlobalClear(&'static str),
+    GlobalConfigure,
     /// Guide : mode du schéma, étape, terme du glossaire. À propos : licence, liens.
     GuideMode(bool),
     GuideStep(usize),

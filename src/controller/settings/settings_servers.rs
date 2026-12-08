@@ -4,6 +4,7 @@ use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::layout::ToastKind;
 use crate::commands::network::server_command;
+use crate::helper::error::app_error::AppError;
 
 impl MusicApp {
     pub(crate) fn reload_servers(&mut self) {
@@ -50,7 +51,7 @@ impl MusicApp {
                 }
                 Ok(())
             },
-            move |me, r: Result<(), String>| {
+            move |me, r: Result<(), AppError>| {
                 me.views.settings.syncing = None;
                 match r {
                     Ok(()) => me.toast(ToastKind::Success, t("servers.synced_toast").replace("{name}", &name), None),
@@ -66,7 +67,7 @@ impl MusicApp {
 
     pub(crate) fn settings_server_update(&mut self, msg: ServerMsg) -> bool {
         let app = self.backend.app.clone();
-        let error = |me: &mut MusicApp, r: Result<(), String>| {
+        let error = |me: &mut MusicApp, r: Result<(), AppError>| {
             if let Err(e) = r {
                 me.toast_error(t("notify.error"), e);
             }
@@ -93,7 +94,7 @@ impl MusicApp {
                     return false;
                 }
                 self.views.settings.rm_searching = true;
-                self.backend.call(async move { Ok::<_, String>(server_command::rustmusic_discover().await) }, |me, r| {
+                self.backend.call(async move { Ok::<_, AppError>(server_command::rustmusic_discover().await) }, |me, r| {
                     me.views.settings.rm_searching = false;
                     me.views.settings.rm_found = r.unwrap_or_default();
                     true

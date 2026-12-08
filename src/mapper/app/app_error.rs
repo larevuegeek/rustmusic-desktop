@@ -24,6 +24,22 @@ impl ErrorCode {
             Self::LastfmBadKey => "lastfm.error_bad_key",
             Self::ListenbrainzTokenRefused => "scrobble.error_token_refused",
             Self::ListenbrainzNoAccount => "scrobble.error_no_account",
+            Self::AdminProfile => "errors.admin_profile",
+            Self::NoFolder => "errors.no_folder",
+            Self::FolderNotInLibrary => "errors.folder_not_in_library",
+            Self::EmptyName => "errors.empty_name",
+            Self::ImageNotFound => "errors.image_not_found",
+            Self::CleanupAborted => "errors.cleanup_aborted",
+            Self::AmpRemoteDisabled => "errors.amp_remote_disabled",
+            Self::BadPort => "errors.bad_port",
+            Self::NetworkPlayersDisabled => "errors.network_players_disabled",
+            Self::EmptyAddress => "errors.empty_address",
+            Self::NoLibraryChosen => "errors.no_library_chosen",
+            Self::NoRadio => "errors.no_radio",
+            Self::NoDestination => "errors.no_destination",
+            Self::NothingToMove => "errors.nothing_to_move",
+            Self::AlreadyUndone => "errors.already_undone",
+            Self::EmptyImage => "errors.empty_image",
         }
     }
 }

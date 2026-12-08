@@ -10,6 +10,7 @@ use crate::models::layout::PopinBody;
 use crate::models::layout::PopinSize;
 use crate::models::layout::ToastKind;
 use crate::commands::tags::tag_command;
+use crate::helper::error::app_error::AppError;
 
 pub const OTHER: u8 = 0;
 
@@ -110,7 +111,7 @@ impl MusicApp {
     pub(crate) fn tag_editor_add_image(&mut self, image: String, replace: Option<usize>) {
         let source = image.clone();
         self.backend.call(
-            async move { crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source)).await.unwrap_or_else(|e| Err(e.to_string())) },
+            async move { crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source)).await.unwrap_or_else(|e| Err(AppError::from(e))) },
             move |me, r| {
                 let Some(e) = me.tag_editor() else { return false };
                 match r {
@@ -123,7 +124,7 @@ impl MusicApp {
                         }
                         e.error = None;
                     }
-                    Err(err) => e.error = Some(err),
+                    Err(err) => e.error = Some(err.full()),
                 }
                 true
             },
@@ -171,7 +172,7 @@ impl MusicApp {
                                 e.original = EDITOR_FIELDS.iter().map(|k| text(&v[*k])).collect();
                                 e.form = e.original.clone();
                             }
-                            Err(err) => e.error = Some(err),
+                            Err(err) => e.error = Some(err.full()),
                         }
                         e.original_slots = images
                             .unwrap_or_default()
@@ -234,7 +235,7 @@ impl MusicApp {
                     Err(err) => {
                         let Some(e) = me.tag_editor() else { return true };
                         e.busy = false;
-                        e.error = Some(err);
+                        e.error = Some(err.full());
                     }
                 }
                 true

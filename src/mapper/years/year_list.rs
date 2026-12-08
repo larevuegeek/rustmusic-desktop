@@ -9,7 +9,6 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use karbon_ui::ui::prelude::*;
 use crate::models::app::Msg;
-use crate::models::albums::AlbumsMsg;
 use crate::models::albums::ViewMode;
 use crate::models::library::CollectionSource;
 use crate::models::tracks::TrackMenuAt;
@@ -83,12 +82,15 @@ pub(crate) fn mosaic_covers(albums: &[&AlbumListRow]) -> [Option<String>; 4] {
     std::array::from_fn(|k| picked.get(k).and_then(|a| a.cover_url.clone()))
 }
 
-impl PeriodTile {
-    /// La fiche de la période.
-    pub fn open(&self) -> Msg {
-        Msg::Years(YearsMsg::Open(self.decade, self.year))
+/// Les années couvertes par la décennie `d`, ou la seule année `year`.
+pub(crate) fn period_source(d: i64, year: Option<i64>) -> CollectionSource {
+    match year {
+        Some(y) => CollectionSource::Period(y, y),
+        None => CollectionSource::Period(d, d + 9),
     }
+}
 
+impl PeriodTile {
     pub fn play(&self) -> Msg {
         Msg::Years(YearsMsg::Mix(self.decade, self.year))
     }
@@ -99,16 +101,12 @@ impl PeriodTile {
     }
 
     pub fn menu(&self) -> Msg {
-        let source = match self.year {
-            Some(y) => CollectionSource::Period(y, y),
-            None => CollectionSource::Period(self.decade, self.decade + 9),
-        };
-        Msg::CollOpen(TrackMenuAt::Named(self.more_id()), self.label.clone(), source)
+        Msg::CollOpen(TrackMenuAt::Named(self.more_id()), self.label.clone(), period_source(self.decade, self.year))
     }
 }
 
 /// Une carte de la grille : la décennie `d` (année `None`) ou l'une de ses années.
-fn period_tile(d: i64, year: Option<i64>, albums: &[&AlbumListRow]) -> PeriodTile {
+fn period_tile(d: i64, year: Option<i64>, albums: &[&AlbumListRow], (open, checked): (Msg, Option<bool>)) -> PeriodTile {
     let h = decade_hue(d);
     let color = Color::oklch(0.7, 0.17, h, 1.);
     let (tiles, fade) = mosaic(h, 1., color);
@@ -136,10 +134,29 @@ fn period_tile(d: i64, year: Option<i64>, albums: &[&AlbumListRow]) -> PeriodTil
             Some(y) => t_with("years_view.mix_year", &[("y", &y.to_string())]),
             None => t_with("years_view.mix_decade", &[("d", &decade)]),
         },
+        open,
+        checked,
     }
 }
 
 impl MusicApp {
+    /// La fiche de la période, ou sa case à cocher en mode sélection.
+    fn period_pick(&self, d: i64, year: Option<i64>) -> (Msg, Option<bool>) {
+        self.pickable(Some(period_source(d, year)), Msg::Years(YearsMsg::Open(d, year)))
+    }
+
+    /// Les périodes de la page, dans l'ordre de l'écran : chaque décennie puis ses années.
+    pub(crate) fn years_sources(&self) -> Vec<CollectionSource> {
+        let Some(page) = self.views.years.as_ref() else { return Vec::new() };
+        albums_by_decade(&self.data.albums, page.recent_items)
+            .into_iter()
+            .skip_while(|(d, _)| page.since.is_some_and(|x| x != *d))
+            .flat_map(|(d, albums)| {
+                std::iter::once(period_source(d, None)).chain(albums_by_year(&albums, page.recent_items).into_iter().map(move |(y, _)| period_source(d, Some(y))))
+            })
+            .collect()
+    }
+
     pub fn years_view(&self) -> Option<YearsView> {
         let page = self.views.years.as_ref()?;
         let grid = self.views.view_mode == ViewMode::Grid;
@@ -153,11 +170,12 @@ impl MusicApp {
             .into_iter()
             .skip_while(|(d, _)| page.since.is_some_and(|x| x != *d))
             .map(|(d, albums)| {
+                let decade_pick = self.period_pick(d, None);
                 let tracks_count: i64 = albums.iter().map(|a| a.total_tracks).sum();
                 let artists: HashSet<&str> = albums.iter().map(|a| a.artist_id.as_deref().unwrap_or(a.artist.as_str())).filter(|s| !s.is_empty()).collect();
                 let tiles = if grid {
-                    std::iter::once(period_tile(d, None, &albums))
-                        .chain(albums_by_year(&albums, page.recent_items).into_iter().map(|(y, list)| period_tile(d, Some(y), &list)))
+                    std::iter::once(period_tile(d, None, &albums, self.period_pick(d, None)))
+                        .chain(albums_by_year(&albums, page.recent_items).into_iter().map(|(y, list)| period_tile(d, Some(y), &list, self.period_pick(d, Some(y)))))
                         .collect()
                 } else {
                     Vec::new()
@@ -173,15 +191,24 @@ impl MusicApp {
                     chips: (d..d + 10)
                         .map(|yy| {
                             let n = albums.iter().filter(|a| dated(a.year) == Some(yy)).count();
-                            (yy, n, match n {
-                                0 => t("years_view.year_empty"),
-                                1 => t("years_view.year_album"),
-                                n => t_with("years_view.year_albums", &[("n", &intl::number(n as i64))]),
-                            })
+                            let (open, checked) = self.period_pick(d, Some(yy));
+                            YearChip {
+                                year: yy,
+                                albums: n,
+                                label: match n {
+                                    0 => t("years_view.year_empty"),
+                                    1 => t("years_view.year_album"),
+                                    n => t_with("years_view.year_albums", &[("n", &intl::number(n as i64))]),
+                                },
+                                open,
+                                checked,
+                            }
                         })
                         .collect(),
                     mix: t_with("years_view.mix_decade", &[("d", &short_decade(d))]),
                     tiles,
+                    open: decade_pick.0,
+                    checked: decade_pick.1,
                 }
             })
             .collect();
@@ -189,10 +216,7 @@ impl MusicApp {
             .into_iter()
             .map(|(r, l, i)| Choice { label: t(l), icon: i.into(), active: page.recent_items == r, msg: Msg::Years(YearsMsg::Order(r)), icon_only: false })
             .collect();
-        let views = [(ViewMode::Grid, "albums_view.grid", "material-symbols:grid-view-outline-rounded"), (ViewMode::List, "albums_view.list", "material-symbols:view-list-outline-rounded")]
-            .into_iter()
-            .map(|(mode, l, i)| Choice { label: t(l), icon: i.into(), active: self.views.view_mode == mode, msg: Msg::Albums(AlbumsMsg::View(mode)), icon_only: true })
-            .collect();
+        let views = self.view_choices();
         Some(YearsView {
             decades,
             index,

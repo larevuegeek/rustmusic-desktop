@@ -1,9 +1,12 @@
 <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+    {#if let Some(checked) = dec.checked}
+        <button class="shrink-0 flex items-center cursor-pointer" title={dec.name.as_str()} onclick={dec.open.clone()}>{@include "../tracks/TrackSelectionCheck.ui"}</button>
+    {/if}
     <button class="rg-icone-teinte shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl text-xl font-extrabold tracking-tight cursor-pointer" style:--h={dec.hue}
-            title={dec.name.as_str()} onclick={Msg::Years(YearsMsg::Open(dec.d, None))}><div>{dec.short}</div></button>
+            title={dec.name.as_str()} onclick={dec.open.clone()}><div>{dec.short}</div></button>
     <div class="min-w-0">
         <div class="flex text-[26px] leading-tight font-extrabold tracking-[-0.01em] text-(--rg-tx)">
-            <button class="hover:underline cursor-pointer" onclick={Msg::Years(YearsMsg::Open(dec.d, None))}><div>{dec.name}</div></button>
+            <button class="hover:underline cursor-pointer" onclick={dec.open.clone()}><div>{dec.name}</div></button>
         </div>
         <div class="flex gap-1 text-[13px] text-(--rg-mu)">
             <div class="font-semibold text-(--rg-tx2)">{dec.albums_n.0}</div><div>{dec.albums_n.1}</div>
@@ -12,25 +15,32 @@
         </div>
     </div>
     <div class="flex-1"></div>
-    <button class="h-10 px-4 inline-flex items-center gap-2 rounded-full border text-sm font-bold cursor-pointer transition-colors border-(--rg-bd2) text-(--rg-tx) hover:border-(--rg-gbd) hover:text-(--rg-gtx)"
-            title={t("period_view.explore_title")} onclick={Msg::Years(YearsMsg::Open(dec.d, None))}>
-        <Icon icon="material-symbols:explore-outline-rounded" width={19} /><div>{t("period_view.explore")}</div>
-    </button>
-    <button class="h-10 pl-3.5 pr-4.5 inline-flex items-center gap-2 rounded-full cursor-pointer text-sm font-bold bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
-            onclick={Msg::Years(YearsMsg::Mix(dec.d, None))}>
-        <Icon icon="material-symbols:play-arrow-rounded" width={22} /><div>{dec.mix}</div>
-    </button>
+    {#if dec.checked.is_none()}
+        <button class="h-10 px-4 inline-flex items-center gap-2 rounded-full border text-sm font-bold cursor-pointer transition-colors border-(--rg-bd2) text-(--rg-tx) hover:border-(--rg-gbd) hover:text-(--rg-gtx)"
+                title={t("period_view.explore_title")} onclick={Msg::Years(YearsMsg::Open(dec.d, None))}>
+            <Icon icon="material-symbols:explore-outline-rounded" width={19} /><div>{t("period_view.explore")}</div>
+        </button>
+        <button class="h-10 pl-3.5 pr-4.5 inline-flex items-center gap-2 rounded-full cursor-pointer text-sm font-bold bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
+                onclick={Msg::Years(YearsMsg::Mix(dec.d, None))}>
+            <Icon icon="material-symbols:play-arrow-rounded" width={22} /><div>{dec.mix}</div>
+        </button>
+    {/if}
 </div>
 
 <div class="mt-4 flex flex-wrap gap-1.5">
-    {#each dec.chips as chip (chip.0)}
-        {#if chip.1 == 0}
+    {#each dec.chips as chip (chip.year)}
+        {#if chip.albums == 0}
             <div class="h-8 px-3 inline-flex items-center rounded-full border text-[13px] font-semibold font-mono tabular-nums opacity-35 cursor-default border-(--rg-bd) text-(--rg-tx2)"
-                 title={chip.2.as_str()}><div>{chip.0}</div></div>
+                 title={chip.label.as_str()}><div>{chip.year}</div></div>
+        {:else if chip.checked == Some(true)}
+            <button class="h-8 pl-2 pr-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-gtx)"
+                    title={chip.label.as_str()} onclick={chip.open.clone()}>
+                <Icon icon="material-symbols:check-rounded" width={15} /><div class="font-mono tabular-nums">{chip.year}</div><div class="text-[11px] font-medium opacity-70">{chip.albums}</div>
+            </button>
         {:else}
             <button class="h-8 px-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-gbd) hover:text-(--rg-gtx)"
-                    title={chip.2.as_str()} onclick={Msg::Years(YearsMsg::Open(dec.d, Some(chip.0)))}>
-                <div class="font-mono tabular-nums">{chip.0}</div><div class="text-[11px] font-medium opacity-70">{chip.1}</div>
+                    title={chip.label.as_str()} onclick={chip.open.clone()}>
+                <div class="font-mono tabular-nums">{chip.year}</div><div class="text-[11px] font-medium opacity-70">{chip.albums}</div>
             </button>
         {/if}
     {/each}

@@ -54,6 +54,10 @@ impl MusicApp {
         // Sélection envoyée à l'atelier (`tagWorkshop.load(paths)`) : la barre de sélection.
         let paths = self.views.workshop_paths.take();
         if paths.is_none() && self.views.tags.as_ref().is_some_and(|p| p.album == album && !p.files.is_empty()) {
+            // Retour à l'atelier (onglet, historique) : en sortir mène à l'inventaire.
+            if let Some(p) = self.views.tags.as_mut().filter(|p| p.album.is_none()) {
+                p.from_audit = true;
+            }
             return;
         }
         self.views.tags = Some(WorkshopPage {
@@ -96,11 +100,39 @@ impl MusicApp {
                             serde_json::Value::String(s) => s.clone(),
                             v => v.to_string(),
                         });
-                        WorkshopFile { path: w.path, original, edits: Default::default(), readable: w.readable && w.writable, cover: w.cover, pending_cover: None }
+                        WorkshopFile { path: w.path, original, edits: Default::default(), readable: w.readable && w.writable, cover: w.cover.map(Into::into), pending_cover: None }
                     })
                     .collect();
                 p.selected = p.files.iter().filter(|f| f.readable).map(|f| f.path.clone()).collect();
+                let paths = p.files.iter().map(|f| f.path.clone()).collect();
+                me.tags_load_covers(paths);
                 true
+            },
+        );
+    }
+
+    /// Les pochettes, par paquets dans l'ordre de la liste : les premières lignes se
+    /// remplissent d'abord. S'arrête si l'atelier est fermé.
+    pub(crate) fn tags_load_covers(&mut self, mut rest: Vec<String>) {
+        const BATCH: usize = 48;
+        if rest.is_empty() || self.views.tags.is_none() {
+            return;
+        }
+        let batch: Vec<String> = rest.drain(..BATCH.min(rest.len())).collect();
+        self.backend.call(
+            async move { tag_command::read_workshop_covers(batch).await.unwrap_or_default() },
+            move |me, covers| {
+                let Some(p) = me.views.tags.as_mut() else { return false };
+                let mut changed = false;
+                for (path, cover) in covers {
+                    // Une pochette déjà posée (écrite entre-temps) n'est pas remplacée.
+                    if let (Some(f), Some(c)) = (p.files.iter_mut().find(|f| f.path == path && f.cover.is_none()), cover) {
+                        f.cover = Some(c.into());
+                        changed = true;
+                    }
+                }
+                me.tags_load_covers(rest);
+                changed
             },
         );
     }
@@ -126,8 +158,13 @@ impl MusicApp {
             }
             _ => {}
         }
+        let export = self.export;
         let Some(p) = self.views.tags.as_mut() else { return false };
         match msg {
+            TagsMsg::Scrolled(offset, max) => {
+                let len = p.lines().len();
+                return p.window.scrolled(offset, max, len, export);
+            }
             TagsMsg::Pick(path) => {
                 if p.files.iter().any(|f| f.path == path && f.readable) {
                     p.selected = [path].into_iter().collect();
@@ -164,6 +201,7 @@ impl MusicApp {
             TagsMsg::Sort(f) => {
                 let asc = p.sort.is_none_or(|(g, a)| g != f || !a);
                 p.sort = Some((f, asc));
+                p.window.reset();
                 let num = [0usize, 5, 7, 8, 9].contains(&f);
                 p.files.sort_by(|a, b| {
                     let o = if num {
@@ -208,10 +246,20 @@ impl MusicApp {
                 };
                 self.tags_say(text.0, text.1);
             }
-            TagsMsg::OnlyIssues => p.only_issues = !p.only_issues,
+            TagsMsg::OnlyIssues => {
+                p.only_issues = !p.only_issues;
+                p.window.reset();
+            }
             TagsMsg::Panel => p.panel = !p.panel,
             TagsMsg::Undo => {
-                let Some(before) = p.undo.pop() else { return false };
+                let Some(mut before) = p.undo.pop() else { return false };
+                // La pochette lue sur le disque n'est pas une modification : celles arrivées
+                // depuis l'instantané restent.
+                for f in &mut before {
+                    if let Some(now) = p.files.iter().find(|n| n.path == f.path) {
+                        f.cover = now.cover.clone();
+                    }
+                }
                 p.files = before;
                 p.editing = None;
                 self.tags_say(t("workshop.undone"), false);
@@ -385,7 +433,7 @@ impl MusicApp {
                     p.undo.clear();
                     for f in p.files.iter_mut().filter(|f| written_items.contains(&f.path)) {
                         if let Some((_, src)) = f.pending_cover.take() {
-                            f.cover = Some(src);
+                            f.cover = Some(src.into());
                         }
                         for (i, e) in f.edits.iter_mut().enumerate() {
                             if let Some(v) = e.take() {
@@ -394,7 +442,7 @@ impl MusicApp {
                         }
                     }
                 }
-                Err(e) => p.error = Some(e),
+                Err(e) => p.error = Some(e.full()),
             }
             true
         });

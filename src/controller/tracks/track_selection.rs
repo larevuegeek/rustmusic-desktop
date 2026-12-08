@@ -31,8 +31,8 @@ impl MusicApp {
         true
     }
 
-    /// Les cartes de la page de liste (albums, artistes, genres, playlists), filtrées et
-    /// triées comme à l'écran.
+    /// Les cartes de la page de liste (albums, artistes, genres, playlists, années, mix),
+    /// filtrées et triées comme à l'écran.
     pub(crate) fn selection_sources(&self) -> Option<Vec<CollectionSource>> {
         match self.route() {
             Route::Library(Section::Albums) => Some(self.albums_filtered().iter().map(|(a, _)| album_source(a)).collect()),
@@ -44,6 +44,8 @@ impl MusicApp {
             Route::Library(Section::Folders) if self.views.folders.as_ref().is_some_and(|f| f.path.is_none()) => {
                 Some(self.folders_root_dirs().iter().map(|d| CollectionSource::Folder(d.path.clone())).collect())
             }
+            Route::Library(Section::Years) => Some(self.years_sources()),
+            Route::Library(Section::Mixes) => Some(self.mixes_sources()),
             _ => None,
         }
     }
@@ -64,7 +66,7 @@ impl MusicApp {
             self.backend.call(
                 async move {
                     library_command::get_tracks_paginated(
-                        app.state(), p.library, 0, total, p.sort_by, p.sort_dir, p.filter, p.missing_cover, p.quality, p.favorites, p.genre,
+                        app.state(), p.library, 0, total, p.sort_by, p.sort_dir, p.filter, p.missing_cover, p.quality, p.favorites, p.genre, p.years, p.albums,
                     )
                     .await
                 },
@@ -193,13 +195,27 @@ impl MusicApp {
                 if sets.is_empty() {
                     return self.selection_act(msg, tracks);
                 }
+                // Les mix cochés : leur tirage du jour, déjà en mémoire.
+                let sets: Vec<(CollectionSource, Option<Vec<TrackListRow>>)> = sets
+                    .into_iter()
+                    .map(|s| {
+                        let drawn = match &s {
+                            CollectionSource::Mix(key) => Some(self.data.mixes.get(key).map(|d| d.tracks.clone()).unwrap_or_default()),
+                            _ => None,
+                        };
+                        (s, drawn)
+                    })
+                    .collect();
                 let app = self.backend.app.clone();
                 let library = self.data.library_id.unwrap_or(0);
                 self.backend.call(
                     async move {
                         let mut all = Vec::new();
-                        for source in sets {
-                            all.extend(source_tracks(&app, library, source).await);
+                        for (source, drawn) in sets {
+                            match drawn {
+                                Some(t) => all.extend(t),
+                                None => all.extend(source_tracks(&app, library, source).await),
+                            }
                         }
                         all.extend(tracks);
                         // Un artiste et l'un de ses albums cochés ensemble : chaque morceau une fois.

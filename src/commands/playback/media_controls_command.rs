@@ -7,11 +7,12 @@ use serde::Deserialize;
 use crate::app::AppHandle;
 
 use crate::core::system::media_controls;
+use crate::helper::error::app_error::AppError;
 
 /// Active SMTC. Idempotent côté Rust.
 /// À appeler depuis le frontend si le réglage `system_media_controls` est ON.
-pub fn enable_media_controls(app: AppHandle) -> Result<(), String> {
-    media_controls::init(&app)
+pub fn enable_media_controls(app: AppHandle) -> Result<(), AppError> {
+    media_controls::init(&app).map_err(AppError::from)
 }
 
 /// Désactive SMTC. Idempotent.

@@ -22,6 +22,7 @@ pub(crate) mod radios;
 pub(crate) mod search;
 pub(crate) mod servers;
 pub(crate) mod settings;
+pub(crate) mod shared;
 pub(crate) mod sidebar;
 pub(crate) mod tags;
 pub(crate) mod tracks;

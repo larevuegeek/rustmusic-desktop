@@ -53,7 +53,7 @@ impl MusicApp {
                     l.hits = h;
                     l.searched = true;
                 }
-                Err(e) => l.error = Some(e),
+                Err(e) => l.error = Some(e.full()),
             }
             true
         });
@@ -109,7 +109,7 @@ impl MusicApp {
                             l.cover_loading = v.cover.is_some();
                             cover_url = v.cover.clone();
                         }
-                        Err(err) => l.error = Some(err),
+                        Err(err) => l.error = Some(err.full()),
                     }
                     if let Some(url) = cover_url {
                         me.backend.call(async move { tag_command::prepare_image_from_url(url).await }, move |me, r| {
@@ -127,7 +127,7 @@ impl MusicApp {
                                     });
                                     l.take_cover = !has_cover;
                                 }
-                                Err(e) => l.cover_error = Some(e),
+                                Err(e) => l.cover_error = Some(e.full()),
                             }
                             true
                         });

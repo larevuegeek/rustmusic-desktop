@@ -6,6 +6,7 @@ use crate::entity::audio_lyrics::lyrics::{Lyrics, LyricsSource, LyricsUpsert};
 use crate::repository::audio_lyrics::lyrics_repository::LyricsRepository;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Récupère le `library_files.id` d'un chemin sans décoder l'entité LibraryFile
 /// complète (qui a un champ `modified_at` parfois stocké en INTEGER mais déclaré
@@ -36,18 +37,18 @@ async fn find_file_id_by_path(
 pub async fn get_lyrics(
     state: State<'_, AppState>,
     path: String,
-) -> Result<Option<Lyrics>, String> {
+) -> Result<Option<Lyrics>, AppError> {
 
     // 1. Lookup file_id via path (requête scalaire)
     let file_id = find_file_id_by_path(&state.pool, &path)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Fichier introuvable en base : {}", path))?;
 
     // 2. Lookup track via file_id
     let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Track introuvable pour ce fichier : {}", path))?;
 
     let track_id = track.id.clone();
@@ -78,7 +79,7 @@ pub async fn get_lyrics(
             },
         )
         .await
-        .map_err(|e| format!("DB upsert error : {}", e))?;
+        .map_err(AppError::from)?;
         return Ok(Some(saved));
     }
 
@@ -110,7 +111,7 @@ pub async fn get_lyrics(
             LyricsUpsert { track_id: track_id.clone(), plain: found.plain, synced: found.synced, source: LyricsSource::Server, lrclib_id: None, lyricsfile: Some(String::new()) },
         )
         .await
-        .map_err(|e| format!("DB upsert error : {}", e))?;
+        .map_err(AppError::from)?;
         return Ok(Some(saved));
     }
 
@@ -138,7 +139,7 @@ pub async fn get_lyrics(
                 },
             )
             .await
-            .map_err(|e| format!("DB upsert error : {}", e))?;
+            .map_err(AppError::from)?;
 
             Ok(Some(saved))
         }
@@ -148,7 +149,7 @@ pub async fn get_lyrics(
         }
         Err(e) => {
             log::warn!("LRCLIB fetch failed for {}: {}", path, e);
-            Err(e)
+            Err(e.into())
         }
     }
 }
@@ -160,18 +161,18 @@ pub async fn save_lyrics(
     state: State<'_, AppState>,
     path: String,
     format: sidecar::SaveFormat,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, AppError> {
     let file_id = find_file_id_by_path(&state.pool, &path)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Fichier introuvable en base : {}", path))?;
     let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Track introuvable pour ce fichier : {}", path))?;
     let lyrics = LyricsRepository::find_by_track_id(&state.pool, &track.id)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .filter(|l| l.source == LyricsSource::Lrclib)
         .ok_or_else(|| "Pas de paroles LRCLIB à enregistrer".to_string())?;
 
@@ -185,8 +186,8 @@ pub async fn save_lyrics(
         sidecar::write_sidecars(&files)
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())?;
+    .map_err(AppError::from)?
+    .map_err(AppError::from)?;
 
     if !written.is_empty() {
         LyricsRepository::upsert(
@@ -194,7 +195,7 @@ pub async fn save_lyrics(
             LyricsUpsert { track_id: track.id, plain: lyrics.plain, synced: lyrics.synced, source: LyricsSource::Sidecar, lrclib_id: lyrics.lrclib_id, lyricsfile: lyrics.lyricsfile },
         )
         .await
-        .map_err(|e| format!("DB upsert error : {}", e))?;
+        .map_err(AppError::from)?;
     }
     Ok(written.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect())
 }
@@ -203,21 +204,21 @@ pub async fn save_lyrics(
 pub async fn refresh_lyrics(
     state: State<'_, AppState>,
     path: String,
-) -> Result<Option<Lyrics>, String> {
+) -> Result<Option<Lyrics>, AppError> {
     // On a besoin du track_id pour delete : même lookup que get_lyrics
     let file_id = find_file_id_by_path(&state.pool, &path)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Fichier introuvable en base : {}", path))?;
 
     let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
-        .map_err(|e| format!("DB error : {}", e))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Track introuvable pour ce fichier : {}", path))?;
 
     LyricsRepository::delete_by_track_id(&state.pool, &track.id)
         .await
-        .map_err(|e| format!("DB delete error : {}", e))?;
+        .map_err(AppError::from)?;
 
     get_lyrics(state, path).await
 }

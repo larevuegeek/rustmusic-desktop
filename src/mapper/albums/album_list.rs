@@ -1,7 +1,7 @@
 //! La liste des albums : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
 use crate::models::albums::*;
-use crate::helper::library::genre_split::{delimiters, split_genres_with};
+use crate::helper::library::genre_split::delimiters;
 use crate::mapper::albums::*;
 use crate::models::app::Choice;
 use crate::models::app::Msg;
@@ -10,7 +10,8 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::mapper::tracks::track_list::LETTERS;
 use crate::query::album::album_list_row::AlbumListRow;
-use crate::models::shared::ListWindow;
+use crate::models::shared::{Facet, ListWindow, YearSpan};
+use crate::mapper::shared::facet_filters::FacetSpec;
 
 /// Albums affichés au plus : leurs pochettes décodées (448 px) tiennent dans le cache
 /// (`ImageLoader::budget` dans `assets.rs`) ; au-delà, le cache évince ce que la vue redemande aussitôt.
@@ -37,11 +38,6 @@ pub fn hires_label(bits: Option<i64>, rate: Option<i64>) -> Option<String> {
 }
 
 impl AlbumsPage {
-    /// Le filtre d'année : l'année choisie, ou « Année ».
-    pub fn year_label(&self) -> String {
-        self.year.map(|y| y.to_string()).unwrap_or_else(|| karbon_ui::intl::t("albums_view.year"))
-    }
-
     pub(crate) fn new(library_id: i64) -> Self {
         Self {
             library_id,
@@ -49,24 +45,18 @@ impl AlbumsPage {
             search: String::new(),
             search_term: String::new(),
             search_gen: 0,
-            hires: false,
             compilations: false,
             without_cover: false,
-            genre: None,
-            year: None,
-            quality: None,
+            facets: Default::default(),
             window: ListWindow::default(),
         }
     }
 
     pub fn active_filters(&self) -> bool {
         !self.search.trim().is_empty()
-            || self.hires
             || self.compilations
             || self.without_cover
-            || self.genre.is_some()
-            || self.year.is_some()
-            || self.quality.is_some()
+            || self.facets.is_active()
     }
 }
 
@@ -80,16 +70,9 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
         .filter(|(a, ..)| {
             let text = format!("{} {} {}", a.title, a.artist, a.genre.clone().unwrap_or_default()).to_lowercase();
             (q.is_empty() || text.contains(&q))
-                && (!page.hires || hires_label(a.max_bits, a.max_sample_rate).is_some())
                 && (!page.compilations || a.album_type == "compilation")
                 && (!page.without_cover || a.cover_url.is_none())
-                && match page.genre.as_deref() {
-                    None => true,
-                    Some(NO_GENRE) => a.genre.is_none(),
-                    Some(g) => a.genre.as_deref().is_some_and(|x| split_genres_with(x, &delimiters).iter().any(|p| p.eq_ignore_ascii_case(g))),
-                }
-                && page.year.is_none_or(|y| a.year == Some(y))
-                && page.quality.as_ref().is_none_or(|q| q.matches(a))
+                && page.facets.album_passes(a, &delimiters, None)
         })
         .collect();
     match page.sort.as_str() {
@@ -127,42 +110,8 @@ impl MusicApp {
                 AlbumItem { open, checked, ..item }
             })
             .collect();
-        // Un genre par nom, sans la casse : l'orthographe la plus fréquente.
-        let mut spellings: Vec<(String, std::collections::HashMap<String, usize>)> = Vec::new();
-        let delimiters = delimiters();
-        for a in &self.data.albums {
-            let Some(raw) = a.genre.as_ref() else { continue };
-            for g in split_genres_with(raw, &delimiters) {
-                let key = g.to_lowercase();
-                match spellings.iter_mut().find(|(k, _)| *k == key) {
-                    Some((_, m)) => *m.entry(g).or_default() += 1,
-                    None => spellings.push((key, [(g, 1)].into_iter().collect())),
-                }
-            }
-        }
-        let mut genres: Vec<(String, usize)> = spellings
-            .into_iter()
-            .map(|(_, m)| {
-                let total = m.values().sum();
-                let name = m.into_iter().max_by(|x, y| x.1.cmp(&y.1).then(y.0.cmp(&x.0))).map(|(n, _)| n).unwrap_or_default();
-                (name, total)
-            })
-            .collect();
-        genres.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        let genres = genres
-            .into_iter()
-            .map(|(g, n)| {
-                let active = page.genre.as_deref().is_some_and(|x| x.eq_ignore_ascii_case(&g));
-                (g, n.to_string(), active)
-            })
-            .collect();
-        let mut by_year: std::collections::BTreeMap<i32, usize> = Default::default();
-        for a in &self.data.albums {
-            if let Some(y) = a.year {
-                *by_year.entry(y).or_default() += 1;
-            }
-        }
-        let years = by_year.into_iter().rev().map(|(y, n)| (y, n.to_string(), page.year == Some(y))).collect();
+        let scope: Vec<&AlbumListRow> = self.data.albums.iter().collect();
+        let facets = self.facets_view(&page.facets, &scope, FacetSpec { shown: &[Facet::Genre, Facet::Year, Facet::Quality], tracks: false, untagged: true });
         let (sort_label, sort_icon) = SORTS
             .iter()
             .find(|(k, ..)| *k == page.sort)
@@ -178,36 +127,16 @@ impl MusicApp {
                 icon_only: false,
             })
             .collect();
-        let views = vec![
-            Choice {
-                label: t("albums_view.grid"),
-                icon: "material-symbols:grid-view-outline-rounded".into(),
-                active: self.views.view_mode == ViewMode::Grid,
-                msg: Msg::Albums(AlbumsMsg::View(ViewMode::Grid)),
-                icon_only: true,
-            },
-            Choice {
-                label: t("albums_view.list"),
-                icon: "material-symbols:view-list-outline-rounded".into(),
-                active: self.views.view_mode == ViewMode::List,
-                msg: Msg::Albums(AlbumsMsg::View(ViewMode::List)),
-                icon_only: true,
-            },
-        ];
-        let genre_label = match page.genre.as_deref() {
-            Some(NO_GENRE) => t("albums_view.untagged"),
-            Some(g) => g.to_string(),
-            None => t("albums_view.genre"),
-        };
-        let year_only = page.year.is_some()
+        let views = self.view_choices();
+        // Seule l'année filtre : « Aucun album en 1994 ».
+        let year_only = page.facets.years.is_some()
             && page.search.trim().is_empty()
-            && !page.hires
             && !page.compilations
             && !page.without_cover
-            && page.genre.is_none()
-            && page.quality.is_none();
-        let empty = match page.year {
-            Some(y) if year_only => t_with("library.year_none", &[("y", &y.to_string())]),
+            && page.facets.genre.is_none()
+            && page.facets.quality.is_none();
+        let empty = match page.facets.years {
+            Some(YearSpan::Year(y)) if year_only => t_with("library.year_none", &[("y", &y.to_string())]),
             _ => t("albums_view.no_match"),
         };
         let letters = LETTERS
@@ -224,9 +153,7 @@ impl MusicApp {
             sort_icon,
             sorts,
             views,
-            genres,
-            genre_label,
-            years,
+            facets,
             placeholder: t_with("albums_view.filter", &[("n", &intl::number(self.data.albums.len() as i64))]),
             empty,
             letters,

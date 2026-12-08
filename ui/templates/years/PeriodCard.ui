@@ -1,4 +1,4 @@
-<button class="group relative w-full flex flex-col gap-3 min-w-0 text-left cursor-pointer" onclick={tile.open()}>
+<button class="group relative w-full flex flex-col gap-3 min-w-0 text-left cursor-pointer" onclick={tile.open.clone()}>
     <div class="relative w-full aspect-square rounded-[14px] overflow-hidden grid grid-cols-2 grid-rows-2 gap-0.5 bg-(--rg-bg)
                 shadow-[0_10px_28px_rgba(0,0,0,0.25)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.4)]">
         {#each tile.covers.iter().zip(tile.tiles.iter()) as (k, pair) (k)}
@@ -17,16 +17,20 @@
             <div class="text-[26px] font-extrabold tracking-[-0.02em] leading-[1.1] text-white tabular-nums line-clamp-2" title={tile.label.as_str()}>{tile.label}</div>
         </div>
 
-        <div class="absolute right-3 top-3 z-3 flex gap-1.5 opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150">
-            <button class="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.5)] bg-black/60 text-white hover:bg-black/80"
-                    id={ElementId::named(&tile.more_id())} title={t("genres_view.more")} aria-label={t("genres_view.more")} onclick={tile.menu()}>
-                <Icon icon="material-symbols:more-horiz" width={20} />
-            </button>
-            <button class="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.5)] bg-(--rg-g) text-(--rg-on-g)"
-                    title={tile.mix.as_str()} aria-label={tile.mix.as_str()} onclick={tile.play()}>
-                <Icon icon="material-symbols:play-arrow-rounded" width={24} />
-            </button>
-        </div>
+        {#if tile.checked == Some(true)}<div class="absolute inset-0 z-2 rounded-[14px] ring-3 ring-inset ring-(--rg-g) bg-(--rg-g)/15 pointer-events-none"></div>{/if}
+        {#if let Some(checked) = tile.checked}<div class="absolute left-3 top-3 z-3">{@include "../tracks/TrackSelectionCheck.ui"}</div>{/if}
+        {#if tile.checked.is_none()}
+            <div class="absolute right-3 top-3 z-3 flex gap-1.5 opacity-0 -translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150">
+                <button class="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.5)] bg-black/60 text-white hover:bg-black/80"
+                        id={ElementId::named(&tile.more_id())} title={t("genres_view.more")} aria-label={t("genres_view.more")} onclick={tile.menu()}>
+                    <Icon icon="material-symbols:more-horiz" width={20} />
+                </button>
+                <button class="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.5)] bg-(--rg-g) text-(--rg-on-g)"
+                        title={tile.mix.as_str()} aria-label={tile.mix.as_str()} onclick={tile.play()}>
+                    <Icon icon="material-symbols:play-arrow-rounded" width={24} />
+                </button>
+            </div>
+        {/if}
     </div>
 
     <div class="w-full flex flex-col gap-0.75 px-0.5 min-w-0">

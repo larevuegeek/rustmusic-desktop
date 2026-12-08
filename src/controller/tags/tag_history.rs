@@ -66,7 +66,7 @@ impl MusicApp {
                         Err(e) => {
                             let Some(h) = me.history_state() else { return true };
                             h.working = None;
-                            h.error = Some(e);
+                            h.error = Some(e.full());
                         }
                     }
                     true
@@ -89,7 +89,7 @@ impl MusicApp {
                         .map(|e| Entry { id: e.id, kind: e.kind, pattern: e.pattern, created_at: e.created_at, succeeded: e.succeeded, failed: e.failed, undone: e.undone_at.is_some() })
                         .collect();
                 }
-                Err(e) => h.error = Some(e),
+                Err(e) => h.error = Some(e.full()),
             }
             true
         });

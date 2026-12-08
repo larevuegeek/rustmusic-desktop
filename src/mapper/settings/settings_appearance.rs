@@ -32,7 +32,7 @@ pub const ACCENTS: [(&str, &str); 10] = [
 ];
 
 /// Clé et libellé, dans l'ordre de référence.
-pub const LIBRARY_TABS: [(&str, &str); 9] = [
+pub const LIBRARY_TABS: [(&str, &str); 10] = [
     ("tracks", "library.tracks"),
     ("artists", "library.artists"),
     ("albums", "library.albums"),
@@ -42,13 +42,14 @@ pub const LIBRARY_TABS: [(&str, &str); 9] = [
     ("folders", "nav.folders"),
     ("mixes", "library.mixes"),
     ("playlists", "nav.playlists"),
+    ("workshop", "workshop.short"),
 ];
 
 /// Un bouton masquable : réglage, libellé, icônes du vrai bouton.
 type ShownSpec = (&'static str, &'static str, &'static [&'static str]);
 
 /// Boutons qu'on peut masquer, par zone : clé de la ligne, titre, puis les boutons.
-pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 4] = [
+pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 5] = [
     (
         "buttons_home",
         "settings.buttons_home",
@@ -60,7 +61,23 @@ pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 4] = [
         &[
             ("show_top_sidebar_toggle", "settings.buttons_sidebar_toggle", &["material-symbols:left-panel-close-outline-rounded"]),
             ("show_top_history", "settings.buttons_history", &["heroicons:chevron-left", "heroicons:chevron-right"]),
+            ("show_top_search", "settings.shortcut_search", &["mynaui:search"]),
+            ("show_sleep_timer", "sleep.title", &["tabler:alarm-snooze"]),
+            ("show_whats_new_button", "whats_new.title", &["material-symbols:campaign-outline-rounded"]),
+            ("show_theme_toggle", "settings.buttons_theme", &["tabler:moon"]),
             ("show_top_mini", "settings.mini_group", &["lucide:picture-in-picture-2"]),
+            ("show_top_profile", "settings.buttons_profile", &["material-symbols:account-circle-outline"]),
+        ],
+    ),
+    (
+        "buttons_expanded",
+        "settings.buttons_expanded",
+        &[
+            ("show_open_buttons", "settings.open_buttons", &["material-symbols:audio-file-outline-rounded", "material-symbols:create-new-folder-outline-rounded"]),
+            ("show_expanded_library", "library_head.switch", &["material-symbols:hard-drive-outline"]),
+            ("show_expanded_folders", "sidebar.library_folders", &["material-symbols:folder-open-outline-rounded"]),
+            ("show_expanded_rescan", "sidebar.rescan", &["material-symbols:refresh-rounded"]),
+            ("show_expanded_settings", "sidebar.settings", &["material-symbols:settings-outline-rounded"]),
         ],
     ),
     (
@@ -69,6 +86,8 @@ pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 4] = [
         &[
             ("show_collapsed_library", "library_head.switch", &["material-symbols:hard-drive-outline"]),
             ("show_collapsed_folders", "sidebar.library_folders", &["material-symbols:folder-open-outline-rounded"]),
+            ("show_collapsed_rescan", "sidebar.rescan", &["material-symbols:refresh-rounded"]),
+            ("show_collapsed_profile", "menu.change_profil", &["material-symbols:account-circle-outline"]),
         ],
     ),
     (
@@ -82,6 +101,14 @@ pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 4] = [
         ],
     ),
 ];
+
+/// Tailles de l'interface proposées, en pour cent.
+pub const ZOOMS: [u32; 9] = [75, 80, 90, 100, 110, 125, 150, 175, 200];
+
+/// Le zoom de l'interface n'est appliqué par karbon-ui que sous Windows pour l'instant.
+pub fn zoom_supported() -> bool {
+    cfg!(target_os = "windows")
+}
 
 /// `palettes` de `ThemePreview` : clair ou sombre.
 pub fn theme_palette(light: bool) -> Palette {
@@ -107,6 +134,26 @@ pub(crate) fn light_effects() -> &'static (bool, Option<String>) {
 }
 
 impl MusicApp {
+    /// La taille de l'interface choisie, ramenée à l'une de `ZOOMS`.
+    pub(crate) fn zoom_percent(&self) -> u32 {
+        let v: u32 = self.setting_or_default("interface_zoom").parse().unwrap_or(100);
+        ZOOMS.into_iter().min_by_key(|z| z.abs_diff(v)).unwrap_or(100)
+    }
+
+    /// La taille voisine (`step` : +1 ou -1), ou 100 % pour `step` nul.
+    pub(crate) fn zoom_step(&mut self, step: i32) -> bool {
+        if !zoom_supported() {
+            return false;
+        }
+        let i = ZOOMS.iter().position(|z| *z == self.zoom_percent()).unwrap_or(3) as i32;
+        let next = if step == 0 { 100 } else { ZOOMS[(i + step).clamp(0, ZOOMS.len() as i32 - 1) as usize] };
+        if next == self.zoom_percent() {
+            return false;
+        }
+        self.set_setting("interface_zoom", next.to_string());
+        true
+    }
+
     /// `visible` : sans réglage en base, le défaut est « visible ».
     pub(crate) fn visible(&self, key: &str) -> bool {
         self.data.setting(key) != Some("false")
@@ -156,13 +203,19 @@ impl MusicApp {
             Control::Segmented(segments("contrast", contrast, &[("normal", t("settings.contrast_normal")), ("high", t("settings.contrast_high"))]), false),
         );
 
+        let zoom_row = OptionRow::new(
+            "interface_zoom",
+            t("settings.interface_zoom"),
+            t("settings.interface_zoom_desc"),
+            Control::Select("interface_zoom", self.zoom_percent().to_string(), ZOOMS.iter().map(|z| (z.to_string(), format!("{z} %"))).collect()),
+        );
+
         // ─── Barre latérale ───
         let open_it = s("show_open_buttons") == "true";
         let playlists = self.visible("show_sidebar_playlists");
         let albums = self.visible("show_pinned_albums");
         let artists = self.visible("show_pinned_artists");
         let bar = [
-            ("show_open_buttons", "settings.open_buttons", "settings.open_buttons_desc", open_it),
             ("show_sidebar_playlists", "settings.sidebar_playlists", "settings.sidebar_playlists_desc", playlists),
             ("show_pinned_albums", "settings.pinned_albums", "settings.pinned_albums_desc", albums),
             ("show_pinned_artists", "settings.pinned_artists", "settings.pinned_artists_desc", artists),
@@ -254,19 +307,37 @@ impl MusicApp {
                     .iter()
                     .map(|(k, label, icons)| {
                         // J'aime suit le réglage des favoris.
-                        let disabled = *k == "show_player_like" && !favorites;
+                        let unliked = *k == "show_player_like" && !favorites;
+                        // Les réglages restent accessibles : le profil du haut ou la roue de la barre.
+                        let kept = match *k {
+                            "show_top_profile" => !self.visible("show_expanded_settings"),
+                            "show_expanded_settings" => !self.visible("show_top_profile"),
+                            _ => false,
+                        };
                         ShownButton {
                             label: t(label),
                             icons,
                             wide: *row == "buttons_home",
-                            checked: self.visible(k) && !disabled,
-                            disabled,
-                            title: disabled.then(|| t("settings.liked_needs_favorites")),
+                            checked: (self.visible(k) || kept) && !unliked,
+                            disabled: unliked || kept,
+                            title: if unliked {
+                                Some(t("settings.liked_needs_favorites"))
+                            } else {
+                                kept.then(|| t("settings.buttons_keep_settings"))
+                            },
                             msg: toggle_msg(k),
                         }
                     })
                     .collect();
-                let desc = if i == 0 { t("settings.buttons_note") } else { String::new() };
+                // La disposition actuelle de la barre latérale est signalée sur sa ligne.
+                let current = (*row == "buttons_expanded" && !self.sidebar_collapsed) || (*row == "buttons_collapsed" && self.sidebar_collapsed);
+                let desc = if i == 0 {
+                    t("settings.buttons_note")
+                } else if current {
+                    t("settings.buttons_current")
+                } else {
+                    String::new()
+                };
                 let words = buttons.iter().map(|(_, l, _)| t(l)).collect::<Vec<_>>().join(" ");
                 self.keep(OptionRow::new(row, t(title), desc, Control::Shown(shown)), &format!("{words} boutons buttons"))
             })
@@ -387,6 +458,7 @@ impl MusicApp {
                     self.keep(theme_cards, &theme_words),
                     self.keep(accent_row, "accent couleur color"),
                     self.keep(contrast_row, "contrast"),
+                    if zoom_supported() { self.keep(zoom_row, "zoom taille size echelle scale agrandir") } else { None },
                     self.toggle_row("show_help_bubbles", t("settings.help_bubbles"), t("settings.help_bubbles_desc"), "aide help glossary dac dsd"),
                 ],
             ),

@@ -7,7 +7,14 @@ impl MusicApp {
             SettingsMsg::ShortcutEdit(action) => {
                 let s = &mut self.views.settings.shortcut_editing;
                 *s = if s.as_deref() == Some(action) { None } else { Some(action.to_string()) };
+                self.views.settings.shortcut_notice = None;
+                if self.views.settings.hotkeys.editing.take().is_some() {
+                    self.global_hotkeys_sync();
+                }
             }
+            SettingsMsg::GlobalEdit(action) => self.global_hotkey_edit(action),
+            SettingsMsg::GlobalClear(action) => self.global_hotkey_clear(action),
+            SettingsMsg::GlobalConfigure => self.global_hotkey_configure(),
             SettingsMsg::ShortcutReset(action) => {
                 let mut m = self.shortcut_overrides();
                 m.remove(action);

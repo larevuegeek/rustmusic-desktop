@@ -36,7 +36,7 @@ impl MusicApp {
                         a.concerned = report.groups.iter().flat_map(|g| g.paths.iter().map(String::as_str)).collect::<HashSet<_>>().len();
                         a.report = Some(report);
                     }
-                    Err(e) => a.error = Some(e),
+                    Err(e) => a.error = Some(e.full()),
                 }
                 true
             },

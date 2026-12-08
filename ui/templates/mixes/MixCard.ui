@@ -2,7 +2,7 @@
     {#if self.line}
         <button class="relative w-full h-18 flex flex-col justify-center gap-0.5 px-4 rounded-xl overflow-hidden text-left cursor-pointer min-w-0
                        ring-1 ring-black/5 dark:ring-white/[0.07]"
-                onclick={Msg::PlayMix(self.index)} title={mix.help.as_str()}>
+                onclick={Msg::Go(Route::Mix(mix.key.clone()))} title={mix.help.as_str()}>
             {#if let Some(cover) = mix.covers_list.first()}
                 <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover(cover)} alt="">
             {:else}
@@ -14,7 +14,7 @@
         </button>
     {:else}
         <button class="w-full flex flex-col gap-3 text-left cursor-pointer min-w-0 disabled:cursor-default"
-                onclick={Msg::PlayMix(self.index)} title={mix.help.as_str()}>
+                onclick={Msg::Go(Route::Mix(mix.key.clone()))} title={mix.help.as_str()}>
             <div class="relative w-full aspect-square overflow-hidden shrink-0 rounded-2xl
                         shadow-[0_12px_32px_rgba(0,0,0,0.28)] ring-1 ring-black/5 dark:ring-white/[0.07]
                         transition-transform duration-300 group-hover:-translate-y-1">
@@ -38,10 +38,11 @@
                     <div class="mix-accent text-[11px] font-bold uppercase tracking-[0.1em] truncate">{mix.kind}</div>
                     <div class="text-[22px] font-extrabold tracking-[-0.02em] leading-[1.1] text-white line-clamp-2">{mix.name}</div>
                 </div>
-                <div class="absolute rounded-full bg-accent-500 text-(--rg-on-g) flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200
-                            right-3.5 bottom-3.5 w-12 h-12 opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0">
+                <button class="absolute rounded-full bg-accent-500 cursor-pointer text-(--rg-on-g) flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200
+                            right-3.5 bottom-3.5 w-12 h-12 opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0"
+                        title={t("albums_view.play")} aria-label={t("albums_view.play")} onclick={Msg::PlayMix(self.index)}>
                     <Icon icon="mynaui:play-solid" width={20} />
-                </div>
+                </button>
             </div>
             <div class="flex flex-col gap-1 px-0.5 min-w-0 flex-1">
                 <div class="text-[14px] leading-snug text-neutral-700 dark:text-neutral-200 line-clamp-2">{if mix.ready {mix.description.clone()} else {t("mix_view.drawing")}}</div>

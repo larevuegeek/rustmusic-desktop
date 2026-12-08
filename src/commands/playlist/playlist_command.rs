@@ -21,6 +21,7 @@ use crate::{
     },
     app::platform::app_state::AppState
 };
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 #[derive(Deserialize)]
 pub struct CreatePlaylistPayload {
@@ -68,15 +69,15 @@ pub async fn add_track_liked(
     state: State<'_, AppState>, 
     path: String,
     profile_id: i64,
-) -> Result<TrackLiked, String> {
+) -> Result<TrackLiked, AppError> {
 
     let library_cache_id: Option<i64> = LibraryCacheRepository::get_library_cache_id_by_path(&state.pool, &path)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(AppError::from)?;
 
     let track_liked: TrackLiked = match TrackLikedRepository::insert_track_liked(&state.pool, &path, profile_id, library_cache_id).await {
         Ok(library) => library,
-        Err(e) => return Err(format!("Failed to insert track liked : {}", e))
+        Err(e) => return Err(format!("Failed to insert track liked : {}", e).into())
     };
     send_feedback(&state, path, Feedback::Star(true));
 
@@ -87,11 +88,11 @@ pub async fn get_tracks_liked(
     state: State<'_, AppState>, 
     profile_id: i64,
     source_id: Option<i64>,
-) -> Result<Vec<TrackLikedRow>, String> {
+) -> Result<Vec<TrackLikedRow>, AppError> {
 
     let tracks: Vec<TrackLikedRow> = match TrackLikedRepository::find_all_by_profile(&state.pool, profile_id, source_id).await {
         Ok(tracks) => tracks,
-        Err(e) => return Err(format!("Failed to get track liked : {}", e))
+        Err(e) => return Err(format!("Failed to get track liked : {}", e).into())
     };
 
     Ok(tracks)
@@ -101,7 +102,7 @@ pub async fn remove_track_liked(
     state: State<'_, AppState>, 
     path: String,
     profile_id: i64,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     if let Err(e) = TrackLikedRepository::remove_track_liked(&state.pool, &path, profile_id).await {
         log::warn!("remove_track_liked failed: {}", e);
@@ -115,11 +116,11 @@ pub async fn get_playlists(
     state: State<'_, AppState>,
     profile_id: i64,
     source_id: Option<i64>,
-) -> Result<Vec<Playlist>, String> {
+) -> Result<Vec<Playlist>, AppError> {
 
     let mut playlists: Vec<Playlist> = match PlaylistRepository::find_all_by_profile_id(&state.pool, profile_id, source_id).await {
         Ok(playlists) => playlists,
-        Err(e) => return Err(format!("Failed to get playlists : {}", e))
+        Err(e) => return Err(format!("Failed to get playlists : {}", e).into())
     };
 
     // ─── Le compte d'une playlist intelligente se recalcule ───
@@ -157,12 +158,12 @@ pub async fn get_playlists(
 pub async fn get_playlist(
     state: State<'_, AppState>,
     playlist_id: i64,
-) -> Result<Playlist, String> {
+) -> Result<Playlist, AppError> {
 
     let playlist: Playlist = match PlaylistRepository::find_by_id(&state.pool, playlist_id).await {
         Ok(Some(playlist)) => playlist,
-        Ok(None) => return Err(format!("Playlist not found")),
-        Err(e) => return Err(format!("Failed to get playlist : {}", e))
+        Ok(None) => return Err(format!("Playlist not found").into()),
+        Err(e) => return Err(format!("Failed to get playlist : {}", e).into())
     };
 
     Ok(playlist)
@@ -171,7 +172,7 @@ pub async fn get_playlist(
 pub async fn create_playlist(
     state: State<'_, AppState>,
     payload: CreatePlaylistPayload,
-) -> Result<Playlist, String> {
+) -> Result<Playlist, AppError> {
 
     // Sur un serveur : créée là-bas d'abord (il doit répondre), rattachée ensuite.
     let remote = match payload.server_id {
@@ -193,11 +194,11 @@ pub async fn create_playlist(
         payload.server_id.or(payload.source_id).unwrap_or(0),
     ).await {
         Ok(playlist) => playlist,
-        Err(e) => return Err(format!("Failed to create playlist : {}", e))
+        Err(e) => return Err(format!("Failed to create playlist : {}", e).into())
     };
 
     if let Some((server_id, remote_id)) = remote {
-        playlist_service::attach(&state.pool, playlist.id, server_id, &remote_id).await.map_err(|e| e.to_string())?;
+        playlist_service::attach(&state.pool, playlist.id, server_id, &remote_id).await.map_err(AppError::from)?;
         playlist.server_id = Some(server_id);
         if has_description {
             send_playlist(&state, playlist.id, Feedback::PlaylistInfo(playlist.id)).await;
@@ -210,12 +211,12 @@ pub async fn create_playlist(
 pub async fn update_playlist(
     state: State<'_, AppState>,
     payload: UpdatePlaylistPayload,
-) -> Result<Playlist, String> {
+) -> Result<Playlist, AppError> {
 
     let existing: Playlist = match PlaylistRepository::find_by_id(&state.pool, payload.id).await {
         Ok(Some(playlist)) => playlist,
-        Ok(None) => return Err(format!("Playlist not found")),
-        Err(e) => return Err(format!("Failed to get playlist : {}", e))
+        Ok(None) => return Err(format!("Playlist not found").into()),
+        Err(e) => return Err(format!("Failed to get playlist : {}", e).into())
     };
 
     let playlist: Playlist = match PlaylistRepository::update_playlist(
@@ -230,8 +231,8 @@ pub async fn update_playlist(
         existing.position,
     ).await {
         Ok(Some(playlist)) => playlist,
-        Ok(None) => return Err(format!("Playlist not found")),
-        Err(e) => return Err(format!("Failed to update playlist : {}", e))
+        Ok(None) => return Err(format!("Playlist not found").into()),
+        Err(e) => return Err(format!("Failed to update playlist : {}", e).into())
     };
     if playlist.name != existing.name || playlist.description != existing.description {
         send_playlist(&state, playlist.id, Feedback::PlaylistInfo(playlist.id)).await;
@@ -241,14 +242,14 @@ pub async fn update_playlist(
 }
 
 /// Nouvel ordre des playlists du profil (barre latérale), `ids` dans l'ordre voulu.
-pub async fn reorder_playlists(state: State<'_, AppState>, profile_id: i64, ids: Vec<i64>) -> Result<(), String> {
-    let mut tx = state.pool.begin().await.map_err(|e| e.to_string())?;
+pub async fn reorder_playlists(state: State<'_, AppState>, profile_id: i64, ids: Vec<i64>) -> Result<(), AppError> {
+    let mut tx = state.pool.begin().await.map_err(AppError::from)?;
     for (position, id) in ids.iter().enumerate() {
         PlaylistRepository::set_position(&mut *tx, *id, profile_id, position as i64)
             .await
-            .map_err(|e| format!("reorder_playlists: {e}"))?;
+            .map_err(AppError::from)?;
     }
-    tx.commit().await.map_err(|e| e.to_string())
+    tx.commit().await.map_err(AppError::from)
 }
 
 /// Épingle la playlist dans la barre latérale, ou l'en retire.
@@ -256,12 +257,12 @@ pub async fn set_playlist_pinned(
     state: State<'_, AppState>,
     playlist_id: i64,
     pinned: bool,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     let touched = PlaylistRepository::set_pinned(&state.pool, playlist_id, pinned)
         .await
-        .map_err(|e| format!("set_playlist_pinned: {e}"))?;
+        .map_err(AppError::from)?;
     if touched == 0 {
-        return Err(format!("set_playlist_pinned: playlist {playlist_id} introuvable"));
+        return Err(format!("set_playlist_pinned: playlist {playlist_id} introuvable").into());
     }
     Ok(())
 }
@@ -269,7 +270,7 @@ pub async fn set_playlist_pinned(
 pub async fn delete_playlist(
     state: State<'_, AppState>,
     playlist_id: i64,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     let remote = playlist_service::remote_of(&state.pool, playlist_id).await;
     // Son fichier exporté part avec elle.
@@ -288,7 +289,7 @@ pub async fn delete_playlist(
 pub async fn get_playlist_tracks(
     state: State<'_, AppState>,
     playlist_id: i64,
-) -> Result<Vec<PlaylistTrackRow>, String> {
+) -> Result<Vec<PlaylistTrackRow>, AppError> {
     tracks_of(&state.pool, playlist_id).await
 }
 
@@ -297,7 +298,7 @@ pub async fn playlist_import_m3u(
     state: State<'_, AppState>,
     profile_id: i64,
     paths: Vec<String>,
-) -> Result<Vec<crate::service::playlist::m3u_service::M3uImport>, String> {
+) -> Result<Vec<crate::service::playlist::m3u_service::M3uImport>, AppError> {
     let mut out = Vec::new();
     for p in paths {
         out.push(crate::service::playlist::m3u_service::import(&state.pool, profile_id, std::path::Path::new(&p)).await?);
@@ -306,13 +307,13 @@ pub async fn playlist_import_m3u(
 }
 
 /// Exporte la playlist en .m3u ; rend (écrits, laissés de côté car sur un serveur).
-pub async fn playlist_export_m3u(state: State<'_, AppState>, playlist_id: i64, dest: String) -> Result<(usize, usize), String> {
+pub async fn playlist_export_m3u(state: State<'_, AppState>, playlist_id: i64, dest: String) -> Result<(usize, usize), AppError> {
     let tracks = tracks_of(&state.pool, playlist_id).await?;
-    crate::service::playlist::m3u_service::export(&tracks, std::path::Path::new(&dest))
+    crate::service::playlist::m3u_service::export(&tracks, std::path::Path::new(&dest)).map_err(AppError::from)
 }
 
 /// Les morceaux d'une playlist, rangés ou calculés (intelligente).
-pub(crate) async fn tracks_of(pool: &sqlx::SqlitePool, playlist_id: i64) -> Result<Vec<PlaylistTrackRow>, String> {
+pub(crate) async fn tracks_of(pool: &sqlx::SqlitePool, playlist_id: i64) -> Result<Vec<PlaylistTrackRow>, AppError> {
 
     // ─── Une playlist intelligente se calcule au lieu de se lire ───
     //
@@ -322,19 +323,19 @@ pub(crate) async fn tracks_of(pool: &sqlx::SqlitePool, playlist_id: i64) -> Resu
     // différence.
     let rules = PlaylistRepository::find_rules(pool, playlist_id)
         .await
-        .map_err(|e| format!("Failed to read playlist : {e}"))?;
+        .map_err(AppError::from)?;
 
     if let Some(json) = rules {
         let rules: crate::core::smart_playlist::rules::SmartRules =
-            serde_json::from_str(&json).map_err(|e| format!("Règles illisibles : {e}"))?;
-        let source = PlaylistRepository::source_of(pool, playlist_id).await.map_err(|e| e.to_string())?;
+            serde_json::from_str(&json).map_err(AppError::from)?;
+        let source = PlaylistRepository::source_of(pool, playlist_id).await.map_err(AppError::from)?;
         return crate::core::smart_playlist::engine::evaluate(pool, playlist_id, &rules, Some(source))
-            .await;
+            .await.map_err(AppError::from);
     }
 
     let tracks: Vec<PlaylistTrackRow> = match PlaylistItemRepository::find_all_tracks_by_playlist_id(pool, playlist_id).await {
         Ok(tracks) => tracks,
-        Err(e) => return Err(format!("Failed to get playlist tracks : {}", e))
+        Err(e) => return Err(format!("Failed to get playlist tracks : {}", e).into())
     };
 
     Ok(tracks)
@@ -345,7 +346,7 @@ pub async fn add_track_to_playlist(
     playlist_id: i64,
     library_track_id: Option<String>,
     path: Option<String>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     // Résoudre le library_track_id : soit passé directement, soit trouvé via le path
     let track_id = if let Some(id) = library_track_id {
@@ -354,38 +355,38 @@ pub async fn add_track_to_playlist(
         // Chercher le track par le chemin du fichier
         let file = LibraryFilesRepository::find_by_path_any(&state.pool, &file_path)
             .await
-            .map_err(|e| format!("Failed to find file: {}", e))?
+            .map_err(AppError::from)?
             .ok_or_else(|| "Fichier non trouvé en bibliothèque".to_string())?;
 
         let track = LibraryTrackRepository::find_by_file_id(&state.pool, &file.id)
             .await
-            .map_err(|e| format!("Failed to find track: {}", e))?
+            .map_err(AppError::from)?
             .ok_or_else(|| "Track non trouvé en bibliothèque".to_string())?;
 
         track.id
     } else {
-        return Err("Il faut fournir library_track_id ou path".to_string());
+        return Err(AppError::text("Il faut fournir library_track_id ou path"));
     };
 
     // Une playlist ne prend que les morceaux de sa source (celle de leur bibliothèque).
-    let track_source = LibraryTrackRepository::source_of(&state.pool, &track_id).await.map_err(|e| e.to_string())?;
-    let source = PlaylistRepository::source_of(&state.pool, playlist_id).await.map_err(|e| e.to_string())?;
+    let track_source = LibraryTrackRepository::source_of(&state.pool, &track_id).await.map_err(AppError::from)?;
+    let source = PlaylistRepository::source_of(&state.pool, playlist_id).await.map_err(AppError::from)?;
     if track_source != Some(source) {
-        return Err("server_playlist_foreign_track".into());
+        return Err(ErrorCode::ServerPlaylistForeignTrack.into());
     }
 
     let sort_index = PlaylistItemRepository::get_next_sort_index(&state.pool, playlist_id)
         .await
-        .map_err(|e| format!("Failed to get next sort index : {}", e))?;
+        .map_err(AppError::from)?;
 
     PlaylistItemRepository::insert_playlist_item(&state.pool, playlist_id, track_id, sort_index)
         .await
-        .map_err(|e| format!("Failed to add track to playlist : {}", e))?;
+        .map_err(AppError::from)?;
 
     // Recalculer track_count et duration de la playlist
     PlaylistRepository::recalculate_stats(&state.pool, playlist_id)
         .await
-        .map_err(|e| format!("Failed to update playlist stats : {}", e))?;
+        .map_err(AppError::from)?;
     send_playlist(&state, playlist_id, Feedback::PlaylistSongs(playlist_id)).await;
 
     Ok(())
@@ -394,16 +395,16 @@ pub async fn add_track_to_playlist(
 pub async fn remove_track_from_playlist(
     state: State<'_, AppState>,
     playlist_item_id: i64,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     // Récupérer le playlist_id avant suppression pour recalculer les stats
     let item = PlaylistItemRepository::find_by_id(&state.pool, playlist_item_id)
         .await
-        .map_err(|e| format!("Failed to find playlist item: {}", e))?;
+        .map_err(AppError::from)?;
 
     PlaylistItemRepository::delete_playlist_item(&state.pool, playlist_item_id)
         .await
-        .map_err(|e| format!("Failed to remove track: {}", e))?;
+        .map_err(AppError::from)?;
 
     // Recalculer les stats
     if let Some(item) = item {

@@ -5,6 +5,7 @@ use crate::repository::library::library_album_repository::LibraryAlbumRepository
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::service::library::composer;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 pub async fn search(
     state: State<'_, AppState>,
@@ -13,7 +14,7 @@ pub async fn search(
     // Le profil (chacun ne voit que ses bibliothèques), puis la source ; `None` : toutes.
     profile_id: i64,
     source_id: Option<i64>,
-) -> Result<Vec<SearchResult>, String> {
+) -> Result<Vec<SearchResult>, AppError> {
     let limit = limit.unwrap_or(10);
     let search_term = format!("%{}%", query.to_lowercase());
 
@@ -23,19 +24,19 @@ pub async fn search(
 
     let tracks = LibraryTrackRepository::search(&state.pool, &search_term, track_limit, profile_id, source_id)
         .await
-        .map_err(|e| format!("Failed to search tracks: {}", e))?;
+        .map_err(AppError::from)?;
 
     let albums = LibraryAlbumRepository::search(&state.pool, &search_term, album_limit, profile_id, source_id)
         .await
-        .map_err(|e| format!("Failed to search albums: {}", e))?;
+        .map_err(AppError::from)?;
 
     let artists = ArtistRepository::search(&state.pool, &search_term, artist_limit, profile_id, source_id)
         .await
-        .map_err(|e| format!("Failed to search artists: {}", e))?;
+        .map_err(AppError::from)?;
 
     let composers = composer::search(&state.pool, &query, artist_limit as usize, profile_id, source_id)
         .await
-        .map_err(|e| format!("Failed to search composers: {}", e))?;
+        .map_err(AppError::from)?;
 
     let mut results: Vec<SearchResult> = Vec::new();
     results.extend(tracks);

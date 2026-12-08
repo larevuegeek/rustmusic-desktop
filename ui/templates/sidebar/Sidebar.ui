@@ -28,7 +28,7 @@
 
         {@include "SidebarNav.ui"}
 
-        {#if !vm.current_library.is_empty() && (!self.sidebar_collapsed || self.visible("show_collapsed_library"))}
+        {#if !vm.current_library.is_empty() && self.visible(if self.sidebar_collapsed {"show_collapsed_library"} else {"show_expanded_library"})}
             <div class="flex gap-2" class:justify-center={self.sidebar_collapsed}>
                 {@include "../library/LibrarySelector.ui"}
                 {#if !self.sidebar_collapsed && !vm.open_buttons && !vm.current_source.id.is_some_and(|i| i > 0)}

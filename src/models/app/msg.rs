@@ -42,6 +42,8 @@ pub enum Msg {
     Library(crate::models::library::LibraryMsg),
     Tracks(crate::models::tracks::TracksMsg),
     Albums(crate::models::albums::AlbumsMsg),
+    /// Les filtres Genre, Année, Qualité de la page ouverte.
+    Facet(crate::models::shared::FacetMsg),
     Album(crate::models::albums::AlbumMsg),
     Artist(crate::models::artists::ArtistMsg),
     Genres(crate::models::genres::GenresMsg),

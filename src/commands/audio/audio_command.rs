@@ -15,6 +15,7 @@ use crate::core::audio_player::audio_quality::{
 use crate::core::system::detect;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 const KEY: &str = "audio_quality_profile";
 const RG_MODE_KEY: &str = "replay_gain_mode";
@@ -86,7 +87,7 @@ pub async fn init_from_settings(state: &AppState) {
 /// Appelée par le frontend chaque fois que « la suite » change : nouvelle
 /// lecture, réordonnancement, shuffle, repeat, ajout ou retrait. `None`
 /// signifie « rien après » (fin de file, minuterie de fin de morceau).
-pub async fn set_next_track(state: crate::app::State<'_, AppState>, path: Option<String>) -> Result<(), String> {
+pub async fn set_next_track(state: crate::app::State<'_, AppState>, path: Option<String>) -> Result<(), AppError> {
     let path = path.map(std::path::PathBuf::from);
     // Suivant distant : son téléchargement commence dès maintenant, l'enchaînement le trouvera prêt.
     // Un lecteur réseau, lui, le reçoit entier.
@@ -143,7 +144,7 @@ pub struct ReplayGainSettings {
 
 pub async fn get_replay_gain_settings(
     state: State<'_, AppState>,
-) -> Result<ReplayGainSettings, String> {
+) -> Result<ReplayGainSettings, AppError> {
     let (mode, preamp) = read_replay_gain(&state).await;
     Ok(ReplayGainSettings {
         mode: mode.as_str().to_string(),
@@ -157,7 +158,7 @@ pub async fn set_replay_gain_settings(
     state: State<'_, AppState>,
     mode: String,
     preamp_db: f32,
-) -> Result<ReplayGainSettings, String> {
+) -> Result<ReplayGainSettings, AppError> {
     let parsed = ReplayGainMode::parse_or_off(Some(&mode));
     let preamp = if preamp_db.is_finite() {
         preamp_db.clamp(-15.0, 15.0)
@@ -167,10 +168,10 @@ pub async fn set_replay_gain_settings(
 
     SettingsRepository::set(&state.pool, RG_MODE_KEY, parsed.as_str())
         .await
-        .map_err(|e| format!("save {RG_MODE_KEY}: {e}"))?;
+        .map_err(AppError::from)?;
     SettingsRepository::set(&state.pool, RG_PREAMP_KEY, &preamp.to_string())
         .await
-        .map_err(|e| format!("save {RG_PREAMP_KEY}: {e}"))?;
+        .map_err(AppError::from)?;
 
     replay_gain::set_mode(parsed);
     replay_gain::set_preamp_db(preamp);
@@ -188,10 +189,10 @@ pub async fn set_replay_gain_settings(
 
 pub async fn get_audio_quality_status(
     state: State<'_, AppState>,
-) -> Result<AudioQualityStatus, String> {
+) -> Result<AudioQualityStatus, AppError> {
     let raw = SettingsRepository::get(&state.pool, KEY)
         .await
-        .map_err(|e| format!("read {KEY}: {e}"))?;
+        .map_err(AppError::from)?;
     let setting = AudioQualitySetting::parse_or_auto(raw.as_deref());
     let resolved = setting.resolve();
     Ok(AudioQualityStatus {
@@ -205,11 +206,11 @@ pub async fn get_audio_quality_status(
 pub async fn set_audio_quality_setting(
     state: State<'_, AppState>,
     value: String,
-) -> Result<AudioQualityStatus, String> {
+) -> Result<AudioQualityStatus, AppError> {
     let setting = AudioQualitySetting::parse_or_auto(Some(&value));
     SettingsRepository::set(&state.pool, KEY, setting.as_str())
         .await
-        .map_err(|e| format!("save {KEY}: {e}"))?;
+        .map_err(AppError::from)?;
 
     let resolved = setting.resolve();
     audio_quality::set_current_profile(resolved);

@@ -4,6 +4,7 @@ use crate::app::State;
 
 use crate::repository::playlist::cover_repository::CoverRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Jusqu'à quatre pochettes distinctes d'une collection, pour sa vignette.
 #[derive(Debug, Clone, Serialize)]
@@ -22,12 +23,12 @@ pub async fn get_sidebar_covers(
     state: State<'_, AppState>,
     profile_id: i64,
     source_id: Option<i64>,
-) -> Result<Vec<CollectionCovers>, String> {
+) -> Result<Vec<CollectionCovers>, AppError> {
     let pool = &state.pool;
     let mut output = Vec::new();
-    let covers_list = |r: Result<Vec<String>, sqlx::Error>| r.map(distinct).map_err(|e| format!("Pochettes : {e}"));
+    let covers_list = |r: Result<Vec<String>, sqlx::Error>| r.map(distinct).map_err(AppError::from);
 
-    let playlists = CoverRepository::sidebar_playlists(pool, profile_id, source_id).await.map_err(|e| format!("Playlists : {e}"))?;
+    let playlists = CoverRepository::sidebar_playlists(pool, profile_id, source_id).await.map_err(AppError::from)?;
     for (id, rules) in playlists {
         let covers = match rules {
             Some(json) => smart_covers(pool, id, &json).await.unwrap_or_default(),
@@ -46,10 +47,10 @@ pub async fn get_sidebar_covers(
 }
 
 /// Le moteur de règles reste seul juge du contenu : on lui demande ses pistes.
-async fn smart_covers(pool: &SqlitePool, playlist_id: i64, json: &str) -> Result<Vec<String>, String> {
+async fn smart_covers(pool: &SqlitePool, playlist_id: i64, json: &str) -> Result<Vec<String>, AppError> {
     let rules: crate::core::smart_playlist::rules::SmartRules =
-        serde_json::from_str(json).map_err(|e| format!("Règles illisibles : {e}"))?;
-    let source = crate::repository::playlist::playlist_repository::PlaylistRepository::source_of(pool, playlist_id).await.map_err(|e| e.to_string())?;
+        serde_json::from_str(json).map_err(AppError::from)?;
+    let source = crate::repository::playlist::playlist_repository::PlaylistRepository::source_of(pool, playlist_id).await.map_err(AppError::from)?;
     let tracks_list = crate::core::smart_playlist::engine::evaluate(pool, playlist_id, &rules, Some(source)).await?;
     let ids: Vec<String> = tracks_list.into_iter().take(TRACKS_READ as usize).map(|t| t.library_track_id).collect();
     if ids.is_empty() {
@@ -58,7 +59,7 @@ async fn smart_covers(pool: &SqlitePool, playlist_id: i64, json: &str) -> Result
 
     let found_items: std::collections::HashMap<String, String> = CoverRepository::of_tracks(pool, &ids)
         .await
-        .map_err(|e| format!("Pochettes : {e}"))?
+        .map_err(AppError::from)?
         .into_iter()
         .collect();
 

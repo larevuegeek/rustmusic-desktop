@@ -63,9 +63,9 @@ fn search_and_genre_filters_combine() {
     let mut page = AlbumsPage::new(1);
     page.search_term = "nirvana".into();
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Bleach", "Nevermind"]);
-    page.genre = Some("rock".into());
+    page.facets.genre = Some("rock".into());
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Nevermind"]);
-    page.genre = Some(NO_GENRE.into());
+    page.facets.genre = Some(NO_GENRE.into());
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Bleach"]);
 }
 

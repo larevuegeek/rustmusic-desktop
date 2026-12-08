@@ -44,6 +44,7 @@ impl MusicApp {
                 crate::app::resources::translations::set_language(me.data.setting("language").unwrap_or(crate::app::resources::translations::system_language()));
                 // Menu de l'icône dans la langue choisie.
                 me.tray_refresh();
+                me.global_hotkeys_sync();
                 match profiles {
                     Ok(p) => {
                         me.data.profile = p.iter().find(|x| x.id == 1).or(p.first()).cloned();
@@ -338,6 +339,7 @@ impl MusicApp {
                             loaded: true,
                         },
                     );
+                    me.mix_page_sync();
                     true
                 },
             );

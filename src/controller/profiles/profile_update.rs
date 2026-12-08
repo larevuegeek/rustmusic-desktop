@@ -137,7 +137,7 @@ impl MusicApp {
                     Err(e) => {
                         let Some(s) = me.profiles() else { return true };
                         s.busy = false;
-                        s.error = Some(if e.contains("UNIQUE") || e.contains("duplicate") { "forms.name_taken" } else { "forms.error_generic" });
+                        s.error = Some(if e.is_duplicate() { "forms.name_taken" } else { "forms.error_generic" });
                     }
                 }
                 true

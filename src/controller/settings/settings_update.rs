@@ -53,7 +53,12 @@ impl MusicApp {
             SettingsMsg::Tab(key) => self.toggle_library_tab(key),
             SettingsMsg::ClearHistory(kind, ok) => return self.settings_clear_history(kind, ok),
             SettingsMsg::Scrobble(m) => return self.settings_scrobble_update(m),
-            m @ (SettingsMsg::ShortcutEdit(_) | SettingsMsg::ShortcutReset(_) | SettingsMsg::ShortcutResetAll) => {
+            m @ (SettingsMsg::ShortcutEdit(_)
+            | SettingsMsg::ShortcutReset(_)
+            | SettingsMsg::ShortcutResetAll
+            | SettingsMsg::GlobalEdit(_)
+            | SettingsMsg::GlobalClear(_)
+            | SettingsMsg::GlobalConfigure) => {
                 return self.settings_shortcut_update(m);
             }
             m @ (SettingsMsg::GuideMode(_) | SettingsMsg::GuideStep(_) | SettingsMsg::GuideTerm(_) | SettingsMsg::LicenseToggle | SettingsMsg::OpenUrl(_)) => {
@@ -102,6 +107,7 @@ impl MusicApp {
                 self.data.player.media_unavailable = false;
                 self.media_controls_sync();
             }
+            "global_hotkeys" | "global_shortcuts" => self.global_hotkeys_sync(),
             _ => {}
         }
         let app = self.backend.app.clone();

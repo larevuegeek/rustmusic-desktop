@@ -10,9 +10,6 @@
                              placeholder={t("tracks_view.search")} clear_label={t("tracks_view.clear_filters")} field={Field::TracksSearch} />
 
                 <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-                    <FilterChip icon="material-symbols:high-quality-outline-rounded" pressed={page.hires} title={t("tracks_view.hires")} onclick={Msg::Tracks(TracksMsg::Hires)}>
-                        <div class="w-auto @max-xl:hidden">{t("tracks_view.hires")}</div>
-                    </FilterChip>
                     <FilterChip icon="material-symbols:graphic-eq-rounded" pressed={page.lossless} title={t("tracks_view.lossless")} onclick={Msg::Tracks(TracksMsg::Lossless)}>
                         <div class="w-auto @max-xl:hidden">{t("tracks_view.lossless")}</div>
                     </FilterChip>
@@ -22,29 +19,7 @@
                     <FilterChip icon="material-symbols:hide-image-outline-rounded" pressed={page.without_cover} title={t("tracks_view.no_cover")} onclick={Msg::Tracks(TracksMsg::NoCover)}>
                         <div class="w-auto @max-xl:hidden">{t("tracks_view.no_cover")}</div>
                     </FilterChip>
-                    <div class="relative">
-                        <FilterChip anchor="tracks.genre" icon="material-symbols:sell-outline-rounded" pressed={page.genre.is_some()} menu
-                                    title={t("tracks_view.genre")} onclick={Msg::Tracks(TracksMsg::GenreMenu)}>
-                            <div class="w-auto max-w-40 truncate">{tv.genre_label}</div>
-                        </FilterChip>
-                        {#if self.popup("tracks.genre")}
-                            <k-popover anchor="tracks.genre" menu placement="bottom-start" offset="8" aria-label={t("tracks_view.genre")}
-                                       onclose={Msg::CloseMenu} class="rg-menu w-60">
-                                <div class="flex flex-col max-h-80 overflow-y-auto scrollbar-app">
-                                    <MenuItem active={page.genre.is_none()} onclick={Msg::Tracks(TracksMsg::Genre(None))}>{t("tracks_view.all_genres")}</MenuItem>
-                                    {#if tv.genres.is_none()}
-                                        <p class="px-2.5 py-2 text-xs text-(--rg-mu) m-0">{t("common.loading")}</p>
-                                    {/if}
-                                    {#each tv.genres.iter().flatten() as g (g.0.as_str())}
-                                        <MenuItem active={g.2} onclick={Msg::Tracks(TracksMsg::Genre(Some(g.0.clone())))}>
-                                            {g.0}
-                                            <div slot="fin" class="font-mono text-[11px] text-(--rg-mu2)">{g.1}</div>
-                                        </MenuItem>
-                                    {/each}
-                                </div>
-                            </k-popover>
-                        {/if}
-                    </div>
+                    <FacetFilters menus={tv.facets.menus.clone()} />
                     {#if page.active_filters()}
                         <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("tracks_view.clear_filters")} onclick={Msg::Tracks(TracksMsg::ClearFilters)} />
                     {/if}

@@ -61,6 +61,11 @@ pub struct MusicApp {
     pub(crate) search_generation: u64,
     pub menu: Option<Menu>,
     pub sleep_timer: Option<SleepTimer>,
+    /// Raccourcis globaux du système, actifs selon le réglage.
+    pub(crate) hotkeys: Option<karbon_ui::hotkeys::GlobalHotkeys>,
+    /// Demandes de clavier pour le champ de recherche (raccourci « Rechercher ») : chaque
+    /// valeur fait apparaître un nouveau champ, qui prend le clavier.
+    pub search_focus: u32,
     pub(crate) sleep_end: Option<Instant>,
     pub sleep_input: String,
     /// Index dans `vm.sources`.
@@ -140,6 +145,8 @@ impl MusicApp {
             search_generation: 0,
             menu: None,
             sleep_timer: None,
+            hotkeys: None,
+            search_focus: 0,
             sleep_end: None,
             sleep_input: "20".into(),
             source: 0,

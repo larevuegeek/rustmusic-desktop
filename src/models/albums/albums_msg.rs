@@ -3,15 +3,8 @@ use crate::models::albums::*;
 #[derive(Debug, Clone, PartialEq)]
 pub enum AlbumsMsg {
     Sort(String),
-    Hires,
     Compilations,
     NoCover,
-    GenreMenu,
-    Genre(Option<String>),
-    YearMenu,
-    Year(Option<i32>),
-    /// Le niveau de qualité choisi dans l'onglet Qualité ; `None` le retire.
-    Quality(Option<crate::models::quality::QualityPick>),
     ClearFilters,
     View(ViewMode),
     Letter(String),

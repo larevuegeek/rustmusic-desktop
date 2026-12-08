@@ -170,7 +170,7 @@ impl MusicApp {
             .devices
             .iter()
             .find(|d| d.name == raw)
-            .map(|d| crate::mapper::player::outputs::describe_output(d).label)
+            .map(|d| crate::mapper::player::outputs::describe_output(d, &self.data.devices).label)
             .unwrap_or_else(|| raw.to_string());
         let profile = info
             .get("quality_profile")

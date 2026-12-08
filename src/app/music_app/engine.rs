@@ -167,6 +167,7 @@ impl MusicApp {
                 true
             }
             "smtc-command" | "cli-command" => self.remote_command(payload.as_str().unwrap_or("")),
+            "global-hotkey" => self.global_hotkey_event(&payload),
             "amp-remote-state" => self.amp_remote_refresh(),
             "amp-remote-cover" => self.amp_remote_cover(),
             "systeme-veille" => {

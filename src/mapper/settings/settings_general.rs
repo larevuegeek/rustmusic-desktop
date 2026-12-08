@@ -89,10 +89,7 @@ impl MusicApp {
                 vec![
                     row("system_media_controls", "system_media_controls", "system_media_controls_desc", "smtc mpris"),
                     row("show_notifications", "notifications", "notifications_desc", ""),
-                    row("show_sleep_timer", "show_sleep_timer", "show_sleep_timer_desc", ""),
-                    row("show_whats_new_button", "show_whats_new_button", "show_whats_new_button_desc", "nouveautés mégaphone annonces"),
                     row("show_whats_new_at_startup", "show_whats_new_at_startup", "show_whats_new_at_startup_desc", "nouveautés annonces démarrage lancement"),
-                    row("show_theme_toggle", "show_theme_toggle", "show_theme_toggle_desc", "thème clair sombre"),
                 ],
             ),
             self.option_group(

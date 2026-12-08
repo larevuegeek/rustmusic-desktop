@@ -9,19 +9,23 @@
                 <Icon icon="material-symbols:folder-open-outline-rounded" width={22} />
             </button>
         {/if}
-        <button id="sidebar.footer.rescan"
-                class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
-                       text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
-                       w-12 h-12 rounded-lg"
-                onclick={match vm.scan_server { Some(id) => Msg::Settings(SettingsMsg::Server(ServerMsg::Sync(id))), None => Msg::Rescan }}
-                aria-label={vm.rescan_title.as_str()}
-                title={vm.rescan_title.as_str()}>
-            <Icon icon="material-symbols:refresh-rounded" width={22} />
-        </button>
-        <button id="sidebar.footer.profil" class="mt-1 cursor-pointer rounded-full flex" onclick={Msg::Profiles(ProfileMsg::Open)}
-                aria-label={t_with("sidebar.profile_title", &[("name", &vm.first_name)])} title={t_with("sidebar.profile_title", &[("name", &vm.first_name)])}>
-            <div class="sb-avatar w-8.5 h-8.5 rounded-full shrink-0 overflow-hidden flex items-center justify-center text-sm font-extrabold text-white">{@include "../profiles/ActiveProfileFace.ui"}</div>
-        </button>
+        {#if self.visible("show_collapsed_rescan")}
+            <button id="sidebar.footer.rescan"
+                    class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
+                           text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
+                           w-12 h-12 rounded-lg"
+                    onclick={match vm.scan_server { Some(id) => Msg::Settings(SettingsMsg::Server(ServerMsg::Sync(id))), None => Msg::Rescan }}
+                    aria-label={vm.rescan_title.as_str()}
+                    title={vm.rescan_title.as_str()}>
+                <Icon icon="material-symbols:refresh-rounded" width={22} />
+            </button>
+        {/if}
+        {#if self.visible("show_collapsed_profile")}
+            <button id="sidebar.footer.profil" class="mt-1 cursor-pointer rounded-full flex" onclick={Msg::Profiles(ProfileMsg::Open)}
+                    aria-label={t_with("sidebar.profile_title", &[("name", &vm.first_name)])} title={t_with("sidebar.profile_title", &[("name", &vm.first_name)])}>
+                <div class="sb-avatar w-8.5 h-8.5 rounded-full shrink-0 overflow-hidden flex items-center justify-center text-sm font-extrabold text-white">{@include "../profiles/ActiveProfileFace.ui"}</div>
+            </button>
+        {/if}
     </div>
 {:else}
 <div class="shrink-0 -mt-7 relative z-10 flex flex-col items-center pointer-events-none animate-[sidebar-in_320ms_cubic-bezier(0.32,0.72,0,1)]">
@@ -55,12 +59,14 @@
                             <div class="text-xs truncate text-(--sb-mu)">{t("sidebar.profile_active")}</div>
                         </div>
                     </button>
-                    <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
-                                   text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
-                                   w-7 h-7 rounded-md text-(--sb-tx2)"
-                            onclick={Msg::Go(Route::Settings(SettingsPage::General))} aria-label={t("sidebar.settings")} title={t("sidebar.settings")}>
-                        <Icon icon="material-symbols:settings-outline-rounded" width={17} />
-                    </button>
+                    {#if self.show_sidebar_settings()}
+                        <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
+                                       text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
+                                       w-7 h-7 rounded-md text-(--sb-tx2)"
+                                onclick={Msg::Go(Route::Settings(SettingsPage::General))} aria-label={t("sidebar.settings")} title={t("sidebar.settings")}>
+                            <Icon icon="material-symbols:settings-outline-rounded" width={17} />
+                        </button>
+                    {/if}
                 </div>
                 <div class="flex items-center gap-2.5 py-1 pl-2 pr-1.5 border-t border-(--sb-piedbd)">
                     <div class="w-8.5 shrink-0 flex justify-center">
@@ -68,21 +74,25 @@
                     </div>
                     <small class="flex-1 min-w-0 text-xs truncate tabular-nums text-(--sb-mu)">{vm.scan}</small>
                     <div class="flex items-center gap-0.5 shrink-0">
-                        <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
-                                       text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
-                                       w-7 h-7 rounded-md text-(--sb-tx2)"
-                                onclick={match vm.scan_server { Some(id) => Msg::ServerForm(ServerFormMsg::OpenFolders(id)), None => Msg::LibraryFolders(LibraryFoldersMsg::Open) }}
-                                aria-label={vm.folders_title.as_str()} title={vm.folders_title.as_str()}>
-                            <Icon icon="material-symbols:folder-open-outline-rounded" width={17} />
-                        </button>
-                        <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
-                                       text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
-                                       w-7 h-7 rounded-md text-(--sb-tx2)"
-                                onclick={match vm.scan_server { Some(id) => Msg::Settings(SettingsMsg::Server(ServerMsg::Sync(id))), None => Msg::Rescan }}
-                                aria-label={vm.rescan_title.as_str()}
-                                title={vm.rescan_title.as_str()}>
-                            <Icon icon="material-symbols:refresh-rounded" width={17} />
-                        </button>
+                        {#if self.visible("show_expanded_folders")}
+                            <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
+                                           text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
+                                           w-7 h-7 rounded-md text-(--sb-tx2)"
+                                    onclick={match vm.scan_server { Some(id) => Msg::ServerForm(ServerFormMsg::OpenFolders(id)), None => Msg::LibraryFolders(LibraryFoldersMsg::Open) }}
+                                    aria-label={vm.folders_title.as_str()} title={vm.folders_title.as_str()}>
+                                <Icon icon="material-symbols:folder-open-outline-rounded" width={17} />
+                            </button>
+                        {/if}
+                        {#if self.visible("show_expanded_rescan")}
+                            <button class="relative shrink-0 flex items-center justify-center cursor-pointer transition-colors
+                                           text-(--sb-mu) enabled:hover:bg-(--sb-s2) enabled:hover:text-(--sb-tx) disabled:cursor-default
+                                           w-7 h-7 rounded-md text-(--sb-tx2)"
+                                    onclick={match vm.scan_server { Some(id) => Msg::Settings(SettingsMsg::Server(ServerMsg::Sync(id))), None => Msg::Rescan }}
+                                    aria-label={vm.rescan_title.as_str()}
+                                    title={vm.rescan_title.as_str()}>
+                                <Icon icon="material-symbols:refresh-rounded" width={17} />
+                            </button>
+                        {/if}
                     </div>
                 </div>
             </div>

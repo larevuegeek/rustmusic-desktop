@@ -6,7 +6,7 @@
     <input class="shrink-0 w-24 h-9.5 px-3 rounded-[10px] outline-none transition-colors bg-(--rg-s2) border border-(--rg-off) hover:border-(--rg-bd2) text-sm font-semibold text-(--rg-tx) font-mono tabular-nums text-right"
            type="text" maxlength="5" value={self.views.settings.dlna.port_draft.as_str()} aria-label={t("settings.dlna_port")}
            oninput={|v: String| Msg::Settings(SettingsMsg::DlnaPort(v))} onchange={Msg::Settings(SettingsMsg::DlnaSave)}>
-{:else if r.custom().starts_with("shortcut") || r.custom().starts_with("media-")}
+{:else if r.custom().starts_with("shortcut") || r.custom().starts_with("media-") || r.custom().starts_with("global-")}
     {@include "shortcuts/Keys.ui"}
 {:else if r.custom() == "preamp"}
     <div class="shrink-0 w-56 flex items-center gap-3">

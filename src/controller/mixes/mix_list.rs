@@ -50,6 +50,7 @@ impl MusicApp {
                         return false;
                     }
                     me.data.mixes.insert(key, MixDraw { tracks: tracks.unwrap_or_default(), loaded: true });
+                    me.mix_page_sync();
                     true
                 },
             );
@@ -79,6 +80,16 @@ impl MusicApp {
                 }
                 self.mixes_open();
                 self.draw_mixes();
+                self.mix_page_sync();
+            }
+            MixesMsg::Enqueue(key) => {
+                self.menu = None;
+                let tracks = self.data.mixes.get(&key).map(|d| d.tracks.clone()).unwrap_or_default();
+                if tracks.is_empty() {
+                    return false;
+                }
+                self.enqueue_views(&tracks);
+                self.toast(crate::models::layout::ToastKind::Success, karbon_ui::intl::t("notify.queued"), Some(crate::controller::tracks::track_selection::count_label(tracks.len(), "notify.queued_one", "notify.queued_n")));
             }
             MixesMsg::Keep(key) => {
                 self.menu = None;
@@ -118,6 +129,10 @@ impl MusicApp {
             }
             MixesMsg::Delete(id) => {
                 self.menu = None;
+                // Supprimé depuis sa fiche : retour aux mix.
+                if *self.route() == crate::models::app::Route::Mix(format!("perso:{id}")) {
+                    self.handle(crate::models::app::Msg::Go(crate::models::app::Route::Library(crate::models::app::Section::Mixes)));
+                }
                 let app = self.backend.app.clone();
                 self.backend.call(
                     async move {

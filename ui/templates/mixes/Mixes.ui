@@ -6,6 +6,8 @@
         <div class="shrink-0 flex flex-wrap items-center gap-2.5 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
             <div class="flex-1 text-[13px] text-(--rg-mu)">{t("mix_view.for_you_desc")}</div>
             <ToolbarButton icon="material-symbols:refresh-rounded" label={t("mix_view.redraw_all")} onclick={Msg::Mixes(MixesMsg::Redraw(None))} />
+            <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={mv.views.clone()} />
+            <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
         </div>
 
         <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
@@ -16,9 +18,15 @@
                             <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.01em] text-(--rg-tx)">{t("home.for_you")}</h2>
                             <div class="text-[13px] text-(--rg-mu)">{t("home.for_you_desc")}</div>
                         </div>
-                        <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
-                            {#each mv.for_you as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
-                        </div>
+                        {#if self.views.view_mode == ViewMode::Grid}
+                            <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
+                                {#each mv.for_you as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
+                            </div>
+                        {:else}
+                            <div class="flex flex-col">
+                                {#each mv.for_you as (i, m) (m.key.as_str())}{@include "MixLine.ui"}{/each}
+                            </div>
+                        {/if}
                     </section>
                 {/if}
 
@@ -27,19 +35,38 @@
                         <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.01em] text-(--rg-tx)">{t("mix_view.yours")}</h2>
                         <div class="text-[13px] text-(--rg-mu)">{t("mix_view.yours_desc")}</div>
                     </div>
-                    <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
-                        {#each mv.custom as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
-                        <button class="group min-w-0 w-full flex flex-col gap-3 text-left cursor-pointer" onclick={Msg::Smart(SmartMsg::Open(None, true))}>
-                            <div class="aspect-square w-full rounded-2xl border-2 flex flex-col items-center justify-center gap-3 px-5 text-center
-                                        border-(--rg-bd2) text-(--rg-mu) transition-colors group-hover:border-(--rg-g) group-hover:text-(--rg-gtx)">
-                                <div class="w-14 h-14 rounded-full flex items-center justify-center bg-(--rg-gbg) text-(--rg-g)">
-                                    <Icon icon="material-symbols:add-rounded" width={30} />
+                    {#if self.views.view_mode == ViewMode::Grid}
+                        <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
+                            {#each mv.custom as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
+                            <button class="group min-w-0 w-full flex flex-col gap-3 text-left cursor-pointer" class:opacity-40={self.selecting()} onclick={if self.selecting() {Msg::Noop} else {Msg::Smart(SmartMsg::Open(None, true))}}>
+                                <div class="aspect-square w-full rounded-2xl border-2 flex flex-col items-center justify-center gap-3 px-5 text-center
+                                            border-(--rg-bd2) text-(--rg-mu) transition-colors group-hover:border-(--rg-g) group-hover:text-(--rg-gtx)">
+                                    <div class="w-14 h-14 rounded-full flex items-center justify-center bg-(--rg-gbg) text-(--rg-g)">
+                                        <Icon icon="material-symbols:add-rounded" width={30} />
+                                    </div>
+                                    <div class="text-[15px] font-bold text-(--rg-tx)">{t("mix_view.create")}</div>
                                 </div>
-                                <div class="text-[15px] font-bold text-(--rg-tx)">{t("mix_view.create")}</div>
-                            </div>
-                            <div class="w-full px-0.5 text-[13px] leading-snug text-(--rg-mu)">{t("mix_view.create_desc")}</div>
-                        </button>
-                    </div>
+                                <div class="w-full px-0.5 text-[13px] leading-snug text-(--rg-mu)">{t("mix_view.create_desc")}</div>
+                            </button>
+                        </div>
+                    {:else}
+                        <div class="flex flex-col">
+                            {#each mv.custom as (i, m) (m.key.as_str())}{@include "MixLine.ui"}{/each}
+                            <button class="group relative w-full grid grid-cols-[56px_minmax(0,1fr)] items-center gap-4.5 py-2 pl-2 pr-3 rounded-xl text-left cursor-pointer transition-colors hover:bg-(--rg-carte)"
+                                    class:opacity-40={self.selecting()} onclick={if self.selecting() {Msg::Noop} else {Msg::Smart(SmartMsg::Open(None, true))}}>
+                                {#if !mv.custom.is_empty()}
+                                    <div class="absolute top-0 left-19 right-3 h-px bg-(--rg-line) group-hover:opacity-0"></div>
+                                {/if}
+                                <div class="w-14 h-14 rounded-[9px] border-2 flex items-center justify-center border-(--rg-bd2) text-(--rg-g) transition-colors group-hover:border-(--rg-g)">
+                                    <Icon icon="material-symbols:add-rounded" width={26} />
+                                </div>
+                                <div class="flex flex-col gap-0.5 min-w-0">
+                                    <div class="truncate text-base font-bold text-(--rg-tx)">{t("mix_view.create")}</div>
+                                    <div class="truncate text-[13px] text-(--rg-mu)">{t("mix_view.create_desc")}</div>
+                                </div>
+                            </button>
+                        </div>
+                    {/if}
                 </section>
 
                 {#if !mv.genres.is_empty()}
@@ -48,9 +75,15 @@
                             <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.01em] text-(--rg-tx)">{t("mix_view.by_genre")}</h2>
                             <div class="text-[13px] text-(--rg-mu)">{t("mix_view.by_genre_desc")}</div>
                         </div>
-                        <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
-                            {#each mv.genres as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
-                        </div>
+                        {#if self.views.view_mode == ViewMode::Grid}
+                            <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
+                                {#each mv.genres as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
+                            </div>
+                        {:else}
+                            <div class="flex flex-col">
+                                {#each mv.genres as (i, m) (m.key.as_str())}{@include "MixLine.ui"}{/each}
+                            </div>
+                        {/if}
                     </section>
                 {/if}
 
@@ -60,9 +93,15 @@
                             <h2 class="m-0 text-[22px] font-extrabold tracking-[-0.01em] text-(--rg-tx)">{t("home.decades")}</h2>
                             <div class="text-[13px] text-(--rg-mu)">{t("home.decades_desc")}</div>
                         </div>
-                        <div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7">
-                            {#each mv.decades as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
-                        </div>
+                        {#if self.views.view_mode == ViewMode::Grid}
+                            <div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7">
+                                {#each mv.decades as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
+                            </div>
+                        {:else}
+                            <div class="flex flex-col">
+                                {#each mv.decades as (i, m) (m.key.as_str())}{@include "MixLine.ui"}{/each}
+                            </div>
+                        {/if}
                     </section>
                 {/if}
             </div>

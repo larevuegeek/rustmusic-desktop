@@ -44,7 +44,6 @@
     </button>
 </div>
 
-<!-- Menu « Gérer » d'une ligne, ouvert par-dessus cette liste qui reste ouverte. -->
 {#if let Some(m) = self.nested_manage_menu()}
     <k-popover anchor="sidebar.library.manage.open" menu placement="right-start" offset="10" aria-label={t("library_head.manage")}
                onclose={Msg::Library(LibraryMsg::CloseManage)}

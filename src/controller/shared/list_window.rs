@@ -130,6 +130,7 @@ impl MusicApp {
             v.genre.as_ref().map(|p| &p.window),
             v.folders.as_ref().map(|p| &p.window),
             v.show.as_ref().map(|p| &p.window),
+            v.tags.as_ref().map(|p| &p.window),
             Some(&v.queue_window),
         ]
         .into_iter()
@@ -152,6 +153,7 @@ impl MusicApp {
             v.genre.as_mut().map(|p| &mut p.window),
             v.folders.as_mut().map(|p| &mut p.window),
             v.show.as_mut().map(|p| &mut p.window),
+            v.tags.as_mut().map(|p| &mut p.window),
             Some(&mut v.queue_window),
         ]
         .into_iter()

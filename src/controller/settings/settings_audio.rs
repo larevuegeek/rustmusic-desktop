@@ -118,7 +118,7 @@ impl MusicApp {
                     a.dac_running = false;
                     match r {
                         Ok(c) => a.dac_caps = Some(caps_of(c)),
-                        Err(e) => a.dac_error = Some(e),
+                        Err(e) => a.dac_error = Some(e.full()),
                     }
                     true
                 });

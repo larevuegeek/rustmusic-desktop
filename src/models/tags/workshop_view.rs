@@ -30,6 +30,8 @@ pub struct WorkshopView {
     pub columns: Vec<Column>,
     pub all_columns: Vec<(usize, String, bool)>,
     pub rows: Vec<Row>,
+    /// Génération de la zone défilante : un tri ou un filtre repart du haut.
+    pub view: u64,
     pub all_selected: bool,
     pub some_selected: bool,
     pub min_width: f32,

@@ -6,6 +6,7 @@ use crate::models::layout::Popin;
 use crate::models::layout::PopinBody;
 use crate::models::layout::PopinSize;
 use crate::commands::library::artist_split_command;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 pub(crate) fn rule(v: &Value) -> RuleView {
     let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
@@ -35,9 +36,9 @@ impl MusicApp {
         let app = self.backend.app.clone();
         self.backend.call(async move { artist_split_command::artist_check_start(app.clone(), app.state()).await }, |me, r| {
             if let Err(e) = r {
-                if e != "busy" {
+                if e != AppError::from(ErrorCode::Busy) {
                     me.views.artist_check.running = false;
-                    me.views.artist_check.error = Some(e);
+                    me.views.artist_check.error = Some(e.full());
                 }
             }
             true
@@ -65,7 +66,7 @@ impl MusicApp {
                             a.run_id = Some(run);
                             me.artist_load_report(Some(run));
                         }
-                        Err(e) => a.error = Some(e),
+                        Err(e) => a.error = Some(e.full()),
                     }
                     true
                 });
@@ -125,7 +126,7 @@ impl MusicApp {
                         a.decided.insert(name, if split { "split" } else { "whole" }.into());
                     }
                 }
-                Err(e) => a.fault = Some(e),
+                Err(e) => a.fault = Some(e.full()),
             }
             true
         });
@@ -157,7 +158,7 @@ impl MusicApp {
                             run_unknown: v.get("run_unknown").and_then(Value::as_i64).unwrap_or(0),
                         });
                     }
-                    Err(e) => me.views.artist_check.fault = Some(e),
+                    Err(e) => me.views.artist_check.fault = Some(e.full()),
                 }
                 true
             },

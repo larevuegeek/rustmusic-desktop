@@ -10,8 +10,6 @@ use crate::models::app::Msg;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
 use crate::mapper::albums::sort_letter;
-use crate::models::albums::AlbumsMsg;
-use crate::models::albums::ViewMode;
 use crate::mapper::tracks::track_list::LETTERS;
 use crate::models::artists::ArtistItem;
 
@@ -121,16 +119,7 @@ impl MusicApp {
                 icon_only: false,
             })
             .collect();
-        let views = [(ViewMode::Grid, "albums_view.grid", "material-symbols:grid-view-outline-rounded"), (ViewMode::List, "albums_view.list", "material-symbols:view-list-outline-rounded")]
-            .into_iter()
-            .map(|(mode, l, i)| Choice {
-                label: t(l),
-                icon: i.into(),
-                active: self.views.view_mode == mode,
-                msg: Msg::Albums(AlbumsMsg::View(mode)),
-                icon_only: true,
-            })
-            .collect();
+        let views = self.view_choices();
         let mode = self.artists_mode();
         let album_artists = self.data.artists.iter().filter(|a| a.total_albums > 0).count();
         let mut modes = vec![

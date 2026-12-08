@@ -15,10 +15,7 @@ use crate::service::external_server::sync_service;
 use crate::repository::library::library_repository::LibraryRepository;
 use crate::repository::server::server_repository::ServerRepository;
 use crate::app::platform::app_state::AppState;
-
-fn db(e: sqlx::Error) -> String {
-    e.to_string()
-}
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// La sorte demandée par l'interface (`subsonic` par défaut).
 fn kind_of(kind: Option<&str>) -> Kind {
@@ -26,8 +23,8 @@ fn kind_of(kind: Option<&str>) -> Kind {
 }
 
 /// Le serveur enregistré, prêt à être interrogé.
-pub(crate) async fn saved_server(state: &AppState, server_id: i64) -> Result<Backend, String> {
-    ServerRepository::server(&state.pool, server_id).await
+pub(crate) async fn saved_server(state: &AppState, server_id: i64) -> Result<Backend, AppError> {
+    ServerRepository::server(&state.pool, server_id).await.map_err(AppError::from)
 }
 
 /// Synchronise des bibliothèques distantes l'une après l'autre, en fond (un import à la fois).
@@ -52,14 +49,14 @@ pub(crate) fn sync_in_background(app: AppHandle, pool: sqlx::SqlitePool, library
     });
 }
 
-async fn entry(state: &AppState, server_id: i64) -> Result<ServerEntry, String> {
-    let server = ServerRepository::find_one(&state.pool, server_id).await.map_err(db)?.ok_or("serveur inconnu")?;
-    let libraries = ServerRepository::libraries(&state.pool, server_id).await.map_err(db)?;
+async fn entry(state: &AppState, server_id: i64) -> Result<ServerEntry, AppError> {
+    let server = ServerRepository::find_one(&state.pool, server_id).await.map_err(AppError::from)?.ok_or("serveur inconnu")?;
+    let libraries = ServerRepository::libraries(&state.pool, server_id).await.map_err(AppError::from)?;
     Ok(ServerEntry { server, libraries })
 }
 
-async fn profile_of(state: &AppState, server_id: i64) -> Result<Option<i64>, String> {
-    ServerRepository::profile_of(&state.pool, server_id).await.map_err(db)
+async fn profile_of(state: &AppState, server_id: i64) -> Result<Option<i64>, AppError> {
+    ServerRepository::profile_of(&state.pool, server_id).await.map_err(AppError::from)
 }
 
 /// Nom d'une nouvelle bibliothèque : celui du dossier, ou suffixé du serveur s'il est déjà pris.
@@ -74,17 +71,17 @@ fn library_name(folder: &str, server: &str, taken: &[String]) -> String {
 }
 
 /// Une bibliothèque par dossier choisi (celles déjà reliées sont gardées telles quelles).
-async fn create_libraries(state: &AppState, profile_id: i64, server_id: i64, server_name: &str, folders: &[MusicFolder]) -> Result<(), String> {
-    let mut taken = ServerRepository::library_names(&state.pool, profile_id).await.map_err(db)?;
-    let existing = ServerRepository::libraries(&state.pool, server_id).await.map_err(db)?;
+async fn create_libraries(state: &AppState, profile_id: i64, server_id: i64, server_name: &str, folders: &[MusicFolder]) -> Result<(), AppError> {
+    let mut taken = ServerRepository::library_names(&state.pool, profile_id).await.map_err(AppError::from)?;
+    let existing = ServerRepository::libraries(&state.pool, server_id).await.map_err(AppError::from)?;
     for folder in folders {
         if existing.iter().any(|l| l.remote_folder_id.as_deref() == Some(folder.id.as_str())) {
             continue;
         }
         let name = library_name(&folder.name, server_name, &taken);
         taken.push(name.to_lowercase());
-        let library = LibraryRepository::insert_library(&state.pool, &LibraryCreate { profile_id, name, description: None }).await.map_err(db)?;
-        ServerRepository::attach_library(&state.pool, library.id, server_id, &folder.id).await.map_err(db)?;
+        let library = LibraryRepository::insert_library(&state.pool, &LibraryCreate { profile_id, name, description: None }).await.map_err(AppError::from)?;
+        ServerRepository::attach_library(&state.pool, library.id, server_id, &folder.id).await.map_err(AppError::from)?;
     }
     let _ = LibraryRepository::ensure_default(&state.pool, profile_id).await;
     Ok(())
@@ -116,7 +113,7 @@ pub struct ServerProbe {
 }
 
 /// Teste la connexion et liste les bibliothèques du serveur ; rien n'est enregistré.
-pub async fn server_probe(kind: Option<String>, url: String, username: String, password: Option<String>, api_key: Option<String>) -> Result<ServerProbe, String> {
+pub async fn server_probe(kind: Option<String>, url: String, username: String, password: Option<String>, api_key: Option<String>) -> Result<ServerProbe, AppError> {
     let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref()).await?;
     let folders = server.music_folders().await?;
     Ok(ServerProbe { name: default_name(&info, server.base()), url: server.base().to_string(), info, folders })
@@ -167,14 +164,14 @@ pub async fn rustmusic_discover() -> Vec<crate::core::rustmusic::discovery::Foun
 
 /// Se connecte (appairage, mot de passe, code de double authentification) et liste les
 /// bibliothèques du premier profil ; rien n'est enregistré.
-pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<RustMusicStep, String> {
+pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<RustMusicStep, AppError> {
     // Lien `rustmusic://pair?url=…` collé dans le champ du code : il donne aussi l'adresse.
     let url = match (&credentials, url.trim().is_empty()) {
         (Credentials::Pairing(code), true) => rustmusic::parse_pairing(code).0.unwrap_or_default(),
         _ => url,
     };
     if url.trim().is_empty() {
-        return Err("adresse du serveur vide".into());
+        return Err(ErrorCode::EmptyAddress.into());
     }
     let base = rustmusic::trim_base(&url);
     let info = rustmusic::identify(&base).await?;
@@ -202,7 +199,7 @@ pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<
 }
 
 /// Un autre profil du compte : ses bibliothèques.
-pub async fn rustmusic_profile(url: String, profil: i64) -> Result<Vec<MusicFolder>, String> {
+pub async fn rustmusic_profile(url: String, profil: i64) -> Result<Vec<MusicFolder>, AppError> {
     let found = pending().lock().unwrap_or_else(|e| e.into_inner()).get(&url).map(|p| p.server.clone());
     let mut server = found.ok_or("connexion expirée : reconnectez-vous")?;
     server.profil = Some(profil);
@@ -222,13 +219,13 @@ pub async fn rustmusic_abandon() {
 }
 
 /// Enregistre le serveur RustMusic connecté et crée une bibliothèque par bibliothèque choisie.
-pub async fn rustmusic_add(app: AppHandle, state: State<'_, AppState>, profile_id: i64, url: String, name: Option<String>, folder_ids: Vec<String>) -> Result<ServerEntry, String> {
+pub async fn rustmusic_add(app: AppHandle, state: State<'_, AppState>, profile_id: i64, url: String, name: Option<String>, folder_ids: Vec<String>) -> Result<ServerEntry, AppError> {
     let p = pending().lock().unwrap_or_else(|e| e.into_inner()).remove(&url).ok_or("connexion expirée : reconnectez-vous")?;
     let backend = Backend::RustMusic(p.server.clone());
     let folders = match backend.folders_by_id(&folder_ids).await {
         Ok(f) if !f.is_empty() => f,
         other => {
-            let err = other.err().unwrap_or_else(|| "aucune bibliothèque choisie".into());
+            let err = other.err().map(AppError::from).unwrap_or(ErrorCode::NoLibraryChosen.into());
             pending().lock().unwrap_or_else(|e| e.into_inner()).insert(url, p);
             return Err(err);
         }
@@ -242,7 +239,7 @@ pub async fn rustmusic_add(app: AppHandle, state: State<'_, AppState>, profile_i
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| p.info.name.clone().unwrap_or_else(|| default_name(&p.info, &url)));
-    let id = ServerRepository::upsert(&state.pool, profile_id, &name, &username, &backend, &p.info).await.map_err(db)?;
+    let id = ServerRepository::upsert(&state.pool, profile_id, &name, &username, &backend, &p.info).await.map_err(AppError::from)?;
     create_libraries(&state, profile_id, id, &name, &folders).await?;
     let added = entry(&state, id).await?;
     sync_in_background(app, state.pool.clone(), added.libraries.iter().map(|l| l.id).collect());
@@ -262,46 +259,46 @@ pub async fn server_add(
     api_key: Option<String>,
     name: Option<String>,
     folder_ids: Vec<String>,
-) -> Result<ServerEntry, String> {
+) -> Result<ServerEntry, AppError> {
     let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref()).await?;
     let folders = server.folders_by_id(&folder_ids).await?;
     if folders.is_empty() {
-        return Err("aucune bibliothèque choisie".into());
+        return Err(ErrorCode::NoLibraryChosen.into());
     }
     let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| default_name(&info, server.base()));
-    let id = ServerRepository::upsert(&state.pool, profile_id, &name, username.trim(), &server, &info).await.map_err(db)?;
+    let id = ServerRepository::upsert(&state.pool, profile_id, &name, username.trim(), &server, &info).await.map_err(AppError::from)?;
     create_libraries(&state, profile_id, id, &name, &folders).await?;
     let added = entry(&state, id).await?;
     sync_in_background(app, state.pool.clone(), added.libraries.iter().map(|l| l.id).collect());
     Ok(added)
 }
 
-pub async fn get_servers(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<ServerEntry>, String> {
+pub async fn get_servers(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<ServerEntry>, AppError> {
     let mut out = Vec::new();
-    for server in ServerRepository::find_by_profile(&state.pool, profile_id).await.map_err(db)? {
-        let libraries = ServerRepository::libraries(&state.pool, server.id).await.map_err(db)?;
+    for server in ServerRepository::find_by_profile(&state.pool, profile_id).await.map_err(AppError::from)? {
+        let libraries = ServerRepository::libraries(&state.pool, server.id).await.map_err(AppError::from)?;
         out.push(ServerEntry { server, libraries });
     }
     Ok(out)
 }
 
 /// Serveurs DLNA du réseau (celui de RustMusic écarté).
-pub async fn server_discover(state: State<'_, AppState>) -> Result<Vec<crate::core::dlna_client::client::Found>, String> {
+pub async fn server_discover(state: State<'_, AppState>) -> Result<Vec<crate::core::dlna_client::client::Found>, AppError> {
     let own = crate::repository::settings::settings_repository::SettingsRepository::get(&state.pool, "dlna_uuid").await.ok().flatten().map(|u| format!("uuid:{u}"));
     Ok(crate::core::dlna_client::client::discover(std::time::Duration::from_secs(3), own.as_deref()).await)
 }
 
 /// Sous-dossiers d'un serveur DLNA (`0` : la racine), pour choisir ses bibliothèques.
-pub async fn server_browse(url: String, object_id: String) -> Result<Vec<crate::core::dlna_client::catalog::Folder>, String> {
-    crate::core::dlna_client::client::Server { location: url }.folders(&object_id).await
+pub async fn server_browse(url: String, object_id: String) -> Result<Vec<crate::core::dlna_client::catalog::Folder>, AppError> {
+    crate::core::dlna_client::client::Server { location: url }.folders(&object_id).await.map_err(AppError::from)
 }
 
 /// Bibliothèques proposées par le serveur, pour en ajouter d'autres.
-pub async fn server_folders(state: State<'_, AppState>, server_id: i64) -> Result<Vec<MusicFolder>, String> {
-    saved_server(&state, server_id).await?.music_folders().await
+pub async fn server_folders(state: State<'_, AppState>, server_id: i64) -> Result<Vec<MusicFolder>, AppError> {
+    saved_server(&state, server_id).await?.music_folders().await.map_err(AppError::from)
 }
 
-pub async fn server_add_libraries(app: AppHandle, state: State<'_, AppState>, server_id: i64, folder_ids: Vec<String>) -> Result<ServerEntry, String> {
+pub async fn server_add_libraries(app: AppHandle, state: State<'_, AppState>, server_id: i64, folder_ids: Vec<String>) -> Result<ServerEntry, AppError> {
     let current = entry(&state, server_id).await?;
     let before: Vec<i64> = current.libraries.iter().map(|l| l.id).collect();
     let profile_id = profile_of(&state, server_id).await?.ok_or("serveur inconnu")?;
@@ -313,16 +310,16 @@ pub async fn server_add_libraries(app: AppHandle, state: State<'_, AppState>, se
 }
 
 /// Synchronise une bibliothèque distante (progression comme un import).
-pub async fn server_sync(app: AppHandle, state: State<'_, AppState>, library_id: i64) -> Result<(), String> {
-    let Some(token) = IMPORT.start() else { return Err("deja_en_cours".into()) };
-    sync_service::sync_library(app, &state.pool, library_id, &token).await.map(|_| ())
+pub async fn server_sync(app: AppHandle, state: State<'_, AppState>, library_id: i64) -> Result<(), AppError> {
+    let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
+    sync_service::sync_library(app, &state.pool, library_id, &token).await.map(|_| ()).map_err(AppError::from)
 }
 
 /// Serveurs activés du profil qui répondent : `(id, joignable)`, vérifiés ensemble, 6 s au plus chacun.
-pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<(i64, bool)>, String> {
+pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<(i64, bool)>, AppError> {
     let views: Vec<_> = ServerRepository::find_by_profile(&state.pool, profile_id)
         .await
-        .map_err(db)?
+        .map_err(AppError::from)?
         .into_iter()
         .filter(|s| s.enabled)
         .collect();
@@ -343,7 +340,7 @@ pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Resul
     // Serveur DLNA ajouté avant qu'on garde son UDN : noté au premier contrôle réussi.
     for (id, _, udn) in &pings {
         if let Some(udn) = udn.as_deref().filter(|_| views.iter().any(|s| s.id == *id && s.device_id.is_none())) {
-            ServerRepository::set_device_id(&state.pool, *id, udn).await.map_err(db)?;
+            ServerRepository::set_device_id(&state.pool, *id, udn).await.map_err(AppError::from)?;
         }
     }
     let mut results: Vec<(i64, bool)> = pings.into_iter().map(|(id, ok, _)| (id, ok)).collect();
@@ -363,7 +360,7 @@ pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Resul
         let found = rustmusic_discover().await;
         for (id, server_uuid) in lost_rm {
             let Some(f) = found.iter().find(|f| f.id.eq_ignore_ascii_case(&server_uuid)) else { continue };
-            ServerRepository::set_url(&state.pool, id, &f.url).await.map_err(db)?;
+            ServerRepository::set_url(&state.pool, id, &f.url).await.map_err(AppError::from)?;
             log::info!("📡 RustMusic Server {id} retrouvé à {}", f.url);
             if let Some(r) = results.iter_mut().find(|(x, _)| *x == id) {
                 r.1 = true;
@@ -373,7 +370,7 @@ pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Resul
     if !lost.is_empty() {
         let found = crate::core::dlna_client::client::discover(std::time::Duration::from_secs(3), None).await;
         for (id, location) in crate::core::dlna_client::client::relocations(&lost, &found) {
-            ServerRepository::set_url(&state.pool, id, &location).await.map_err(db)?;
+            ServerRepository::set_url(&state.pool, id, &location).await.map_err(AppError::from)?;
             log::info!("📡 Serveur DLNA {id} retrouvé à {location}");
             if let Some(r) = results.iter_mut().find(|(x, _)| *x == id) {
                 r.1 = true;
@@ -384,21 +381,21 @@ pub async fn servers_check(state: State<'_, AppState>, profile_id: i64) -> Resul
 }
 
 /// Désactivé : ses bibliothèques disparaissent du sélecteur, sans rien perdre.
-pub async fn server_set_enabled(state: State<'_, AppState>, server_id: i64, enabled: bool) -> Result<(), String> {
-    ServerRepository::set_enabled(&state.pool, server_id, enabled).await.map_err(db)
+pub async fn server_set_enabled(state: State<'_, AppState>, server_id: i64, enabled: bool) -> Result<(), AppError> {
+    ServerRepository::set_enabled(&state.pool, server_id, enabled).await.map_err(AppError::from)
 }
 
-pub async fn server_rename(state: State<'_, AppState>, server_id: i64, name: String) -> Result<(), String> {
+pub async fn server_rename(state: State<'_, AppState>, server_id: i64, name: String) -> Result<(), AppError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("nom vide".into());
+        return Err(ErrorCode::EmptyName.into());
     }
-    ServerRepository::rename(&state.pool, server_id, name).await.map_err(db)
+    ServerRepository::rename(&state.pool, server_id, name).await.map_err(AppError::from)
 }
 
 /// Morceaux gardés hors ligne (prêts ou en attente) ; relance au passage les téléchargements en attente.
-pub async fn offline_list(app: crate::app::AppHandle, state: State<'_, AppState>) -> Result<Vec<OfflineItem>, String> {
-    let items = offline_service::list(&state.pool).await.map_err(db)?;
+pub async fn offline_list(app: crate::app::AppHandle, state: State<'_, AppState>) -> Result<Vec<OfflineItem>, AppError> {
+    let items = offline_service::list(&state.pool).await.map_err(AppError::from)?;
     if items.iter().any(|i| !i.ready) {
         offline_service::kick(app, state.pool.clone());
     }
@@ -406,43 +403,43 @@ pub async fn offline_list(app: crate::app::AppHandle, state: State<'_, AppState>
 }
 
 /// Garde ces morceaux hors ligne (les locaux sont ignorés) ; le téléchargement part en arrière-plan.
-pub async fn offline_add(app: crate::app::AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<u64, String> {
-    let added = offline_service::add(&state.pool, &paths).await.map_err(db)?;
+pub async fn offline_add(app: crate::app::AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<u64, AppError> {
+    let added = offline_service::add(&state.pool, &paths).await.map_err(AppError::from)?;
     let _ = app.emit("offline-changed", ());
     offline_service::kick(app, state.pool.clone());
     Ok(added)
 }
 
 /// Ne garde plus ces morceaux hors ligne (fichiers effacés).
-pub async fn offline_remove(app: crate::app::AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<(), String> {
-    offline_service::remove(&state.pool, &paths).await.map_err(db)?;
+pub async fn offline_remove(app: crate::app::AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<(), AppError> {
+    offline_service::remove(&state.pool, &paths).await.map_err(AppError::from)?;
     let _ = app.emit("offline-changed", ());
     Ok(())
 }
 
 /// Qualité de lecture : fichier d'origine (`format` absent) ou transcodé par le serveur.
-pub async fn server_set_transcode(state: State<'_, AppState>, server_id: i64, format: Option<String>, bitrate: Option<i64>) -> Result<(), String> {
+pub async fn server_set_transcode(state: State<'_, AppState>, server_id: i64, format: Option<String>, bitrate: Option<i64>) -> Result<(), AppError> {
     let transcode = match format.as_deref() {
         None => None,
         Some(f @ ("mp3" | "opus" | "aac")) => Some((f, bitrate.unwrap_or(192).clamp(32, 320))),
-        Some(other) => return Err(format!("format inconnu : {other}")),
+        Some(other) => return Err(format!("format inconnu : {other}").into()),
     };
-    ServerRepository::set_transcode(&state.pool, server_id, transcode).await.map_err(db)
+    ServerRepository::set_transcode(&state.pool, server_id, transcode).await.map_err(AppError::from)
 }
 
 /// Épingle ou non les playlists du serveur dans la barre latérale.
-pub async fn server_set_pin_playlists(state: State<'_, AppState>, server_id: i64, pin: bool) -> Result<(), String> {
-    ServerRepository::set_pin_playlists(&state.pool, server_id, pin).await.map_err(db)
+pub async fn server_set_pin_playlists(state: State<'_, AppState>, server_id: i64, pin: bool) -> Result<(), AppError> {
+    ServerRepository::set_pin_playlists(&state.pool, server_id, pin).await.map_err(AppError::from)
 }
 
 /// Retire le serveur et ses bibliothèques de RustMusic (rien n'est touché sur le serveur).
-pub async fn server_remove(state: State<'_, AppState>, server_id: i64) -> Result<(), String> {
+pub async fn server_remove(state: State<'_, AppState>, server_id: i64) -> Result<(), AppError> {
     let profile_id = profile_of(&state, server_id).await?;
     // RustMusic Server : la session de cet ordinateur est fermée là-bas (il quitte ses appareils).
     if let Ok(Backend::RustMusic(r)) = saved_server(&state, server_id).await {
         r.logout().await;
     }
-    ServerRepository::delete(&state.pool, server_id).await.map_err(db)?;
+    ServerRepository::delete(&state.pool, server_id).await.map_err(AppError::from)?;
     let _ = tokio::task::spawn_blocking(move || crate::core::subsonic::stream::forget_server(server_id)).await;
     if let Some(p) = profile_id {
         let _ = LibraryRepository::ensure_default(&state.pool, p).await;

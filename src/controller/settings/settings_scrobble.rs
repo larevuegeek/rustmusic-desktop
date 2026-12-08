@@ -4,15 +4,15 @@ use std::time::{Duration, Instant};
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::commands::online::scrobble_command;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// L'erreur d'un service d'écoute (`prefix` : `lastfm`, `scrobble`) : injoignable, dit par
 /// le service ; sinon le message traduit et son détail.
-pub(crate) fn service_error(prefix: &str, e: String) -> String {
-    use crate::helper::error::app_error::{AppError, UNREACHABLE};
-    if e == UNREACHABLE {
+pub(crate) fn service_error(prefix: &str, e: AppError) -> String {
+    if e == AppError::Network(String::new()) {
         t(&format!("{prefix}.error_unreachable"))
     } else {
-        AppError::from(e).full()
+        e.full()
     }
 }
 
@@ -177,7 +177,7 @@ impl MusicApp {
                 loop {
                     tokio::time::sleep(Duration::from_secs(3)).await;
                     if start.elapsed() > Duration::from_secs(600) {
-                        return Err("expired".to_string());
+                        return Err(ErrorCode::LastfmExpired.into());
                     }
                     match scrobble_command::lastfm_finish(app.state(), profile).await {
                         Ok(None) => continue,

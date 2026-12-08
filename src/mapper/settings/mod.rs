@@ -5,6 +5,7 @@ pub(crate) mod settings_builders;
 pub(crate) mod settings_device_details;
 pub(crate) mod settings_general;
 pub(crate) mod settings_help;
+pub(crate) mod settings_hotkeys;
 pub(crate) mod settings_network;
 pub(crate) mod settings_import_preview;
 pub(crate) mod settings_online;
@@ -14,6 +15,8 @@ pub(crate) mod settings_scrobble;
 pub(crate) mod settings_servers;
 pub(crate) mod settings_shortcuts;
 pub(crate) mod settings_storage;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use settings_appearance::*;
 pub(crate) use settings_audio::*;

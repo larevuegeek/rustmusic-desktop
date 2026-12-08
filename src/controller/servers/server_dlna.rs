@@ -58,7 +58,7 @@ impl MusicApp {
                 Ok(f) => p.folders = f,
                 Err(e) => {
                     p.folders.clear();
-                    p.error = Some(e);
+                    p.error = Some(e.full());
                 }
             }
             true

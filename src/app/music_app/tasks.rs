@@ -28,7 +28,7 @@ impl MusicApp {
                 Route::Tags(_) => self.workshop_covers(),
                 Route::Artist(_) => self.artist_covers(),
                 Route::Library(Section::Genres) => self.genres_covers(),
-                Route::Genre(_) | Route::Decade(_) | Route::Composer(_) => self.genre_covers(),
+                Route::Genre(_) | Route::Decade(_) | Route::Composer(_) | Route::Mix(_) | Route::Quality(_) => self.genre_covers(),
                 Route::Library(Section::Years) => self.years_covers(),
                 Route::Library(Section::Quality) => self.quality_covers(),
                 Route::Library(Section::Folders) => self.folders_covers(),

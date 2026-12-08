@@ -140,7 +140,7 @@ impl MusicApp {
             return true;
         }
         if let Err(e) = rename_command::check_pattern(pattern.clone()) {
-            r.pattern_error = Some(e);
+            r.pattern_error = Some(e.full());
             r.preview = None;
             return true;
         }
@@ -174,7 +174,7 @@ impl MusicApp {
             }
                 }
                 Err(e) => {
-                    r.pattern_error = Some(e);
+                    r.pattern_error = Some(e.full());
                     r.preview = None;
                 }
             }
@@ -215,7 +215,7 @@ impl MusicApp {
                     Err(e) => {
                         let Some(r) = me.rename_state() else { return true };
                         r.applying = false;
-                        r.apply_error = Some(e);
+                        r.apply_error = Some(e.full());
                     }
                 }
                 true
@@ -246,7 +246,7 @@ impl MusicApp {
                 Err(e) => {
                     if let Some(r) = me.rename_state() {
                         r.undoing = false;
-                        r.apply_error = Some(e);
+                        r.apply_error = Some(e.full());
                     }
                 }
             }

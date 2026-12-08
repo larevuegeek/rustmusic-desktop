@@ -14,6 +14,7 @@ use crate::core::network_player::discovery::{self, Renderer};
 use crate::core::network_player::session;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 const ID_KEY: &str = "network_player_id";
 const LOCATION_KEY: &str = "network_player_location";
@@ -131,13 +132,13 @@ pub fn network_player_selected() -> Option<DeviceView> {
 }
 
 /// Choisit un lecteur (`None` : retour à la sortie locale) et le mémorise.
-pub async fn network_player_select(state: State<'_, AppState>, id: Option<String>) -> Result<Option<DeviceView>, String> {
+pub async fn network_player_select(state: State<'_, AppState>, id: Option<String>) -> Result<Option<DeviceView>, AppError> {
     let device = match &id {
         Some(id) => Some(found().iter().find(|d| d.id() == id).cloned().ok_or("lecteur inconnu : relancez la recherche")?),
         None => None,
     };
     if device.as_ref().is_some_and(|d| !d.allowed()) {
-        return Err("lecteurs réseau désactivés dans les réglages".into());
+        return Err(ErrorCode::NetworkPlayersDisabled.into());
     }
 
     // Une seule sortie joue : ce qui joue s'arrête avant le changement.
@@ -149,8 +150,8 @@ pub async fn network_player_select(state: State<'_, AppState>, id: Option<String
         Some(Device::Airplay(d)) => (d.id.clone(), String::new()),
         None => (String::new(), String::new()),
     };
-    SettingsRepository::set(&state.pool, ID_KEY, &id).await.map_err(|e| e.to_string())?;
-    SettingsRepository::set(&state.pool, LOCATION_KEY, &location).await.map_err(|e| e.to_string())?;
+    SettingsRepository::set(&state.pool, ID_KEY, &id).await.map_err(AppError::from)?;
+    SettingsRepository::set(&state.pool, LOCATION_KEY, &location).await.map_err(AppError::from)?;
     match &device {
         Some(d) => log::info!("📡 Sortie : {} ({}, {})", d.view().name, d.view().kind, d.view().ip),
         None => log::info!("📡 Sortie : retour au lecteur local"),
@@ -173,14 +174,14 @@ async fn apply(device: Option<Device>) {
 /// Active ou désactive les lecteurs UPnP/DLNA. Activer ne rebascule pas le son d'office :
 /// l'utilisateur choisit l'appareil. Désactiver revient en local, le lecteur mémorisé
 /// est gardé et retrouvé au prochain lancement.
-pub async fn set_network_players_enabled(enabled: bool) -> Result<(), String> {
+pub async fn set_network_players_enabled(enabled: bool) -> Result<(), AppError> {
     UPNP_ENABLED.store(enabled, Ordering::Relaxed);
     drop_disallowed().await;
     Ok(())
 }
 
 /// Même chose pour AirPlay.
-pub async fn set_airplay_enabled(enabled: bool) -> Result<(), String> {
+pub async fn set_airplay_enabled(enabled: bool) -> Result<(), AppError> {
     AIRPLAY_ENABLED.store(enabled, Ordering::Relaxed);
     drop_disallowed().await;
     Ok(())

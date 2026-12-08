@@ -7,6 +7,7 @@
 
 use cpal::traits::{DeviceTrait, HostTrait};
 use serde::Serialize;
+use crate::helper::error::app_error::AppError;
 
 /// Fréquences PCM standard qu'on teste contre les plages CPAL de chaque
 /// device. On limite délibérément à des valeurs « musicalement pertinentes »
@@ -328,7 +329,7 @@ fn display_name_matches(device: &cpal::Device, default_name: &str) -> bool {
     }
 }
 
-pub async fn get_output_devices() -> Result<Vec<AudioDeviceInfo>, String> {
+pub async fn get_output_devices() -> Result<Vec<AudioDeviceInfo>, AppError> {
     let host: cpal::Host = cpal::default_host();
     #[cfg(target_os = "linux")]
     let alsa_host = host.id() == cpal::HostId::Alsa;
@@ -354,7 +355,7 @@ pub async fn get_output_devices() -> Result<Vec<AudioDeviceInfo>, String> {
 
     let output_devices = host
         .output_devices()
-        .map_err(|e| format!("Failed to get output devices: {}", e))?;
+        .map_err(AppError::text)?;
 
     // Table WASAPI (Windows uniquement) pour cross-référencer les IDs.
     #[cfg(target_os = "windows")]

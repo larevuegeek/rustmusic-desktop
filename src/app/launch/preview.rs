@@ -220,7 +220,7 @@ pub fn export(
             music.export_msgs.push(crate::models::app::Msg::Row(crate::models::tracks::RowMsg::Click(n)));
         }
     }
-    // Mode sélection, cartes cochées (« --open pick:0,2 » : albums, artistes, genres, playlists).
+    // Mode sélection, cartes cochées (« --open pick:0,2 » : albums, artistes, genres, playlists, années, mix).
     if let Some(cards) = value("--open").and_then(|o| o.strip_prefix("pick:").map(str::to_string)) {
         music.export_msgs.push(crate::models::app::Msg::Selection(crate::models::tracks::SelectionMsg::Toggle));
         for n in cards.split(',').filter_map(|n| n.parse().ok()) {
@@ -349,6 +349,25 @@ pub fn export(
             music.export_msgs.push(crate::models::app::Msg::Quality(crate::models::quality::QualityMsg::Open(QualityPick { tier, group })));
         }
     }
+    // Filtres Genre, Année, Qualité (« --facet genre:Rock,years:d1990,quality:hires:24/96 »).
+    if let Some(list) = value("--facet") {
+        use crate::models::shared::{FacetMsg, YearSpan};
+        for f in list.split(',') {
+            let msg = match f.split_once(':') {
+                Some(("genre", g)) => Some(FacetMsg::Genre(Some(g.to_string()))),
+                Some(("years", y)) => match y.strip_prefix('d') {
+                    Some(d) => d.parse().ok().map(|d| FacetMsg::Years(Some(YearSpan::Decade(d)))),
+                    None => y.parse().ok().map(|y| FacetMsg::Years(Some(YearSpan::Year(y)))),
+                },
+                Some(("quality", q)) => {
+                    let (tier, group) = q.split_once(':').map_or((q, None), |(t, g)| (t, Some(g.to_string())));
+                    crate::models::quality::QualityTier::from_key(tier).map(|tier| FacetMsg::Quality(Some(crate::models::quality::QualityPick { tier, group })))
+                }
+                _ => None,
+            };
+            music.export_msgs.extend(msg.map(crate::models::app::Msg::Facet));
+        }
+    }
     // Barre latérale : menus des lignes et des sections, « Organiser » (voir crate::ui::pages::sidebar).
     if let Some(o) = value("--open") {
         music.export_msgs.extend(crate::mapper::sidebar::export_msgs(&o));
@@ -407,9 +426,14 @@ pub fn export(
         music.export_msgs.push(crate::models::app::Msg::CollectionMenu(crate::models::library::CollectionMenuMsg::SubCover));
     }
     // Fichiers versés dans l'atelier, comme « Éditer les tags » d'un dossier
-    // (« --page audit --open workshop-files:<p1>|<p2> »).
+    // (« --page audit --open workshop-files:<p1>|<p2> », ou « workshop-files:@liste.txt »,
+    // un chemin par ligne, pour un gros lot).
     if let Some(p) = value("--open").and_then(|o| o.strip_prefix("workshop-files:").map(str::to_string)) {
-        music.views.workshop_paths = Some(p.split('|').map(str::to_string).collect());
+        let paths: Vec<String> = match p.strip_prefix('@') {
+            Some(file) => std::fs::read_to_string(file).unwrap_or_default().lines().filter(|l| !l.is_empty()).map(str::to_string).collect(),
+            None => p.split('|').map(str::to_string).collect(),
+        };
+        music.views.workshop_paths = Some(paths);
         music.views.workshop_source = Some("Dossier".into());
     }
     // Menu de la barre de l'atelier de tags (« --open workshop:tags|files|issues|columns »).

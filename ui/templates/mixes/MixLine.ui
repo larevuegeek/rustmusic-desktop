@@ -1,0 +1,56 @@
+<div class="group relative min-w-0" style:--h={m.h}>
+    <button class="relative w-full grid items-center gap-4.5 py-2 pr-24 rounded-xl text-left cursor-pointer transition-colors
+                   grid-cols-[56px_minmax(0,1fr)_minmax(0,1.4fr)_150px] max-[900px]:grid-cols-[56px_minmax(0,1fr)_120px] hover:bg-(--rg-carte)"
+            class:pl-2={m.checked.is_none()} class:pl-12={m.checked.is_some()} class:rg-picked={m.checked == Some(true)}
+            title={m.help.as_str()} onclick={m.open()}>
+        {#if let Some(checked) = m.checked}<div class="absolute left-3 inset-y-0 z-3 flex items-center">{@include "../tracks/TrackSelectionCheck.ui"}</div>{/if}
+        {#if i > 0}
+            <div class="absolute top-0 left-19 right-3 h-px bg-(--rg-line) group-hover:opacity-0"></div>
+        {/if}
+        <div class="relative w-14 h-14 rounded-[9px] overflow-hidden bg-(--rg-bg) shadow-[0_4px_12px_rgba(0,0,0,0.2)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
+            {#if !m.ready}
+                <div class="absolute inset-0 bg-neutral-200 dark:bg-white/6 animate-pulse"></div>
+            {:else if let Some(four) = mosaic(&m.covers_list)}
+                <div class="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-px">
+                    {#each four as p (p.as_str())}
+                        <img class="w-full aspect-square object-cover" src={cx.resources.cover_small_path(&p)} alt="">
+                    {/each}
+                </div>
+            {:else if let Some(cover) = m.covers_list.first()}
+                <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover(cover)} alt="">
+            {:else}
+                <div class="absolute inset-0 flex items-center justify-center bg-[oklch(0.22_0_0)] text-white/70">
+                    <Icon icon="material-symbols:shuffle-rounded" width={22} />
+                </div>
+            {/if}
+        </div>
+
+        <div class="flex flex-col gap-0.5 min-w-0">
+            <div class="mix-ligne-accent text-[10.5px] font-bold uppercase tracking-[0.1em] truncate">{m.kind}</div>
+            <div class="truncate text-base font-bold text-(--rg-tx)">{m.name}</div>
+        </div>
+
+        {#if m.ready}
+            <div class="truncate text-[13px] text-(--rg-mu) max-[900px]:hidden" title={m.description.as_str()}>{m.description}</div>
+            <div class="truncate text-[12.5px] tabular-nums text-(--rg-mu)">{m.meta}</div>
+        {:else}
+            <div class="h-3.5 w-3/5 rounded bg-neutral-200 dark:bg-white/6 animate-pulse max-[900px]:hidden"></div>
+            <div class="h-3 w-2/3 rounded bg-neutral-200 dark:bg-white/6 animate-pulse"></div>
+        {/if}
+    </button>
+
+    {#if m.checked.is_none()}
+        <div class="absolute right-3 inset-y-0 flex items-center gap-0.5">
+            <button id={ElementId::named(&m.menu_id())} class="w-8.5 h-8.5 flex items-center justify-center rounded-[9px] cursor-pointer transition-colors text-(--rg-mu) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
+                    class:opacity-0={!m.menu} class:group-hover:opacity-100={!m.menu}
+                    title={t("mix_view.actions")} aria-label={t("mix_view.actions")} onclick={Msg::Mixes(MixesMsg::Menu(m.key.clone()))}>
+                <Icon icon="material-symbols:more-horiz" width={19} />
+            </button>
+            <button class="w-8.5 h-8.5 flex items-center justify-center rounded-full cursor-pointer transition-colors bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 opacity-0 group-hover:opacity-100"
+                    title={t("albums_view.play")} aria-label={t("albums_view.play")} onclick={Msg::Mixes(MixesMsg::Play(m.key.clone()))}>
+                <Icon icon="mynaui:play-solid" width={15} />
+            </button>
+            {#if m.menu}{@include "MixMenu.ui"}{/if}
+        </div>
+    {/if}
+</div>

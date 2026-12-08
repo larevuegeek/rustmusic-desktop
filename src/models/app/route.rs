@@ -11,6 +11,10 @@ pub enum Route {
     Genre(String),
     Composer(String),
     Decade(i64),
+    /// Un mix (clé de la tuile) : son tirage du jour.
+    Mix(String),
+    /// Un niveau de qualité, ou l'un de ses groupes.
+    Quality(crate::models::quality::QualityPick),
     Track(String),
     /// Atelier de tags, sur un album (`/tags?album=`).
     Tags(Option<String>),

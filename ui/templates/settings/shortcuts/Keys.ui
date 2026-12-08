@@ -30,6 +30,36 @@
         <button class="flex items-center justify-center h-8 px-3 rounded-lg cursor-pointer text-[13px] font-semibold transition-colors border border-(--rg-bd2) text-(--rg-tx) hover:bg-(--rg-hover)"
                 onclick={Msg::Settings(SettingsMsg::ShortcutResetAll)}><div>{t("settings.shortcut_reset")}</div></button>
     {/if}
+{:else if r.custom() == "global-shortcut"}
+    <div class="shrink-0 flex items-center gap-2">
+        {@const combo = self.global_combo(&r.key)}
+        {#if !combo.is_empty() && !self.global_editing(&r.key)}
+            <button class="flex items-center justify-center h-7.5 px-2.5 rounded-lg cursor-pointer text-[12px] font-semibold transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                    onclick={self.global_clear_msg(&r.key)}><div>{t("settings.global_clear")}</div></button>
+        {/if}
+        {#if self.global_editing(&r.key)}
+            <button class="flex items-center gap-1.5 p-1 -m-1 rounded-xl cursor-pointer transition-colors ring-2 ring-(--rg-g)"
+                    title={t("settings.shortcut_edit")} onclick={self.global_edit_msg(&r.key)}>
+                <div class="h-7.5 px-3 flex items-center rounded-lg text-[13px] font-semibold animate-pulse text-(--rg-gtx)">{t("settings.shortcut_waiting")}</div>
+            </button>
+        {:else if combo.is_empty()}
+            <button class="flex items-center justify-center h-8 px-3 rounded-lg cursor-pointer text-[13px] font-semibold transition-colors border border-(--rg-bd2) text-(--rg-tx) hover:bg-(--rg-hover)"
+                    title={t("settings.shortcut_edit")} onclick={self.global_edit_msg(&r.key)}><div>{t("settings.global_set")}</div></button>
+        {:else if self.global_refused(&r.key)}
+            <button class="flex items-center gap-1.5 p-1 -m-1 rounded-xl cursor-pointer transition-colors ring-2 ring-(--rg-ambd) hover:bg-(--rg-hover)"
+                    title={t("settings.shortcut_edit")} onclick={self.global_edit_msg(&r.key)}>
+                {@include "Combo.ui"}
+            </button>
+        {:else}
+            <button class="flex items-center gap-1.5 p-1 -m-1 rounded-xl cursor-pointer transition-colors hover:bg-(--rg-hover)"
+                    title={t("settings.shortcut_edit")} onclick={self.global_edit_msg(&r.key)}>
+                {@include "Combo.ui"}
+            </button>
+        {/if}
+    </div>
+{:else if r.custom() == "global-configure"}
+    <button class="flex items-center justify-center h-8 px-3 rounded-lg cursor-pointer text-[13px] font-semibold transition-colors border border-(--rg-bd2) text-(--rg-tx) hover:bg-(--rg-hover)"
+            onclick={Msg::Settings(SettingsMsg::GlobalConfigure)}><div>{t("settings.global_configure_button")}</div></button>
 {:else if r.custom() == "media-enable"}
     <button class="flex items-center justify-center h-8 px-3 rounded-lg cursor-pointer text-[13px] font-semibold transition-colors bg-(--rg-g) text-(--rg-on-g) hover:brightness-110"
             onclick={Msg::Settings(SettingsMsg::Set("system_media_controls", "true".into()))}><div>{t("settings.enable")}</div></button>

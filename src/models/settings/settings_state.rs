@@ -15,6 +15,9 @@ pub struct SettingsState {
     pub syncing: Option<i64>,
     /// Action dont les touches sont en saisie.
     pub shortcut_editing: Option<String>,
+    /// Combinaison refusée pendant la saisie (déjà prise par une autre action).
+    pub shortcut_notice: Option<String>,
+    pub hotkeys: crate::models::settings::HotkeysState,
     pub guide: crate::models::settings::GuideState,
     pub license_open: bool,
     /// Échange de fichier en cours (« opml_import », « backup_export »…) : son bouton tourne.

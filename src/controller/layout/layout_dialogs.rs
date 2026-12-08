@@ -287,7 +287,7 @@ impl MusicApp {
                     true
                 }
                 Err(e) => {
-                    let key = if e.contains("UNIQUE") || e.contains("duplicate") { "import_page.name_taken" } else { "import_page.error" };
+                    let key = if e.is_duplicate() { "import_page.name_taken" } else { "import_page.error" };
                     me.toast(ToastKind::Error, t("notify.error"), Some(t(key)));
                     true
                 }

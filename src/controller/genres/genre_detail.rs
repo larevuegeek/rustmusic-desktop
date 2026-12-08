@@ -6,7 +6,7 @@ use crate::commands::library::library_command;
 
 impl MusicApp {
     pub(crate) fn genre_open(&mut self, name: String) {
-        if self.views.genre.as_ref().is_some_and(|p| p.name == name && p.period.is_none()) {
+        if self.views.genre.as_ref().is_some_and(|p| p.name == name && p.period.is_none() && p.mix.is_none() && p.quality.is_none()) {
             return;
         }
         self.views.genre = Some(GenrePage::new(name, None));
@@ -47,19 +47,70 @@ impl MusicApp {
         self.collection_load();
     }
 
+    /// `quality/[tier]` : les titres des albums d'un niveau, ou d'un de ses groupes.
+    pub(crate) fn quality_detail_open(&mut self, pick: crate::models::quality::QualityPick) {
+        if !self.views.genre.as_ref().is_some_and(|p| p.quality.as_ref() == Some(&pick)) {
+            let mut page = GenrePage::new(pick.label(), None);
+            page.quality = Some(pick);
+            self.views.genre = Some(page);
+        }
+        self.collection_load();
+    }
+
+    /// `mixes/[key]` : le tirage du jour du mix, tiré s'il ne l'est pas encore.
+    pub(crate) fn mix_open(&mut self, key: String) {
+        if !self.views.genre.as_ref().is_some_and(|p| p.mix.as_deref() == Some(key.as_str())) {
+            let mut page = GenrePage::new(key.clone(), None);
+            page.mix = Some(key);
+            page.view = Some("morceaux");
+            page.sort = "draw".into();
+            self.views.genre = Some(page);
+        }
+        self.mixes_open();
+        self.mix_page_sync();
+    }
+
+    /// La fiche d'un mix suit son tirage : vide pendant qu'il se fait, remplie à son arrivée.
+    pub(crate) fn mix_page_sync(&mut self) {
+        let Some(page) = self.views.genre.as_mut() else { return };
+        let Some(key) = page.mix.as_ref() else { return };
+        let draw = self.data.mixes.get(key).filter(|d| d.loaded);
+        // Un autre mix tiré : la fiche reste où elle est.
+        let same = |d: &crate::models::app::MixDraw| page.loading && d.tracks.len() == page.tracks.len() && d.tracks.iter().zip(&page.tracks).all(|(a, b)| a.path == b.path);
+        if draw.is_some_and(same) || (draw.is_none() && !page.loading && page.tracks.is_empty()) {
+            return;
+        }
+        match draw {
+            Some(draw) => {
+                page.tracks = draw.tracks.clone();
+                page.loading = true;
+            }
+            None => {
+                page.tracks.clear();
+                page.loading = false;
+            }
+        }
+        page.window.reset();
+    }
+
     /// Les titres de la collection ouverte (genre, décennie ou année).
     pub(crate) fn collection_load(&mut self) {
         let Some(library) = self.data.library_id else { return };
         let Some(page) = self.views.genre.as_mut() else { return };
         page.loading = false;
         page.error = false;
-        let (name, period, composer) = (page.name.clone(), page.period, page.composer);
+        let (name, period, composer, quality) = (page.name.clone(), page.period, page.composer, page.quality.clone());
+        // Un niveau de qualité : ses albums, classés en mémoire.
+        let album_ids: Option<Vec<String>> = quality.as_ref().map(|q| self.data.albums.iter().filter(|a| q.matches(a)).map(|a| a.id.clone()).collect());
         let app = self.backend.app.clone();
         let g = name.clone();
         self.backend.call(
             async move {
                 if composer {
                     return crate::commands::library::composer_command::get_tracks_by_composer(app.state(), library, g).await;
+                }
+                if let Some(ids) = album_ids {
+                    return library_command::get_tracks_by_albums(app.state(), library, ids).await;
                 }
                 match period {
                     Some((d, y)) => {
@@ -70,7 +121,7 @@ impl MusicApp {
                 }
             },
             move |me, result| {
-                let Some(page) = me.views.genre.as_mut().filter(|p| p.name == name && p.period == period && p.composer == composer) else { return false };
+                let Some(page) = me.views.genre.as_mut().filter(|p| p.name == name && p.period == period && p.composer == composer && p.quality == quality) else { return false };
                 page.loading = true;
                 match result {
                     Ok(tracks) => page.tracks = tracks,
@@ -100,7 +151,7 @@ impl MusicApp {
             GenreMsg::Sort(key) => return self.genre_sort(key, false),
             GenreMsg::PlayAll | GenreMsg::Shuffle => {
                 let tracks = if msg == GenreMsg::Shuffle {
-                    let l = self.views.genre.as_ref().map(|p| p.tracks.clone()).unwrap_or_default();
+                    let l: Vec<_> = self.genre_tracks().into_iter().cloned().collect();
                     crate::helper::random::random_sample(&l, l.len())
                 } else {
                     self.genre_sorted()

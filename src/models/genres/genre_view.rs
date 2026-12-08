@@ -8,6 +8,11 @@ use crate::models::artists::ArtistItem;
 use crate::models::tracks::Table;
 
 pub struct GenreView {
+    /// Fiche d'un mix : sa tuile (menu, aide).
+    pub mix: Option<crate::models::mixes::MixTile>,
+    /// Sous le titre d'un mix : ce qui le compose (« Tiré parmi 12 artistes »).
+    pub subtitle: Option<String>,
+    pub back_route: crate::models::app::Route,
     pub composer: bool,
     /// Compositeur : sa photo (ou celle de l'artiste du même nom), sinon ses initiales.
     pub portrait: Option<String>,
@@ -37,6 +42,7 @@ pub struct GenreView {
     pub has_tracks: bool,
     pub top_artists: Vec<(String, String)>,
     pub tabs: Vec<Choice>,
+    pub facets: crate::models::shared::FacetsView,
     pub view: &'static str,
     pub album_sorts: Vec<Choice>,
     pub sorts: Vec<SortChoice>,

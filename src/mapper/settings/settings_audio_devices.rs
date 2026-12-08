@@ -31,7 +31,7 @@ impl MusicApp {
             .iter()
             .enumerate()
             .map(|(i, d)| {
-                let s = crate::mapper::player::outputs::describe_output(d);
+                let s = crate::mapper::player::outputs::describe_output(d, &self.data.devices);
                 let (rate, bits, channels) = match self.views.settings.audio.caps.get(&d.display_name) {
                     Some(c) if !c.rates.is_empty() => (c.rates.iter().max().copied(), c.bits.iter().max().copied(), d.max_channels),
                     Some(c) if c.mix_rate.is_some() => (c.mix_rate, c.mix_bits, c.mix_channels.unwrap_or(d.max_channels)),
@@ -79,7 +79,7 @@ impl MusicApp {
     pub fn dac_desc(&self) -> String {
         let d = self.data.devices.iter().find(|d| d.is_selected).or_else(|| self.data.devices.iter().find(|d| d.is_default));
         match d {
-            Some(d) => t("settings.dac_test_desc").replace("{device}", &crate::mapper::player::outputs::describe_output(d).name),
+            Some(d) => t("settings.dac_test_desc").replace("{device}", &crate::mapper::player::outputs::describe_output(d, &self.data.devices).name),
             None => t("settings.dac_test_none"),
         }
     }

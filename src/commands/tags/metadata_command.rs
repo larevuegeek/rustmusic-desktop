@@ -12,16 +12,17 @@ use serde::{Deserialize, Serialize};
 use crate::core::metadata_source::matching::{self, LocalTrack, RemoteTrack, TrackMatch};
 use crate::core::metadata_source::model::{AlbumDetail, AlbumHit, Source, TrackHit, TrackValues};
 use crate::core::metadata_source::{deezer, musicbrainz};
+use crate::helper::error::app_error::AppError;
 
 /// Cherche des albums correspondant à la requête.
-pub async fn metadata_search_albums(source: Source, query: String, limit: Option<u32>) -> Result<Vec<AlbumHit>, String> {
+pub async fn metadata_search_albums(source: Source, query: String, limit: Option<u32>) -> Result<Vec<AlbumHit>, AppError> {
     let (query, limit) = (query.trim(), limit.unwrap_or(8));
     if query.is_empty() {
         return Ok(Vec::new());
     }
     match source {
-        Source::Deezer => deezer::search_albums(query, limit).await,
-        Source::Musicbrainz => musicbrainz::search_albums(query, limit).await,
+        Source::Deezer => deezer::search_albums(query, limit).await.map_err(AppError::from),
+        Source::Musicbrainz => musicbrainz::search_albums(query, limit).await.map_err(AppError::from),
     }
 }
 
@@ -30,22 +31,22 @@ pub async fn metadata_search_albums(source: Source, query: String, limit: Option
 /// Le pendant à l'unité de `metadata_search_albums` : quand on corrige **un**
 /// fichier, chercher son album puis y désigner sa piste demande deux décisions
 /// là où le titre suffit.
-pub async fn metadata_search_tracks(source: Source, query: String, limit: Option<u32>) -> Result<Vec<TrackHit>, String> {
+pub async fn metadata_search_tracks(source: Source, query: String, limit: Option<u32>) -> Result<Vec<TrackHit>, AppError> {
     let (query, limit) = (query.trim(), limit.unwrap_or(8));
     if query.is_empty() {
         return Ok(Vec::new());
     }
     match source {
-        Source::Deezer => deezer::search_tracks(query, limit).await,
-        Source::Musicbrainz => musicbrainz::search_tracks(query, limit).await,
+        Source::Deezer => deezer::search_tracks(query, limit).await.map_err(AppError::from),
+        Source::Musicbrainz => musicbrainz::search_tracks(query, limit).await.map_err(AppError::from),
     }
 }
 
 /// Tout ce que la source sait d'une piste, prêt à remplir un formulaire.
-pub async fn metadata_track_values(source: Source, track_id: String) -> Result<TrackValues, String> {
+pub async fn metadata_track_values(source: Source, track_id: String) -> Result<TrackValues, AppError> {
     match source {
-        Source::Deezer => deezer::track_values(&track_id).await,
-        Source::Musicbrainz => musicbrainz::track_values(&track_id).await,
+        Source::Deezer => deezer::track_values(&track_id).await.map_err(AppError::from),
+        Source::Musicbrainz => musicbrainz::track_values(&track_id).await.map_err(AppError::from),
     }
 }
 
@@ -73,7 +74,7 @@ pub struct MatchProposal {
 /// Les deux vont ensemble : proposer un album sans dire quelle piste
 /// correspond à quel fichier laisserait tout le travail d'identification à
 /// l'utilisateur, morceau par morceau.
-pub async fn metadata_match_album(source: Source, album_id: String, tracks: Vec<LocalTrackPayload>) -> Result<MatchProposal, String> {
+pub async fn metadata_match_album(source: Source, album_id: String, tracks: Vec<LocalTrackPayload>) -> Result<MatchProposal, AppError> {
     let album = match source {
         Source::Deezer => deezer::album_detail(&album_id).await?,
         Source::Musicbrainz => musicbrainz::album_detail(&album_id).await?,

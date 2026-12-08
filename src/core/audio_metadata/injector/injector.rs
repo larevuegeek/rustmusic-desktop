@@ -59,6 +59,15 @@ pub enum InjectError {
     Io(String),
 }
 
+impl From<InjectError> for crate::helper::error::app_error::AppError {
+    fn from(e: InjectError) -> Self {
+        match e {
+            InjectError::Io(m) => Self::File(std::io::ErrorKind::Other, m),
+            other => Self::Text(other.to_string()),
+        }
+    }
+}
+
 impl std::fmt::Display for InjectError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

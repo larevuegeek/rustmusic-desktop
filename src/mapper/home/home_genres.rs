@@ -122,8 +122,19 @@ pub(crate) fn tiles(data: &Data, route: &Route) -> (Vec<Tile>, [bool; Section::A
     (tiles, flags)
 }
 
-/// La tuile d'un onglet (section ou « playlists »), allumée si sa page est ouverte.
+/// La tuile d'un onglet (section, « playlists » ou « workshop »), allumée si sa page est
+/// ouverte.
 pub(crate) fn tile(key: &str, route: &Route) -> Option<Tile> {
+    // L'atelier : la sélection en cours d'édition, sinon l'inventaire « À corriger ».
+    if key == "workshop" {
+        return Some(Tile {
+            key: "workshop",
+            label: karbon_ui::intl::t("workshop.short"),
+            icon: "material-symbols:handyman-outline-rounded",
+            route: Route::Tags(None),
+            active: matches!(route, Route::Tags(_)),
+        });
+    }
     if key == "playlists" {
         return Some(Tile {
             key: "playlists",

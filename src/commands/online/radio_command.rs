@@ -15,67 +15,64 @@ use crate::repository::radio::radio_repository::RadioRepository;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::service::radio::radio_service::{self, ENABLED_KEY};
 use crate::app::platform::app_state::AppState;
-
-fn db(e: sqlx::Error) -> String {
-    e.to_string()
-}
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Active ou coupe les radios ; les favoris sont gardés.
 pub fn set_radios_enabled(enabled: bool) {
     radio_service::set_enabled(enabled);
 }
 
-pub async fn radio_search(term: String, country: Option<String>, tag: Option<String>) -> Result<Vec<RadioResult>, String> {
+pub async fn radio_search(term: String, country: Option<String>, tag: Option<String>) -> Result<Vec<RadioResult>, AppError> {
     radio_service::ensure_enabled()?;
-    directory::search(&term, country.as_deref(), tag.as_deref()).await
+    directory::search(&term, country.as_deref(), tag.as_deref()).await.map_err(AppError::from)
 }
 
 /// Les plus écoutées d'un pays ; `tag` : un genre (jazz, news…).
-pub async fn radio_top(country: String, tag: Option<String>) -> Result<Vec<RadioResult>, String> {
+pub async fn radio_top(country: String, tag: Option<String>) -> Result<Vec<RadioResult>, AppError> {
     radio_service::ensure_enabled()?;
-    directory::top(&country, tag.as_deref()).await
+    directory::top(&country, tag.as_deref()).await.map_err(AppError::from)
 }
 
 /// Décrit une adresse collée (flux direct, .m3u, .pls).
-pub async fn radio_resolve(url: String) -> Result<RadioResult, String> {
+pub async fn radio_resolve(url: String) -> Result<RadioResult, AppError> {
     radio_service::ensure_enabled()?;
-    stream::resolve(&url).await
+    stream::resolve(&url).await.map_err(AppError::from)
 }
 
 /// Logo d'une station de l'annuaire, mis en cache ; `None` sans logo lisible.
-pub async fn radio_logo(url: String) -> Result<Option<String>, String> {
+pub async fn radio_logo(url: String) -> Result<Option<String>, AppError> {
     radio_service::ensure_enabled()?;
     Ok(radio_service::logo(&url).await)
 }
 
-pub async fn get_radios(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<RadioView>, String> {
-    RadioRepository::find_by_profile(&state.pool, profile_id).await.map_err(db)
+pub async fn get_radios(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<RadioView>, AppError> {
+    RadioRepository::find_by_profile(&state.pool, profile_id).await.map_err(AppError::from)
 }
 
-pub async fn radio_add(state: State<'_, AppState>, profile_id: i64, station: RadioResult) -> Result<RadioView, String> {
+pub async fn radio_add(state: State<'_, AppState>, profile_id: i64, station: RadioResult) -> Result<RadioView, AppError> {
     radio_service::ensure_enabled()?;
-    radio_service::add(&state.pool, profile_id, &station).await
+    radio_service::add(&state.pool, profile_id, &station).await.map_err(AppError::from)
 }
 
-pub async fn radio_remove(state: State<'_, AppState>, radio_id: i64) -> Result<(), String> {
-    RadioRepository::delete(&state.pool, radio_id).await.map_err(db)
+pub async fn radio_remove(state: State<'_, AppState>, radio_id: i64) -> Result<(), AppError> {
+    RadioRepository::delete(&state.pool, radio_id).await.map_err(AppError::from)
 }
 
-pub async fn radio_rename(state: State<'_, AppState>, radio_id: i64, name: String) -> Result<(), String> {
+pub async fn radio_rename(state: State<'_, AppState>, radio_id: i64, name: String) -> Result<(), AppError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("nom vide".into());
+        return Err(ErrorCode::EmptyName.into());
     }
-    RadioRepository::rename(&state.pool, radio_id, name).await.map_err(db)
+    RadioRepository::rename(&state.pool, radio_id, name).await.map_err(AppError::from)
 }
 
-pub async fn reorder_radios(state: State<'_, AppState>, profile_id: i64, ids: Vec<i64>) -> Result<(), String> {
-    RadioRepository::reorder(&state.pool, profile_id, &ids).await.map_err(db)
+pub async fn reorder_radios(state: State<'_, AppState>, profile_id: i64, ids: Vec<i64>) -> Result<(), AppError> {
+    RadioRepository::reorder(&state.pool, profile_id, &ids).await.map_err(AppError::from)
 }
 
 /// Lance la radio ; ce qui jouait s'arrête (une seule source à la fois).
 /// L'écoute est retenue dans « Dernières écoutées » (`radios-recent-updated` une fois le logo en cache).
-pub async fn radio_play(app: AppHandle, state: State<'_, AppState>, profile_id: i64, station: RadioResult, radio_id: Option<i64>) -> Result<(), String> {
+pub async fn radio_play(app: AppHandle, state: State<'_, AppState>, profile_id: i64, station: RadioResult, radio_id: Option<i64>) -> Result<(), AppError> {
     radio_service::ensure_enabled()?;
     if playback::target() == Target::Upnp {
         // Lecteur réseau : il lit le flux lui-même (pas de différé ni de titres ici).
@@ -91,7 +88,7 @@ pub async fn radio_play(app: AppHandle, state: State<'_, AppState>, profile_id: 
         playback::play(app.clone(), PathBuf::from(live::LIVE_PATH)).await;
     }
     if let Some(id) = radio_id {
-        RadioRepository::set_played(&state.pool, id).await.map_err(db)?;
+        RadioRepository::set_played(&state.pool, id).await.map_err(AppError::from)?;
     }
     let pool = state.pool.clone();
     crate::app::platform::runtime::spawn(async move {
@@ -110,8 +107,8 @@ pub async fn radio_play(app: AppHandle, state: State<'_, AppState>, profile_id: 
 }
 
 /// Radios écoutées récemment, la dernière d'abord.
-pub async fn get_radio_recent(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<RadioRecent>, String> {
-    RadioRepository::recent(&state.pool, profile_id).await.map_err(db)
+pub async fn get_radio_recent(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<RadioRecent>, AppError> {
+    RadioRepository::recent(&state.pool, profile_id).await.map_err(AppError::from)
 }
 
 /// Coupe la radio.
@@ -120,9 +117,9 @@ pub async fn radio_stop() {
 }
 
 /// Après une pause : abandonne le différé et repart du direct.
-pub async fn radio_go_live(app: AppHandle) -> Result<(), String> {
+pub async fn radio_go_live(app: AppHandle) -> Result<(), AppError> {
     if live::current().is_none() {
-        return Err("aucune radio en cours".into());
+        return Err(ErrorCode::NoRadio.into());
     }
     live::rewind_to_live();
     playback::stop_local();
@@ -160,7 +157,7 @@ pub struct RadioStatus {
 }
 
 /// État de la radio en cours ; `None` sans radio.
-pub async fn radio_status(app: AppHandle, state: State<'_, AppState>) -> Result<Option<RadioStatus>, String> {
+pub async fn radio_status(app: AppHandle, state: State<'_, AppState>) -> Result<Option<RadioStatus>, AppError> {
     let Some(s) = live::status() else { return Ok(None) };
     // Nouveau titre entendu : noté dans l'historique.
     let record = s.title.as_deref().and_then(|title| {
@@ -181,27 +178,27 @@ pub async fn radio_status(app: AppHandle, state: State<'_, AppState>) -> Result<
 }
 
 /// Les versions du flux d'une station, pour choisir la qualité.
-pub async fn radio_variants(name: String, country: Option<String>) -> Result<Vec<StreamVariant>, String> {
-    directory::variants(&name, country.as_deref()).await
+pub async fn radio_variants(name: String, country: Option<String>) -> Result<Vec<StreamVariant>, AppError> {
+    directory::variants(&name, country.as_deref()).await.map_err(AppError::from)
 }
 
 /// Une favorite change de flux (autre format, autre débit de la même station).
-pub async fn radio_set_stream(state: State<'_, AppState>, radio_id: i64, variant: StreamVariant) -> Result<(), String> {
-    RadioRepository::set_stream(&state.pool, radio_id, &variant).await.map_err(db)
+pub async fn radio_set_stream(state: State<'_, AppState>, radio_id: i64, variant: StreamVariant) -> Result<(), AppError> {
+    RadioRepository::set_stream(&state.pool, radio_id, &variant).await.map_err(AppError::from)
 }
 
 /// Titres passés à l'antenne, le plus récent d'abord.
-pub async fn get_radio_titles(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<RadioTitle>, String> {
-    RadioRepository::titles(&state.pool, profile_id, 100).await.map_err(db)
+pub async fn get_radio_titles(state: State<'_, AppState>, profile_id: i64) -> Result<Vec<RadioTitle>, AppError> {
+    RadioRepository::titles(&state.pool, profile_id, 100).await.map_err(AppError::from)
 }
 
-pub async fn clear_radio_titles(state: State<'_, AppState>, profile_id: i64) -> Result<(), String> {
-    RadioRepository::clear_titles(&state.pool, profile_id).await.map_err(db)
+pub async fn clear_radio_titles(state: State<'_, AppState>, profile_id: i64) -> Result<(), AppError> {
+    RadioRepository::clear_titles(&state.pool, profile_id).await.map_err(AppError::from)
 }
 
 /// Efface l'historique : dernières radios écoutées et titres passés (les favorites restent).
-pub async fn clear_radio_history(state: State<'_, AppState>, profile_id: i64) -> Result<(), String> {
-    RadioRepository::clear_history(&state.pool, profile_id).await.map_err(db)
+pub async fn clear_radio_history(state: State<'_, AppState>, profile_id: i64) -> Result<(), AppError> {
+    RadioRepository::clear_history(&state.pool, profile_id).await.map_err(AppError::from)
 }
 
 /// Au lancement : lit le réglage.

@@ -23,10 +23,42 @@ pub enum ErrorCode {
     LastfmBadKey,
     ListenbrainzTokenRefused,
     ListenbrainzNoAccount,
+    /// Le profil administrateur ne se supprime pas.
+    AdminProfile,
+    /// La bibliothèque n'a aucun dossier.
+    NoFolder,
+    /// Ce dossier n'est pas dans la bibliothèque.
+    FolderNotInLibrary,
+    /// Le nom est vide.
+    EmptyName,
+    /// L'image est introuvable.
+    ImageNotFound,
+    /// Aucune image référencée : nettoyage annulé par prudence.
+    CleanupAborted,
+    /// La télécommande est désactivée dans les réglages.
+    AmpRemoteDisabled,
+    /// Le port est invalide.
+    BadPort,
+    /// Les lecteurs réseau sont désactivés dans les réglages.
+    NetworkPlayersDisabled,
+    /// L'adresse du serveur est vide.
+    EmptyAddress,
+    /// Aucune bibliothèque choisie.
+    NoLibraryChosen,
+    /// Aucune radio en cours.
+    NoRadio,
+    /// Aucun dossier de destination.
+    NoDestination,
+    /// Aucun déplacement à appliquer.
+    NothingToMove,
+    /// Ce lot a déjà été annulé.
+    AlreadyUndone,
+    /// L'image est vide.
+    EmptyImage,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 13] = [
+    pub const ALL: [ErrorCode; 29] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -40,9 +72,25 @@ impl ErrorCode {
         Self::LastfmBadKey,
         Self::ListenbrainzTokenRefused,
         Self::ListenbrainzNoAccount,
+        Self::AdminProfile,
+        Self::NoFolder,
+        Self::FolderNotInLibrary,
+        Self::EmptyName,
+        Self::ImageNotFound,
+        Self::CleanupAborted,
+        Self::AmpRemoteDisabled,
+        Self::BadPort,
+        Self::NetworkPlayersDisabled,
+        Self::EmptyAddress,
+        Self::NoLibraryChosen,
+        Self::NoRadio,
+        Self::NoDestination,
+        Self::NothingToMove,
+        Self::AlreadyUndone,
+        Self::EmptyImage,
     ];
 
-    /// Le code écrit par les commandes qui rendent encore une `String`.
+    /// Le code écrit par les services qui rendent encore une `String`, et le nom au journal.
     pub fn legacy(self) -> &'static str {
         match self {
             Self::ImportBusy => "deja_en_cours",
@@ -58,6 +106,22 @@ impl ErrorCode {
             Self::LastfmBadKey => "bad_key",
             Self::ListenbrainzTokenRefused => "token_refused",
             Self::ListenbrainzNoAccount => "no_account",
+            Self::AdminProfile => "admin_profile",
+            Self::NoFolder => "no_folder",
+            Self::FolderNotInLibrary => "folder_not_in_library",
+            Self::EmptyName => "empty_name",
+            Self::ImageNotFound => "image_not_found",
+            Self::CleanupAborted => "cleanup_aborted",
+            Self::AmpRemoteDisabled => "amp_remote_disabled",
+            Self::BadPort => "bad_port",
+            Self::NetworkPlayersDisabled => "network_players_disabled",
+            Self::EmptyAddress => "empty_address",
+            Self::NoLibraryChosen => "no_library_chosen",
+            Self::NoRadio => "no_radio",
+            Self::NoDestination => "no_destination",
+            Self::NothingToMove => "nothing_to_move",
+            Self::AlreadyUndone => "already_undone",
+            Self::EmptyImage => "empty_image",
         }
     }
 
@@ -136,6 +200,42 @@ impl From<std::io::Error> for AppError {
     }
 }
 
+impl From<tokio::task::JoinError> for AppError {
+    fn from(e: tokio::task::JoinError) -> Self {
+        Self::Text(e.to_string())
+    }
+}
+
+impl From<serde_json::Error> for AppError {
+    fn from(e: serde_json::Error) -> Self {
+        Self::Text(e.to_string())
+    }
+}
+
+impl From<Box<dyn std::error::Error>> for AppError {
+    fn from(e: Box<dyn std::error::Error>) -> Self {
+        Self::Text(e.to_string())
+    }
+}
+
+impl From<Box<dyn std::error::Error + Send + Sync>> for AppError {
+    fn from(e: Box<dyn std::error::Error + Send + Sync>) -> Self {
+        Self::Text(e.to_string())
+    }
+}
+
+impl AppError {
+    /// Une erreur d'une bibliothèque tierce sans famille connue : son texte en détail.
+    pub fn text(e: impl std::fmt::Display) -> Self {
+        Self::Text(e.to_string())
+    }
+
+    /// Violation d'unicité en base : un nom déjà pris.
+    pub fn is_duplicate(&self) -> bool {
+        matches!(self, Self::Database(t) | Self::Text(t) if t.contains("UNIQUE") || t.contains("duplicate"))
+    }
+}
+
 impl std::fmt::Display for AppError {
     /// Pour le journal : le code ou le texte d'origine.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -189,7 +289,7 @@ mod tests {
         }
         let mut found = Vec::new();
         visit(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut found);
-        assert!(found.iter().any(|(_, c)| c == "deja_en_cours"), "le parcours ne trouve rien");
+        assert!(found.iter().any(|(_, c)| c == "expired"), "le parcours ne trouve rien");
         let unknown: Vec<_> = found.iter().filter(|(_, c)| ErrorCode::from_legacy(c).is_none() && c != UNREACHABLE).collect();
         assert!(unknown.is_empty(), "codes d'erreur sans traduction (ErrorCode) : {unknown:?}");
     }

@@ -17,6 +17,7 @@ use crate::models::layout::PopinBody;
 use crate::models::layout::PopinSize;
 use crate::commands::library::library_command;
 use crate::commands::playlist::smart_playlist_command;
+use crate::helper::error::app_error::AppError;
 
 /// Une borne d'un intervalle (« entre ») ; l'autre est gardée, 0 à défaut.
 pub(crate) fn set_bound(group: &mut Group, path: &[usize], which: usize, text: &str) {
@@ -226,7 +227,7 @@ impl MusicApp {
                         }
                     }
                     Ok(None) => {}
-                    Err(e) => f.error = Some(e),
+                    Err(e) => f.error = Some(e.full()),
                 }
                 if f.mix {
                     f.limit = limit_of(f.limit.count);
@@ -267,7 +268,7 @@ impl MusicApp {
             async move {
                 match serde_json::from_value(rules) {
                     Ok(r) => smart_playlist_command::count_smart_playlist(app.state(), r, Some(source)).await,
-                    Err(e) => Err(e.to_string()),
+                    Err(e) => Err(AppError::from(e)),
                 }
             },
             move |me, r| {
@@ -280,7 +281,7 @@ impl MusicApp {
                     Ok(n) => f.count = Some(n),
                     Err(e) => {
                         f.count = None;
-                        f.error = Some(e);
+                        f.error = Some(e.full());
                     }
                 }
                 true
@@ -323,7 +324,7 @@ impl MusicApp {
                     Err(e) => {
                         let Some(f) = me.smart_form() else { return true };
                         f.saving = false;
-                        f.error = Some(e);
+                        f.error = Some(e.full());
                     }
                 }
                 true

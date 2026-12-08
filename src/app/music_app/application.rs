@@ -192,7 +192,6 @@ use crate::models::settings::SettingsMsg;
 use crate::models::artists::ArtistsMsg;
 use crate::models::albums::AlbumsMsg;
 use crate::models::albums::ViewMode;
-use crate::mapper::albums::NO_GENRE;
 use crate::models::tracks::TracksMsg;
 use crate::models::tracks::PageKind;
 use crate::models::home::PlaylistRow;
@@ -233,7 +232,7 @@ impl MusicApp {
             Route::Library(Section::Folders) => ui_file!("/ui/templates/folders/Folders.ui", context = cx, styles = css),
             Route::Library(Section::Years) => ui_file!("/ui/templates/years/Years.ui", context = cx, styles = css),
             Route::Library(Section::Quality) => ui_file!("/ui/templates/quality/Quality.ui", context = cx, styles = css),
-            Route::Genre(_) | Route::Decade(_) | Route::Composer(_) => ui_file!("/ui/templates/genres/GenreDetail.ui", context = cx, styles = css),
+            Route::Genre(_) | Route::Decade(_) | Route::Composer(_) | Route::Mix(_) | Route::Quality(_) => ui_file!("/ui/templates/genres/GenreDetail.ui", context = cx, styles = css),
             Route::Artist(_) => ui_file!("/ui/templates/artists/ArtistDetail.ui", context = cx, styles = css),
             Route::Tags(_) => ui_file!("/ui/templates/tags/TagWorkshop.ui", context = cx, styles = css),
             Route::Track(_) => ui_file!("/ui/templates/tracks/TrackDetail.ui", context = cx, styles = css),
@@ -274,6 +273,12 @@ impl Application for MusicApp {
                 self.history.push(route);
                 self.load_page();
                 self.settle(std::time::Duration::from_secs(20));
+                // L'atelier lit tous ses fichiers d'un bloc : un gros lot dépasse le calme
+                // d'une seconde et demie.
+                let start = std::time::Instant::now();
+                while self.views.tags.as_ref().is_some_and(|p| p.loading) && start.elapsed() < std::time::Duration::from_secs(900) {
+                    self.settle(std::time::Duration::from_secs(20));
+                }
             }
             for msg in std::mem::take(&mut self.export_msgs) {
                 self.update(msg);
@@ -385,6 +390,14 @@ impl Application for MusicApp {
         changed
     }
 
+    /// La taille de l'interface (Réglages › Apparence) ; le mini-lecteur garde la sienne.
+    fn interface_zoom(&self) -> f32 {
+        if self.views.mini.active || !crate::mapper::settings::settings_appearance::zoom_supported() {
+            return 1.;
+        }
+        self.zoom_percent() as f32 / 100.
+    }
+
     fn take_window_commands(&mut self) -> Vec<WindowCommand> {
         std::mem::take(&mut self.window_commands)
     }
@@ -401,6 +414,11 @@ impl Application for MusicApp {
 
     fn window_changed(&mut self, state: karbon_ui::window::WindowState) -> bool {
         self.mini_window(state)
+    }
+
+    /// Les touches de la fenêtre hors des champs de saisie : raccourcis de RustMusic.
+    fn key(&mut self, press: karbon_ui::ui::runtime::KeyPress) -> bool {
+        self.key_pressed(press)
     }
 
     fn tray_event(&mut self, event: karbon_ui::window::TrayEvent) -> bool {

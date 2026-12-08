@@ -1,5 +1,4 @@
 {#if self.is_nested_manage(b.id)}
-    <!-- Ce bouton a ouvert le menu « Gérer » par-dessus la liste : il en porte l'ancre. -->
     <button id="sidebar.library.manage.open"
             class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center
                    cursor-pointer transition-colors

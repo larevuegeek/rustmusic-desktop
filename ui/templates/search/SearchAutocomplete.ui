@@ -14,6 +14,7 @@
                       dark:text-neutral-100 dark:placeholder:text-[#8b948f]
                       text-[#1a1c1a] placeholder:text-[#6f736d]
                       h-[34px] p-0 border-0"
+               id={format!("search-{}", self.search_focus).as_str()} autofocus={self.search_focus > 0}
                type="search" value={self.search.as_str()} oninput={Msg::Search}
                onkeydown={Msg::SearchKey} placeholder={t("search.placeholder")}
                aria-label={t("search.label")} aria-haspopup="listbox" aria-expanded={self.open(Menu::Search)}>

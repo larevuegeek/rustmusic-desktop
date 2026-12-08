@@ -348,7 +348,7 @@ impl MusicApp {
                     if f.pairing && f.challenge.is_none() {
                         f.code.clear();
                     }
-                    f.error = Some(e);
+                    f.error = Some(e.full());
                 }
             }
             true
@@ -376,7 +376,7 @@ impl MusicApp {
                         p.folders = folders.into_iter().map(|x| (x.id, x.name)).collect();
                     }
                 }
-                Err(e) => f.error = Some(e),
+                Err(e) => f.error = Some(e.full()),
             }
             true
         });
@@ -424,7 +424,7 @@ impl MusicApp {
                             me.dlna_load();
                         }
                     }
-                    Err(e) => f.error = Some(e),
+                    Err(e) => f.error = Some(e.full()),
                 }
                 true
             },
@@ -470,7 +470,7 @@ impl MusicApp {
                     Err(e) => {
                         let Some(f) = me.add_server() else { return true };
                         f.busy = false;
-                        f.error = Some(e);
+                        f.error = Some(e.full());
                     }
                 }
                 true
@@ -522,7 +522,7 @@ impl MusicApp {
             f.loading = false;
             match r {
                 Ok(v) => f.folders = v.into_iter().map(|x| (x.id, x.name)).collect(),
-                Err(e) => f.error = Some(e),
+                Err(e) => f.error = Some(e.full()),
             }
             true
         });
@@ -550,7 +550,7 @@ impl MusicApp {
                 Err(e) => {
                     let Some(f) = me.server_folders() else { return true };
                     f.busy = false;
-                    f.error = Some(e);
+                    f.error = Some(e.full());
                 }
             }
             true

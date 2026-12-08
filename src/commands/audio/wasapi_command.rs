@@ -8,6 +8,7 @@ use serde::Serialize;
 
 #[cfg(target_os = "windows")]
 use crate::core::audio_player::audio_output_wasapi;
+use crate::helper::error::app_error::AppError;
 
 const NOT_WINDOWS_ERR: &str = "WASAPI exclusive est disponible uniquement sur Windows.";
 
@@ -44,7 +45,7 @@ pub struct WasapiDeviceCapabilities {
 }
 
 /// Liste les devices de sortie audio détectés par WASAPI.
-pub fn wasapi_list_output_devices() -> Result<Vec<WasapiDeviceInfo>, String> {
+pub fn wasapi_list_output_devices() -> Result<Vec<WasapiDeviceInfo>, AppError> {
     #[cfg(target_os = "windows")]
     {
         return audio_output_wasapi::list_output_devices().map(|devs| {
@@ -54,7 +55,7 @@ pub fn wasapi_list_output_devices() -> Result<Vec<WasapiDeviceInfo>, String> {
                     friendly_name: d.friendly_name,
                 })
                 .collect()
-        });
+        }).map_err(AppError::from);
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -63,10 +64,10 @@ pub fn wasapi_list_output_devices() -> Result<Vec<WasapiDeviceInfo>, String> {
 }
 
 /// Renvoie le nom du device par défaut (sortie audio Windows actuelle).
-pub fn wasapi_default_device_name() -> Result<String, String> {
+pub fn wasapi_default_device_name() -> Result<String, AppError> {
     #[cfg(target_os = "windows")]
     {
-        return audio_output_wasapi::default_output_device_name();
+        return audio_output_wasapi::default_output_device_name().map_err(AppError::from);
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -98,7 +99,7 @@ pub fn set_dop_preference(enabled: bool) {
 /// Coût : ~200-500 ms selon le nombre de rates × bit-depths probes.
 pub fn wasapi_probe_device_capabilities(
     device_id: String,
-) -> Result<WasapiDeviceCapabilities, String> {
+) -> Result<WasapiDeviceCapabilities, AppError> {
     #[cfg(target_os = "windows")]
     {
         return audio_output_wasapi::probe_device_capabilities(device_id).map(|c| {
@@ -110,7 +111,7 @@ pub fn wasapi_probe_device_capabilities(
                 mix_bit_depth: c.mix_bit_depth,
                 mix_channels: c.mix_channels,
             }
-        });
+        }).map_err(AppError::from);
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -127,7 +128,7 @@ pub fn wasapi_probe_device_capabilities(
 pub fn wasapi_test_format_negotiation(
     source_rate: u32,
     channels: u16,
-) -> Result<WasapiFormatInfo, String> {
+) -> Result<WasapiFormatInfo, AppError> {
     #[cfg(target_os = "windows")]
     {
         return audio_output_wasapi::try_negotiate_exclusive_format(source_rate, channels, None)
@@ -137,7 +138,7 @@ pub fn wasapi_test_format_negotiation(
                 bits_per_sample: f.bits_per_sample,
                 sample_type: format!("{:?}", f.sample_type),
             })
-            .map_err(|e| e.to_string());
+            .map_err(AppError::text);
     }
     #[cfg(not(target_os = "windows"))]
     {

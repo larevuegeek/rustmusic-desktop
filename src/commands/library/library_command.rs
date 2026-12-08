@@ -39,13 +39,14 @@ use crate::service::library::library_service::{IMPORT, Listing, LibrarySaveConte
 use crate::{app::platform::app_state::AppState};
 use crate::service::external_server::feedback_service::{self, Feedback};
 use crate::query::track::track_list_row::TrackListRow;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 pub async fn add_files(
     app: crate::app::AppHandle,
     state: State<'_, AppState>, 
     library_id: i64,
     files: Vec<String>
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     
     let mut tracks: Vec<TrackListRow> = Vec::new();
 
@@ -71,9 +72,9 @@ pub async fn add_directory(
     state: State<'_, AppState>, 
     library_id: i64,
     directory: String
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     
-    let Some(token) = IMPORT.start() else { return Err("deja_en_cours".into()) };
+    let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
     let tracks: Vec<TrackListRow> = save_dir_to_library(app, &state.pool, library_id, directory, &token).await?;
 
     Ok(tracks)
@@ -85,31 +86,31 @@ pub async fn add_directory(
 pub async fn get_track_artists(
     state: State<'_, AppState>,
     track_id: String,
-) -> Result<Vec<TrackArtistRow>, String> {
+) -> Result<Vec<TrackArtistRow>, AppError> {
     LibraryTrackArtistRepository::find_artists_of_track(&state.pool, &track_id)
         .await
-        .map_err(|e| format!("Failed to get track artists: {}", e))
+        .map_err(AppError::from)
 }
 
 
 pub async fn get_track_locations(
     state: State<'_, AppState>,
     paths: Vec<String>,
-) -> Result<Vec<TrackLocation>, String> {
+) -> Result<Vec<TrackLocation>, AppError> {
     if paths.is_empty() {
         return Ok(Vec::new());
     }
 
     LibraryTrackRepository::find_locations(&state.pool, &paths)
         .await
-        .map_err(|e| format!("Failed to locate tracks: {e}"))
+        .map_err(AppError::from)
 }
 
 pub async fn repair_artist_links(
     state: State<'_, AppState>,
     library_id: Option<i64>,
-) -> Result<ArtistLinkReport, String> {
-    crate::service::library::artist_link_repair::repair(&state.pool, library_id).await
+) -> Result<ArtistLinkReport, AppError> {
+    crate::service::library::artist_link_repair::repair(&state.pool, library_id).await.map_err(AppError::from)
 }
 
 /// Dossier de bibliothèque introuvable au scan, et le montage où il a été retrouvé.
@@ -153,12 +154,12 @@ pub async fn relocate_library_root(
     state: State<'_, AppState>,
     old_root: String,
     new_root: String,
-) -> Result<u64, String> {
+) -> Result<u64, AppError> {
     if !std::path::Path::new(&new_root).is_dir() {
-        return Err("nouveau_dossier_introuvable".into());
+        return Err(ErrorCode::FolderNotFound.into());
     }
     // Pas pendant un import : il écrirait des chemins que la réécriture ne verrait pas.
-    let Some(_token) = IMPORT.start() else { return Err("deja_en_cours".into()) };
+    let Some(_token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
     let n = crate::service::library::relocate::relocate_prefix(&state.pool, &old_root, &new_root).await?;
     log::info!("📁 Bibliothèque déplacée : {old_root} → {new_root} ({n} fichiers)");
     Ok(n)
@@ -168,10 +169,10 @@ pub async fn rescan_library(
     app: crate::app::AppHandle,
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     // Bibliothèque distante : on synchronise avec son serveur.
     if LibraryRepository::find_library_by_id(&state.pool, library_id).await.is_ok_and(|l| l.server_id.is_some()) {
-        let Some(token) = IMPORT.start() else { return Err("deja_en_cours".into()) };
+        let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
         crate::service::external_server::sync_service::sync_library(app, &state.pool, library_id, &token).await?;
         return Ok(Vec::new());
     }
@@ -179,13 +180,13 @@ pub async fn rescan_library(
     // Récupérer tous les dossiers actifs de la bibliothèque
     let dirs = LibraryDirRepository::find_active(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get library dirs: {}", e))?;
+        .map_err(AppError::from)?;
 
     if dirs.is_empty() {
-        return Err("Aucun dossier enregistré dans cette bibliothèque".to_string());
+        return Err(ErrorCode::NoFolder.into());
     }
 
-    let Some(token) = IMPORT.start() else { return Err("deja_en_cours".into()) };
+    let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
 
     let library_name = LibraryRepository::find_library_by_id(&state.pool, library_id)
         .await
@@ -264,10 +265,10 @@ pub async fn rescan_library(
 pub async fn get_library_last_scan(
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, AppError> {
     let last_scan = LibraryDirRepository::find_last_scan_at(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get last scan: {}", e))?;
+        .map_err(AppError::from)?;
 
     Ok(last_scan.map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true)))
 }
@@ -275,20 +276,20 @@ pub async fn get_library_last_scan(
 pub async fn get_library_dirs(
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<Vec<crate::entity::library::library_dirs::LibraryDir>, String> {
+) -> Result<Vec<crate::entity::library::library_dirs::LibraryDir>, AppError> {
     LibraryDirRepository::find_all_by_library_id(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get library dirs: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_tracks_by_dir(
     state: State<'_, AppState>,
     library_id: i64,
     dir_id: String,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_tracks_by_dir_id(&state.pool, library_id, &dir_id)
         .await
-        .map_err(|e| format!("Failed to get tracks by dir: {}", e))
+        .map_err(AppError::from)
 }
 
 /// Pistes sous un sous-dossier quelconque (sélection d'un dossier dans la vue Dossiers).
@@ -296,10 +297,10 @@ pub async fn get_tracks_under_path(
     state: State<'_, AppState>,
     library_id: i64,
     path: String,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_tracks_under_path(&state.pool, library_id, &path)
         .await
-        .map_err(|e| format!("Failed to get tracks under path: {}", e))
+        .map_err(AppError::from)
 }
 
 // ============================================================================
@@ -311,16 +312,16 @@ pub async fn list_directory(
     state: State<'_, AppState>,
     library_id: i64,
     path: String,
-) -> Result<Vec<DirEntry>, String> {
+) -> Result<Vec<DirEntry>, AppError> {
 
     // Vérifier que le chemin demandé est bien dans un dossier importé de cette bibliothèque
     let dirs = LibraryDirRepository::find_all_by_library_id(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get dirs: {}", e))?;
+        .map_err(AppError::from)?;
 
     // Canonicalize le chemin demandé pour éviter les path traversal (../../)
     let canonical_path = std::fs::canonicalize(&path)
-        .map_err(|e| format!("Invalid path: {}", e))?;
+        .map_err(AppError::from)?;
 
     // Les chemins rendus gardent la forme du dossier importé : canonicalize change
     // un lecteur réseau (S:\) en \\?\UNC\…, que la bibliothèque ne reconnaît pas.
@@ -338,14 +339,14 @@ pub async fn list_directory(
     }
 
     let Some(base) = base else {
-        return Err("Accès refusé : ce dossier n'est pas dans la bibliothèque".to_string());
+        return Err(ErrorCode::FolderNotInLibrary.into());
     };
 
     let path = canonical_path.to_string_lossy().to_string();
 
     // Lire le contenu du dossier
     let read_dir = std::fs::read_dir(&path)
-        .map_err(|e| format!("Failed to read directory: {}", e))?;
+        .map_err(AppError::from)?;
 
     let mut entries: Vec<DirEntry> = Vec::new();
 
@@ -437,12 +438,12 @@ pub async fn list_directory(
     Ok(entries)
 }
 
-pub fn get_file_tags(path: String) -> Result<FileTagsInfo, String> {
+pub fn get_file_tags(path: String) -> Result<FileTagsInfo, AppError> {
     use crate::core::audio_analyser::audio_analyser::AudioAnalyser;
 
     let file_buf = PathBuf::from(&path);
-    let metadata = std::fs::metadata(&path).map_err(|e| format!("Failed to read metadata: {}", e))?;
-    let audio_file = AudioAnalyser::analyse_audio_file(&file_buf).map_err(|e| e.to_string())?;
+    let metadata = std::fs::metadata(&path).map_err(AppError::from)?;
+    let audio_file = AudioAnalyser::analyse_audio_file(&file_buf).map_err(AppError::from)?;
 
     let filename = file_buf.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
     let extension = file_buf.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).unwrap_or_default();
@@ -477,10 +478,10 @@ pub fn get_file_tags(path: String) -> Result<FileTagsInfo, String> {
 pub async fn remove_library_dir(
     state: State<'_, AppState>,
     dir_id: String,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     LibraryDirRepository::delete_library_dir(&state.pool, &dir_id)
         .await
-        .map_err(|e| format!("Failed to remove library dir: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn rescan_library_dir(
@@ -488,10 +489,10 @@ pub async fn rescan_library_dir(
     state: State<'_, AppState>,
     library_id: i64,
     dir_id: String,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     let dirs = LibraryDirRepository::find_all_by_library_id(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get dirs: {}", e))?;
+        .map_err(AppError::from)?;
 
     let dir = dirs.into_iter().find(|d| d.id == dir_id)
         .ok_or_else(|| "Directory not found".to_string())?;
@@ -501,19 +502,19 @@ pub async fn rescan_library_dir(
         return Ok(Vec::new());
     }
 
-    let Some(token) = IMPORT.start() else { return Err("deja_en_cours".into()) };
-    save_dir_to_library(app, &state.pool, library_id, dir.path, &token).await
+    let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
+    save_dir_to_library(app, &state.pool, library_id, dir.path, &token).await.map_err(AppError::from)
 }
 
 pub fn save_thumbnail(
     app: crate::app::AppHandle,
     image_data: Vec<u8>,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     
     // 1. Résoudre le chemin AppData/covers
     let covers_dir: PathBuf = crate::app::platform::paths::covers_dir();
 
-    thumbnail_saver(&covers_dir, &image_data, false)
+    thumbnail_saver(&covers_dir, &image_data, false).map_err(AppError::from)
 }
 
 /// Ecrit la vignette de la pochette embarquee d'un fichier.
@@ -523,9 +524,9 @@ pub fn save_thumbnail(
 pub fn save_thumbnail_from_file(
     app: crate::app::AppHandle,
     path: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, AppError> {
     let audio = crate::core::audio_analyser::audio_analyser::AudioAnalyser::analyse_audio_file(&PathBuf::from(&path))
-        .map_err(|e| format!("Analyse de {path} : {e}"))?;
+        .map_err(AppError::from)?;
 
     let Some(image) = audio.tags.attached_images.first() else {
         return Ok(None);
@@ -536,14 +537,14 @@ pub fn save_thumbnail_from_file(
 
     let covers_dir: PathBuf = crate::app::platform::paths::covers_dir();
 
-    thumbnail_saver(&covers_dir, &image.image_data, false).map(Some)
+    thumbnail_saver(&covers_dir, &image.image_data, false).map(Some).map_err(AppError::from)
 }
 
-pub fn read_cover_as_base64(path: String) -> Result<String, String> {
+pub fn read_cover_as_base64(path: String) -> Result<String, AppError> {
     // Générer la miniature à la volée si elle n'existe pas
     let resolved = resolve_thumbnail(&path).unwrap_or(path);
 
-    let data = std::fs::read(&resolved).map_err(|e| e.to_string())?;
+    let data = std::fs::read(&resolved).map_err(AppError::from)?;
     let mime = if data.starts_with(&[0xFF, 0xD8]) { "image/jpeg" }
                else if data.starts_with(b"\x89PNG") { "image/png" }
                else { "image/jpeg" };
@@ -553,29 +554,29 @@ pub fn read_cover_as_base64(path: String) -> Result<String, String> {
 
 /// Vérifie/génère un thumbnail et retourne le chemin résolu
 /// Utilisé par le frontend en mode asset pour s'assurer que le fichier existe
-pub fn resolve_cover_thumbnail(path: String) -> Result<String, String> {
+pub fn resolve_cover_thumbnail(path: String) -> Result<String, AppError> {
     resolve_thumbnail(&path)
-        .ok_or_else(|| format!("Impossible de générer la miniature pour: {}", path))
+        .ok_or_else(|| format!("Impossible de générer la miniature pour: {}", path)).map_err(AppError::from)
 }
 
 /// Pochette pré-floutée pour les fonds, générée hors du fil principal.
-pub async fn resolve_blurred_cover(path: String, saturation: f32, blur: f32) -> Result<String, String> {
+pub async fn resolve_blurred_cover(path: String, saturation: f32, blur: f32) -> Result<String, AppError> {
     crate::app::platform::runtime::spawn_blocking(move || {
         crate::helper::library::thumbnail_helper::blurred_cover(&path, saturation, blur)
     })
     .await
-    .map_err(|e| format!("pochette floue : {e}"))?
-    .map(|path_part| path_part.to_string_lossy().into_owned())
+    .map_err(AppError::from)?
+    .map(|path_part| path_part.to_string_lossy().into_owned()).map_err(AppError::from)
 }
 
 pub async fn create_library(
     state: State<'_, AppState>, 
     payload: LibraryCreate
-) -> Result<Library, String> {
+) -> Result<Library, AppError> {
 
     let library: Library = match LibraryRepository::insert_library(&state.pool, &payload).await {
         Ok(library) => library,
-        Err(e) => return Err(format!("Failed to insert library : {}", e))
+        Err(e) => return Err(format!("Failed to insert library : {}", e).into())
     };
 
     // La toute première bibliothèque d'un profil devient sa bibliothèque par
@@ -594,7 +595,7 @@ pub async fn create_library(
 pub async fn remove_library(
     state: State<'_, AppState>,
     library_id: i64
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, AppError> {
 
     // Le profil est lu AVANT la suppression : après, la ligne n'existe plus et
     // on ne saurait plus à qui redonner un défaut.
@@ -608,10 +609,10 @@ pub async fn remove_library(
 
     LibraryRepository::remove_library(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to remove library: {}", e))?;
+        .map_err(AppError::from)?;
 
     if !remote_paths.is_empty() {
-        let mut conn = state.pool.acquire().await.map_err(|e| e.to_string())?;
+        let mut conn = state.pool.acquire().await.map_err(AppError::from)?;
         let _ = crate::repository::server::server_repository::ServerRepository::purge_paths(&mut conn, &remote_paths).await;
     }
 
@@ -628,11 +629,11 @@ pub async fn remove_library(
 pub async fn set_default_library(
     state: State<'_, AppState>,
     library_id: i64
-) -> Result<(), String> {
+) -> Result<(), AppError> {
 
     LibraryRepository::set_default(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to set default library: {}", e))
+        .map_err(AppError::from)
 }
 
 /// Renomme une bibliothèque ; un nom déjà pris dans le profil est refusé (UNIQUE).
@@ -640,24 +641,24 @@ pub async fn rename_library(
     state: State<'_, AppState>,
     library_id: i64,
     name: String,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Nom vide".to_string());
+        return Err(ErrorCode::EmptyName.into());
     }
     LibraryRepository::rename(&state.pool, library_id, name)
         .await
-        .map_err(|e| format!("Failed to rename library: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_library(
     state: State<'_, AppState>, 
     library_id: i64
-) -> Result<Library, String> {
+) -> Result<Library, AppError> {
 
     let library: Library = match LibraryRepository::find_library_by_id(&state.pool, library_id).await {
         Ok(library) => library,
-        Err(e) => return Err(format!("Failed to get library : {}", e))
+        Err(e) => return Err(format!("Failed to get library : {}", e).into())
     };
 
     Ok(library)
@@ -666,11 +667,11 @@ pub async fn get_library(
 pub async fn get_libraries(
     state: State<'_, AppState>, 
     profile_id: i64
-) -> Result<Vec<Library>, String> {
+) -> Result<Vec<Library>, AppError> {
 
     let libraries: Vec<Library> = match LibraryRepository::find_libraries_by_profile_id(&state.pool, profile_id).await {
         Ok(libraries) => libraries,
-        Err(e) => return Err(format!("Failed to get libraries : {}", e))
+        Err(e) => return Err(format!("Failed to get libraries : {}", e).into())
     };
 
     Ok(libraries)
@@ -679,11 +680,11 @@ pub async fn get_libraries(
 pub async fn create_library_cache(
     state: State<'_, AppState>, 
     payload: LibraryCacheCreate
-) -> Result<LibraryCache, String> {
+) -> Result<LibraryCache, AppError> {
 
     let library_cache: LibraryCache = match LibraryCacheRepository::upsert_library_cache(&state.pool, payload).await {
         Ok(lc) => lc,
-        Err(e) => return Err(format!("Failed to insert library : {}", e))
+        Err(e) => return Err(format!("Failed to insert library : {}", e).into())
     };
 
     Ok(library_cache)
@@ -692,11 +693,11 @@ pub async fn create_library_cache(
 pub async fn get_library_cache_id_by_path(
     state: State<'_, AppState>, 
     path: String
-) -> Result<Option<i64>, String> {
+) -> Result<Option<i64>, AppError> {
 
     let library_cache_id: Option<i64> = match LibraryCacheRepository::get_library_cache_id_by_path(&state.pool, &path).await {
         Ok(lc_id) => lc_id,
-        Err(e) => return Err(format!("Failed to get library cache ID : {}", e))
+        Err(e) => return Err(format!("Failed to get library cache ID : {}", e).into())
     };
 
     Ok(library_cache_id)
@@ -705,11 +706,11 @@ pub async fn get_library_cache_id_by_path(
 pub async fn get_track(
     state: State<'_, AppState>,
     library_track_id: String
-) -> Result<TrackDetailRow, String> {
+) -> Result<TrackDetailRow, AppError> {
 
     let new_track: TrackDetailRow = match LibraryTrackRepository::find_track_by_id(&state.pool, library_track_id).await {
         Ok(track) => track,
-        Err(e) => return Err(format!("Failed to get track : {}", e))
+        Err(e) => return Err(format!("Failed to get track : {}", e).into())
     };
 
     Ok(new_track)
@@ -719,7 +720,7 @@ pub async fn set_track_rating(
     state: State<'_, AppState>,
     track_id: String,
     rating: Option<f64>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     // Une note va de 0,5 à 5,0 par pas d'un demi. Hors de ces bornes — zéro
     // compris — elle vaut « pas de note », donc NULL : c'est ce qui distingue
     // « jamais noté » de « noté zéro » dans les tris.
@@ -737,7 +738,7 @@ pub async fn set_track_rating(
     });
     LibraryTrackRepository::update_rating(&state.pool, &track_id, normalized)
         .await
-        .map_err(|e| format!("Failed to update rating: {}", e))?;
+        .map_err(AppError::from)?;
     // Morceau d'un serveur : la note lui est renvoyée (entière, de 0 à 5).
     let path = LibraryTrackRepository::find_path_by_id(&state.pool, &track_id).await.ok().flatten();
     if let Some(path) = path {
@@ -750,11 +751,11 @@ pub async fn set_track_rating(
 pub async fn get_tracks(
     state: State<'_, AppState>,
     library_id: i64
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
 
     LibraryTrackRepository::find_all_tracks_by_library_id(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get tracks: {}", e))
+        .map_err(AppError::from)
 }
 
 /// Enregistre qu'un morceau a été écouté.
@@ -773,10 +774,10 @@ pub async fn get_tracks(
 pub async fn mark_track_played(
     state: State<'_, AppState>,
     path: String,
-) -> Result<Option<crate::repository::library::library_track_repository::PlayStats>, String> {
+) -> Result<Option<crate::repository::library::library_track_repository::PlayStats>, AppError> {
     let touched = LibraryTrackRepository::mark_played(&state.pool, &path)
         .await
-        .map_err(|e| format!("Compteur d'écoutes : {e}"))?;
+        .map_err(AppError::from)?;
 
     // Tracé en information, et non en débogage.
     //
@@ -894,10 +895,12 @@ pub async fn get_tracks_paginated(
     quality: Option<String>,
     favorites: Option<bool>,
     genre: Option<String>,
-) -> Result<PaginatedTracks, String> {
+    years: Option<(i64, i64)>,
+    albums: Option<String>,
+) -> Result<PaginatedTracks, AppError> {
 
     let (sort_col, sort_bind) = resolve_sort(sort_by.as_deref());
-    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref() };
+    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref(), years, albums: albums.as_deref() };
 
     let dir = match sort_dir.as_deref() {
         Some("desc") => "DESC",
@@ -907,7 +910,7 @@ pub async fn get_tracks_paginated(
     let (tracks, total) = LibraryTrackRepository::find_tracks_paginated(
         &state.pool, library_id, offset, limit, &sort_col, sort_bind.as_deref(), dir,
         filter.as_deref(), missing_cover.unwrap_or(false), &extra,
-    ).await.map_err(|e| format!("Failed to get tracks: {}", e))?;
+    ).await.map_err(AppError::from)?;
 
     Ok(PaginatedTracks { tracks, total })
 }
@@ -928,11 +931,13 @@ pub async fn get_track_letter_offsets(
     quality: Option<String>,
     favorites: Option<bool>,
     genre: Option<String>,
-) -> Result<Vec<LetterOffset>, String> {
-    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref() };
+    years: Option<(i64, i64)>,
+    albums: Option<String>,
+) -> Result<Vec<LetterOffset>, AppError> {
+    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref(), years, albums: albums.as_deref() };
     let letters = LibraryTrackRepository::find_title_letter_offsets(
         &state.pool, library_id, sort_dir.as_deref() == Some("desc"), filter.as_deref(), missing_cover.unwrap_or(false), &extra,
-    ).await.map_err(|e| format!("Failed to get letter offsets: {}", e))?;
+    ).await.map_err(AppError::from)?;
     Ok(letters.into_iter().map(|(letter, offset)| LetterOffset { letter, offset }).collect())
 }
 
@@ -940,48 +945,48 @@ pub async fn get_tracks_by_album(
     state: State<'_, AppState>,
     library_id: i64,
     library_album_id: String
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_all_tracks_album_by_library_id(&state.pool, library_id, library_album_id)
         .await
-        .map_err(|e| format!("Failed to get album tracks: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_album(
     state: State<'_, AppState>,
     library_album_id: String
-) -> Result<AlbumDetailRow, String> {
+) -> Result<AlbumDetailRow, AppError> {
     LibraryAlbumRepository::find_album_by_id(&state.pool, library_album_id)
         .await
-        .map_err(|e| format!("Failed to get album: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_albums(
     state: State<'_, AppState>,
     library_id: i64,
     missing_cover: Option<bool>
-) -> Result<Vec<AlbumListRow>, String> {
+) -> Result<Vec<AlbumListRow>, AppError> {
     LibraryAlbumRepository::find_all_albums_by_library_id(&state.pool, library_id, missing_cover)
         .await
-        .map_err(|e| format!("Failed to get albums: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_artist(
     state: State<'_, AppState>,
     library_artist_id: String
-) -> Result<ArtistDetailRow, String> {
+) -> Result<ArtistDetailRow, AppError> {
     LibraryArtistRepository::find_artist_by_id(&state.pool, library_artist_id)
         .await
-        .map_err(|e| format!("Failed to get artist: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_tracks_by_artist(
     state: State<'_, AppState>,
     library_id: i64,
     artist_id: String,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_tracks_view_by_artist_id(&state.pool, library_id, &artist_id)
         .await
-        .map_err(|e| format!("Failed to get artist tracks: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_tracks_by_artist_paginated(
@@ -990,14 +995,14 @@ pub async fn get_tracks_by_artist_paginated(
     artist_id: String,
     limit: Option<i64>,
     offset: Option<i64>,
-) -> Result<PaginatedTracks, String> {
+) -> Result<PaginatedTracks, AppError> {
     let limit = limit.unwrap_or(20);
     let offset = offset.unwrap_or(0);
 
     let (tracks, total) = tokio::try_join!(
         LibraryTrackRepository::find_tracks_view_by_artist_id_paginated(&state.pool, library_id, &artist_id, limit, offset),
         LibraryTrackRepository::count_tracks_by_artist_id(&state.pool, library_id, &artist_id),
-    ).map_err(|e| format!("Failed to get artist tracks: {}", e))?;
+    ).map_err(AppError::from)?;
 
     Ok(PaginatedTracks { tracks, total })
 }
@@ -1006,19 +1011,19 @@ pub async fn get_albums_by_artist(
     state: State<'_, AppState>,
     library_id: i64,
     artist_id: String,
-) -> Result<Vec<AlbumListRow>, String> {
+) -> Result<Vec<AlbumListRow>, AppError> {
     LibraryAlbumRepository::find_albums_by_artist_id(&state.pool, library_id, &artist_id, true)
         .await
-        .map_err(|e| format!("Failed to get artist albums: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_artists(
     state: State<'_, AppState>,
     library_id: i64
-) -> Result<Vec<ArtistListRow>, String> {
+) -> Result<Vec<ArtistListRow>, AppError> {
     LibraryArtistRepository::find_all_artists_by_library_id(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get artists: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_similar_artists(
@@ -1026,11 +1031,11 @@ pub async fn get_similar_artists(
     library_id: i64,
     artist_id: String,
     limit: Option<i64>,
-) -> Result<Vec<ArtistListRow>, String> {
+) -> Result<Vec<ArtistListRow>, AppError> {
     let limit = limit.unwrap_or(10);
     LibraryArtistRepository::find_similar_artists(&state.pool, library_id, &artist_id, limit)
         .await
-        .map_err(|e| format!("Failed to get similar artists: {}", e))
+        .map_err(AppError::from)
 }
 
 pub(crate) fn portraits_dir() -> PathBuf {
@@ -1041,20 +1046,20 @@ pub(crate) fn portraits_dir() -> PathBuf {
     folder
 }
 
-pub(crate) fn client_deezer(seconds: u64) -> Result<reqwest::Client, String> {
+pub(crate) fn client_deezer(seconds: u64) -> Result<reqwest::Client, AppError> {
     reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(seconds))
         .build()
-        .map_err(|e| format!("HTTP client error: {}", e))
+        .map_err(AppError::from)
 }
 
 const PORTRAIT_FIELDS: &[&str] = &["picture_xl", "picture_big", "picture_medium"];
 
 /// Portrait Deezer d'un nom : `Ok(None)` introuvable, `Err` passager (réseau, quota, téléchargement).
-pub(crate) async fn deezer_portrait(client: &reqwest::Client, name: &str) -> Result<Option<Vec<u8>>, String> {
+pub(crate) async fn deezer_portrait(client: &reqwest::Client, name: &str) -> Result<Option<Vec<u8>>, AppError> {
     let url = format!("https://api.deezer.com/search/artist?q={}&limit=1", urlencoding::encode(name));
     let Some(image) = search_first(client, &url, PORTRAIT_FIELDS).await? else { return Ok(None) };
-    download(client, &image).await.map(Some).ok_or_else(|| "téléchargement".to_string())
+    download(client, &image).await.map(Some).ok_or_else(|| "téléchargement".to_string()).map_err(AppError::from)
 }
 
 /// Ce qu'une passe de récupération rapporte à l'interface.
@@ -1071,10 +1076,10 @@ pub async fn fetch_artist_image(
     state: State<'_, AppState>,
     artist_id: String,
     artist_name: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, AppError> {
     match ArtistRepository::get_image_url(&state.pool, &artist_id)
         .await
-        .map_err(|e| format!("DB error: {}", e))?
+        .map_err(AppError::from)?
     {
         Some(url) if !url.is_empty() => return Ok(Some(url)),
         Some(_) => return Ok(None),
@@ -1088,7 +1093,7 @@ pub async fn fetch_artist_image(
         Ok(None) => {
             ArtistRepository::update_image_url(&state.pool, &artist_id, "")
                 .await
-                .map_err(|e| format!("Failed to update artist image: {}", e))?;
+                .map_err(AppError::from)?;
             return Ok(None);
         }
         Err(e) => {
@@ -1103,7 +1108,7 @@ pub async fn fetch_artist_image(
     let path_part = save_artist_image(&portraits_dir(), &name, &bytes)?;
     ArtistRepository::update_image_url(&state.pool, &artist_id, &path_part)
         .await
-        .map_err(|e| format!("Failed to update artist image: {}", e))?;
+        .map_err(AppError::from)?;
     Ok(Some(path_part))
 }
 
@@ -1113,24 +1118,24 @@ pub async fn fetch_all_artist_images(
     app: crate::app::AppHandle,
     state: State<'_, AppState>,
     force: Option<bool>,
-) -> Result<RecoverySummary, String> {
-    let Some(token) = PORTRAIT_FETCH.start() else { return Err("deja_en_cours".into()) };
+) -> Result<RecoverySummary, AppError> {
+    let Some(token) = PORTRAIT_FETCH.start() else { return Err(ErrorCode::ImportBusy.into()) };
 
     if force.unwrap_or(false) {
         ArtistRepository::reset_not_found_images(&state.pool)
             .await
-            .map_err(|e| format!("DB error reset: {}", e))?;
+            .map_err(AppError::from)?;
         ComposerRepository::reset_not_found(&state.pool)
             .await
-            .map_err(|e| format!("DB error reset: {}", e))?;
+            .map_err(AppError::from)?;
     }
 
     let artists = ArtistRepository::find_without_image(&state.pool)
         .await
-        .map_err(|e| format!("DB error: {}", e))?;
+        .map_err(AppError::from)?;
     let composers = composer::without_photo(&state.pool)
         .await
-        .map_err(|e| format!("DB error: {}", e))?;
+        .map_err(AppError::from)?;
     let total = artists.len() + composers.len();
     if total == 0 {
         return Ok(RecoverySummary { found: 0, errors: 0, cancelled: false });
@@ -1201,7 +1206,7 @@ pub async fn fetch_all_artist_images(
             Err(e) => {
                 errors += 1;
                 log::warn!("[portraits] compositeur '{}' : {}", name, e);
-                if e.contains("Quota") {
+                if e.to_string().contains("Quota") {
                     token.sleep(5000).await;
                 }
             }
@@ -1224,25 +1229,25 @@ pub async fn set_album_cover(
     state: State<'_, AppState>,
     album_id: String,
     image_path: String,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     let src = std::path::PathBuf::from(&image_path);
     if !src.exists() {
-        return Err("Image file not found".to_string());
+        return Err(ErrorCode::ImageNotFound.into());
     }
 
     let image_data = std::fs::read(&src)
-        .map_err(|e| format!("Failed to read image: {}", e))?;
+        .map_err(AppError::from)?;
 
     let mut covers_dir = crate::app::platform::paths::data_root().unwrap_or_default();
     covers_dir.push("com.larevuegeek.rustmusic");
     covers_dir.push("covers");
 
     let saved_path = crate::helper::library::thumbnail_helper::thumbnail_saver(&covers_dir, &image_data, false)
-        .map_err(|e| format!("Failed to save cover: {}", e))?;
+        .map_err(AppError::from)?;
 
     LibraryAlbumRepository::update_cover_url_by_id(&state.pool, &album_id, &saved_path)
         .await
-        .map_err(|e| format!("Failed to update DB: {}", e))?;
+        .map_err(AppError::from)?;
 
     Ok(saved_path)
 }
@@ -1263,22 +1268,22 @@ pub struct DeezerCoverResult {
 pub async fn search_deezer_covers(
     query: String,
     limit: Option<i64>,
-) -> Result<Vec<DeezerCoverResult>, String> {
+) -> Result<Vec<DeezerCoverResult>, AppError> {
     let limit = limit.unwrap_or(12);
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(5))
         .build()
-        .map_err(|e| format!("HTTP error: {}", e))?;
+        .map_err(AppError::from)?;
 
     let encoded = urlencoding::encode(&query);
     let url = format!("https://api.deezer.com/search/album?q={}&limit={}", encoded, limit);
 
     let resp = client.get(&url).send().await
-        .map_err(|e| format!("Deezer API error: {}", e))?;
+        .map_err(AppError::from)?;
 
     let json = resp.json::<serde_json::Value>().await
-        .map_err(|e| format!("JSON parse error: {}", e))?;
+        .map_err(AppError::from)?;
 
     let results = json["data"]
         .as_array()
@@ -1304,27 +1309,27 @@ pub async fn apply_deezer_cover(
     state: State<'_, AppState>,
     album_id: String,
     cover_url: String,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(5))
         .build()
-        .map_err(|e| format!("HTTP error: {}", e))?;
+        .map_err(AppError::from)?;
 
     let bytes = client.get(&cover_url).send().await
-        .map_err(|e| format!("Download error: {}", e))?
+        .map_err(AppError::from)?
         .bytes().await
-        .map_err(|e| format!("Read error: {}", e))?;
+        .map_err(AppError::from)?;
 
     let mut covers_dir = crate::app::platform::paths::data_root().unwrap_or_default();
     covers_dir.push("com.larevuegeek.rustmusic");
     covers_dir.push("covers");
 
     let saved_path = crate::helper::library::thumbnail_helper::thumbnail_saver(&covers_dir, &bytes.to_vec(), false)
-        .map_err(|e| format!("Save error: {}", e))?;
+        .map_err(AppError::from)?;
 
     LibraryAlbumRepository::update_cover_url_by_id(&state.pool, &album_id, &saved_path)
         .await
-        .map_err(|e| format!("DB error: {}", e))?;
+        .map_err(AppError::from)?;
 
     Ok(saved_path)
 }
@@ -1344,7 +1349,7 @@ pub async fn fetch_album_cover(
     album_id: String,
     album_title: String,
     artist_name: Option<String>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, AppError> {
     let client = client_deezer(3)?;
     let query = match artist_name {
         Some(ref artist_name) => format!("{} {}", artist_name, album_title),
@@ -1363,7 +1368,7 @@ pub async fn fetch_album_cover(
     let path_part = crate::helper::library::thumbnail_helper::thumbnail_saver(&covers_root(), &bytes, false)?;
     LibraryAlbumRepository::update_cover_url_by_id(&state.pool, &album_id, &path_part)
         .await
-        .map_err(|e| format!("Failed to update album cover: {}", e))?;
+        .map_err(AppError::from)?;
     Ok(Some(path_part))
 }
 
@@ -1372,12 +1377,12 @@ pub async fn fetch_all_album_covers(
     app: crate::app::AppHandle,
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<RecoverySummary, String> {
-    let Some(token) = COVER_FETCH.start() else { return Err("deja_en_cours".into()) };
+) -> Result<RecoverySummary, AppError> {
+    let Some(token) = COVER_FETCH.start() else { return Err(ErrorCode::ImportBusy.into()) };
 
     let albums = LibraryAlbumRepository::find_albums_without_cover(&state.pool, library_id)
         .await
-        .map_err(|e| format!("DB error: {}", e))?;
+        .map_err(AppError::from)?;
     let total = albums.len();
     if total == 0 {
         return Ok(RecoverySummary { found: 0, errors: 0, cancelled: false });
@@ -1454,11 +1459,11 @@ pub struct CleanupSummary {
 }
 
 /// Supprime les images que rien ne cite et allège les trop lourdes ; épargne celles de moins d'une heure (scan en cours).
-pub async fn clean_image_cache(state: State<'_, AppState>) -> Result<CleanupSummary, String> {
+pub async fn clean_image_cache(state: State<'_, AppState>) -> Result<CleanupSummary, AppError> {
     let mut cites: std::collections::HashSet<String> = std::collections::HashSet::new();
     let references = ImageRepository::referenced_paths(&state.pool)
         .await
-        .map_err(|e| format!("DB error: {}", e))?;
+        .map_err(AppError::from)?;
     for path_part in references {
         // Par nom de fichier : hachage md5 ou id d'artiste, uniques — et insensible
         // à un dossier de données déplacé.
@@ -1467,13 +1472,13 @@ pub async fn clean_image_cache(state: State<'_, AppState>) -> Result<CleanupSumm
         }
     }
     if cites.is_empty() {
-        return Err("Aucune image référencée : nettoyage annulé par prudence".into());
+        return Err(ErrorCode::CleanupAborted.into());
     }
 
     let root = covers_root();
     tokio::task::spawn_blocking(move || sweep_images(&root, &cites))
         .await
-        .map_err(|e| e.to_string())
+        .map_err(AppError::from)
 }
 
 fn sweep_images(root: &std::path::Path, cites: &std::collections::HashSet<String>) -> CleanupSummary {
@@ -1543,10 +1548,10 @@ pub struct TagColumnCandidate {
 pub async fn get_library_tag_keys(
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<Vec<TagColumnCandidate>, String> {
+) -> Result<Vec<TagColumnCandidate>, AppError> {
     let lines = LibraryTrackRepository::find_tags_json(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to read tags: {e}"))?;
+        .map_err(AppError::from)?;
 
     let mut effective: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
 
@@ -1619,20 +1624,20 @@ pub async fn get_mix_tracks(
     decade: Option<i64>,
     year: Option<i64>,
     limit: i64,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_mix_tracks(&state.pool, library_id, &kind, genre.as_deref(), decade, year, limit.clamp(1, 200))
         .await
-        .map_err(|e| format!("get_mix_tracks: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_tracks_by_genre(
     state: State<'_, AppState>,
     library_id: i64,
     genre: String,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_tracks_by_genre(&state.pool, library_id, &genre)
         .await
-        .map_err(|e| format!("get_tracks_by_genre: {}", e))
+        .map_err(AppError::from)
 }
 
 /// Les titres d'une période (une décennie, ou une année quand `start == end`).
@@ -1641,10 +1646,21 @@ pub async fn get_tracks_by_years(
     library_id: i64,
     start: i64,
     end: i64,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_tracks_by_years(&state.pool, library_id, start, end)
         .await
-        .map_err(|e| format!("get_tracks_by_years: {}", e))
+        .map_err(AppError::from)
+}
+
+/// Les titres de ces albums.
+pub async fn get_tracks_by_albums(
+    state: State<'_, AppState>,
+    library_id: i64,
+    album_ids: Vec<String>,
+) -> Result<Vec<TrackListRow>, AppError> {
+    LibraryTrackRepository::find_tracks_by_albums(&state.pool, library_id, &album_ids)
+        .await
+        .map_err(AppError::from)
 }
 
 /// Un genre de la bibliothèque assez varié pour faire un mix.
@@ -1659,21 +1675,21 @@ pub struct GenreMix {
 }
 
 /// Les genres qui font un vrai mix (assez d'artistes et de titres), les plus fournis d'abord.
-pub async fn get_mix_genres(state: State<'_, AppState>, library_id: i64) -> Result<Vec<GenreMix>, String> {
+pub async fn get_mix_genres(state: State<'_, AppState>, library_id: i64) -> Result<Vec<GenreMix>, AppError> {
     use crate::core::smart_playlist::mix_variety::{MIN_ARTISTS, MIN_TRACKS};
     let lines = LibraryGenreRepository::find_mix_genres(&state.pool, library_id, MIN_TRACKS, MIN_ARTISTS)
         .await
-        .map_err(|e| format!("get_mix_genres: {e}"))?;
+        .map_err(AppError::from)?;
     Ok(lines.into_iter().map(|(name, tracks_count, artists)| GenreMix { name, tracks_count, artists }).collect())
 }
 
 pub async fn get_genres(
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<Vec<GenreView>, String> {
+) -> Result<Vec<GenreView>, AppError> {
     let rows = LibraryGenreRepository::find_all_genres(&state.pool, library_id)
         .await
-        .map_err(|e| format!("Failed to get genres: {}", e))?;
+        .map_err(AppError::from)?;
 
     // Pochettes et artistes phares en deux requêtes pour tous les genres, plutôt qu'une par genre.
     let mut covers: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
@@ -1704,11 +1720,11 @@ pub async fn get_genres(
 pub async fn get_library_stats(
     state: State<'_, AppState>,
     library_id: i64,
-) -> Result<LibraryStats, String> {
+) -> Result<LibraryStats, AppError> {
     let (total_tracks, total_duration_sec, total_size_bytes, avg_bitrate, total_play_count) =
         LibraryStatsRepository::get_main_counters(&state.pool, library_id)
             .await
-            .map_err(|e| format!("stats: {}", e))?;
+            .map_err(AppError::from)?;
 
     let total_albums = LibraryStatsRepository::count_albums(&state.pool, library_id).await;
     let total_artists = LibraryStatsRepository::count_artists(&state.pool, library_id).await;

@@ -8,8 +8,7 @@ pub struct TracksView {
     pub sort_icon: &'static str,
     pub sorts: Vec<Choice>,
     pub densities: Vec<Choice>,
-    pub genre_label: String,
-    pub genres: Option<Vec<(String, String, bool)>>,
+    pub facets: crate::models::shared::FacetsView,
     pub loaded: String,
     pub letters: Vec<(&'static str, bool)>,
 }

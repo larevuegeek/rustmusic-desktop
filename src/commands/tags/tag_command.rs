@@ -36,6 +36,7 @@ use crate::service::library::move_service;
 use crate::app::platform::app_state::AppState;
 use crate::entity::audio::audio_tags::ImageType;
 use crate::query::track::track_list_row::TrackListRow;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Ce que le frontend envoie.
 ///
@@ -85,7 +86,7 @@ pub struct ImageSlotPayload {
 }
 
 impl TryFrom<ImageSlotPayload> for ImageSlot {
-    type Error = String;
+    type Error = AppError;
 
     fn try_from(p: ImageSlotPayload) -> Result<Self, Self::Error> {
         let description = p.description.unwrap_or_default();
@@ -94,12 +95,12 @@ impl TryFrom<ImageSlotPayload> for ImageSlot {
             (Some(id), _) => ImageSource::Existing(id),
             (None, Some(path)) => {
                 let bytes = std::fs::read(&path)
-                    .map_err(|e| format!("Lecture de l'image {path} : {e}"))?;
+                    .map_err(AppError::from)?;
                 // La préparation n'a lieu qu'ici, à l'ajout ou au remplacement.
                 // Une image conservée est recopiée telle quelle, ce qui évite
                 // de la réencoder — et de la dégrader — à chaque correction de
                 // titre. Voir `image_prep`.
-                let prepared = image_prep::prepare(&bytes).map_err(|e| e.to_string())?;
+                let prepared = image_prep::prepare(&bytes).map_err(AppError::from)?;
                 ImageSource::New {
                     data: prepared.data,
                     mime_type: prepared.mime_type,
@@ -140,7 +141,7 @@ impl TryFrom<TagEditPayload> for TagEdit {
     // illisible, format non reconnu). Échouer à la conversion garantit qu'on
     // n'écrit rien du tout — mieux vaut refuser l'enregistrement entier que
     // d'écrire les textes en laissant tomber l'image en silence.
-    type Error = String;
+    type Error = AppError;
 
     fn try_from(p: TagEditPayload) -> Result<Self, Self::Error> {
         let images = match (p.images, p.cover) {
@@ -155,11 +156,10 @@ impl TryFrom<TagEditPayload> for TagEdit {
             // Les deux ensemble n'ont pas de sens : la liste finale contient
             // déjà sa pochette. Accepter reviendrait à deviner laquelle prime.
             (Some(_), Some(_)) => {
-                return Err(
+                return Err(AppError::text(
                     "Charge utile incohérente : liste d'images et pochette commune \
-                     ne peuvent pas être envoyées ensemble."
-                        .to_string(),
-                )
+                     ne peuvent pas être envoyées ensemble.",
+                ))
             }
         };
 
@@ -204,11 +204,11 @@ pub struct EditableTags {
 }
 
 /// Relit les tags éditables directement depuis le fichier.
-pub fn read_track_tags(path: String) -> Result<EditableTags, String> {
+pub fn read_track_tags(path: String) -> Result<EditableTags, AppError> {
     let file = crate::core::audio_analyser::audio_analyser::AudioAnalyser::analyse_audio_file(
         &std::path::PathBuf::from(&path),
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(AppError::from)?;
 
     Ok(to_editable(file.tags))
 }
@@ -266,11 +266,11 @@ pub struct EmbeddedImage {
 }
 
 /// Liste les images intégrées au fichier, dans leur ordre d'apparition.
-pub fn read_track_images(path: String) -> Result<Vec<EmbeddedImage>, String> {
+pub fn read_track_images(path: String) -> Result<Vec<EmbeddedImage>, AppError> {
     let file = crate::core::audio_analyser::audio_analyser::AudioAnalyser::analyse_audio_file(
         &std::path::PathBuf::from(&path),
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(AppError::from)?;
 
     Ok(file
         .tags
@@ -322,17 +322,15 @@ pub struct WorkshopTrack {
 /// liste, pas de quoi l'examiner — la loupe sert à ça.
 const WORKSHOP_THUMB_EDGE: u32 = 96;
 
-/// Lit tout ce dont l'atelier a besoin, en **une seule passe par fichier**.
+/// Les champs éditables de chaque fichier, sans les pochettes : l'atelier s'affiche dès
+/// qu'ils sont lus, les pochettes suivent (`read_workshop_covers`).
 ///
-/// # Pourquoi une commande dédiée
-/// L'atelier appelait `read_track_tags` par fichier. Or cette analyse extrait
-/// **et encode en base64** toutes les images intégrées au passage — puis
-/// l'atelier les jetait. Sur cent morceaux, c'était des dizaines de mégaoctets
-/// décodés, encodés et abandonnés, plus cent allers-retours par le pont IPC.
-///
-/// Ici l'analyse a lieu une fois et sert aux deux : les champs éditables, et
-/// une vignette réduite de la pochette.
-pub async fn read_workshop_tracks(paths: Vec<String>) -> Result<Vec<WorkshopTrack>, String> {
+/// # Pourquoi en deux temps
+/// Réduire une pochette coûte bien plus que lire les tags : sur mille morceaux aux
+/// pochettes presque toutes différentes, l'atelier attendait la dernière vignette
+/// avant d'afficher quoi que ce soit. L'analyse légère ne décode ni n'encode aucune
+/// image.
+pub async fn read_workshop_tracks(paths: Vec<String>) -> Result<Vec<WorkshopTrack>, AppError> {
     tokio::task::spawn_blocking(move || {
         use rayon::prelude::*;
 
@@ -344,53 +342,68 @@ pub async fn read_workshop_tracks(paths: Vec<String>) -> Result<Vec<WorkshopTrac
             .into_par_iter()
             .map(|path| {
                 let analysed = crate::core::audio_analyser::audio_analyser::AudioAnalyser::
-                    analyse_audio_file(&std::path::PathBuf::from(&path));
-
+                    analyse_for_import(&std::path::PathBuf::from(&path));
                 let writable = injector::is_writable(std::path::Path::new(&path));
-
-                let Ok(file) = analysed else {
+                match analysed {
+                    Ok(file) => WorkshopTrack { path, tags: to_editable(file.tags), cover: None, readable: true, writable },
                     // Un fichier illisible reste dans la liste : le faire
                     // disparaître laisserait croire qu'il a été traité.
-                    return WorkshopTrack {
-                        path,
-                        tags: EditableTags::default(),
-                        cover: None,
-                        readable: false,
-                        writable: false,
-                    };
-                };
-
-                let cover = file
-                    .tags
-                    .attached_images
-                    .iter()
-                    // La pochette est celle typée comme telle ; à défaut, la
-                    // première image donne un aperçu utilisable.
-                    .find(|img| matches!(img.image_type, Some(ImageType::CoverFront)))
-                    .or_else(|| file.tags.attached_images.first())
-                    .and_then(|img| {
-                        image_prep::thumbnail(&img.image_data, WORKSHOP_THUMB_EDGE)
-                            .ok()
-                            .map(|small| {
-                                format!(
-                                    "data:image/jpeg;base64,{}",
-                                    general_purpose::STANDARD.encode(&small)
-                                )
-                            })
-                    });
-
-                WorkshopTrack {
-                    path,
-                    tags: to_editable(file.tags),
-                    cover,
-                    readable: true,
-                    writable,
+                    Err(_) => WorkshopTrack { path, tags: EditableTags::default(), cover: None, readable: false, writable: false },
                 }
             })
             .collect()
     })
     .await
-    .map_err(|e| format!("Lecture de l'atelier interrompue : {e}"))
+    .map_err(AppError::from)
+}
+
+/// La vignette de la pochette de chaque fichier, dans l'ordre donné : la pochette
+/// typée comme telle, à défaut la première image, à défaut celle du dossier.
+pub async fn read_workshop_covers(paths: Vec<String>) -> Result<Vec<(String, Option<String>)>, AppError> {
+    tokio::task::spawn_blocking(move || {
+        use rayon::prelude::*;
+        use std::hash::{Hash, Hasher};
+
+        // Les morceaux d'un album portent souvent la même image, et partent sur
+        // plusieurs fils à la fois : le premier la réduit, les autres attendent son
+        // résultat au lieu de refaire le travail.
+        type Slot = std::sync::Arc<std::sync::OnceLock<Option<String>>>;
+        let thumbs: std::sync::Mutex<std::collections::HashMap<u64, Slot>> = Default::default();
+        let thumbnail = |data: &[u8]| {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            data.hash(&mut h);
+            let slot = match thumbs.lock() {
+                Ok(mut m) => m.entry(h.finish()).or_default().clone(),
+                Err(_) => Slot::default(),
+            };
+            slot.get_or_init(|| {
+                image_prep::thumbnail(data, WORKSHOP_THUMB_EDGE)
+                    .ok()
+                    .map(|small| format!("data:image/jpeg;base64,{}", general_purpose::STANDARD.encode(&small)))
+            })
+            .clone()
+        };
+
+        paths
+            .into_par_iter()
+            .map(|path| {
+                let cover = crate::core::audio_analyser::audio_analyser::AudioAnalyser::
+                    analyse_audio_file(&std::path::PathBuf::from(&path))
+                    .ok()
+                    .and_then(|file| {
+                        let images = &file.tags.attached_images;
+                        images
+                            .iter()
+                            .find(|img| matches!(img.image_type, Some(ImageType::CoverFront)))
+                            .or_else(|| images.first())
+                            .and_then(|img| thumbnail(&img.image_data))
+                    });
+                (path, cover)
+            })
+            .collect()
+    })
+    .await
+    .map_err(AppError::from)
 }
 
 /// Une image choisie sur le disque, préparée et prête à être montrée.
@@ -414,9 +427,9 @@ pub struct PreparedImageView {
 /// donc l'image affichée ici est exactement celle qui sera écrite dans le
 /// fichier à l'enregistrement. Sans cet aller-retour, l'utilisateur validerait
 /// à l'aveugle une recompression qu'il ne peut pas défaire.
-pub fn prepare_image(path: String) -> Result<PreparedImageView, String> {
-    let bytes = std::fs::read(&path).map_err(|e| format!("Lecture de l'image : {e}"))?;
-    let prepared = image_prep::prepare(&bytes).map_err(|e| e.to_string())?;
+pub fn prepare_image(path: String) -> Result<PreparedImageView, AppError> {
+    let bytes = std::fs::read(&path).map_err(AppError::from)?;
+    let prepared = image_prep::prepare(&bytes).map_err(AppError::from)?;
 
     let encoded = general_purpose::STANDARD.encode(&prepared.data);
     Ok(PreparedImageView {
@@ -475,46 +488,46 @@ fn image_extension(bytes: &[u8]) -> &'static str {
 /// Le pendant distant de `prepare_image`, pour la pochette que propose une
 /// source en ligne. Comme lui, il montre le résultat réel : on ne valide pas à
 /// l'aveugle une image qu'on n'a pas vue à côté de celle qu'elle remplace.
-pub async fn prepare_image_from_url(url: String) -> Result<DownloadedImageView, String> {
+pub async fn prepare_image_from_url(url: String) -> Result<DownloadedImageView, AppError> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
-        .map_err(|e| format!("Client HTTP : {e}"))?;
+        .map_err(AppError::from)?;
 
     let response = client
         .get(&url)
         .send()
         .await
-        .map_err(|e| format!("Téléchargement de l'image : {e}"))?;
+        .map_err(AppError::from)?;
 
     if !response.status().is_success() {
-        return Err(format!("Téléchargement de l'image : {}", response.status()));
+        return Err(format!("Téléchargement de l'image : {}", response.status()).into());
     }
 
     let bytes = response
         .bytes()
         .await
-        .map_err(|e| format!("Lecture de l'image : {e}"))?
+        .map_err(AppError::from)?
         .to_vec();
 
     if bytes.is_empty() {
-        return Err("Image vide.".to_string());
+        return Err(ErrorCode::EmptyImage.into());
     }
     if bytes.len() > MAX_DOWNLOAD_BYTES {
         return Err(format!(
             "Image trop lourde ({} Mo).",
             bytes.len() / (1024 * 1024)
-        ));
+        ).into());
     }
 
     // Redimensionner et réencoder est du calcul pur : sur la boucle asynchrone,
     // une pochette de 1000 px bloquerait tout le reste le temps du traitement.
     let prepared = tokio::task::spawn_blocking({
         let bytes = bytes.clone();
-        move || image_prep::prepare(&bytes).map_err(|e| e.to_string())
+        move || image_prep::prepare(&bytes).map_err(AppError::from)
     })
     .await
-    .map_err(|e| format!("Préparation de l'image : {e}"))??;
+    .map_err(AppError::from)??;
 
     // Nom déterministe : redemander deux fois la même pochette réécrit le même
     // fichier au lieu d'en semer un nouveau à chaque clic.
@@ -527,7 +540,7 @@ pub async fn prepare_image_from_url(url: String) -> Result<DownloadedImageView, 
     );
     let path = std::env::temp_dir().join(name);
     std::fs::write(&path, &bytes)
-        .map_err(|e| format!("Écriture du fichier temporaire : {e}"))?;
+        .map_err(AppError::from)?;
 
     let encoded = general_purpose::STANDARD.encode(&prepared.data);
     Ok(DownloadedImageView {
@@ -590,9 +603,9 @@ pub async fn restore_tags(
     pool: &sqlx::SqlitePool,
     path: &str,
     blob: &str,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     let tags: EditableTags =
-        serde_json::from_str(blob).map_err(|e| format!("Journal illisible : {e}"))?;
+        serde_json::from_str(blob).map_err(AppError::from)?;
 
     let field = |value: Option<String>| match value {
         Some(v) => FieldEdit::Set(v),
@@ -621,10 +634,10 @@ pub async fn restore_tags(
 
     let target = path.to_string();
     tokio::task::spawn_blocking(move || {
-        injector::apply(std::path::Path::new(&target), &edit).map_err(|e| e.to_string())
+        injector::apply(std::path::Path::new(&target), &edit).map_err(AppError::from)
     })
     .await
-    .map_err(|e| format!("Restauration interrompue : {e}"))??;
+    .map_err(AppError::from)??;
 
     // La base décrit encore l'état corrigé : on rejoue l'import, comme après
     // n'importe quelle écriture.
@@ -648,7 +661,7 @@ pub async fn write_tags_batch(
     state: State<'_, AppState>,
     paths: Vec<String>,
     edit: TagEditPayload,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     // La préparation a lieu **une seule fois** pour tout le lot. La refaire par
     // fichier redécoderait et réencoderait la même image cinq cents fois.
     let tag_edit = prepare_shared_edit(edit).await?;
@@ -676,7 +689,7 @@ pub async fn write_tags_batch(
                 let edit = tag_edit.clone();
                 let pool = pool.clone();
                 let app = app_task.clone();
-                async move { write_and_resync(app, pool, path, edit).await }
+                async move { write_and_resync(app, pool, path, edit).await.map_err(|e| e.full()) }
             },
             |progress| {
                 let _ = app_progress.emit("batch-progress", progress);
@@ -721,7 +734,7 @@ pub async fn write_tags_each(
     app: crate::app::AppHandle,
     state: State<'_, AppState>,
     items: Vec<TagEditItem>,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     let paths: Vec<String> = items.iter().map(|item| item.path.clone()).collect();
 
     let prepared: std::collections::HashMap<String, TagEdit> =
@@ -729,10 +742,10 @@ pub async fn write_tags_each(
             items
                 .into_iter()
                 .map(|item| TagEdit::try_from(item.edit).map(|edit| (item.path, edit)))
-                .collect::<Result<std::collections::HashMap<_, _>, String>>()
+                .collect::<Result<std::collections::HashMap<_, _>, AppError>>()
         })
         .await
-        .map_err(|e| format!("Préparation du lot interrompue : {e}"))??;
+        .map_err(AppError::from)??;
 
     let _ = snapshot_tags(&state.pool, None, &paths).await;
 
@@ -764,7 +777,7 @@ pub async fn write_tags_each(
                         .get(&path)
                         .cloned()
                         .ok_or_else(|| "Aucune modification pour ce fichier".to_string())?;
-                    write_and_resync(app, pool, path, edit).await
+                    write_and_resync(app, pool, path, edit).await.map_err(|e| e.full())
                 }
             },
             |progress| {
@@ -793,7 +806,7 @@ pub async fn write_tags_each(
 /// Refuse une image « déjà présente » : cette référence désigne le contenu
 /// d'**un** fichier précis et n'a aucun sens appliquée à cinquante autres.
 /// Mieux vaut refuser que d'écrire un résultat imprévisible.
-async fn prepare_shared_edit(edit: TagEditPayload) -> Result<TagEdit, String> {
+async fn prepare_shared_edit(edit: TagEditPayload) -> Result<TagEdit, AppError> {
     tokio::task::spawn_blocking(move || {
         // Une image « déjà présente » est désignée par son contenu dans UN
         // fichier : la référence ne veut rien dire appliquée aux quarante-neuf
@@ -809,14 +822,14 @@ async fn prepare_shared_edit(edit: TagEditPayload) -> Result<TagEdit, String> {
             return Err(
                 "Sur plusieurs fichiers, seules de nouvelles images peuvent être \
                  appliquées : une image déjà présente appartient à un seul fichier."
-                    .to_string(),
+                    .into(),
             );
         }
 
         TagEdit::try_from(edit)
     })
     .await
-    .map_err(|e| format!("Préparation du lot interrompue : {e}"))?
+    .map_err(AppError::from)?
 }
 
 /// Écrit un fichier puis remet la base en accord avec lui.
@@ -829,23 +842,23 @@ async fn write_and_resync(
     pool: sqlx::SqlitePool,
     path: String,
     edit: TagEdit,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     let target = path.clone();
     tokio::task::spawn_blocking(move || {
-        injector::apply(std::path::Path::new(&target), &edit).map_err(|e| e.to_string())
+        injector::apply(std::path::Path::new(&target), &edit).map_err(AppError::from)
     })
     .await
-    .map_err(|e| format!("Tâche d'écriture interrompue : {e}"))??;
+    .map_err(AppError::from)??;
 
     let library_file = LibraryFilesRepository::find_by_path_any(&pool, &path)
         .await
-        .map_err(|e| format!("Lecture du fichier en base : {e}"))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Fichier absent de la bibliothèque : {path}"))?;
 
     let ctx = create_context(app, &pool);
     save_track_to_library(&ctx, library_file.library_id, None, path)
         .await
-        .map_err(|e| format!("Resynchronisation de la bibliothèque : {e}"))?;
+        .map_err(AppError::from)?;
 
     Ok(())
 }
@@ -856,15 +869,15 @@ async fn write_and_resync(
 /// d'un fichier : les deux doivent tenir le même contrat — préparation des
 /// images et écriture sur un fil bloquant, échec avant toute écriture si une
 /// image est illisible.
-pub async fn write_tags_blocking(path: String, edit: TagEditPayload) -> Result<(), String> {
+pub async fn write_tags_blocking(path: String, edit: TagEditPayload) -> Result<(), AppError> {
     tokio::task::spawn_blocking(move || {
         // La conversion prépare les images ajoutées : elle échoue AVANT toute
         // écriture si l'une d'elles est illisible.
         let tag_edit = TagEdit::try_from(edit)?;
-        injector::apply(std::path::Path::new(&path), &tag_edit).map_err(|e| e.to_string())
+        injector::apply(std::path::Path::new(&path), &tag_edit).map_err(AppError::from)
     })
     .await
-    .map_err(|e| format!("Tâche d'écriture interrompue : {e}"))?
+    .map_err(AppError::from)?
 }
 
 /// Le fichier accepte-t-il une réécriture de ses tags ?
@@ -884,7 +897,7 @@ pub async fn write_track_tags(
     state: State<'_, AppState>,
     path: String,
     edit: TagEditPayload,
-) -> Result<TrackListRow, String> {
+) -> Result<TrackListRow, AppError> {
     // ─── 1. Écriture dans le fichier ───
     // En cas d'échec on s'arrête ici : la base ne doit jamais décrire un
     // contenu que le fichier ne porte pas.
@@ -900,7 +913,7 @@ pub async fn write_track_tags(
     // On repart du chemin, seule information dont dispose l'appelant.
     let library_file = LibraryFilesRepository::find_by_path_any(&state.pool, &path)
         .await
-        .map_err(|e| format!("Lecture du fichier en base : {e}"))?
+        .map_err(AppError::from)?
         .ok_or_else(|| format!("Fichier absent de la bibliothèque : {path}"))?;
 
     // ─── 3. Rejouer l'import sur ce seul fichier ───
@@ -910,8 +923,9 @@ pub async fn write_track_tags(
     let ctx = create_context(app, &state.pool);
     let view = save_track_to_library(&ctx, library_file.library_id, None, path.clone())
         .await
-        .map_err(|e| format!("Resynchronisation de la bibliothèque : {e}"))?;
+        .map_err(AppError::from)?;
 
     log::info!("🏷  Tags écrits et bibliothèque resynchronisée : {path}");
     Ok(view)
 }
+

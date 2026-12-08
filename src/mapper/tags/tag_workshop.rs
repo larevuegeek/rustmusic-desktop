@@ -8,6 +8,7 @@ use crate::models::app::Msg;
 use crate::controller::tags::tracks_label;
 use crate::models::tags::TagsMsg;
 use crate::models::tags::WorkshopFile;
+use std::collections::HashSet;
 
 pub const FIELDS: [&str; 12] = [
     "track_number", "title", "artist", "album", "album_artist", "year", "genre", "disc_number", "total_tracks", "total_discs", "composer", "comment",
@@ -106,7 +107,7 @@ impl WorkshopFile {
 
     /// La pochette affichée : celle en attente, sinon celle du fichier.
     pub fn shown_cover(&self) -> Option<String> {
-        self.pending_cover.as_ref().map(|c| c.1.clone()).or_else(|| self.cover.clone())
+        self.pending_cover.as_ref().map(|c| c.1.clone()).or_else(|| self.cover.as_deref().map(str::to_string))
     }
 
     pub fn incomplete(&self) -> bool {
@@ -121,6 +122,18 @@ impl WorkshopPage {
 
     pub fn targets(&self) -> Vec<&WorkshopFile> {
         self.readable().filter(|f| self.selected.contains(&f.path)).collect()
+    }
+
+    /// Les lignes de la table : toutes, ou celles à corriger.
+    pub fn lines(&self) -> Vec<&WorkshopFile> {
+        if self.only_issues { self.files.iter().filter(|f| !f.readable || has_issue(f)).collect() } else { self.files.iter().collect() }
+    }
+
+    /// Les lignes bâties : la tranche de la fenêtre.
+    pub fn window_lines(&self) -> Vec<&WorkshopFile> {
+        let lines = self.lines();
+        let range = self.window.range(lines.len());
+        lines[range].to_vec()
     }
 }
 
@@ -193,8 +206,9 @@ impl MusicApp {
                 }
             })
             .collect();
-        let lines: Vec<&WorkshopFile> = if p.only_issues { p.files.iter().filter(|f| !f.readable || has_issue(f)).collect() } else { p.files.iter().collect() };
-        let rows = lines
+        let lines = p.lines();
+        let rows = p
+            .window_lines()
             .iter()
             .map(|f| Row {
                 path: f.path.clone(),
@@ -266,6 +280,7 @@ impl MusicApp {
             all_columns: (0..13).map(|c| (c, label(c), c == crate::mapper::tags::TITLE || p.shown.contains(&c))).collect(),
             columns,
             rows,
+            view: p.window.view,
             all_selected,
             some_selected,
             editing: p.editing.is_some(),
@@ -349,15 +364,13 @@ impl MusicApp {
         Msg::Tags(TagsMsg::Edit(path.to_string(), idx))
     }
 
-    /// Les vignettes affichées par l'atelier.
+    /// Les vignettes affichées par l'atelier : en-tête, panneau et lignes bâties.
     pub(crate) fn workshop_covers(&self) -> Vec<String> {
         let Some(p) = self.views.tags.as_ref() else { return Vec::new() };
-        let mut v: Vec<String> = Vec::new();
-        for c in p.files.iter().filter_map(|f| f.shown_cover()) {
-            if !v.contains(&c) {
-                v.push(c);
-            }
-        }
-        v
+        let head = p.files.iter().find_map(|f| f.shown_cover());
+        let panel = p.targets().into_iter().find_map(|f| f.shown_cover());
+        let rows = p.window_lines().into_iter().filter_map(|f| f.shown_cover());
+        let mut seen = HashSet::new();
+        head.into_iter().chain(panel).chain(rows).filter(|c| seen.insert(c.clone())).collect()
     }
 }

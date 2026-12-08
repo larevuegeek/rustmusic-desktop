@@ -89,7 +89,7 @@ impl MusicApp {
                 return match self.route() {
                     Route::Album(_) => self.album_sort(key),
                     Route::Artist(_) => self.artist_sort(key, true),
-                    Route::Genre(_) | Route::Decade(_) | Route::Composer(_) => self.genre_sort(key, true),
+                    Route::Genre(_) | Route::Decade(_) | Route::Composer(_) | Route::Mix(_) | Route::Quality(_) => self.genre_sort(key, true),
                     Route::Playlist(_) | Route::Liked | Route::Recent => self.playlist_sort(key),
                     _ => self.tracks_sort_column(key),
                 };

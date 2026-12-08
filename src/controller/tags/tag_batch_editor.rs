@@ -7,6 +7,7 @@ use crate::models::layout::PopinBody;
 use crate::models::layout::PopinSize;
 use crate::mapper::tags::EDITOR_FIELDS;
 use crate::commands::tags::tag_command;
+use crate::helper::error::app_error::AppError;
 
 impl MusicApp {
     pub(crate) fn batch_editor(&mut self) -> Option<&mut BatchEditor> {
@@ -109,7 +110,7 @@ impl MusicApp {
     pub(crate) fn batch_cover(&mut self, image: String) {
         let source = image.clone();
         self.backend.call(
-            async move { crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source)).await.unwrap_or_else(|e| Err(e.to_string())) },
+            async move { crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source)).await.unwrap_or_else(|e| Err(AppError::from(e))) },
             move |me, r| {
                 let Some(b) = me.batch_editor() else { return false };
                 match r {
@@ -117,7 +118,7 @@ impl MusicApp {
                         b.cover = Some(Slot { id: None, path: Some(image), src: p.src, picture_type: crate::mapper::tags::COVER, description: String::new(), mime: p.mime_type, bytes: p.bytes });
                         b.error = None;
                     }
-                    Err(err) => b.error = Some(err),
+                    Err(err) => b.error = Some(err.full()),
                 }
                 true
             },
@@ -166,7 +167,7 @@ impl MusicApp {
                     Err(e) => {
                         if let Some(b) = me.batch_editor() {
                             b.busy = false;
-                            b.error = Some(e);
+                            b.error = Some(e.full());
                         }
                     }
                 }

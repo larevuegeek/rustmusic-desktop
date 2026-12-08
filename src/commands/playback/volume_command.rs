@@ -2,6 +2,7 @@ use cpal::traits::{DeviceTrait, HostTrait};
 
 use crate::commands::playback::player_command::AUDIO_PLAYER;
 use crate::core::settings_manager::settings_manager::SettingsManager;
+use crate::helper::error::app_error::AppError;
 
 #[cfg(target_os = "linux")]
 fn is_alsa_virtual_device(name: &str) -> bool {
@@ -30,11 +31,11 @@ pub async fn get_volume() -> u8 {
     crate::commands::playback::playback::volume().await
 }
 
-pub async fn get_devices() -> Result<Vec<String>, String> {
+pub async fn get_devices() -> Result<Vec<String>, AppError> {
     let host: cpal::Host = cpal::default_host();
 
     let output_devices = host.output_devices()
-        .map_err(|e| format!("Failed to get output devices: {}", e))?;
+        .map_err(AppError::text)?;
 
     let mut devices_names: Vec<String> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();

@@ -6,6 +6,7 @@ use crate::app::State;
 
 use crate::core::system::gpu_sentinel;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Type de machine virtuelle détecté (Linux), `None` sur une vraie machine.
 pub(crate) fn detect_virt_kind() -> Option<String> {
@@ -62,7 +63,7 @@ pub fn set_compact_window_size(
     app: crate::app::AppHandle,
     width: Option<i32>,
     height: Option<i32>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     app.window(crate::app::WindowRequest::CompactSize(width, height));
     Ok(())
 }

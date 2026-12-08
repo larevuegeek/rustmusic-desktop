@@ -10,6 +10,7 @@ use crate::helper::library::image_fetch::download;
 use crate::helper::library::thumbnail_helper::save_artist_image;
 use crate::repository::artist::artist_repository::ArtistRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Wikimedia demande un client identifié ; aucune donnée personnelle.
 const USER_AGENT: &str = concat!("RustMusic/", env!("CARGO_PKG_VERSION"), " (https://rustmusic.dev)");
@@ -25,49 +26,49 @@ pub struct PortraitCandidate {
     pub full: String,
 }
 
-fn client(seconds: u64) -> Result<reqwest::Client, String> {
+fn client(seconds: u64) -> Result<reqwest::Client, AppError> {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .timeout(std::time::Duration::from_secs(seconds))
         .build()
-        .map_err(|e| e.to_string())
+        .map_err(AppError::from)
 }
 
 /// Enregistre l'image (miniatures comprises), met la base à jour et prévient l'interface.
-async fn store(app: &AppHandle, pool: &SqlitePool, artist_id: &str, bytes: &[u8]) -> Result<String, String> {
-    image::guess_format(bytes).map_err(|_| "not_an_image".to_string())?;
+async fn store(app: &AppHandle, pool: &SqlitePool, artist_id: &str, bytes: &[u8]) -> Result<String, AppError> {
+    image::guess_format(bytes).map_err(|_| AppError::from(ErrorCode::NotAnImage))?;
     // Nom neuf à chaque fois : l'ancien fichier reste en cache dans l'interface.
     let name = format!("artist_{}_{}.jpg", artist_id.replace('-', ""), chrono::Utc::now().timestamp_millis());
     let path = save_artist_image(&portraits_dir(), &name, bytes)?;
-    ArtistRepository::update_image_url(pool, artist_id, &path).await.map_err(|e| e.to_string())?;
+    ArtistRepository::update_image_url(pool, artist_id, &path).await.map_err(AppError::from)?;
     let _ = app.emit("artist-image-ready", serde_json::json!({ "artist_id": artist_id, "image_url": path }));
     Ok(path)
 }
 
-pub async fn set_artist_image(app: AppHandle, state: State<'_, AppState>, artist_id: String, image_path: String) -> Result<String, String> {
-    let bytes = std::fs::read(&image_path).map_err(|e| format!("{image_path} : {e}"))?;
+pub async fn set_artist_image(app: AppHandle, state: State<'_, AppState>, artist_id: String, image_path: String) -> Result<String, AppError> {
+    let bytes = std::fs::read(&image_path).map_err(AppError::from)?;
     store(&app, &state.pool, &artist_id, &bytes).await
 }
 
 /// Une image choisie parmi les résultats de `search_artist_portraits`.
-pub async fn apply_artist_image_url(app: AppHandle, state: State<'_, AppState>, artist_id: String, url: String) -> Result<String, String> {
+pub async fn apply_artist_image_url(app: AppHandle, state: State<'_, AppState>, artist_id: String, url: String) -> Result<String, AppError> {
     if !url.starts_with("https://") {
-        return Err("bad_url".into());
+        return Err(ErrorCode::BadUrl.into());
     }
-    let bytes = download(&client(15)?, &url).await.ok_or_else(|| "download_failed".to_string())?;
+    let bytes = download(&client(15)?, &url).await.ok_or(AppError::Network(String::new()))?;
     store(&app, &state.pool, &artist_id, &bytes).await
 }
 
 /// Sans portrait : "" (cherché sans résultat), que les passes Deezer ne reprennent pas, sauf « Relancer ».
-pub async fn clear_artist_image(app: AppHandle, state: State<'_, AppState>, artist_id: String) -> Result<(), String> {
-    ArtistRepository::update_image_url(&state.pool, &artist_id, "").await.map_err(|e| e.to_string())?;
+pub async fn clear_artist_image(app: AppHandle, state: State<'_, AppState>, artist_id: String) -> Result<(), AppError> {
+    ArtistRepository::update_image_url(&state.pool, &artist_id, "").await.map_err(AppError::from)?;
     let _ = app.emit("artist-image-ready", serde_json::json!({ "artist_id": artist_id, "image_url": "" }));
     Ok(())
 }
 
 /// Portraits possibles : Deezer, puis Wikipédia dans la langue de l'interface et en anglais.
 /// Une source qui ne répond pas est ignorée ; les deux en panne, c'est une erreur.
-pub async fn search_artist_portraits(query: String, lang: Option<String>) -> Result<Vec<PortraitCandidate>, String> {
+pub async fn search_artist_portraits(query: String, lang: Option<String>) -> Result<Vec<PortraitCandidate>, AppError> {
     let query = query.trim().to_string();
     if query.is_empty() {
         return Ok(vec![]);
@@ -90,10 +91,10 @@ pub async fn search_artist_portraits(query: String, lang: Option<String>) -> Res
                 }
             }
         }
-        if failed == langs.len() { Err("wikipedia".to_string()) } else { Ok(all) }
+        if failed == langs.len() { Err(AppError::from(ErrorCode::Wikipedia)) } else { Ok(all) }
     });
     if let (Err(a), Err(b)) = (&deezer, &wiki) {
-        return Err(format!("{a} ; {b}"));
+        return Err(format!("{a} ; {b}").into());
     }
     let mut out = deezer.unwrap_or_default();
     // Une même image (article présent dans les deux langues) une seule fois.
@@ -105,10 +106,10 @@ pub async fn search_artist_portraits(query: String, lang: Option<String>) -> Res
     Ok(out)
 }
 
-async fn deezer(http: &reqwest::Client, query: &str) -> Result<Vec<PortraitCandidate>, String> {
+async fn deezer(http: &reqwest::Client, query: &str) -> Result<Vec<PortraitCandidate>, AppError> {
     let wanted = query.to_lowercase();
     let url = format!("https://api.deezer.com/search/artist?q={}&limit=12", urlencoding::encode(query));
-    let json: serde_json::Value = http.get(&url).send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = http.get(&url).send().await.map_err(AppError::from)?.json().await.map_err(AppError::from)?;
     let mut found: Vec<(bool, u64, PortraitCandidate)> = json["data"]
         .as_array()
         .into_iter()
@@ -142,13 +143,13 @@ fn music_hint(lang: &str) -> &'static str {
     }
 }
 
-async fn wikipedia(http: &reqwest::Client, lang: &str, query: &str) -> Result<Vec<PortraitCandidate>, String> {
+async fn wikipedia(http: &reqwest::Client, lang: &str, query: &str) -> Result<Vec<PortraitCandidate>, AppError> {
     let url = format!(
         "https://{lang}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrsearch={}&gsrlimit=4\
          &prop=pageimages|description&piprop=thumbnail|original&pithumbsize=400",
         urlencoding::encode(&format!("{query} {}", music_hint(lang)))
     );
-    let json: serde_json::Value = http.get(&url).send().await.map_err(|e| e.to_string())?.json().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = http.get(&url).send().await.map_err(AppError::from)?.json().await.map_err(AppError::from)?;
     let mut pages: Vec<&serde_json::Value> = json["query"]["pages"].as_array().into_iter().flatten().collect();
     pages.sort_by_key(|p| p["index"].as_u64().unwrap_or(u64::MAX));
     Ok(pages

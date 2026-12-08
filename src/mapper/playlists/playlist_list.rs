@@ -10,7 +10,6 @@ use karbon_ui::intl::{t, t_with};
 use crate::models::app::Msg;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
-use crate::models::albums::AlbumsMsg;
 use crate::models::albums::ViewMode;
 use crate::entity::playlist::playlist::Playlist;
 
@@ -139,10 +138,7 @@ impl MusicApp {
             .iter()
             .map(|x| Choice { label: t(x.1), icon: x.2.into(), active: x.0 == page.sort, msg: Msg::Playlists(PlaylistsMsg::Sort(x.0)), icon_only: false })
             .collect();
-        let views = [(ViewMode::Grid, "albums_view.grid", "material-symbols:grid-view-outline-rounded"), (ViewMode::List, "albums_view.list", "material-symbols:view-list-outline-rounded")]
-            .into_iter()
-            .map(|(mode, l, i)| Choice { label: t(l), icon: i.into(), active: self.views.view_mode == mode, msg: Msg::Albums(AlbumsMsg::View(mode)), icon_only: true })
-            .collect();
+        let views = self.view_choices();
         PlaylistsView {
             count: pl(all_items.len(), "playlists_view.count_one", "playlists_view.count_n"),
             pinned: pl(pinned_items, "playlists_view.pinned_one", "playlists_view.pinned_n"),

@@ -102,7 +102,7 @@ impl MusicApp {
                         })
                         .collect();
                 }
-                Err(e) => c.error = Some(e),
+                Err(e) => c.error = Some(e.full()),
             }
             true
         });

@@ -161,6 +161,17 @@ impl MusicApp {
         self.data.flag_default_on("show_theme_toggle")
     }
 
+    /// Le profil de la barre du haut (et son menu, qui mène aux réglages) ; reste visible
+    /// si la roue de la barre latérale est masquée elle aussi.
+    pub fn show_top_profile(&self) -> bool {
+        self.visible("show_top_profile") || !self.visible("show_expanded_settings")
+    }
+
+    /// La roue des réglages de la barre latérale dépliée ; même règle que le profil.
+    pub fn show_sidebar_settings(&self) -> bool {
+        self.visible("show_expanded_settings") || !self.visible("show_top_profile")
+    }
+
     pub fn show_favorites(&self) -> bool {
         self.data.flag_default_on("show_favorites")
     }

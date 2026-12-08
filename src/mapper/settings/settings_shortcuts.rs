@@ -8,7 +8,7 @@ use crate::models::settings::OptionRow;
 use crate::models::settings::SettingsMsg;
 
 /// Action, libellé, groupe.
-pub const ACTIONS: [(&str, &str, &str); 10] = [
+pub const ACTIONS: [(&str, &str, &str); 13] = [
     ("playPause", "settings.shortcut_play_pause", "playback"),
     ("seekForward", "settings.shortcut_forward", "playback"),
     ("seekBackward", "settings.shortcut_backward", "playback"),
@@ -19,6 +19,9 @@ pub const ACTIONS: [(&str, &str, &str); 10] = [
     ("mute", "settings.shortcut_mute", "volume"),
     ("search", "settings.shortcut_search", "navigation"),
     ("toggleMini", "settings.shortcut_toggle_mini", "navigation"),
+    ("zoomIn", "settings.shortcut_zoom_in", "navigation"),
+    ("zoomOut", "settings.shortcut_zoom_out", "navigation"),
+    ("zoomReset", "settings.shortcut_zoom_reset", "navigation"),
 ];
 
 pub(crate) fn defaults(action: &str) -> &'static [&'static str] {
@@ -32,8 +35,42 @@ pub(crate) fn defaults(action: &str) -> &'static [&'static str] {
         "volumeDown" => &["ArrowDown"],
         "mute" => &["M"],
         "search" => &["Mod+K", "Mod+F"],
+        "zoomIn" => &["Mod+Equal", "Mod+Shift+Equal", "Mod+NumpadAdd"],
+        "zoomOut" => &["Mod+Minus", "Mod+NumpadSubtract"],
+        "zoomReset" => &["Mod+0", "Mod+Numpad0"],
         _ => &["Mod+Shift+M"],
     }
+}
+
+/// Actions qui ont un raccourci global : celles de la lecture et du volume.
+pub const GLOBAL_ACTIONS: [(&str, &str); 8] = [
+    ("playPause", "settings.shortcut_play_pause"),
+    ("next", "settings.shortcut_next"),
+    ("previous", "settings.shortcut_previous"),
+    ("seekForward", "settings.shortcut_forward"),
+    ("seekBackward", "settings.shortcut_backward"),
+    ("volumeUp", "settings.shortcut_volume_up"),
+    ("volumeDown", "settings.shortcut_volume_down"),
+    ("mute", "settings.shortcut_mute"),
+];
+
+/// Une combinaison écrite comme les réglages la gardent : `Mod` pour Ctrl (⌘ sous macOS),
+/// puis `Alt`, `Shift` et la touche (`Mod+Shift+M`).
+pub(crate) fn binding_text(hotkey: karbon_ui::hotkeys::Hotkey) -> String {
+    let mac = cfg!(target_os = "macos");
+    let mut parts = Vec::new();
+    for (held, name) in [
+        (hotkey.control, if mac { "Ctrl" } else { "Mod" }),
+        (hotkey.meta, if mac { "Mod" } else { "Win" }),
+        (hotkey.alt, "Alt"),
+        (hotkey.shift, "Shift"),
+    ] {
+        if held {
+            parts.push(name.to_string());
+        }
+    }
+    parts.push(karbon_ui::hotkeys::Hotkey::new(hotkey.key).to_string());
+    parts.join("+")
 }
 
 /// « Mod+Shift+M » en touches.
@@ -52,6 +89,8 @@ pub(crate) fn key_caps(binding: &str) -> Vec<KeyCap> {
             let label = match part {
                 "Mod" if mac => "⌘".into(),
                 "Mod" => "Ctrl".into(),
+                "Ctrl" if mac => "⌃".into(),
+                "Win" => "Win".into(),
                 "Alt" if mac => "⌥".into(),
                 "Shift" if mac => "⇧".into(),
                 "Shift" => t("settings.key_shift"),
@@ -78,14 +117,17 @@ impl MusicApp {
             .unwrap_or_default()
     }
 
-    /// Les combinaisons d'une action, en touches.
-    pub fn shortcut_combos(&self, action: &str) -> Vec<Vec<KeyCap>> {
-        let modified_items = self.shortcut_overrides();
-        let bindings: Vec<String> = match modified_items.get(action).and_then(|v| v.as_array()) {
+    /// Les combinaisons d'une action, écrites : les siennes, sinon celles d'origine.
+    pub(crate) fn shortcut_bindings(&self, action: &str) -> Vec<String> {
+        match self.shortcut_overrides().get(action).and_then(|v| v.as_array()) {
             Some(a) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
             None => defaults(action).iter().map(|s| s.to_string()).collect(),
-        };
-        bindings.iter().map(|b| key_caps(b)).collect()
+        }
+    }
+
+    /// Les combinaisons d'une action, en touches.
+    pub fn shortcut_combos(&self, action: &str) -> Vec<Vec<KeyCap>> {
+        self.shortcut_bindings(action).iter().map(|b| key_caps(b)).collect()
     }
 
     pub fn shortcut_overridden(&self, action: &str) -> bool {
@@ -107,9 +149,13 @@ impl MusicApp {
             .map(|(g, title, hint)| {
                 let mut lines: Vec<Option<OptionRow>> = ACTIONS
                     .iter()
-                    .filter(|a| a.2 == *g)
+                    .filter(|a| a.2 == *g && (crate::mapper::settings::zoom_supported() || !a.0.starts_with("zoom")))
                     .map(|(action, label, _)| {
-                        let desc = if self.shortcut_editing(action) { t("settings.shortcut_press") } else { String::new() };
+                        let desc = match (self.shortcut_editing(action), &self.views.settings.shortcut_notice) {
+                            (true, Some(notice)) => notice.clone(),
+                            (true, None) => t("settings.shortcut_press"),
+                            _ => String::new(),
+                        };
                         let words = self.shortcut_combos(action).iter().map(|c| c.iter().map(|k| k.label.clone()).collect::<Vec<_>>().join("+")).collect::<Vec<_>>().join(" ");
                         self.keep(OptionRow::new(action, t(label), desc, Control::Custom("shortcut")), &words)
                     })
@@ -145,6 +191,7 @@ impl MusicApp {
             media.push(self.keep(OptionRow::new(icon, t(key), String::new(), Control::Custom("media-key")), "media multimedia"));
         }
         out.push(self.option_group("media", Some(t("settings.shortcuts_media")), Some(t("settings.shortcuts_media_hint")), Some("settings.shortcuts_media"), media));
+        out.push(self.global_group());
         out
     }
 

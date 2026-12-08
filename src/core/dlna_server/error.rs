@@ -14,6 +14,15 @@ pub enum DlnaError {
     Internal(String),
 }
 
+impl From<DlnaError> for crate::helper::error::app_error::AppError {
+    fn from(e: DlnaError) -> Self {
+        match e {
+            DlnaError::Io(e) => e.into(),
+            other => Self::Text(other.to_string()),
+        }
+    }
+}
+
 impl fmt::Display for DlnaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

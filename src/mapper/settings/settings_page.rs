@@ -39,7 +39,7 @@ pub fn default_setting(key: &str) -> &'static str {
 
 /// La valeur de chaque réglage avant tout choix (hors langue).
 pub const DEFAULTS: &[(&str, &str)] = &[
-    ("auto_start", "false"), ("check_updates", "true"), ("minimize_to_tray", "true"), ("show_notifications", "false"),
+    ("auto_start", "false"), ("interface_zoom", "100"), ("check_updates", "true"), ("minimize_to_tray", "true"), ("show_notifications", "false"),
     ("scan_on_startup", "false"), ("single_click_play", "false"), ("show_sleep_timer", "true"),
     ("show_whats_new_button", "true"), ("show_whats_new_at_startup", "false"), ("show_theme_toggle", "true"), ("system_media_controls", "true"),
     ("wasapi_exclusive", "false"), ("dsd_dop", "false"), ("gapless", "true"), ("resume_playback", "true"),
@@ -54,9 +54,11 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("show_help_bubbles", "true"), ("auto_download_artist_images", "true"), ("podcast_speed", "1"),
     ("podcast_refresh", "6h"), ("podcast_cleanup", "24h"), ("network_players", "false"), ("airplay", "false"),
     ("artist_check_auto", "false"), ("accent_color", ""), ("mini_volume_layout", "vertical"),
-    ("blurred_backgrounds", "precomputed"), ("visual_effects", "auto"), ("shortcuts", ""),
+    ("blurred_backgrounds", "precomputed"), ("visual_effects", "auto"), ("shortcuts", ""), ("global_hotkeys", "false"), ("global_shortcuts", ""),
     ("show_sidebar_playlists", "true"), ("home_hidden", "[]"), ("home_order", "[]"), ("home_sizes", "{}"), ("home_heights", "{}"),
-    ("show_home_customize", "true"), ("show_home_add_music", "true"), ("show_top_sidebar_toggle", "true"), ("show_top_history", "true"), ("show_top_mini", "true"), ("show_collapsed_library", "true"),
+    ("show_home_customize", "true"), ("show_home_add_music", "true"), ("show_top_sidebar_toggle", "true"), ("show_top_history", "true"), ("show_top_search", "true"), ("show_top_mini", "true"), ("show_top_profile", "true"),
+    ("show_expanded_library", "true"), ("show_expanded_folders", "true"), ("show_expanded_rescan", "true"), ("show_expanded_settings", "true"),
+    ("show_collapsed_library", "true"), ("show_collapsed_rescan", "true"), ("show_collapsed_profile", "true"),
     ("show_collapsed_folders", "true"), ("show_player_like", "true"), ("show_player_queue", "true"), ("show_player_lyrics", "true"), ("show_player_add", "true"),
     ("lyrics_word_sync", "true"), ("lyrics_autosave", "false"), ("lyrics_save_format", "lrc"),
 ];
@@ -67,13 +69,14 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 pub const SECTIONS: &[(SettingsPage, &str, &str, &str, &str, &str, &[&str], Option<&str>)] = &[
     (SettingsPage::General, "general", "material-symbols:tune-rounded", "settings.general", "settings.general_hint", "settings.general_desc",
      &["auto_start", "check_updates", "minimize_to_tray", "scan_on_startup", "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "gapless",
-       "prevent_sleep", "system_media_controls", "show_notifications", "show_sleep_timer", "show_whats_new_button", "show_whats_new_at_startup", "show_theme_toggle",
+       "prevent_sleep", "system_media_controls", "show_notifications", "show_whats_new_at_startup",
        "lyrics_word_sync", "lyrics_autosave", "lyrics_save_format"], None),
     (SettingsPage::Appearance, "appearance", "material-symbols:palette-outline-rounded", "settings.appearance", "settings.appearance_hint", "settings.appearance_desc",
      &["theme", "contrast", "show_help_bubbles", "show_open_buttons", "show_pinned_albums", "show_pinned_artists", "show_liked_in_playlists",
        "show_recent_in_playlists", "show_recent_in_home", "show_favorites", "library_tabs_position", "library_tabs", "sidebar_order",
        "sidebar_playlists_order", "pins_hint_dismissed", "window_controls_style", "window_controls_position", "home_hidden", "home_order", "home_sizes", "home_heights",
-       "show_home_customize", "show_home_add_music", "show_top_sidebar_toggle", "show_top_history", "show_top_mini", "show_collapsed_library", "show_collapsed_folders", "show_player_like", "show_player_queue", "show_player_lyrics", "show_player_add"], None),
+       "show_home_customize", "show_home_add_music", "show_top_sidebar_toggle", "show_top_history", "show_top_search", "show_sleep_timer", "show_whats_new_button", "show_theme_toggle", "show_top_mini", "show_top_profile",
+       "show_expanded_library", "show_expanded_folders", "show_expanded_rescan", "show_expanded_settings", "show_collapsed_library", "show_collapsed_folders", "show_collapsed_rescan", "show_collapsed_profile", "show_player_like", "show_player_queue", "show_player_lyrics", "show_player_add"], None),
     (SettingsPage::Audio, "audio", "material-symbols:speaker-outline-rounded", "settings.audio", "settings.audio_hint", "settings.audio_desc", &["wasapi_exclusive", "dsd_dop"], None),
     (SettingsPage::Network, "network", "material-symbols:cast-rounded", "settings.network", "settings.network_hint", "settings.network_desc", &[], None),
     (SettingsPage::Servers, "servers", "material-symbols:dns-outline-rounded", "settings.servers", "settings.servers_hint", "settings.servers_desc", &[], None),

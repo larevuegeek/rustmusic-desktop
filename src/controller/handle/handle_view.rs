@@ -115,6 +115,7 @@ impl MusicApp {
             Msg::Library(m) => return self.library_update(m),
             Msg::Tracks(m) => return self.tracks_update(m),
             Msg::Albums(m) => return self.albums_update(m),
+            Msg::Facet(m) => return self.facet_update(m),
             Msg::Album(m) => return self.album_update(m),
             Msg::Artist(m) => return self.artist_update(m),
             Msg::Genres(m) => return self.genres_update(m),

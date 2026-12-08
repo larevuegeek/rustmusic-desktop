@@ -18,7 +18,7 @@ impl MusicApp {
                             Ok(c) => {
                                 me.views.settings.audio.caps.insert(name, crate::controller::settings::caps_of(c));
                             }
-                            Err(e) => dd.error = Some(e),
+                            Err(e) => dd.error = Some(e.full()),
                         }
                         true
                     });

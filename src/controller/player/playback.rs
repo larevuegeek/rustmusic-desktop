@@ -145,10 +145,10 @@ impl MusicApp {
         self.data.player.preparing = true;
         self.data.player.seek_when_ready = None;
         self.data.player.stale_output = false;
-        self.resume_when_ready(&path);
         self.set_status(Status::Playing);
         let app = self.backend.app.clone();
         let details_path = path.clone();
+        let resumed = path.clone();
         self.backend.call(
             async move {
                 // Un morceau en cours : le moteur basculerait lecture/pause au lieu de changer
@@ -168,7 +168,10 @@ impl MusicApp {
                 true
             },
         );
+        // Après `listen_started`, qui remet les compteurs à zéro : la reprise peut marquer
+        // l'écoute comme déjà comptée.
         self.listen_started();
+        self.resume_when_ready(&resumed);
     }
 
     pub(crate) fn toggle_play(&mut self) {

@@ -19,4 +19,6 @@ pub struct MixTile {
     pub menu: bool,
     /// Variante `decade` : le millésime en grand.
     pub decade: bool,
+    /// En mode sélection : coché ou non.
+    pub checked: Option<bool>,
 }

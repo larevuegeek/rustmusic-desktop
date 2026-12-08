@@ -25,6 +25,7 @@ use crate::repository::library::library_dirs_repository::LibraryDirRepository;
 use crate::repository::library::track_path_repository::TrackPathRepository;
 use crate::service::library::move_service::{self, MoveOptions, MoveOutcome};
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Un fichier de l'atelier, tel que l'interface l'envoie.
 #[derive(Debug, Deserialize)]
@@ -98,10 +99,10 @@ fn file_name(path: &str) -> String {
 ///
 /// Sert à la saisie : le message d'erreur s'affiche à la frappe, avant qu'on
 /// ait chargé quoi que ce soit.
-pub fn check_pattern(pattern: String) -> Result<Vec<String>, String> {
+pub fn check_pattern(pattern: String) -> Result<Vec<String>, AppError> {
     match pattern::parse(&pattern) {
         Ok(tokens) => Ok(pattern::referenced_fields(&tokens)),
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(AppError::text(e)),
     }
 }
 
@@ -112,7 +113,7 @@ pub async fn preview_rename(
     pattern: String,
     restructure: bool,
     library_root: Option<String>,
-) -> Result<RenamePreview, String> {
+) -> Result<RenamePreview, AppError> {
     let tokens = pattern::parse(&pattern).map_err(|e: PatternError| e.to_string())?;
 
     let mode = if restructure {
@@ -122,7 +123,7 @@ pub async fn preview_rename(
     };
     let root = library_root.unwrap_or_default();
     if restructure && root.trim().is_empty() {
-        return Err("Aucun dossier de destination.".to_string());
+        return Err(ErrorCode::NoDestination.into());
     }
 
     let inputs: Vec<FileInput> = files
@@ -145,7 +146,7 @@ pub async fn preview_rename(
         })
     })
     .await
-    .map_err(|e| format!("Calcul du plan : {e}"))?;
+    .map_err(AppError::from)?;
 
     // ─── Conflits d'unicité en base ───
     //
@@ -162,7 +163,7 @@ pub async fn preview_rename(
         .collect();
     let known = TrackPathRepository::known(&state.pool, &targets)
         .await
-        .map_err(|e| format!("Vérification des chemins : {e}"))?;
+        .map_err(AppError::from)?;
 
     let moves = plan
         .moves
@@ -217,9 +218,9 @@ pub async fn apply_rename(
     restructure: bool,
     moves: Vec<(String, String)>,
     options: Option<MoveOptions>,
-) -> Result<MoveOutcome, String> {
+) -> Result<MoveOutcome, AppError> {
     if moves.is_empty() {
-        return Err("Aucun déplacement à appliquer.".to_string());
+        return Err(ErrorCode::NothingToMove.into());
     }
     let kind = if restructure { "restructure" } else { "rename" };
 
@@ -238,18 +239,18 @@ pub async fn apply_rename(
     if options.cleanup_empty {
         options.roots = LibraryDirRepository::active_paths(&state.pool, library_id.unwrap_or(0))
             .await
-            .map_err(|e| format!("Lecture des dossiers : {e}"))?;
+            .map_err(AppError::from)?;
     }
 
-    move_service::apply_moves(&state.pool, library_id, kind, &pattern, moves, options).await
+    move_service::apply_moves(&state.pool, library_id, kind, &pattern, moves, options).await.map_err(AppError::from)
 }
 
 /// Les derniers lots du journal.
 pub async fn list_batch_journal(
     state: State<'_, AppState>,
     limit: Option<i64>,
-) -> Result<Vec<move_service::JournalEntry>, String> {
-    move_service::list_batches(&state.pool, limit.unwrap_or(20)).await
+) -> Result<Vec<move_service::JournalEntry>, AppError> {
+    move_service::list_batches(&state.pool, limit.unwrap_or(20)).await.map_err(AppError::from)
 }
 
 /// Annule un lot.
@@ -262,14 +263,14 @@ pub async fn undo_batch(
     app: crate::app::AppHandle,
     state: State<'_, AppState>,
     batch_id: String,
-) -> Result<MoveOutcome, String> {
+) -> Result<MoveOutcome, AppError> {
     let (kind, undone) = move_service::batch_kind(&state.pool, &batch_id).await?;
     if undone {
-        return Err("Ce lot a déjà été annulé.".to_string());
+        return Err(ErrorCode::AlreadyUndone.into());
     }
 
     if kind != "tags" {
-        return move_service::undo_batch(&state.pool, &batch_id).await;
+        return move_service::undo_batch(&state.pool, &batch_id).await.map_err(AppError::from);
     }
 
     let items = move_service::tags_to_restore(&state.pool, &batch_id).await?;
@@ -279,7 +280,7 @@ pub async fn undo_batch(
     for (id, path, blob) in items {
         match crate::commands::tags::tag_command::restore_tags(&app, &state.pool, &path, &blob).await {
             Ok(()) => restored.push(id),
-            Err(message) => failed.push(move_service::MoveFailure { path, message }),
+            Err(e) => failed.push(move_service::MoveFailure { path, message: e.full() }),
         }
     }
 
@@ -298,7 +299,7 @@ pub async fn undo_batch(
 ///
 /// `a → b` et `b → c` : déplacer `a` en premier écraserait `b`. Exposé à part
 /// pour que l'interface envoie une liste déjà sûre.
-pub fn order_moves(moves: Vec<(String, String)>) -> Result<Vec<(String, String)>, String> {
+pub fn order_moves(moves: Vec<(String, String)>) -> Result<Vec<(String, String)>, AppError> {
     let planned: Vec<PlannedMove> = moves
         .iter()
         .map(|(from, to)| PlannedMove {
@@ -317,7 +318,7 @@ pub fn order_moves(moves: Vec<(String, String)>) -> Result<Vec<(String, String)>
         return Err(format!(
             "{} fichiers forment une permutation circulaire. Renommez-les en deux fois.",
             cycles.len()
-        ));
+        ).into());
     }
 
     Ok(ordered.into_iter().map(|i| moves[i].clone()).collect())
@@ -331,7 +332,7 @@ pub fn order_moves(moves: Vec<(String, String)>) -> Result<Vec<(String, String)>
 pub fn clean_tags(
     values: Vec<(String, String)>,
     rules: Vec<String>,
-) -> Result<Vec<(String, String)>, String> {
+) -> Result<Vec<(String, String)>, AppError> {
     use crate::core::tag_clean::rules::{self as clean, Rule};
 
     let selected: Vec<Rule> = rules.iter().filter_map(|r| Rule::parse(r)).collect();

@@ -1,4 +1,4 @@
-use crate::entity::library::genre_view::GenreView;
+use crate::models::shared::Facets;
 use crate::query::track::track_list_row::TrackListRow;
 
 /// L'état de la page.
@@ -10,12 +10,13 @@ pub struct TracksPage {
     pub search: String,
     pub sent: String,
     pub(crate) search_gen: u64,
-    pub hires: bool,
     pub lossless: bool,
     pub favorites: bool,
     pub without_cover: bool,
-    pub genre: Option<String>,
-    pub genres: Option<Vec<GenreView>>,
+    /// Genre, année ou décennie, niveau de qualité.
+    pub facets: Facets,
+    /// Les albums du niveau de qualité choisi, en liste JSON pour la base.
+    pub quality_albums: Option<String>,
     pub tracks: Vec<TrackListRow>,
     /// Lot reçu dont les lignes entrent dans `tracks` par tranches (`tracks_frame_work`).
     pub(crate) a_venir: Vec<TrackListRow>,

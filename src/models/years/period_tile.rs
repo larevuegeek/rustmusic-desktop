@@ -1,4 +1,5 @@
 use karbon_ui::ui::prelude::*;
+use crate::models::app::Msg;
 
 /// Une carte de la grille des années : une décennie ou une année.
 pub struct PeriodTile {
@@ -19,4 +20,7 @@ pub struct PeriodTile {
     pub artists: String,
     /// Libellé du bouton de lecture (« Mix des années 90 »).
     pub mix: String,
+    /// La fiche, ou la case à cocher en mode sélection.
+    pub open: Msg,
+    pub checked: Option<bool>,
 }

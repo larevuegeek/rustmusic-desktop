@@ -56,9 +56,11 @@ impl MusicApp {
             counts.push((intl::number(composers.len() as i64), t("composers_view.mode_composers").to_lowercase()));
         }
         let mut filtres = vec![Choice { label: t("search.tab_all"), icon: String::new(), active: page.filtre == "all", msg: Msg::SearchPage(SearchMsg::Filter("all")), icon_only: false }];
-        for (k, l, n) in [("tracks", "library.tracks", tracks.len()), ("albums", "library.albums", albums.len()), ("artists", "library.artists", artists.len()), ("composers", "composers_view.mode_composers", composers.len())] {
+        use crate::mapper::genres::genre_detail::{ALBUMS_ICON, ARTISTS_ICON, TRACKS_ICON};
+        let composers_icon = "material-symbols:stylus-note-rounded";
+        for (k, l, n, icon) in [("tracks", "library.tracks", tracks.len(), TRACKS_ICON), ("albums", "library.albums", albums.len(), ALBUMS_ICON), ("artists", "library.artists", artists.len(), ARTISTS_ICON), ("composers", "composers_view.mode_composers", composers.len(), composers_icon)] {
             if n > 0 {
-                filtres.push(Choice { label: format!("{} · {}", t(l), intl::number(n as i64)), icon: String::new(), active: page.filtre == k, msg: Msg::SearchPage(SearchMsg::Filter(k)), icon_only: false });
+                filtres.push(Choice { label: format!("{} · {}", t(l), intl::number(n as i64)), icon: icon.into(), active: page.filtre == k, msg: Msg::SearchPage(SearchMsg::Filter(k)), icon_only: false });
             }
         }
         // « Voir tous les résultats » quand la section en montre moins que le total.

@@ -18,23 +18,24 @@ use crate::repository::library::library_track_repository::LibraryTrackRepository
 use crate::repository::playlist::playlist_item_repository::PlaylistItemRepository;
 use crate::repository::playlist::playlist_repository::PlaylistRepository;
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Les pistes d'une playlist, rangée ou intelligente.
 pub async fn get_playlist_tracks_view(
     state: State<'_, AppState>,
     playlist_id: i64,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     // Une playlist intelligente calcule son contenu : on lui demande ses
     // identifiants, puis on les remplit. Deux requêtes plutôt qu'une, mais le
     // moteur de règles reste seul maître de la sélection — le dupliquer ici
     // ferait diverger les deux vues de la même playlist.
     let rules = PlaylistRepository::find_rules_and_mix(&state.pool, playlist_id)
         .await
-        .map_err(|e| format!("Lecture de la playlist : {e}"))?;
+        .map_err(AppError::from)?;
 
     if let Some((Some(json), is_mix)) = rules {
         let mut rules: crate::core::smart_playlist::rules::SmartRules =
-            serde_json::from_str(&json).map_err(|e| format!("Règles illisibles : {e}"))?;
+            serde_json::from_str(&json).map_err(AppError::from)?;
 
         // Un mix tire large, puis garde de la variété : quelques titres par artiste.
         let size = rules.limit.as_ref().and_then(|l| l.count).unwrap_or(50).max(1);
@@ -45,7 +46,7 @@ pub async fn get_playlist_tracks_view(
         }
 
         let computed =
-            crate::core::smart_playlist::engine::evaluate(&state.pool, playlist_id, &rules, Some(crate::repository::playlist::playlist_repository::PlaylistRepository::source_of(&state.pool, playlist_id).await.map_err(|e| e.to_string())?)).await?;
+            crate::core::smart_playlist::engine::evaluate(&state.pool, playlist_id, &rules, Some(crate::repository::playlist::playlist_repository::PlaylistRepository::source_of(&state.pool, playlist_id).await.map_err(AppError::from)?)).await?;
 
         let ids: Vec<String> = computed.into_iter().map(|t| t.library_track_id).collect();
         let tracks_list = fill_in_order(&state.pool, &ids).await?;
@@ -58,7 +59,7 @@ pub async fn get_playlist_tracks_view(
 
     PlaylistItemRepository::find_track_views(&state.pool, playlist_id)
         .await
-        .map_err(|e| format!("Pistes de la playlist : {e}"))
+        .map_err(AppError::from)
 }
 
 /// Les pistes correspondant à une liste de chemins, dans l'ordre donné.
@@ -70,14 +71,14 @@ pub async fn get_playlist_tracks_view(
 pub async fn get_tracks_view_by_paths(
     state: State<'_, AppState>,
     paths: Vec<String>,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     if paths.is_empty() {
         return Ok(Vec::new());
     }
 
     let found_items = LibraryTrackRepository::find_views_by_paths(&state.pool, &paths)
         .await
-        .map_err(|e| format!("Pistes par chemin : {e}"))?;
+        .map_err(AppError::from)?;
 
     Ok(arrange_by(found_items, &paths, |t| t.path.clone()))
 }
@@ -86,14 +87,14 @@ pub async fn get_tracks_view_by_paths(
 async fn fill_in_order(
     pool: &sqlx::SqlitePool,
     ids: &[String],
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
 
     let found_items = LibraryTrackRepository::find_views_by_ids(pool, ids)
         .await
-        .map_err(|e| format!("Pistes de la playlist : {e}"))?;
+        .map_err(AppError::from)?;
 
     Ok(arrange_by(found_items, ids, |t| t.id.clone()))
 }

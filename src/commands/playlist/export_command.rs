@@ -3,6 +3,7 @@ use crate::app::State;
 
 use crate::service::export::{export_service, import_service};
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::AppError;
 
 /// Ce que l'export a emporté, pour le dire à l'utilisateur.
 #[derive(Debug, Serialize)]
@@ -28,20 +29,20 @@ pub struct ExportSummary {
 pub async fn export_settings_and_playlists(
     state: State<'_, AppState>,
     path: String,
-) -> Result<ExportSummary, String> {
+) -> Result<ExportSummary, AppError> {
     let now = chrono::Utc::now().to_rfc3339();
 
     let bundle = export_service::collect(&state.pool, env!("CARGO_PKG_VERSION"), &now)
         .await
-        .map_err(|e| format!("Lecture des données : {e}"))?;
+        .map_err(AppError::from)?;
 
     // Indenté : un export sert aussi à être relu, comparé, corrigé à la main.
     // Le surcoût en octets est sans commune mesure avec ce que ça fait gagner
     // le jour où l'on cherche pourquoi une playlist manque.
     let json = serde_json::to_string_pretty(&bundle)
-        .map_err(|e| format!("Sérialisation : {e}"))?;
+        .map_err(AppError::from)?;
 
-    std::fs::write(&path, &json).map_err(|e| format!("Écriture de {path} : {e}"))?;
+    std::fs::write(&path, &json).map_err(AppError::from)?;
 
     let playlists: usize = bundle.profiles.iter().map(|p| p.playlists.len()).sum();
     let tracks: usize = bundle
@@ -81,8 +82,8 @@ pub async fn preview_import(
     state: State<'_, AppState>,
     path: String,
     options: Option<import_service::ImportOptions>,
-) -> Result<import_service::ImportReport, String> {
-    let content = std::fs::read_to_string(&path).map_err(|e| format!("Lecture de {path} : {e}"))?;
+) -> Result<import_service::ImportReport, AppError> {
+    let content = std::fs::read_to_string(&path).map_err(AppError::from)?;
     let bundle = import_service::read_bundle(&content)?;
 
     import_service::apply(
@@ -92,7 +93,7 @@ pub async fn preview_import(
         true,
     )
     .await
-    .map_err(|e| format!("Analyse : {e}"))
+    .map_err(AppError::from)
 }
 
 /// Rejoue un fichier d'export dans la base.
@@ -100,8 +101,8 @@ pub async fn import_settings_and_playlists(
     state: State<'_, AppState>,
     path: String,
     options: Option<import_service::ImportOptions>,
-) -> Result<import_service::ImportReport, String> {
-    let content = std::fs::read_to_string(&path).map_err(|e| format!("Lecture de {path} : {e}"))?;
+) -> Result<import_service::ImportReport, AppError> {
+    let content = std::fs::read_to_string(&path).map_err(AppError::from)?;
     let bundle = import_service::read_bundle(&content)?;
 
     let report = import_service::apply(
@@ -111,7 +112,7 @@ pub async fn import_settings_and_playlists(
         false,
     )
     .await
-    .map_err(|e| format!("Import : {e}"))?;
+    .map_err(AppError::from)?;
 
     log::info!(
         "📥 Import : {} réglages, {} playlists créées, {} remplacées, {} ignorées, \

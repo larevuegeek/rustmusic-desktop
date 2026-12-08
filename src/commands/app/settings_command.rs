@@ -5,39 +5,40 @@ use crate::{
     repository::settings::settings_repository::SettingsRepository,
     app::platform::app_state::AppState
 };
+use crate::helper::error::app_error::AppError;
 
 pub async fn get_setting(
     state: State<'_, AppState>,
     key: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, AppError> {
     SettingsRepository::get(&state.pool, &key)
         .await
-        .map_err(|e| format!("Failed to get setting: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn set_setting(
     state: State<'_, AppState>,
     key: String,
     value: String,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     SettingsRepository::set(&state.pool, &key, &value)
         .await
-        .map_err(|e| format!("Failed to set setting: {}", e))
+        .map_err(AppError::from)
 }
 
 pub async fn get_all_settings(
     state: State<'_, AppState>,
-) -> Result<HashMap<String, String>, String> {
+) -> Result<HashMap<String, String>, AppError> {
     let rows = SettingsRepository::get_all(&state.pool)
         .await
-        .map_err(|e| format!("Failed to get settings: {}", e))?;
+        .map_err(AppError::from)?;
 
     Ok(rows.into_iter().collect())
 }
 
 pub async fn reset_application(
     state: State<'_, AppState>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     // Vider toutes les tables dans l'ordre (respecter les FK)
     // Fermer le pool pour libérer le fichier DB
     state.pool.close().await;
@@ -50,7 +51,7 @@ pub async fn reset_application(
 
     if db_path.exists() {
         std::fs::remove_file(&db_path)
-            .map_err(|e| format!("Failed to delete database: {}", e))?;
+            .map_err(AppError::from)?;
     }
 
     // Supprimer aussi les fichiers WAL/SHM de SQLite

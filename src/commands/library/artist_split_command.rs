@@ -6,6 +6,7 @@ use crate::app::{AppHandle, State};
 
 use crate::service::library::artist_split::{self, CheckReport};
 use crate::app::platform::app_state::AppState;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Une seule vérification complète à la fois.
 static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -16,9 +17,9 @@ pub fn artist_check_running() -> bool {
 
 /// Lance la vérification et rend la main aussitôt. Événements : `artist-check-progress`
 /// ({ done, total, name, decision, parts, images } ; `decision` vide = nom en cours), puis `artist-check-done` ({ run_id, error }).
-pub async fn artist_check_start(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn artist_check_start(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
     if RUNNING.swap(true, Ordering::SeqCst) {
-        return Err("busy".into());
+        return Err(ErrorCode::Busy.into());
     }
     let pool = state.pool.clone();
     crate::app::platform::runtime::spawn(async move {
@@ -50,23 +51,23 @@ pub async fn artist_check_start(app: AppHandle, state: State<'_, AppState>) -> R
 }
 
 /// Vérifie un seul nom (menu « … » d'un artiste), même déjà décidé ; rend l'identifiant du bilan.
-pub async fn artist_check_name(state: State<'_, AppState>, name: String) -> Result<i64, String> {
+pub async fn artist_check_name(state: State<'_, AppState>, name: String) -> Result<i64, AppError> {
     if !artist_split::doubtful(&name) {
-        return Err("not_doubtful".into());
+        return Err(ErrorCode::NotDoubtful.into());
     }
-    artist_split::check(&state.pool, &[name], |_| {}).await
+    artist_split::check(&state.pool, &[name], |_| {}).await.map_err(AppError::from)
 }
 
-pub async fn artist_check_report(state: State<'_, AppState>, run_id: Option<i64>) -> Result<CheckReport, String> {
-    artist_split::report(&state.pool, run_id).await.map_err(|e| e.to_string())
+pub async fn artist_check_report(state: State<'_, AppState>, run_id: Option<i64>) -> Result<CheckReport, AppError> {
+    artist_split::report(&state.pool, run_id).await.map_err(AppError::from)
 }
 
 /// `decision` : « whole » (un seul artiste, annule une séparation) ou « split » avec `parts`.
-pub async fn artist_rule_set(state: State<'_, AppState>, name: String, decision: String, parts: Vec<String>) -> Result<(), String> {
+pub async fn artist_rule_set(state: State<'_, AppState>, name: String, decision: String, parts: Vec<String>) -> Result<(), AppError> {
     if decision != artist_split::WHOLE && decision != artist_split::SPLIT {
-        return Err(format!("décision inconnue : {decision}"));
+        return Err(format!("décision inconnue : {decision}").into());
     }
-    artist_split::set_rule(&state.pool, &name, &decision, &parts).await
+    artist_split::set_rule(&state.pool, &name, &decision, &parts).await.map_err(AppError::from)
 }
 
 /// Le nom est-il douteux (le menu « … » ne propose la vérification que dans ce cas) ?

@@ -116,7 +116,12 @@ impl MusicApp {
         positions: bool,
     ) -> Table {
         const DETAIL: [&str; 6] = ["album", "quality", "year", "audio_format", "bits_per_sample", "sample_rate"];
-        let keys = shown_keys(self.data.setting("track_columns"));
+        let mut keys = shown_keys(self.data.setting("track_columns"));
+        // La case de la sélection prend la place du numéro : colonne « # » remise en tête
+        // si elle est masquée.
+        if self.selecting() && !keys.iter().any(|k| k == "index") {
+            keys.insert(0, "index".into());
+        }
         let cols: Vec<TableColumn> = resolve(&keys)
             .into_iter()
             .filter(|c| c.key != "artist" && !(detailed && DETAIL.contains(&c.key.as_str())))
@@ -242,7 +247,7 @@ impl MusicApp {
             Route::Album(_) => Some(self.album_sorted()),
             Route::Track(_) => self.views.track.as_ref().map(|p| p.album.clone()),
             Route::Artist(_) => Some(self.artist_order()),
-            Route::Genre(_) | Route::Decade(_) | Route::Composer(_) => Some(self.genre_sorted()),
+            Route::Genre(_) | Route::Decade(_) | Route::Composer(_) | Route::Mix(_) | Route::Quality(_) => Some(self.genre_sorted()),
             Route::Playlist(_) | Route::Liked | Route::Recent => Some(self.playlist_sorted()),
             Route::Library(crate::models::app::Section::Folders) => self.views.folders.as_ref().map(|_| self.folder_tracks()),
             _ => None,

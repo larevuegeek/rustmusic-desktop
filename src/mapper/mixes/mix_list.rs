@@ -35,6 +35,15 @@ impl crate::models::mixes::MixTile {
     pub fn menu_id(&self) -> String {
         format!("mix.{}", self.key)
     }
+
+    /// Ouvre la fiche du mix, ou le coche en mode sélection.
+    pub fn open(&self) -> crate::models::app::Msg {
+        use crate::models::app::Msg;
+        match self.checked {
+            Some(_) => Msg::Selection(crate::models::tracks::SelectionMsg::Pick(crate::models::library::CollectionSource::Mix(self.key.clone()))),
+            None => Msg::Go(crate::models::app::Route::Mix(self.key.clone())),
+        }
+    }
 }
 
 impl MusicApp {
@@ -56,6 +65,7 @@ impl MusicApp {
             ready: false,
             menu: false,
             decade: false,
+            checked: None,
         };
         let genre = |g: &crate::commands::library::library_command::GenreMix, kind: String| {
             tile(
@@ -134,11 +144,24 @@ impl MusicApp {
                     m.ready = true;
                 }
                 m.menu = menu.as_deref() == Some(m.key.as_str());
+                m.checked = self.views.selection.as_ref().map(|s| s.sets.contains(&crate::models::library::CollectionSource::Mix(m.key.clone())));
             }
             l
         };
         let (a, b, c, d) = self.mix_specs();
-        MixesView { loading: !self.data.mix_genres.is_empty() || self.data.stats.is_some(), for_you: fill(a), custom: fill(b), genres: fill(c), decades: fill(d) }
+        MixesView { views: self.view_choices(), loading: !self.data.mix_genres.is_empty() || self.data.stats.is_some(), for_you: fill(a), custom: fill(b), genres: fill(c), decades: fill(d) }
+    }
+
+    /// La tuile du mix `key`, avec son tirage et l'état de son menu.
+    pub(crate) fn mix_tile(&self, key: &str) -> Option<MixTile> {
+        let v = self.mixes_view();
+        v.for_you.into_iter().chain(v.custom).chain(v.genres).chain(v.decades).find(|m| m.key == key)
+    }
+
+    /// Les mix de la page, dans l'ordre de l'écran.
+    pub(crate) fn mixes_sources(&self) -> Vec<crate::models::library::CollectionSource> {
+        let (a, b, c, d) = self.mix_specs();
+        a.into_iter().chain(b).chain(c).chain(d).map(|m| crate::models::library::CollectionSource::Mix(m.key)).collect()
     }
 
     pub(crate) fn mixes_covers(&self) -> Vec<String> {

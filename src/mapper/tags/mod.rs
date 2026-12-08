@@ -8,6 +8,8 @@ pub(crate) mod tag_source;
 pub(crate) mod tag_source_view;
 pub(crate) mod tag_workshop;
 pub(crate) mod tag_audit;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use tag_clean::*;
 pub(crate) use tag_editor::*;

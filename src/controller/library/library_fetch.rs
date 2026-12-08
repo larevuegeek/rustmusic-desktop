@@ -6,6 +6,7 @@ use karbon_ui::intl::t;
 use crate::commands::library::library_command;
 use crate::models::layout::ToastKind;
 use crate::models::library::{FetchKind, FetchProgress};
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 impl MusicApp {
     fn fetch_entry(&mut self, kind: FetchKind) -> &mut FetchProgress {
@@ -23,15 +24,15 @@ impl MusicApp {
 
     /// La commande a rendu la main. Sans aucun élément à chercher, elle n'a émis aucun
     /// événement : la pastille disparaît et on le dit.
-    pub(crate) fn fetch_returned(&mut self, kind: FetchKind, result: Result<(), String>) {
+    pub(crate) fn fetch_returned(&mut self, kind: FetchKind, result: Result<(), AppError>) {
         let Some(i) = self.data.fetches.iter().position(|f| f.kind == kind) else { return };
         if self.data.fetches[i].total > 0 {
             return;
         }
         self.data.fetches.remove(i);
         let (title, message) = match (kind, result) {
-            (_, Err(e)) if e == "deja_en_cours" => return,
-            (FetchKind::Covers, Err(e)) | (FetchKind::Portraits, Err(e)) => (t("notify.error"), e),
+            (_, Err(AppError::Code(ErrorCode::ImportBusy))) => return,
+            (FetchKind::Covers, Err(e)) | (FetchKind::Portraits, Err(e)) => (t("notify.error"), e.full()),
             (FetchKind::Covers, Ok(())) => (t("library_head.covers"), t("library_head.covers_ok")),
             (FetchKind::Portraits, Ok(())) => (t("library_head.artist_images"), t("library_head.artist_images_none")),
         };

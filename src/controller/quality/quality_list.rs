@@ -2,10 +2,8 @@
 
 use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
-use crate::models::albums::AlbumsMsg;
 use crate::models::app::Msg;
 use crate::models::app::Route;
-use crate::models::app::Section;
 use crate::models::quality::*;
 
 impl MusicApp {
@@ -23,13 +21,7 @@ impl MusicApp {
                 page.only = tier;
                 true
             }
-            QualityMsg::Open(pick) => {
-                self.handle(Msg::Go(Route::Library(Section::Albums)));
-                // La page se charge après le message : elle doit exister pour recevoir le filtre.
-                self.albums_open();
-                self.albums_update(AlbumsMsg::ClearFilters);
-                self.albums_update(AlbumsMsg::Quality(Some(pick)))
-            }
+            QualityMsg::Open(pick) => self.handle(Msg::Go(Route::Quality(pick))),
             QualityMsg::Mix(pick) => {
                 self.quality_mix(pick);
                 true

@@ -30,6 +30,9 @@ pub(crate) async fn source_tracks(app: &AppHandle, library: i64, source: Collect
         CollectionSource::Playlist(id) => crate::commands::playlist::playlist_view_command::get_playlist_tracks_view(app.state(), id).await,
         CollectionSource::Artist(id) => library_command::get_tracks_by_artist(app.state(), library, id).await,
         CollectionSource::Folder(path) => library_command::get_tracks_under_path(app.state(), library, path).await,
+        // Tirage en mémoire : l'appelant le lit dans `data.mixes`.
+        CollectionSource::Mix(_) => return Vec::new(),
+        CollectionSource::Albums(ids) => library_command::get_tracks_by_albums(app.state(), library, ids).await,
     };
     tracks.unwrap_or_default()
 }

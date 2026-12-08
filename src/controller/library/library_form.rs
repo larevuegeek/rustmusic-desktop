@@ -114,7 +114,7 @@ impl MusicApp {
                     Err(e) => {
                         let Some(f) = me.library_form() else { return true };
                         f.busy = false;
-                        if e.contains("UNIQUE") || e.contains("duplicate") {
+                        if e.is_duplicate() {
                             f.error = Some("popins.library_name_taken");
                         } else {
                             f.global_error = Some("forms.error_retry");

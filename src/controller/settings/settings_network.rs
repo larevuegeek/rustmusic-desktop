@@ -1,6 +1,7 @@
 use crate::app::music_app::MusicApp;
 use crate::models::settings::SettingsMsg;
 use crate::commands::network::dlna_command;
+use crate::helper::error::app_error::AppError;
 
 impl MusicApp {
     pub(crate) fn settings_network_load(&mut self) {
@@ -25,7 +26,7 @@ impl MusicApp {
         );
     }
 
-    pub(crate) fn dlna_apply(&mut self, status: Result<dlna_command::DlnaStatus, String>) -> bool {
+    pub(crate) fn dlna_apply(&mut self, status: Result<dlna_command::DlnaStatus, AppError>) -> bool {
         let d = &mut self.views.settings.dlna;
         d.toggling = false;
         match status {

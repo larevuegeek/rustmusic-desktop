@@ -4,7 +4,6 @@ use crate::models::albums::*;
 use crate::models::app::Msg;
 use std::time::Duration;
 use crate::app::music_app::MusicApp;
-use crate::models::app::Menu;
 
 impl MusicApp {
     pub(crate) fn albums_open(&mut self) {
@@ -28,19 +27,7 @@ impl MusicApp {
 
     pub(crate) fn albums_update(&mut self, msg: AlbumsMsg) -> bool {
         let export = self.export;
-        let popup = |me: &mut MusicApp, id: &'static str| {
-            let open = me.popup(id);
-            me.menu = if open { None } else { Some(Menu::Popup(id)) };
-        };
         match msg {
-            AlbumsMsg::GenreMenu => {
-                popup(self, "albums.genre");
-                return true;
-            }
-            AlbumsMsg::YearMenu => {
-                popup(self, "albums.year");
-                return true;
-            }
             AlbumsMsg::View(mode) => {
                 self.views.view_mode = mode;
                 self.set_setting("view_mode", if mode == ViewMode::List { "list" } else { "grid" });
@@ -72,27 +59,14 @@ impl MusicApp {
                 page.sort = k;
                 self.menu = None;
             }
-            AlbumsMsg::Hires => page.hires = !page.hires,
             AlbumsMsg::Compilations => page.compilations = !page.compilations,
             AlbumsMsg::NoCover => page.without_cover = !page.without_cover,
-            AlbumsMsg::Genre(g) => {
-                page.genre = g;
-                self.menu = None;
-            }
-            AlbumsMsg::Year(y) => {
-                page.year = y;
-                self.menu = None;
-            }
-            AlbumsMsg::Quality(q) => page.quality = q,
             AlbumsMsg::ClearFilters => {
                 page.search.clear();
                 page.search_term.clear();
-                page.hires = false;
                 page.compilations = false;
                 page.without_cover = false;
-                page.genre = None;
-                page.year = None;
-                page.quality = None;
+                page.facets = Default::default();
             }
             AlbumsMsg::SearchSettled(n) => {
                 if n != page.search_gen {
