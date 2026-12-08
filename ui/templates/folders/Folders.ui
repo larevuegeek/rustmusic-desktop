@@ -79,7 +79,7 @@
         <div class="flex-1 relative min-h-0">
             {#each [page.window.view] as view (view)}
             <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-4 md:pr-14 pb-16"
-                 onscroll={|s: ScrollMetrics| Msg::Folders(FoldersMsg::Scrolled(s.offset, s.max_offset()))}>
+                 onscroll={|s: ScrollMetrics| Msg::Folders(FoldersMsg::Scrolled(CarouselGeometry::of(s)))}>
                 {#if page.loading}
                     <div class="flex items-center justify-center py-20 text-(--rg-mu)"><Spinner width={26.} /></div>
                 {:else if fv.is_root && self.no_library_dirs()}

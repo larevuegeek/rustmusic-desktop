@@ -1,11 +1,12 @@
 //! La page des artistes : ouverture, recherche, défilement et réponse aux messages.
 
-use crate::models::artists::*;
-use std::time::Duration;
 use crate::app::music_app::MusicApp;
-use crate::models::app::Msg;
 use crate::commands::library::composer_command;
+use crate::controller::shared::grid;
+use crate::models::app::Msg;
+use crate::models::artists::*;
 use crate::models::shared::ListWindow;
+use std::time::Duration;
 
 impl MusicApp {
     pub(crate) fn artists_open(&mut self) {
@@ -64,10 +65,19 @@ impl MusicApp {
             }
             return true;
         }
-        if let ArtistsMsg::Scrolled(offset, max) = msg {
+        if let ArtistsMsg::Scrolled(geometry) = msg {
             let len = self.artists_filtered().len();
-            let Some(page) = self.views.artists.as_mut() else { return false };
-            return page.window.scrolled(offset, max, len, export);
+            let columns = grid::columns(
+                self.views.view_mode,
+                geometry.width,
+                self.viewport.get().0,
+                grid::ARTISTS,
+            );
+            let Some(page) = self.views.artists.as_mut() else {
+                return false;
+            };
+            let realigned = page.window.set_columns(columns);
+            return page.window.scrolled(geometry, len, export) || realigned;
         }
         let letter_index = match &msg {
             ArtistsMsg::Letter(l) => self.artists_filtered().iter().position(|e| e.letter == l),

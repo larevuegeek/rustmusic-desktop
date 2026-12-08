@@ -123,7 +123,7 @@ pub enum Msg {
     /// (décalage et décalage maximal : fenêtre qui glisse).
     QueueClear,
     QueueRemove(String),
-    QueueScrolled(f32, f32),
+    QueueScrolled(crate::models::shared::CarouselGeometry),
     /// Pochette du morceau en cours agrandie, ou refermée.
     CoverZoom(bool),
     /// Menu du clic droit sur la pochette agrandie, ou fermé.

@@ -1,9 +1,10 @@
 //! La page des albums : ouverture, recherche, filtres, défilement et réponse aux messages.
 
+use crate::app::music_app::MusicApp;
+use crate::controller::shared::grid;
 use crate::models::albums::*;
 use crate::models::app::Msg;
 use std::time::Duration;
-use crate::app::music_app::MusicApp;
 
 impl MusicApp {
     pub(crate) fn albums_open(&mut self) {
@@ -43,10 +44,19 @@ impl MusicApp {
             }
             _ => {}
         }
-        if let AlbumsMsg::Scrolled(offset, max) = msg {
+        if let AlbumsMsg::Scrolled(geometry) = msg {
             let len = self.albums_filtered().len();
-            let Some(page) = self.views.albums.as_mut() else { return false };
-            return page.window.scrolled(offset, max, len, export);
+            let columns = grid::columns(
+                self.views.view_mode,
+                geometry.width,
+                self.viewport.get().0,
+                grid::ALBUMS,
+            );
+            let Some(page) = self.views.albums.as_mut() else {
+                return false;
+            };
+            let realigned = page.window.set_columns(columns);
+            return page.window.scrolled(geometry, len, export) || realigned;
         }
         let letter_index = match &msg {
             AlbumsMsg::Letter(l) => self.albums_filtered().iter().position(|(_, x)| x == l),

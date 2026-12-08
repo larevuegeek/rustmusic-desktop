@@ -7,7 +7,7 @@ pub enum GenresMsg {
     OpenUntagged,
     ClearFilters,
     Letter(String),
-    /// Défilement de la liste : décalage et décalage maximal (fenêtre qui glisse).
-    Scrolled(f32, f32),
+    /// Géométrie de la zone défilante des genres.
+    Scrolled(crate::models::shared::CarouselGeometry),
     Play(String, bool),
 }

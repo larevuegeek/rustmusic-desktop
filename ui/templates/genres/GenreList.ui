@@ -48,7 +48,7 @@
         <div class="flex-1 relative min-h-0">
             {#each [page.window.view] as view (view)}
             <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16"
-                 onscroll={|s: ScrollMetrics| Msg::Genres(GenresMsg::Scrolled(s.offset, s.max_offset()))}>
+                 onscroll={|s: ScrollMetrics| Msg::Genres(GenresMsg::Scrolled(CarouselGeometry::of(s)))}>
                 {#if gv.items.is_empty()}
                     <EmptyResult message={t("genres_view.no_match")} clear_label={t("genres_view.clear_filters")}
                                  onclear={if page.active_filters() {Some(Msg::Genres(GenresMsg::ClearFilters))} else {None}} />

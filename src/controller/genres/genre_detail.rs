@@ -170,10 +170,10 @@ impl MusicApp {
                 }
                 return true;
             }
-            GenreMsg::Scrolled(offset, max) => {
+            GenreMsg::Scrolled(geometry) => {
                 let (len, export) = (self.genre_list_len(), self.export);
                 let Some(page) = self.views.genre.as_mut() else { return false };
-                return page.window.scrolled(offset, max, len, export);
+                return page.window.scrolled(geometry, len, export);
             }
             _ => {}
         }

@@ -6,7 +6,7 @@ pub enum ArtistsMsg {
     /// « artists » ou « composers ».
     Mode(&'static str),
     Letter(String),
-    /// Défilement de la grille : décalage et décalage maximal (fenêtre qui glisse).
-    Scrolled(f32, f32),
+    /// Géométrie de la zone défilante des artistes.
+    Scrolled(crate::models::shared::CarouselGeometry),
     SearchSettled(u64),
 }

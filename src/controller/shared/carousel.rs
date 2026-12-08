@@ -25,7 +25,13 @@ pub(crate) fn slide_target(g: CarouselGeometry, base: f32, forward: bool, count:
 impl CarouselGeometry {
     /// La géométrie d'un événement de la zone.
     pub fn of(s: ScrollMetrics) -> Self {
-        Self { offset: s.offset, max: s.max_offset(), viewport: s.viewport_size(), extent: s.extent }
+        Self {
+            offset: s.offset,
+            max: s.max_offset(),
+            viewport: s.viewport_size(),
+            extent: s.extent,
+            width: s.viewport.right - s.viewport.left,
+        }
     }
 }
 

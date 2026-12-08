@@ -20,7 +20,12 @@ fn a_whole_library_builds_only_a_slice_of_the_workshop() {
     // Près du bas : la tranche suivante arrive, la fenêtre reste bornée.
     for _ in 0..400 {
         let len = page.lines().len();
-        page.window.scrolled(10_000., 10_100., len, true);
+        let geometry = crate::models::shared::CarouselGeometry {
+            offset: 10_000.,
+            max: 10_100.,
+            ..Default::default()
+        };
+        page.window.scrolled(geometry, len, true);
     }
     let later = page.window_lines();
     assert!(later.len() <= page.window.capacity + crate::controller::shared::list_window::SLICE);

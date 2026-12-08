@@ -21,7 +21,7 @@
 {:else}
 {#if let Some(gv) = self.genre_view()}
 <div class="relative h-full overflow-y-auto scrollbar-app"
-     onscroll={|s: ScrollMetrics| Msg::Genre(GenreMsg::Scrolled(s.offset, s.max_offset()))}>
+     onscroll={|s: ScrollMetrics| Msg::Genre(GenreMsg::Scrolled(CarouselGeometry::of(s)))}>
     <div class="album-lueur absolute inset-x-0 top-0 h-115 pointer-events-none" style:--h={gv.tint.0} style:--s={gv.tint.1}></div>
 
     <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>

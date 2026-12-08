@@ -161,9 +161,9 @@ impl MusicApp {
         let export = self.export;
         let Some(p) = self.views.tags.as_mut() else { return false };
         match msg {
-            TagsMsg::Scrolled(offset, max) => {
+            TagsMsg::Scrolled(geometry) => {
                 let len = p.lines().len();
-                return p.window.scrolled(offset, max, len, export);
+                return p.window.scrolled(geometry, len, export);
             }
             TagsMsg::Pick(path) => {
                 if p.files.iter().any(|f| f.path == path && f.readable) {

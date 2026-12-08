@@ -11,8 +11,8 @@ pub enum ShowMsg {
     MarkAllPlayed,
     Order,
     Filter(bool),
-    /// Défilement de la fiche : décalage et décalage maximal (fenêtre qui glisse).
-    Scrolled(f32, f32),
+    /// Géométrie de la zone défilante de la fiche.
+    Scrolled(crate::models::shared::CarouselGeometry),
     Description,
     Expand(i64),
     TogglePlayed(i64),

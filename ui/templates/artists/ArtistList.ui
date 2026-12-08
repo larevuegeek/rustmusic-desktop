@@ -73,7 +73,7 @@
         <div class="flex-1 relative min-h-0">
             {#each [page.window.view] as view (view)}
             <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16"
-                 onscroll={|s: ScrollMetrics| Msg::Artists(ArtistsMsg::Scrolled(s.offset, s.max_offset()))}>
+                 onscroll={|s: ScrollMetrics| Msg::Artists(ArtistsMsg::Scrolled(CarouselGeometry::of(s)))}>
                 {#if av.items.is_empty()}
                     <EmptyResult message={t("artists_view.no_match")} clear_label={t("artists_view.clear_filters")}
                                  onclear={if page.active_filters() {Some(Msg::Artists(ArtistsMsg::ClearFilters))} else {None}} />

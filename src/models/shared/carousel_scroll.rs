@@ -7,6 +7,8 @@ pub struct CarouselGeometry {
     pub max: f32,
     pub viewport: f32,
     pub extent: f32,
+    /// Largeur de la zone (sans la barre de défilement) : elle donne le nombre de colonnes.
+    pub width: f32,
 }
 
 /// Un carrousel de la page ouverte : sa géométrie et le dernier glissement demandé.

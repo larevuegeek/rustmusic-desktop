@@ -30,8 +30,8 @@ pub enum TagsMsg {
     AuditRefresh,
     KeepEditing,
     NoticeEnd(u64),
-    /// Défilement de la table (position, maximum).
-    Scrolled(f32, f32),
+    /// Géométrie de la zone défilante de la table.
+    Scrolled(crate::models::shared::CarouselGeometry),
     /// Nettoyage appliqué : n valeurs (`workshop.cleaned`).
     Cleaned(usize),
     /// Complété en ligne : valeurs, fichiers (`workshop.completed`).

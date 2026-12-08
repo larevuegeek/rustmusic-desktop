@@ -105,10 +105,10 @@ impl MusicApp {
                     me.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)))
                 });
             }
-            FoldersMsg::Scrolled(offset, max) => {
+            FoldersMsg::Scrolled(geometry) => {
                 let (len, export) = (self.folders_visible().len(), self.export);
                 let Some(page) = self.views.folders.as_mut() else { return false };
-                return page.window.scrolled(offset, max, len, export);
+                return page.window.scrolled(geometry, len, export);
             }
             _ => {}
         }

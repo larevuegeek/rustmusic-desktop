@@ -47,7 +47,7 @@
         </div>
 
         <div class="relative flex-1 min-h-0 w-full overflow-y-auto scrollbar-app px-4 pb-16"
-             onscroll={|s: ScrollMetrics| Msg::QueueScrolled(s.offset, s.max_offset())}>
+             onscroll={|s: ScrollMetrics| Msg::QueueScrolled(CarouselGeometry::of(s))}>
             {#if let Some(now) = &q.now_playing}
                 <div class="mt-6 mb-8 px-2">
                     <div class="mb-3 flex items-center gap-2.5">

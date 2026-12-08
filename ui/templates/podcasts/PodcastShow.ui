@@ -10,7 +10,7 @@
 {:else}
 {#if let Some(sv) = self.show_view()}
 <div class="relative h-full overflow-y-auto scrollbar-app"
-     onscroll={|s: ScrollMetrics| Msg::Show(ShowMsg::Scrolled(s.offset, s.max_offset()))}>
+     onscroll={|s: ScrollMetrics| Msg::Show(ShowMsg::Scrolled(CarouselGeometry::of(s)))}>
     <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-4 md:-mx-8 px-4 md:px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
