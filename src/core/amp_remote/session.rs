@@ -3,6 +3,7 @@
 //! L'ampli annonce lui-même chaque changement (sa télécommande, sa façade) : l'interface
 //! reçoit l'état à jour par l'événement `amp-remote-state`, sans interroger.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
@@ -111,11 +112,11 @@ pub fn view() -> Option<View> {
 
 pub fn send(cmd: Command) -> Result<(), String> {
     let guard = remote();
-    let r = guard.as_ref().ok_or("aucun ampli piloté")?;
+    let r = guard.as_ref().ok_or(ErrorCode::NoAmp.legacy())?;
     if !lock(&r.status).state.connected {
         return Err(format!("{} injoignable", r.amp.name));
     }
-    r.tx.send(cmd).map_err(|_| "télécommande arrêtée".to_string())
+    r.tx.send(cmd).map_err(|_| ErrorCode::AmpRemoteDisabled.legacy().to_string())
 }
 
 fn lock(status: &Mutex<Status>) -> MutexGuard<'_, Status> {
@@ -219,7 +220,7 @@ async fn serve(
             read = rd.read(&mut chunk) => {
                 let n = read.map_err(|e| e.to_string())?;
                 if n == 0 {
-                    return Err("fermée par l'ampli".into());
+                    return Err("closed by the amplifier".into());
                 }
                 buf.extend_from_slice(&chunk[..n]);
                 let (changed, cover) = {
@@ -296,7 +297,7 @@ mod tests {
         tx.send(Command::VolumeStep { zone: Zone::Main, up: true }).unwrap();
         device.await.unwrap();
         let ended = tokio::time::timeout(Duration::from_secs(3), session).await.unwrap().unwrap();
-        assert_eq!(ended, Err("fermée par l'ampli".to_string()));
+        assert_eq!(ended, Err("closed by the amplifier".to_string()));
     }
 
     #[tokio::test]
@@ -336,6 +337,6 @@ mod tests {
         tx.send(Command::VolumeStep { zone: Zone::Main, up: true }).unwrap();
         device.await.unwrap();
         let ended = tokio::time::timeout(Duration::from_secs(3), session).await.unwrap().unwrap();
-        assert_eq!(ended, Err("fermée par l'ampli".to_string()));
+        assert_eq!(ended, Err("closed by the amplifier".to_string()));
     }
 }

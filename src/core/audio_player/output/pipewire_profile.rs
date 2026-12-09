@@ -161,12 +161,12 @@ fn restore_profile(restore: &Restore) {
 }
 
 fn read_cards() -> Result<Vec<(u32, Card)>, String> {
-    let output = Command::new("pw-dump").output().map_err(|e| format!("pw-dump : {e}"))?;
+    let output = Command::new("pw-dump").output().map_err(|e| format!("pw-dump: {e}"))?;
     if !output.status.success() {
-        return Err(format!("pw-dump : {}", output.status));
+        return Err(format!("pw-dump: {}", output.status));
     }
     let objects: Vec<Value> =
-        serde_json::from_slice(&output.stdout).map_err(|e| format!("pw-dump illisible : {e}"))?;
+        serde_json::from_slice(&output.stdout).map_err(|e| format!("unreadable pw-dump: {e}"))?;
     Ok(objects.iter().filter_map(parse_card).collect())
 }
 
@@ -232,7 +232,7 @@ fn apply_profile(card: &Card, profile: &str) -> Result<(), String> {
         .profiles
         .iter()
         .find(|(_, name)| name == profile)
-        .ok_or_else(|| format!("profil « {profile} » inconnu de {}", card.device))?;
+        .ok_or_else(|| format!("profile \"{profile}\" unknown to {}", card.device))?;
     let output = Command::new("pw-cli")
         .args([
             "set-param",
@@ -241,11 +241,11 @@ fn apply_profile(card: &Card, profile: &str) -> Result<(), String> {
             &format!("{{ \"index\": {index}, \"save\": false }}"),
         ])
         .output()
-        .map_err(|e| format!("pw-cli : {e}"))?;
+        .map_err(|e| format!("pw-cli: {e}"))?;
     if output.status.success() {
         Ok(())
     } else {
-        Err(format!("pw-cli : {}", String::from_utf8_lossy(&output.stderr).trim()))
+        Err(format!("pw-cli: {}", String::from_utf8_lossy(&output.stderr).trim()))
     }
 }
 

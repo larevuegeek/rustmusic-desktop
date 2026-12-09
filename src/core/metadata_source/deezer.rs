@@ -20,6 +20,7 @@
 //! piste, c'est deux appels — mais corriger cinquante albums d'affilée
 //! saturerait. D'où l'attente minimale entre deux requêtes.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::time::Duration;
 
 pub use super::model::{AlbumDetail, AlbumHit, AlbumTrack, TrackHit, TrackValues};
@@ -40,7 +41,7 @@ fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(8))
         .build()
-        .map_err(|e| format!("Client HTTP : {e}"))
+        .map_err(|e| format!("HTTP client: {e}"))
 }
 
 /// Attend si nécessaire pour ne pas dépasser le débit autorisé.
@@ -62,12 +63,12 @@ async fn get_json(url: &str) -> Result<serde_json::Value, String> {
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("Deezer injoignable : {e}"))?;
+        .map_err(|e| format!("Deezer unreachable: {e}"))?;
 
     let json: serde_json::Value = response
         .json()
         .await
-        .map_err(|e| format!("Réponse Deezer illisible : {e}"))?;
+        .map_err(|e| format!("unreadable Deezer response: {e}"))?;
 
     // L'API répond 200 même en cas d'erreur, avec un objet `error` : sans ce
     // contrôle, un quota dépassé passerait pour un album vide.
@@ -77,7 +78,7 @@ async fn get_json(url: &str) -> Result<serde_json::Value, String> {
                 .get("message")
                 .and_then(|m| m.as_str())
                 .unwrap_or("erreur inconnue");
-            return Err(format!("Deezer : {message}"));
+            return Err(format!("Deezer: {message}"));
         }
     }
 
@@ -143,7 +144,7 @@ pub async fn search_tracks(query: &str, limit: u32) -> Result<Vec<TrackHit>, Str
 /// l'artiste de l'album — qui sont des propriétés de l'album. Les demander en
 /// une fois côté interface la ferait attendre deux allers-retours au lieu d'un.
 pub async fn track_values(track_id: &str) -> Result<TrackValues, String> {
-    let track_id: i64 = track_id.parse().map_err(|_| format!("Identifiant Deezer invalide : {track_id}"))?;
+    let track_id: i64 = track_id.parse().map_err(|_| ErrorCode::BadId.legacy().to_string())?;
     let track = get_json(&format!("https://api.deezer.com/track/{track_id}")).await?;
 
     let album_id = track["album"]["id"].as_i64();
@@ -186,7 +187,7 @@ pub async fn track_values(track_id: &str) -> Result<TrackValues, String> {
 
 /// Récupère un album et sa liste de pistes.
 pub async fn album_detail(album_id: &str) -> Result<AlbumDetail, String> {
-    let album_id: i64 = album_id.parse().map_err(|_| format!("Identifiant Deezer invalide : {album_id}"))?;
+    let album_id: i64 = album_id.parse().map_err(|_| ErrorCode::BadId.legacy().to_string())?;
     let json = get_json(&format!("https://api.deezer.com/album/{album_id}")).await?;
 
     let tracks = json["tracks"]["data"]

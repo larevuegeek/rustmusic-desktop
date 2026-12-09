@@ -6,6 +6,7 @@
 //! remplit et fusionne ce qui doit l'être. Tourne au démarrage, idempotent :
 //! une fois `album_dir` posé, il n'a plus rien à lire.
 
+use crate::helper::error::app_error::AppError;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -50,10 +51,9 @@ struct Record {
     tags: Vec<String>,
 }
 
-pub async fn consolidate(pool: &SqlitePool) -> Result<AlbumMergeReport, String> {
+pub async fn consolidate(pool: &SqlitePool) -> Result<AlbumMergeReport, AppError> {
     let lines = LibraryAlbumRepository::find_without_dir(pool)
-        .await
-        .map_err(|e| format!("Lecture des albums : {e}"))?;
+        .await?;
 
     if lines.is_empty() {
         return Ok(AlbumMergeReport::default());
@@ -103,15 +103,13 @@ pub async fn consolidate(pool: &SqlitePool) -> Result<AlbumMergeReport, String> 
 
     let mut known_items: HashMap<String, String> =
         ArtistRepository::find_ids_by_normalized_name(pool)
-            .await
-            .map_err(|e| format!("Lecture des artistes : {e}"))?
+            .await?
             .into_iter()
             .collect();
 
     let mut tx = pool
         .begin()
-        .await
-        .map_err(|e| format!("Ouverture de la transaction : {e}"))?;
+        .await?;
 
     let mut libraries: Vec<i64> = Vec::new();
 
@@ -159,24 +157,21 @@ pub async fn consolidate(pool: &SqlitePool) -> Result<AlbumMergeReport, String> 
             } else if artists.len() > 1 {
                 report.compilations += 1;
                 LibraryAlbumRepository::set_album_type(&mut *tx, &guard, "compilation")
-                    .await
-                    .map_err(|e| format!("Type de l'album : {e}"))?;
+                    .await?;
                 resolve_artist(&mut tx, &mut known_items, VARIOUS_ARTISTS, library_id).await?
             } else {
                 group[0].artist_id.clone()
             };
 
             LibraryAlbumRepository::set_artist(&mut *tx, &guard, &owner)
-                .await
-                .map_err(|e| format!("Propriétaire de l'album : {e}"))?;
+                .await?;
 
             recount_album(&mut tx, &guard).await?;
         }
 
         // Posé en dernier : c'est lui qui rend la fiche invisible au prochain tour.
         LibraryAlbumRepository::set_album_dir(&mut *tx, &guard, &folder)
-            .await
-            .map_err(|e| format!("Dossier de l'album : {e}"))?;
+            .await?;
     }
 
     // Les compteurs d'albums ont vu passer des suppressions et des changements
@@ -188,8 +183,7 @@ pub async fn consolidate(pool: &SqlitePool) -> Result<AlbumMergeReport, String> 
     }
 
     tx.commit()
-        .await
-        .map_err(|e| format!("Validation : {e}"))?;
+        .await?;
 
     if report.groups_merged > 0 {
         log::info!(
@@ -205,49 +199,41 @@ pub async fn consolidate(pool: &SqlitePool) -> Result<AlbumMergeReport, String> 
 }
 
 /// Rattache les pistes, artistes d'album et épingles de la fiche `lost` à `guard`, puis la supprime.
-pub(crate) async fn merge_into(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, guard: &str, lost: &str) -> Result<(), String> {
+pub(crate) async fn merge_into(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, guard: &str, lost: &str) -> Result<(), AppError> {
     LibraryTrackRepository::move_to_album(&mut **tx, lost, guard)
-        .await
-        .map_err(|e| format!("Rattachement des pistes : {e}"))?;
+        .await?;
 
     // Sans ça la cascade les emporterait avec la fiche.
     LibraryAlbumArtistRepository::copy_to_album(&mut **tx, lost, guard)
-        .await
-        .map_err(|e| format!("Report des artistes d'album : {e}"))?;
+        .await?;
 
     // Même raison ; si `guard` est déjà épinglée, la cascade retire le doublon.
     LibraryPinRepository::move_album(&mut **tx, lost, guard)
-        .await
-        .map_err(|e| format!("Report des épingles : {e}"))?;
+        .await?;
 
     LibraryAlbumRepository::delete_by_id(&mut **tx, lost)
-        .await
-        .map_err(|e| format!("Suppression de la fiche en double : {e}"))?;
+        .await?;
     Ok(())
 }
 
 /// Les déclencheurs comptent les pistes insérées, pas déplacées.
-pub(crate) async fn recount_album(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, album_id: &str) -> Result<(), String> {
+pub(crate) async fn recount_album(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, album_id: &str) -> Result<(), AppError> {
     LibraryAlbumRepository::recount(&mut **tx, album_id)
-        .await
-        .map_err(|e| format!("Comptes de l'album : {e}"))?;
+        .await?;
     Ok(())
 }
 
 /// Compteurs d'albums et de pistes d'une bibliothèque, après suppressions et changements d'artiste
 /// (aucun déclencheur ne couvre le second cas).
-pub(crate) async fn recount_library(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, library_id: i64) -> Result<(), String> {
+pub(crate) async fn recount_library(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, library_id: i64) -> Result<(), AppError> {
     LibraryArtistRepository::recount_albums(&mut **tx, library_id)
-        .await
-        .map_err(|e| format!("Compteur d'albums par artiste : {e}"))?;
+        .await?;
 
     LibraryArtistRepository::recount_tracks(&mut **tx, library_id)
-        .await
-        .map_err(|e| format!("Compteur de pistes par artiste : {e}"))?;
+        .await?;
 
     LibraryRepository::recount_albums(&mut **tx, library_id)
-        .await
-        .map_err(|e| format!("Compteur d'albums : {e}"))?;
+        .await?;
     Ok(())
 }
 
@@ -257,7 +243,7 @@ pub(crate) async fn resolve_artist(
     known_items: &mut HashMap<String, String>,
     name: &str,
     library_id: i64,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     let key = normalize_name(name);
     let artist_id = match known_items.get(&key) {
         Some(id) => id.clone(),
@@ -270,8 +256,7 @@ pub(crate) async fn resolve_artist(
                     sort_name: normalize_sort_name(name),
                 },
             )
-            .await
-            .map_err(|e| format!("Création de l'artiste « {name} » : {e}"))?;
+            .await?;
             known_items.insert(key, created.id.clone());
             created.id
         }
@@ -284,8 +269,7 @@ pub(crate) async fn resolve_artist(
             artist_id: artist_id.clone(),
         },
     )
-    .await
-    .map_err(|e| format!("Rattachement de « {name} » à la bibliothèque : {e}"))?;
+    .await?;
 
     Ok(artist_id)
 }

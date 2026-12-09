@@ -1,5 +1,6 @@
 //! Fiche d'un morceau distant pour le lecteur : tirée de la base, remplie à la synchronisation.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use std::path::Path;
 use std::time::Duration;
 
@@ -70,13 +71,13 @@ pub(crate) struct StreamRequest {
 }
 
 /// Original par défaut ; transcodé si le serveur est réglé ainsi (fichier distinct).
-pub(crate) async fn stream_request(pool: &SqlitePool, logical: &str) -> Result<StreamRequest, String> {
-    let (server_id, song_id) = parse(logical).ok_or("chemin distant invalide")?;
-    let view = ServerRepository::find_one(pool, server_id).await.map_err(|e| e.to_string())?.ok_or("serveur supprimé")?;
+pub(crate) async fn stream_request(pool: &SqlitePool, logical: &str) -> Result<StreamRequest, AppError> {
+    let (server_id, song_id) = parse(logical).ok_or_else(|| AppError::text(format!("bad remote path: {logical}")))?;
+    let view = ServerRepository::find_one(pool, server_id).await?.ok_or(ErrorCode::ServerNotFound)?;
     if !view.enabled {
-        return Err("serveur désactivé".into());
+        return Err(ErrorCode::ServerDisabled.into());
     }
-    let extension = LibraryFilesRepository::find_extension_by_path(pool, logical).await.map_err(|e| e.to_string())?;
+    let extension = LibraryFilesRepository::find_extension_by_path(pool, logical).await?;
     let (duration, source_kbps) = LibraryCacheRepository::duration_and_bitrate(pool, logical).await.ok().flatten().unwrap_or((None, None));
     let stem = crate::core::tag_pattern::sanitize::component(song_id);
     // DLNA : jamais de transcodage, le fichier tel quel.
@@ -106,7 +107,8 @@ pub(crate) async fn stream_request(pool: &SqlitePool, logical: &str) -> Result<S
     Ok(StreamRequest { server_id, song_id: song_id.to_string(), transcode, name, dsd, duration, size_hint, offline: false })
 }
 
-/// Lance (ou rejoint) le téléchargement du morceau vers `file`.
+/// Lance (ou rejoint) le téléchargement du morceau vers `file`. L'erreur garde son texte :
+/// le hors-ligne y reconnaît un serveur injoignable (`is_unreachable`).
 pub(crate) async fn start_download(
     pool: &SqlitePool,
     req: &StreamRequest,
@@ -127,7 +129,7 @@ pub(crate) async fn start_download(
 
 /// Prépare la lecture d'un morceau distant : gardé hors ligne, pris dans le cache, sinon téléchargé
 /// pendant l'écoute.
-pub async fn prepare(pool: &SqlitePool, path: &Path, wait: Wait) -> Result<(), String> {
+pub async fn prepare(pool: &SqlitePool, path: &Path, wait: Wait) -> Result<(), AppError> {
     let Some(logical) = path.to_str().filter(|p| is_remote(p)) else { return Ok(()) };
     // Gardé hors ligne : jouable même serveur éteint.
     if let Some(file) = crate::service::external_server::offline_service::ready_file(pool, logical).await {
@@ -171,7 +173,7 @@ pub async fn prepare(pool: &SqlitePool, path: &Path, wait: Wait) -> Result<(), S
         Ok(())
     })
     .await
-    .map_err(|e| e.to_string())?
+    ?
 }
 
 /// Paroles d'un morceau distant, demandées à son serveur ; `None` s'il n'en a pas.

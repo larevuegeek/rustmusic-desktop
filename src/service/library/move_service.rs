@@ -27,6 +27,7 @@
 //! on remet le fichier à sa place avant de rendre l'échec. L'inverse laisserait
 //! une base qui décrit une arborescence qui n'existe pas.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use serde::Serialize;
 use sqlx::SqlitePool;
 
@@ -268,10 +269,9 @@ pub async fn apply_moves(
     pattern: &str,
     moves: Vec<(String, String)>,
     options: MoveOptions,
-) -> Result<MoveOutcome, String> {
+) -> Result<MoveOutcome, AppError> {
     let batch_id = Journal::open(pool, library_id, kind, Some(pattern), moves.len())
-        .await
-        .map_err(|e| format!("Ouverture du journal : {e}"))?;
+        .await?;
 
     let mut succeeded = 0usize;
     let mut failed: Vec<MoveFailure> = Vec::new();
@@ -301,15 +301,12 @@ pub async fn apply_moves(
         // asynchrone, qui sert aussi l'interface pendant ce temps.
         let (f, t) = (from.clone(), to.clone());
         let moved = tokio::task::spawn_blocking(move || move_file(&f, &t))
-            .await
-            .map_err(|e| format!("Déplacement : {e}"))?;
+            .await?;
 
         if let Err(e) = moved {
-            failed.push(MoveFailure {
-                path: from.clone(),
-                message: format!("{e}"),
-            });
-            let _ = Journal::record_failure(pool, &batch_id, &from, &to, &format!("{e}")).await;
+            let error = AppError::from(e);
+            let _ = Journal::record_failure(pool, &batch_id, &from, &to, &error.to_string()).await;
+            failed.push(MoveFailure { path: from.clone(), message: error.full() });
             continue;
         }
 
@@ -347,7 +344,7 @@ pub async fn apply_moves(
                 // elle décrirait une arborescence qui n'existe plus.
                 let (f, t) = (to.clone(), from.clone());
                 let _ = tokio::task::spawn_blocking(move || move_file(&f, &t)).await;
-                let message = format!("Base de données : {e}");
+                let message = AppError::from(e).full();
                 failed.push(MoveFailure {
                     path: from.clone(),
                     message: message.clone(),
@@ -414,10 +411,9 @@ pub async fn journal_tags(
     library_id: Option<i64>,
     paths: &[String],
     snapshot: impl Fn(&str) -> Option<String> + Send + Sync,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     let batch_id = Journal::open(pool, library_id, "tags", None, paths.len())
-        .await
-        .map_err(|e| format!("Ouverture du journal : {e}"))?;
+        .await?;
 
     let mut kept = 0usize;
     for path in paths {
@@ -435,10 +431,9 @@ pub async fn journal_tags(
 pub async fn tags_to_restore(
     pool: &SqlitePool,
     batch_id: &str,
-) -> Result<Vec<(i64, String, String)>, String> {
+) -> Result<Vec<(i64, String, String)>, AppError> {
     Ok(Journal::tags_to_restore(pool, batch_id)
-        .await
-        .map_err(|e| format!("Lecture du journal : {e}"))?
+        .await?
         .into_iter()
         .map(|s| (s.item_id, s.path, s.blob))
         .collect())
@@ -453,20 +448,19 @@ pub async fn mark_tags_undone(pool: &SqlitePool, batch_id: &str, restored: &[i64
 }
 
 /// La nature d'un lot, pour savoir comment l'annuler.
-pub async fn batch_kind(pool: &SqlitePool, batch_id: &str) -> Result<(String, bool), String> {
+pub async fn batch_kind(pool: &SqlitePool, batch_id: &str) -> Result<(String, bool), AppError> {
     Journal::kind(pool, batch_id)
-        .await
-        .map_err(|e| format!("Lecture du journal : {e}"))?
-        .ok_or_else(|| "Lot introuvable.".to_string())
+        .await?
+        .ok_or(ErrorCode::BatchNotFound.into())
 }
 
 pub use crate::repository::batch::batch_journal_repository::JournalEntry;
 
 /// Les derniers lots, du plus récent au plus ancien.
-pub async fn list_batches(pool: &SqlitePool, limit: i64) -> Result<Vec<JournalEntry>, String> {
+pub async fn list_batches(pool: &SqlitePool, limit: i64) -> Result<Vec<JournalEntry>, AppError> {
     Journal::list(pool, limit)
         .await
-        .map_err(|e| format!("Lecture du journal : {e}"))
+        .map_err(AppError::from)
 }
 
 /// Annule un lot.
@@ -476,15 +470,14 @@ pub async fn list_batches(pool: &SqlitePool, limit: i64) -> Result<Vec<JournalEn
 /// retouché depuis l'opération n'est pas remis en place — le remettre à son
 /// ancien nom donnerait à croire qu'on a tout rétabli, alors que son contenu a
 /// changé entre-temps.
-pub async fn undo_batch(pool: &SqlitePool, batch_id: &str) -> Result<MoveOutcome, String> {
+pub async fn undo_batch(pool: &SqlitePool, batch_id: &str) -> Result<MoveOutcome, AppError> {
     let (_, already_undone) = batch_kind(pool, batch_id).await?;
     if already_undone {
-        return Err("Ce lot a déjà été annulé.".to_string());
+        return Err(ErrorCode::AlreadyUndone.into());
     }
 
     let items = Journal::moves_to_undo(pool, batch_id)
-        .await
-        .map_err(|e| format!("Lecture du journal : {e}"))?;
+        .await?;
 
     let mut succeeded = 0usize;
     let mut failed: Vec<MoveFailure> = Vec::new();
@@ -518,13 +511,12 @@ pub async fn undo_batch(pool: &SqlitePool, batch_id: &str) -> Result<MoveOutcome
 
         let (f, t) = (after.clone(), before.clone());
         let moved = tokio::task::spawn_blocking(move || move_file(&f, &t))
-            .await
-            .map_err(|e| format!("Déplacement : {e}"))?;
+            .await?;
 
         if let Err(e) = moved {
             failed.push(MoveFailure {
                 path: after.clone(),
-                message: format!("{e}"),
+                message: AppError::from(e).full(),
             });
             continue;
         }
@@ -547,7 +539,7 @@ pub async fn undo_batch(pool: &SqlitePool, batch_id: &str) -> Result<MoveOutcome
                 let _ = tokio::task::spawn_blocking(move || move_file(&f, &t)).await;
                 failed.push(MoveFailure {
                     path: after.clone(),
-                    message: format!("Base de données : {e}"),
+                    message: AppError::from(e).full(),
                 });
             }
         }

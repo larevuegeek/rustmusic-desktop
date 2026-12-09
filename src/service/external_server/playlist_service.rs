@@ -1,6 +1,7 @@
 //! Playlists d'un serveur, importées et tenues à jour à chaque synchronisation : le serveur fait foi
 //! (sa boîte d'envoi vient d'être vidée). Ce qu'on y change dans RustMusic part par `feedback_service`.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use serde_json::Value;
 use sqlx::SqlitePool;
 
@@ -20,7 +21,7 @@ const COLOR: &str = "#0ea5e9";
 const ICON: &str = "material-symbols:cloud-outline-rounded";
 
 /// Subsonic : les playlists de l'utilisateur (celles des autres, en lecture seule, sont laissées).
-async fn fetch(server: &Server, username: &str) -> Result<Vec<RemotePlaylist>, String> {
+async fn fetch(server: &Server, username: &str) -> Result<Vec<RemotePlaylist>, AppError> {
     let list = server.call("getPlaylists", &[]).await?;
     let mut out = Vec::new();
     for p in list["playlists"]["playlist"].as_array().into_iter().flatten() {
@@ -39,8 +40,8 @@ async fn fetch(server: &Server, username: &str) -> Result<Vec<RemotePlaylist>, S
 
 /// Importe les playlists du serveur et aligne les existantes ; celles disparues là-bas sont retirées.
 /// Un serveur DLNA n'a pas de playlists.
-pub async fn apply_server_playlists(pool: &SqlitePool, server_id: i64, server: &Backend) -> Result<usize, String> {
-    let (profile_id, username) = ServerRepository::profile_and_username(pool, server_id).await.map_err(|e| e.to_string())?;
+pub async fn apply_server_playlists(pool: &SqlitePool, server_id: i64, server: &Backend) -> Result<usize, AppError> {
+    let (profile_id, username) = ServerRepository::profile_and_username(pool, server_id).await?;
     let remote = match server {
         Backend::Subsonic(s) => fetch(s, &username).await?,
         Backend::Jellyfin(j) => j.playlists().await?,
@@ -48,12 +49,12 @@ pub async fn apply_server_playlists(pool: &SqlitePool, server_id: i64, server: &
         Backend::Dlna(_) => return Ok(0),
     };
     for p in &remote {
-        upsert_local(pool, profile_id, server_id, p).await.map_err(|e| e.to_string())?;
+        upsert_local(pool, profile_id, server_id, p).await?;
     }
     let kept: Vec<&str> = remote.iter().map(|p| p.id.as_str()).collect();
     let gone: Vec<i64> = PlaylistRepository::find_remote_ids_by_server(pool, server_id)
         .await
-        .map_err(|e| e.to_string())?
+        ?
         .into_iter()
         .filter(|(_, r)| !kept.contains(&r.as_str()))
         .map(|(id, _)| id)
@@ -95,15 +96,15 @@ async fn upsert_local(pool: &SqlitePool, profile_id: i64, server_id: i64, p: &Re
 }
 
 /// Crée la playlist sur le serveur ; rend son identifiant là-bas.
-pub async fn create_on_server(pool: &SqlitePool, server_id: i64, name: &str) -> Result<String, String> {
+pub async fn create_on_server(pool: &SqlitePool, server_id: i64, name: &str) -> Result<String, AppError> {
     match ServerRepository::server(pool, server_id).await? {
         Backend::Subsonic(server) => {
             let created = server.call("createPlaylist", &[("name", name)]).await?;
-            created["playlist"].get("id").and_then(id_of).ok_or_else(|| "le serveur n'a pas rendu la playlist créée".to_string())
+            created["playlist"].get("id").and_then(id_of).ok_or_else(|| AppError::Network("no id for the created playlist".into()))
         }
-        Backend::Jellyfin(j) => j.create_playlist(name).await,
-        Backend::RustMusic(r) => r.create_playlist(name).await,
-        Backend::Dlna(_) => Err("un serveur DLNA n'a pas de playlists".into()),
+        Backend::Jellyfin(j) => Ok(j.create_playlist(name).await?),
+        Backend::RustMusic(r) => Ok(r.create_playlist(name).await?),
+        Backend::Dlna(_) => Err(ErrorCode::NoServerPlaylists.into()),
     }
 }
 

@@ -1,3 +1,4 @@
+use crate::helper::error::app_error::ErrorCode;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::{fs::File, path::PathBuf};
@@ -210,7 +211,10 @@ impl AudioPlayer {
                 let _ = app_handle_guard.emit("playback-preparing", false);
                 // Appareil AirPlay injoignable ou occupé : l'utilisateur doit le savoir.
                 if crate::core::network_player::airplay::sender::is_active() {
-                    let _ = app_handle_guard.emit("network-player-error", format!("AirPlay : {e}"));
+                    let text = e.to_string();
+                    // Un cas connu garde son code : il sera traduit tel quel.
+                    let text = if crate::helper::error::app_error::ErrorCode::from_legacy(&text).is_some() { text } else { format!("AirPlay: {text}") };
+                    let _ = app_handle_guard.emit("network-player-error", text);
                 }
             }
         });
@@ -246,7 +250,7 @@ impl AudioPlayer {
         if let Some(ref ext) = ext_lower {
             if ext == "dsf" || ext == "dff" {
                 if airplay.is_some() {
-                    return Err("le DSD n'est pas encore pris en charge en AirPlay".into());
+                    return Err(ErrorCode::AirplayNoDsd.legacy().into());
                 }
                 return Self::play_dsd_file_thread(
                     app_handle,
@@ -392,7 +396,7 @@ impl AudioPlayer {
                     .and_then(|c| c.audio())
                     .map_or(false, |a| a.sample_rate.is_some())
             })
-            .ok_or("Aucune piste audio trouvée")?;
+            .ok_or("no audio track")?;
 
         let track_id: u32 = track.id;
         let codec_params: AudioCodecParameters = track
@@ -400,11 +404,11 @@ impl AudioPlayer {
             .as_ref()
             .and_then(|c| c.audio())
             .cloned()
-            .ok_or("Paramètres codec audio manquants")?;
+            .ok_or("missing codec parameters")?;
         let source_sample_rate: u32 = codec_params.sample_rate
-            .ok_or("Pas de sample rate détecté dans le fichier")?;
+            .ok_or("no sample rate in the file")?;
         let channels: usize = codec_params.channels.as_ref()
-            .ok_or("Pas d'info channels dans le fichier")?.count();
+            .ok_or("no channel info in the file")?.count();
 
         // Durée : `duration` (en unités de timebase) prioritaire, sinon
         // fallback num_frames / sample_rate (timing déplacé sur Track en 0.6).
@@ -1189,7 +1193,7 @@ impl AudioPlayer {
             "dff" => Box::new(DffDecoder::open(&source)?),
             other => {
                 return Err(format!(
-                    "Extension {:?} non supportée par le pipeline DSD",
+                    "extension {:?} not supported by the DSD pipeline",
                     other
                 )
                 .into())
@@ -2415,7 +2419,7 @@ where
 
     let mut decoder: Box<dyn AudioDecoder> = crate::core::audio_player::codecs::codec_registry()
         .make_audio_decoder(&codec_params, &AudioDecoderOptions::default())
-        .map_err(|e| format!("Erreur création decoder: {:?}", e))?;
+        .map_err(|e| format!("decoder creation failed: {:?}", e))?;
 
     // resampler si besoin (None = aucun resampling, output rate == source rate)
     // Sa qualité (chunk size + sub-chunks) suit le profil audio global.

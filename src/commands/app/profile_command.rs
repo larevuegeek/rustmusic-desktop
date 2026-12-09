@@ -14,7 +14,7 @@ pub async fn get_profile(
 
     let profile: Profile = match ProfileRepository::find_profile_by_id(&state.pool, profile_id).await {
         Ok(profile) => profile,
-        Err(e) => return Err(format!("Failed to get profil : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(profile)
@@ -26,7 +26,7 @@ pub async fn get_all_profiles(
 
     match ProfileRepository::find_all_active(&state.pool).await {
         Ok(profiles) => Ok(profiles),
-        Err(e) => Err(format!("Failed to get profils : {}", e).into())
+        Err(e) => Err(AppError::from(e))
     }
 }
 
@@ -44,7 +44,7 @@ pub async fn create_profile(
 
     match ProfileRepository::create(&state.pool, &state.pool, &payload.name, payload.avatar.as_deref(), &payload.color).await {
         Ok(profile) => Ok(profile),
-        Err(e) => Err(format!("Failed to create profil : {}", e).into())
+        Err(e) => Err(AppError::from(e))
     }
 }
 
@@ -78,7 +78,7 @@ pub async fn update_profile(
 
     match ProfileRepository::update(&state.pool, &state.pool, payload.id, &payload.name, payload.avatar.as_deref(), &payload.color).await {
         Ok(profile) => Ok(profile),
-        Err(e) => Err(format!("Failed to update profil : {}", e).into())
+        Err(e) => Err(AppError::from(e))
     }
 }
 
@@ -97,6 +97,6 @@ pub async fn delete_profile(
             crate::helper::profile::avatar_helper::remove_if_ours(avatar.as_deref());
             Ok(())
         }
-        Err(e) => Err(format!("Failed to delete profil : {}", e).into())
+        Err(e) => Err(AppError::from(e))
     }
 }

@@ -521,7 +521,7 @@ pub fn run_coreaudio_dop_render(
 ) -> Result<(), String> {
     let ch = channels as usize;
     if ch == 0 {
-        return Err("nombre de canaux nul".into());
+        return Err("zero channels".into());
     }
 
     let device = &super::device_lookup::pin_device(device);
@@ -607,11 +607,11 @@ pub fn run_coreaudio_dop_render(
             },
             None,
         )
-        .map_err(|e| format!("ouverture stream CoreAudio @ {carrier_rate} Hz: {e}"))?;
+        .map_err(|e| format!("opening CoreAudio stream @ {carrier_rate} Hz: {e}"))?;
 
     stream
         .play()
-        .map_err(|e| format!("démarrage stream CoreAudio: {e}"))?;
+        .map_err(|e| format!("starting CoreAudio stream: {e}"))?;
 
     // Garde-fou : si le HAL n'a pas réellement basculé le device sur le
     // porteur, il y a un rééchantillonnage quelque part → le DoP sortirait en
@@ -620,17 +620,17 @@ pub fn run_coreaudio_dop_render(
         Some(actual) if (actual - carrier_rate as f64).abs() < 0.5 => {}
         Some(actual) => {
             return Err(format!(
-                "rate appliqué {actual} Hz ≠ porteur {carrier_rate} Hz (rééchantillonnage)"
+                "applied rate {actual} Hz ≠ carrier {carrier_rate} Hz (resampling)"
             ));
         }
-        None => return Err("rate nominal du device illisible".into()),
+        None => return Err("unreadable device nominal rate".into()),
     }
 
     // Second garde-fou : le format physique doit porter au moins les 24 bits
     // d'un mot DoP. En dessous, les marqueurs seraient tronqués → bruit blanc.
     match physical_bit_depth(device_id) {
         Some(bits) if bits >= 24 => log::debug!("🎚️  DoP CoreAudio : format physique {bits} bits"),
-        Some(bits) => return Err(format!("format physique {bits} bits < 24 bits requis par le DoP")),
+        Some(bits) => return Err(format!("physical format {bits} bits < 24 bits required by DoP")),
         // Illisible : on ne bloque pas (certains devices agrégés n'exposent pas
         // leurs flux), le garde-fou sur le rate reste actif.
         None => log::warn!("🎚️  DoP CoreAudio : profondeur du format physique illisible"),

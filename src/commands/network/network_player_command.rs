@@ -134,7 +134,7 @@ pub fn network_player_selected() -> Option<DeviceView> {
 /// Choisit un lecteur (`None` : retour à la sortie locale) et le mémorise.
 pub async fn network_player_select(state: State<'_, AppState>, id: Option<String>) -> Result<Option<DeviceView>, AppError> {
     let device = match &id {
-        Some(id) => Some(found().iter().find(|d| d.id() == id).cloned().ok_or("lecteur inconnu : relancez la recherche")?),
+        Some(id) => Some(found().iter().find(|d| d.id() == id).cloned().ok_or(ErrorCode::PlayerNotFound)?),
         None => None,
     };
     if device.as_ref().is_some_and(|d| !d.allowed()) {

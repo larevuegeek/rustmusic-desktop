@@ -79,8 +79,8 @@ async fn api(path: &str, params: &[(&str, &str)]) -> Result<Value, String> {
     for server in servers().await.iter().take(3) {
         let url = reqwest::Url::parse_with_params(&format!("https://{server}{path}"), params).map_err(|e| e.to_string())?;
         match client().get(url).timeout(Duration::from_secs(15)).send().await.and_then(|r| r.error_for_status()) {
-            Ok(resp) => return resp.json().await.map_err(|e| format!("réponse de l'annuaire illisible : {e}")),
-            Err(e) => last = format!("annuaire des radios injoignable : {e}"),
+            Ok(resp) => return resp.json().await.map_err(|e| format!("unreadable directory response: {e}")),
+            Err(e) => last = format!("radio directory unreachable: {e}"),
         }
     }
     Err(last)

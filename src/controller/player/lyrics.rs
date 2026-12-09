@@ -52,11 +52,16 @@ impl MusicApp {
                 l.refreshing = false;
                 l.words.clear();
                 l.savable = false;
+                l.words_file = false;
+                l.lines_from_words = false;
                 match r {
                     Ok(Some(p)) => {
                         let source = serde_json::to_value(&p.source).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
                         let doc = p.words().and_then(parse_lyricsfile).unwrap_or_default();
-                        let lines = p.synced.as_deref().map(parse_lrc).filter(|l| !l.is_empty()).unwrap_or_else(|| doc.lines.clone());
+                        let synced = p.synced.as_deref().map(parse_lrc).filter(|l| !l.is_empty());
+                        l.lines_from_words = synced.is_none() && !doc.lines.is_empty();
+                        l.words_file = p.words().is_some() && matches!(source.as_str(), "embedded" | "sidecar");
+                        let lines = synced.unwrap_or_else(|| doc.lines.clone());
                         let plain = p.plain.clone().or(doc.plain.clone());
                         if source == "none" || (plain.is_none() && lines.is_empty()) {
                             l.status = LyricsStatus::Empty;
@@ -146,6 +151,7 @@ impl MusicApp {
                             l.savable = false;
                             if !names.is_empty() {
                                 l.source = "sidecar".into();
+                                l.words_file |= names.iter().any(|n| n.ends_with(crate::core::audio_lyrics::sidecar::LYRICSFILE_EXT));
                             }
                         }
                         if !quiet {

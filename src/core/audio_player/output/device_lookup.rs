@@ -70,7 +70,7 @@ pub fn choose(host: &cpal::Host, name: Option<&str>) -> Result<cpal::Device, Str
         }
     }
     host.default_output_device()
-        .ok_or_else(|| "Pas de périphérique audio".to_string())
+        .ok_or_else(|| "no audio device".to_string())
 }
 
 /// Le même périphérique, pris dans la liste des sorties. Celui de `default_output_device`

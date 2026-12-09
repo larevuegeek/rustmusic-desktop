@@ -70,9 +70,9 @@ pub fn image_id(data: &[u8]) -> String {
 pub fn thumbnail(bytes: &[u8], max_edge: u32) -> Result<Vec<u8>, InjectError> {
     let img = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(|e| InjectError::Malformed(format!("format d'image illisible : {e}")))?
+        .map_err(|e| InjectError::Malformed(format!("unreadable image format: {e}")))?
         .decode()
-        .map_err(|e| InjectError::Malformed(format!("image invalide : {e}")))?;
+        .map_err(|e| InjectError::Malformed(format!("invalid image: {e}")))?;
 
     // `resize` conserve le rapport et ne fait que réduire : une pochette déjà
     // minuscule n'est pas agrandie, ce qui la rendrait floue pour rien.
@@ -104,12 +104,12 @@ pub fn prepare(bytes: &[u8]) -> Result<PreparedImage, InjectError> {
 
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .map_err(|e| InjectError::Malformed(format!("format d'image illisible : {e}")))?;
+        .map_err(|e| InjectError::Malformed(format!("unreadable image format: {e}")))?;
 
     let source_format = reader.format();
     let img = reader
         .decode()
-        .map_err(|e| InjectError::Malformed(format!("image invalide : {e}")))?;
+        .map_err(|e| InjectError::Malformed(format!("invalid image: {e}")))?;
 
     let (w, h) = (img.width(), img.height());
     let too_large = w.max(h) > MAX_SOURCE_EDGE || original_bytes > MAX_SOURCE_BYTES;
@@ -161,14 +161,14 @@ fn encode_jpeg(img: &DynamicImage) -> Result<Vec<u8>, InjectError> {
     let rgb = img.to_rgb8();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)
         .encode_image(&DynamicImage::ImageRgb8(rgb))
-        .map_err(|e| InjectError::Malformed(format!("encodage JPEG : {e}")))?;
+        .map_err(|e| InjectError::Malformed(format!("JPEG encoding: {e}")))?;
     Ok(out)
 }
 
 fn encode_png(img: &DynamicImage) -> Result<Vec<u8>, InjectError> {
     let mut out = Vec::new();
     img.write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
-        .map_err(|e| InjectError::Malformed(format!("encodage PNG : {e}")))?;
+        .map_err(|e| InjectError::Malformed(format!("PNG encoding: {e}")))?;
     Ok(out)
 }
 

@@ -109,7 +109,7 @@ impl TryFrom<ImageSlotPayload> for ImageSlot {
                 }
             }
             (None, None) => {
-                return Err("Image sans origine : ni identifiant, ni chemin".into())
+                return Err(AppError::text("image without id or path"))
             }
         };
 
@@ -501,7 +501,7 @@ pub async fn prepare_image_from_url(url: String) -> Result<DownloadedImageView, 
         .map_err(AppError::from)?;
 
     if !response.status().is_success() {
-        return Err(format!("Téléchargement de l'image : {}", response.status()).into());
+        return Err(AppError::Network(response.status().to_string()));
     }
 
     let bytes = response
@@ -776,7 +776,7 @@ pub async fn write_tags_each(
                     let edit = prepared
                         .get(&path)
                         .cloned()
-                        .ok_or_else(|| "Aucune modification pour ce fichier".to_string())?;
+                        .ok_or_else(|| AppError::text(format!("no prepared edit for {path}")).full())?;
                     write_and_resync(app, pool, path, edit).await.map_err(|e| e.full())
                 }
             },
@@ -853,7 +853,7 @@ async fn write_and_resync(
     let library_file = LibraryFilesRepository::find_by_path_any(&pool, &path)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Fichier absent de la bibliothèque : {path}"))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
 
     let ctx = create_context(app, &pool);
     save_track_to_library(&ctx, library_file.library_id, None, path)
@@ -914,7 +914,7 @@ pub async fn write_track_tags(
     let library_file = LibraryFilesRepository::find_by_path_any(&state.pool, &path)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Fichier absent de la bibliothèque : {path}"))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
 
     // ─── 3. Rejouer l'import sur ce seul fichier ───
     // `library_dir_id` reste à `None` : l'insertion est un upsert qui renvoie

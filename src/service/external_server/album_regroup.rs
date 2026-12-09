@@ -3,6 +3,7 @@
 //! de même titre et même année dont les pistes se complètent, comme l'indexation locale le fait par dossier.
 //! Les chemins des morceaux ne bougent pas : J'aime, playlists et récents restent intacts.
 
+use crate::helper::error::app_error::AppError;
 use std::collections::{HashMap, HashSet};
 
 use sqlx::SqlitePool;
@@ -79,10 +80,10 @@ fn owner(group: &[Piece]) -> Option<String> {
 
 /// Réunit les compilations éclatées de la bibliothèque distante `library_id` et retire les fiches vides.
 /// Rend le nombre d'albums réunis.
-pub async fn regroup(pool: &SqlitePool, library_id: i64) -> Result<usize, String> {
+pub async fn regroup(pool: &SqlitePool, library_id: i64) -> Result<usize, AppError> {
     let rows = LibraryAlbumRepository::find_remote_with_tracks(pool, library_id)
         .await
-        .map_err(|e| format!("Lecture des albums distants : {e}"))?;
+        ?;
 
     let mut pieces: HashMap<String, Piece> = HashMap::new();
     for r in rows {
@@ -100,7 +101,7 @@ pub async fn regroup(pool: &SqlitePool, library_id: i64) -> Result<usize, String
     }
     let groups = plan(pieces.into_values().collect());
 
-    let mut tx = pool.begin().await.map_err(|e| format!("Ouverture de la transaction : {e}"))?;
+    let mut tx = pool.begin().await?;
     let mut known = if groups.is_empty() { HashMap::new() } else { known_by_norm(&mut tx).await? };
     for mut group in groups.iter().cloned() {
         // La fiche qui a une pochette, puis la mieux fournie.
@@ -114,16 +115,16 @@ pub async fn regroup(pool: &SqlitePool, library_id: i64) -> Result<usize, String
             None => (VARIOUS_ARTISTS.to_string(), "compilation"),
         };
         let artist_id = resolve_artist(&mut tx, &mut known, &artist, library_id).await?;
-        LibraryAlbumRepository::set_owner(&mut *tx, &keep, &artist_id, kind).await.map_err(|e| format!("Propriétaire de l'album : {e}"))?;
+        LibraryAlbumRepository::set_owner(&mut *tx, &keep, &artist_id, kind).await?;
         recount_album(&mut tx, &keep).await?;
     }
 
     // Une fiche distante sans piste (morceau réenregistré après une réunion) ne doit pas s'afficher.
-    LibraryAlbumRepository::delete_empty_remote(&mut *tx, library_id).await.map_err(|e| format!("Fiches vides : {e}"))?;
+    LibraryAlbumRepository::delete_empty_remote(&mut *tx, library_id).await?;
 
     // Toujours : les synchros changent des artistes sans que les déclencheurs suivent.
     recount_library(&mut tx, library_id).await?;
-    tx.commit().await.map_err(|e| format!("Validation : {e}"))?;
+    tx.commit().await?;
     if !groups.is_empty() {
         log::info!("💿 {} album(s) distant(s) réuni(s) (bibliothèque {library_id})", groups.len());
     }
@@ -150,10 +151,10 @@ pub async fn regroup_once(pool: &SqlitePool) {
 }
 
 /// Artistes connus, par nom normalisé (pour `resolve_artist`).
-async fn known_by_norm(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<HashMap<String, String>, String> {
+async fn known_by_norm(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<HashMap<String, String>, AppError> {
     Ok(ArtistRepository::find_ids_by_normalized_name(&mut **tx)
         .await
-        .map_err(|e| format!("Lecture des artistes : {e}"))?
+        ?
         .into_iter()
         .collect())
 }

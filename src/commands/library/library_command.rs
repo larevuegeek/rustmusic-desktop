@@ -495,7 +495,7 @@ pub async fn rescan_library_dir(
         .map_err(AppError::from)?;
 
     let dir = dirs.into_iter().find(|d| d.id == dir_id)
-        .ok_or_else(|| "Directory not found".to_string())?;
+        .ok_or(ErrorCode::FolderNotInLibrary)?;
 
     if let Some(absent) = check_dir_available(&state.pool, &dir).await {
         emit_unavailable(&app, library_id, vec![absent]);
@@ -556,7 +556,7 @@ pub fn read_cover_as_base64(path: String) -> Result<String, AppError> {
 /// Utilisé par le frontend en mode asset pour s'assurer que le fichier existe
 pub fn resolve_cover_thumbnail(path: String) -> Result<String, AppError> {
     resolve_thumbnail(&path)
-        .ok_or_else(|| format!("Impossible de générer la miniature pour: {}", path)).map_err(AppError::from)
+        .ok_or(AppError::Code(ErrorCode::NotAnImage))
 }
 
 /// Pochette pré-floutée pour les fonds, générée hors du fil principal.
@@ -576,7 +576,7 @@ pub async fn create_library(
 
     let library: Library = match LibraryRepository::insert_library(&state.pool, &payload).await {
         Ok(library) => library,
-        Err(e) => return Err(format!("Failed to insert library : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     // La toute première bibliothèque d'un profil devient sa bibliothèque par
@@ -658,7 +658,7 @@ pub async fn get_library(
 
     let library: Library = match LibraryRepository::find_library_by_id(&state.pool, library_id).await {
         Ok(library) => library,
-        Err(e) => return Err(format!("Failed to get library : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(library)
@@ -671,7 +671,7 @@ pub async fn get_libraries(
 
     let libraries: Vec<Library> = match LibraryRepository::find_libraries_by_profile_id(&state.pool, profile_id).await {
         Ok(libraries) => libraries,
-        Err(e) => return Err(format!("Failed to get libraries : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(libraries)
@@ -684,7 +684,7 @@ pub async fn create_library_cache(
 
     let library_cache: LibraryCache = match LibraryCacheRepository::upsert_library_cache(&state.pool, payload).await {
         Ok(lc) => lc,
-        Err(e) => return Err(format!("Failed to insert library : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(library_cache)
@@ -697,7 +697,7 @@ pub async fn get_library_cache_id_by_path(
 
     let library_cache_id: Option<i64> = match LibraryCacheRepository::get_library_cache_id_by_path(&state.pool, &path).await {
         Ok(lc_id) => lc_id,
-        Err(e) => return Err(format!("Failed to get library cache ID : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(library_cache_id)
@@ -710,7 +710,7 @@ pub async fn get_track(
 
     let new_track: TrackDetailRow = match LibraryTrackRepository::find_track_by_id(&state.pool, library_track_id).await {
         Ok(track) => track,
-        Err(e) => return Err(format!("Failed to get track : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(new_track)

@@ -81,7 +81,7 @@ pub fn open(path: &Path) -> Option<io::Result<Opened>> {
         return None;
     }
     let Some(file) = cached(path) else {
-        return Some(Err(io::Error::new(io::ErrorKind::NotFound, "morceau distant non préparé")));
+        return Some(Err(io::Error::new(io::ErrorKind::NotFound, "remote track not prepared")));
     };
     let ext = file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
     let source: io::Result<Box<dyn MediaSource>> = match download::reader(&file) {

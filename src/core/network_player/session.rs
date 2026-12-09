@@ -2,6 +2,7 @@
 //! et parle à l'interface avec les mêmes événements que le lecteur local
 //! (`playback-preparing`, `playback-ended`, `track-advanced`).
 
+use crate::helper::error::app_error::ErrorCode;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -101,13 +102,13 @@ pub fn selected() -> Option<Renderer> {
 }
 
 fn controller() -> Result<Controller, String> {
-    state().controller.clone().ok_or_else(|| "aucun lecteur réseau choisi".to_string())
+    state().controller.clone().ok_or_else(|| ErrorCode::NoPlayerChosen.legacy().to_string())
 }
 
 /// Le lecteur qui exécute la lecture (coordinatrice d'un groupe Sonos, sinon le choisi).
 fn transport() -> Result<Controller, String> {
     let s = state();
-    s.transport.clone().or_else(|| s.controller.clone()).ok_or_else(|| "aucun lecteur réseau choisi".to_string())
+    s.transport.clone().or_else(|| s.controller.clone()).ok_or_else(|| ErrorCode::NoPlayerChosen.legacy().to_string())
 }
 
 /// Lance `path` sur le lecteur.
@@ -303,7 +304,7 @@ async fn prepare_next(ctl: &Controller, path: &Path, seq: u64) -> Result<(), Str
 
 /// Publie `path` et prépare ses métadonnées.
 async fn prepare(ctl: &Controller, path: &Path) -> Result<(Loaded, TrackMeta, String), String> {
-    let host = local_ip_toward(ctl.renderer().ip).ok_or("adresse locale introuvable vers le lecteur")?;
+    let host = local_ip_toward(ctl.renderer().ip).ok_or("no local address towards the player")?;
     // Morceau distant : son fichier du cache, déjà complet.
     let file = crate::core::subsonic::stream::cached(path).unwrap_or_else(|| path.to_path_buf());
     let owned = file.clone();
@@ -333,7 +334,7 @@ async fn check_format(ctl: &Controller, path: &Path) -> Result<(), String> {
     if supports(&sinks, &mime) {
         Ok(())
     } else {
-        Err(format!("{} ne lit pas les fichiers .{ext}", ctl.renderer().name))
+        Err(ErrorCode::PlayerUnsupportedFormat.legacy().to_string())
     }
 }
 
@@ -504,7 +505,7 @@ async fn poll(app: AppHandle, mut ctl: Controller, generation: u64) {
                     idle += 1;
                     if idle == NEVER_STARTED_AFTER {
                         events.push(("playback-preparing", "false".into()));
-                        events.push(("network-player-error", format!("{} n'a pas démarré la lecture", ctl.renderer().name)));
+                        events.push(("network-player-error", ErrorCode::PlayerDidNotStart.legacy().to_string()));
                     }
                 }
                 _ => {}

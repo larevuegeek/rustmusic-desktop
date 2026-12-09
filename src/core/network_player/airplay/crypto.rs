@@ -20,14 +20,14 @@ impl Cipher {
     pub fn random() -> Result<Self, String> {
         let rng = SystemRandom::new();
         let (mut raw_key, mut iv) = ([0u8; 16], [0u8; 16]);
-        rng.fill(&mut raw_key).map_err(|_| "aléa indisponible")?;
-        rng.fill(&mut iv).map_err(|_| "aléa indisponible")?;
+        rng.fill(&mut raw_key).map_err(|_| "randomness unavailable")?;
+        rng.fill(&mut iv).map_err(|_| "randomness unavailable")?;
         Self::new(raw_key, iv)
     }
 
     fn new(raw_key: [u8; 16], iv: [u8; 16]) -> Result<Self, String> {
-        let unbound = UnboundCipherKey::new(&AES_128, &raw_key).map_err(|_| "clé AES refusée")?;
-        let key = EncryptingKey::cbc(unbound).map_err(|_| "AES-CBC indisponible")?;
+        let unbound = UnboundCipherKey::new(&AES_128, &raw_key).map_err(|_| "AES key refused")?;
+        let key = EncryptingKey::cbc(unbound).map_err(|_| "AES-CBC unavailable")?;
         Ok(Self { key, raw_key, iv })
     }
 
@@ -46,12 +46,12 @@ impl Cipher {
     /// Clé AES chiffrée pour l'appareil (champ `rsaaeskey` de l'annonce).
     pub fn wrapped_key(&self) -> Result<Vec<u8>, String> {
         let der = airport_public_key_der()?;
-        let public = PublicEncryptingKey::from_der(&der).map_err(|e| format!("clé RSA : {e:?}"))?;
-        let oaep = OaepPublicEncryptingKey::new(public).map_err(|_| "RSA-OAEP indisponible")?;
+        let public = PublicEncryptingKey::from_der(&der).map_err(|e| format!("RSA key: {e:?}"))?;
+        let oaep = OaepPublicEncryptingKey::new(public).map_err(|_| "RSA-OAEP unavailable")?;
         let mut out = vec![0u8; oaep.ciphertext_size()];
         let n = oaep
             .encrypt(&OAEP_SHA1_MGF1SHA1, &self.raw_key, &mut out, None)
-            .map_err(|_| "chiffrement RSA impossible")?
+            .map_err(|_| "RSA encryption failed")?
             .len();
         out.truncate(n);
         Ok(out)

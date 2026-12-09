@@ -122,7 +122,7 @@ pub async fn evaluate(
 
     q.fetch_all(pool)
         .await
-        .map_err(|e| format!("Évaluation des règles : {e}"))
+        .map_err(|e| format!("DB error: rules evaluation: {e}"))
 }
 
 /// Compte les morceaux retenus, sans les rapporter.
@@ -149,7 +149,7 @@ pub async fn count(pool: &SqlitePool, rules: &SmartRules, source: Option<i64>) -
 
     q.fetch_one(pool)
         .await
-        .map_err(|e| format!("Comptage : {e}"))
+        .map_err(|e| format!("DB error: count: {e}"))
 }
 
 #[cfg(test)]
@@ -526,7 +526,7 @@ mod tests {
             None,
         );
         let err = evaluate(&pool, 1, &rg, None).await.unwrap_err();
-        assert!(err.contains("Champ inconnu"), "message : {err}");
+        assert!(err.contains("unknown field"), "message : {err}");
     }
 
     #[tokio::test]
@@ -648,7 +648,7 @@ mod tests {
             None,
         );
         let err = evaluate(&pool, 1, &rg, None).await.unwrap_err();
-        assert!(err.contains("au moins un rang"), "message : {err}");
+        assert_eq!(err, crate::helper::error::app_error::ErrorCode::RankNeedsOne.legacy());
     }
 
     #[tokio::test]

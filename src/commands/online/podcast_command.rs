@@ -8,7 +8,7 @@ use crate::repository::podcast::podcast_repository::PodcastRepository;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::service::podcast::podcast_service::{self, ENABLED_KEY};
 use crate::app::platform::app_state::AppState;
-use crate::helper::error::app_error::AppError;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Active ou coupe les podcasts ; les abonnements sont gardés.
 pub fn set_podcasts_enabled(enabled: bool) {
@@ -61,7 +61,7 @@ pub async fn set_podcast_pinned(state: State<'_, AppState>, podcast_id: i64, pin
 
 pub async fn podcast_subscribe(state: State<'_, AppState>, profile_id: i64, url: String) -> Result<PodcastView, AppError> {
     let id = podcast_service::subscribe(&state.pool, profile_id, &url).await?;
-    PodcastRepository::find_one(&state.pool, id).await.map_err(AppError::from)?.ok_or_else(|| "podcast introuvable".into())
+    PodcastRepository::find_one(&state.pool, id).await.map_err(AppError::from)?.ok_or(ErrorCode::PodcastNotFound.into())
 }
 
 pub async fn podcast_unsubscribe(state: State<'_, AppState>, podcast_id: i64) -> Result<(), AppError> {

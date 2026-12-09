@@ -1,6 +1,7 @@
 //! Rescan : un fichier renommé ou déplacé garde sa piste (note, écoutes, playlists) ; les fichiers
 //! disparus du disque quittent la bibliothèque. Sans ça, un fichier renommé apparaissait deux fois.
 
+use crate::helper::error::app_error::AppError;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -102,13 +103,11 @@ pub async fn relink_renamed(
     dirs: &[String],
     listed: &[PathBuf],
     unreadable: &[PathBuf],
-) -> Result<usize, String> {
+) -> Result<usize, AppError> {
     let known = LibraryFilesRepository::find_fingerprints(pool, library_id)
-        .await
-        .map_err(|e| format!("Fichiers connus : {e}"))?;
+        .await?;
     let all_known: HashSet<String> = LibraryFilesRepository::find_paths_by_library(pool, library_id)
-        .await
-        .map_err(|e| format!("Fichiers connus : {e}"))?
+        .await?
         .into_iter()
         .map(|(_, p)| p)
         .collect();
@@ -142,8 +141,7 @@ pub async fn relink_renamed(
             })
             .collect::<Vec<_>>()
     })
-    .await
-    .map_err(|e| format!("Rapprochement : {e}"))?;
+    .await?;
 
     let done = apply_relinks(pool, &confirmed).await;
     if done > 0 {
@@ -161,10 +159,9 @@ pub async fn remove_missing_files(
     dir: &str,
     listed: &[PathBuf],
     unreadable: &[PathBuf],
-) -> Result<usize, String> {
+) -> Result<usize, AppError> {
     let known = LibraryFilesRepository::find_paths_by_library(pool, library_id)
-        .await
-        .map_err(|e| format!("Fichiers connus : {e}"))?;
+        .await?;
     let seen: HashSet<&str> = listed.iter().filter_map(|p| p.to_str()).collect();
     let gone: Vec<(String, String)> = known
         .into_iter()
@@ -182,13 +179,13 @@ pub async fn remove_missing_files(
         return Ok(0);
     }
 
-    let mut tx = pool.begin().await.map_err(|e| format!("Transaction : {e}"))?;
+    let mut tx = pool.begin().await?;
     for (id, _) in &gone {
-        LibraryFilesRepository::delete_by_id(&mut *tx, id).await.map_err(|e| format!("Retrait d'un fichier : {e}"))?;
+        LibraryFilesRepository::delete_by_id(&mut *tx, id).await?;
     }
-    LibraryAlbumRepository::delete_empty(&mut *tx, library_id).await.map_err(|e| format!("Albums vides : {e}"))?;
+    LibraryAlbumRepository::delete_empty(&mut *tx, library_id).await?;
     recount_library(&mut tx, library_id).await?;
-    tx.commit().await.map_err(|e| format!("Validation : {e}"))?;
+    tx.commit().await?;
 
     log::info!("📁 {} fichier(s) disparu(s) de {dir} retiré(s) de la bibliothèque", gone.len());
     Ok(gone.len())

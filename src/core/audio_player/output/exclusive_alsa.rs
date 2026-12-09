@@ -41,7 +41,7 @@ use crate::core::audio_player::pipeline_info::Fallback;
 use super::types::{AudioBackend, PlaybackAtomics, SymphoniaSharedState};
 
 /// Début du message quand la carte reste occupée.
-const BUSY: &str = "device toujours occupé";
+const BUSY: &str = "device still busy";
 
 /// Formats tentés, dans l'ordre de préférence.
 const CANDIDATE_FORMATS: [Format; 6] =
@@ -78,7 +78,7 @@ fn open_hw_pcm(hw_id: &str) -> Result<PCM, String> {
             }
         }
     }
-    Err(format!("{BUSY} après attente : {last}"))
+    Err(format!("{BUSY} after waiting: {last}"))
 }
 
 /// Applique les `HwParams` PCM et renvoie la taille de période obtenue.
@@ -110,7 +110,7 @@ fn configure(pcm: &PCM, format: Format, rate: u32, channels: u16) -> Result<usiz
         .map_err(|e| format!("hw_params_current: {e}"))?;
     let got_rate = current.get_rate().map_err(|e| format!("get_rate: {e}"))?;
     if got_rate != rate {
-        return Err(format!("rate obtenu {got_rate} ≠ demandé {rate}"));
+        return Err(format!("got rate {got_rate} ≠ requested {rate}"));
     }
     let period = current
         .get_period_size()
@@ -164,7 +164,7 @@ pub fn probe(hw_id: &str, rate: u32, channels: u16) -> Result<AlsaNegotiation, F
                     period_frames,
                 });
             }
-            Err(e) => refused.push(format!("{format} : {e}")),
+            Err(e) => refused.push(format!("{format}: {e}")),
         }
     }
 
@@ -270,7 +270,7 @@ impl AudioOutput for AlsaExclusiveOutput {
             Ok(())
         } else {
             Err(AudioOutputError::StartFailed(
-                "le thread ALSA n'a pas confirmé l'ouverture du stream".into(),
+                "the ALSA thread didn't confirm the stream opening".into(),
             ))
         }
     }
@@ -334,7 +334,7 @@ where
             .ok()
     });
 
-    let pcm = open_hw_pcm(hw_id).map_err(|e| format!("ouverture {hw_id}: {e}"))?;
+    let pcm = open_hw_pcm(hw_id).map_err(|e| format!("opening {hw_id}: {e}"))?;
     let period_frames = configure(&pcm, negotiation.format, rate, channels)?;
     pcm.prepare().map_err(|e| format!("prepare: {e}"))?;
 

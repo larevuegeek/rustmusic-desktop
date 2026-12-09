@@ -98,14 +98,14 @@ impl DeviceReservation {
     }
 
     fn acquire_dbus(card_index: u32) -> Result<Self, String> {
-        let conn = Connection::session().map_err(|e| format!("session D-Bus: {e}"))?;
+        let conn = Connection::session().map_err(|e| format!("D-Bus session: {e}"))?;
         let name = format!("org.freedesktop.ReserveDevice1.Audio{card_index}");
         let path = format!("/org/freedesktop/ReserveDevice1/Audio{card_index}");
 
         // L'objet d'abord : WirePlumber l'interroge dès qu'on détient le nom.
         conn.object_server()
             .at(path.as_str(), Holder { card_index })
-            .map_err(|e| format!("objet ReserveDevice1: {e}"))?;
+            .map_err(|e| format!("ReserveDevice1 object: {e}"))?;
 
         let base = RequestNameFlags::AllowReplacement | RequestNameFlags::DoNotQueue;
 
@@ -133,21 +133,21 @@ impl DeviceReservation {
             path,
             "org.freedesktop.ReserveDevice1",
         )
-        .map_err(|e| format!("proxy ReserveDevice1: {e}"))?;
+        .map_err(|e| format!("ReserveDevice1 proxy: {e}"))?;
 
         let released: bool = proxy
             .call("RequestRelease", &(RESERVE_PRIORITY,))
             .map_err(|e| format!("RequestRelease: {e}"))?;
         log::debug!("🔒 RequestRelease(prio={RESERVE_PRIORITY}) → released={released}");
         if !released {
-            return Err("le serveur son refuse de libérer la carte".into());
+            return Err("the sound server refuses to release the card".into());
         }
 
         // Le propriétaire a cédé le nom → on le prend (REPLACE au cas où).
         let flags = base | RequestNameFlags::ReplaceExisting;
         let reply2 = conn
             .request_name_with_flags(name.as_str(), flags)
-            .map_err(|e| format!("request_name (2e): {e}"))?;
+            .map_err(|e| format!("request_name (2nd): {e}"))?;
         match reply2 {
             RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {
                 // Laisser PipeWire finir de fermer le device ALSA.
@@ -155,7 +155,7 @@ impl DeviceReservation {
                 log::info!("🔒 Carte audio {card_index} réservée (D-Bus, après release PipeWire)");
                 Ok(Self { card_index, mode: Mode::DBus { conn, name } })
             }
-            other => Err(format!("réservation refusée après release: {other}")),
+            other => Err(format!("reservation refused after release: {other}")),
         }
     }
 }

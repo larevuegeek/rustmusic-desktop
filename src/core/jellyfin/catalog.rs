@@ -1,5 +1,6 @@
 //! Catalogue Jellyfin : morceaux d'une bibliothèque (par pages), pochettes, flux, paroles, favoris et écoutes.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -184,7 +185,7 @@ impl Server {
         }
         match self.get(&format!("/Audio/{song_id}/Lyrics"), &[]).await {
             Ok(v) => Ok(parse_lyrics(&v)),
-            Err(e) if e.starts_with("élément introuvable") => Ok(None),
+            Err(e) if e == ErrorCode::ItemNotOnServer.legacy() => Ok(None),
             Err(e) => Err(e),
         }
     }
@@ -217,7 +218,7 @@ impl Server {
     pub async fn create_playlist(&self, name: &str) -> Result<String, String> {
         let body = json!({ "Name": name, "UserId": self.user_id, "MediaType": "Audio", "Ids": [] });
         let created = self.send(reqwest::Method::POST, "/Playlists", &[], Some(body)).await?;
-        created.get("Id").and_then(Value::as_str).map(str::to_string).ok_or_else(|| "le serveur n'a pas rendu la playlist créée".into())
+        created.get("Id").and_then(Value::as_str).map(str::to_string).ok_or_else(|| "no id for the created playlist".into())
     }
 
     /// Renomme la playlist et/ou remplace tout son contenu (Jellyfin 10.9 et plus).

@@ -75,18 +75,18 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
 
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic).map_err(|_| {
-        InjectError::Malformed("fichier trop court pour un en-tête FLAC".into())
+        InjectError::Malformed("file too short for a FLAC header".into())
     })?;
     if &magic != b"fLaC" {
         return Err(InjectError::Malformed(
-            "signature FLAC absente (« fLaC » attendu)".into(),
+            "missing FLAC signature (fLaC expected)".into(),
         ));
     }
 
     let blocks = read_blocks(&mut file, file_len)?;
     if blocks.first().map(|b| b.kind) != Some(BLOCK_STREAMINFO) {
         return Err(InjectError::Malformed(
-            "le premier bloc FLAC n'est pas un STREAMINFO".into(),
+            "the first FLAC block isn't STREAMINFO".into(),
         ));
     }
     let audio_start = file.stream_position()?;
@@ -184,7 +184,7 @@ fn read_blocks(file: &mut fs::File, file_len: u64) -> Result<Vec<Block>, InjectE
     loop {
         let mut header = [0u8; 4];
         file.read_exact(&mut header)
-            .map_err(|_| InjectError::Malformed("bloc FLAC tronqué".into()))?;
+            .map_err(|_| InjectError::Malformed("truncated FLAC block".into()))?;
 
         let is_last = header[0] & 0x80 != 0;
         let kind = header[0] & 0x7F;
@@ -195,13 +195,13 @@ fn read_blocks(file: &mut fs::File, file_len: u64) -> Result<Vec<Block>, InjectE
         let position = file.stream_position()?;
         if position + len > file_len {
             return Err(InjectError::Malformed(format!(
-                "bloc FLAC de type {kind} annonce {len} octets, au-delà de la fin du fichier"
+                "FLAC block of type {kind} announces {len} bytes, past the end of the file"
             )));
         }
 
         let mut data = vec![0u8; len as usize];
         file.read_exact(&mut data)
-            .map_err(|_| InjectError::Malformed("bloc FLAC tronqué".into()))?;
+            .map_err(|_| InjectError::Malformed("truncated FLAC block".into()))?;
 
         blocks.push(Block { kind, data });
         if is_last {
@@ -213,7 +213,7 @@ fn read_blocks(file: &mut fs::File, file_len: u64) -> Result<Vec<Block>, InjectE
 fn write_block(out: &mut Vec<u8>, kind: u8, data: &[u8], is_last: bool) -> Result<(), InjectError> {
     if data.len() > MAX_BLOCK_LEN {
         return Err(InjectError::InvalidRequest(format!(
-            "bloc FLAC de {} octets : la longueur ne tient pas sur 24 bits",
+            "FLAC block of {} bytes: the length doesn't fit in 24 bits",
             data.len()
         )));
     }
@@ -547,7 +547,7 @@ fn resolve_slot(existing: &[Picture], slot: &ImageSlot) -> Result<Picture, Injec
                 .find(|p| image_id(&p.data) == *id)
                 .ok_or_else(|| {
                     InjectError::InvalidRequest(format!(
-                        "image introuvable dans le fichier : {id}"
+                        "image not found in the file: {id}"
                     ))
                 })?;
             Ok(Picture {

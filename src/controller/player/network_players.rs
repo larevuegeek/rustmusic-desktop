@@ -108,6 +108,13 @@ impl MusicApp {
         self.toast_error(t("network_player.error"), message);
     }
 
+    /// Un épisode ou un morceau de serveur n'a pas pu se lire : le lecteur s'arrête et le dit.
+    pub(crate) fn play_error(&mut self, title: &str, error: &str) {
+        self.data.player.preparing = false;
+        self.set_status(Status::Ended);
+        self.toast_error(t(title), error);
+    }
+
     /// `playback-preparing` à faux : un morceau relancé sur une nouvelle sortie reprend à sa position.
     pub(crate) fn seek_if_resumed(&mut self) {
         let Some((path, position)) = self.data.player.seek_when_ready.take() else {

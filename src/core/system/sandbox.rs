@@ -89,7 +89,7 @@ pub fn request_autostart(enable: bool) -> Result<(), String> {
     use std::collections::HashMap;
     use zbus::zvariant::Value;
 
-    let conn = zbus::blocking::Connection::session().map_err(|e| format!("session D-Bus : {e}"))?;
+    let conn = zbus::blocking::Connection::session().map_err(|e| format!("D-Bus session: {e}"))?;
     let mut options: HashMap<&str, Value> = HashMap::new();
     options.insert("reason", Value::from("RustMusic au démarrage de la session"));
     options.insert("autostart", Value::from(enable));
@@ -101,11 +101,11 @@ pub fn request_autostart(enable: bool) -> Result<(), String> {
         "RequestBackground",
         &("", options),
     )
-    .map_err(|e| format!("portail Background : {e}"))?;
+    .map_err(|e| format!("Background portal: {e}"))?;
     Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]
 pub fn request_autostart(_enable: bool) -> Result<(), String> {
-    Err("portail Background : Linux seulement".into())
+    Err("Background portal: Linux only".into())
 }

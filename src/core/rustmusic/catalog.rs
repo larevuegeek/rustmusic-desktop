@@ -5,6 +5,7 @@
 //! (favori, écoute, paroles) le reçoivent d'un petit cache rempli à la synchronisation, à défaut
 //! de sa fiche demandée au serveur.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -142,7 +143,7 @@ impl Server {
                 }
             }
         }
-        Err("élément introuvable sur le serveur".into())
+        Err(ErrorCode::ItemNotOnServer.legacy().into())
     }
 
     pub async fn cover_art(&self, thumbnail_path: &str) -> Option<Vec<u8>> {
@@ -199,7 +200,7 @@ impl Server {
 
     pub async fn create_playlist(&self, name: &str) -> Result<String, String> {
         let created = self.post("playlists", json!({ "name": name })).await?;
-        created.get("id").and_then(Value::as_i64).map(|id| id.to_string()).ok_or_else(|| "le serveur n'a pas rendu la playlist créée".into())
+        created.get("id").and_then(Value::as_i64).map(|id| id.to_string()).ok_or_else(|| "no id for the created playlist".into())
     }
 
     /// Remplace le contenu de la playlist : ses éléments retirés, puis les morceaux dans l'ordre.

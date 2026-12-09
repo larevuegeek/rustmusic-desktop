@@ -6,7 +6,7 @@ use crate::entity::audio_lyrics::lyrics::{Lyrics, LyricsSource, LyricsUpsert};
 use crate::repository::audio_lyrics::lyrics_repository::LyricsRepository;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::app::platform::app_state::AppState;
-use crate::helper::error::app_error::AppError;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 /// Récupère le `library_files.id` d'un chemin sans décoder l'entité LibraryFile
 /// complète (qui a un champ `modified_at` parfois stocké en INTEGER mais déclaré
@@ -43,13 +43,13 @@ pub async fn get_lyrics(
     let file_id = find_file_id_by_path(&state.pool, &path)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Fichier introuvable en base : {}", path))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
 
     // 2. Lookup track via file_id
     let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Track introuvable pour ce fichier : {}", path))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
 
     let track_id = track.id.clone();
 
@@ -165,16 +165,16 @@ pub async fn save_lyrics(
     let file_id = find_file_id_by_path(&state.pool, &path)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Fichier introuvable en base : {}", path))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
     let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Track introuvable pour ce fichier : {}", path))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
     let lyrics = LyricsRepository::find_by_track_id(&state.pool, &track.id)
         .await
         .map_err(AppError::from)?
         .filter(|l| l.source == LyricsSource::Lrclib)
-        .ok_or_else(|| "Pas de paroles LRCLIB à enregistrer".to_string())?;
+        .ok_or(ErrorCode::NoLyricsToSave)?;
 
     let audio = std::path::PathBuf::from(&track.path);
     let lrc = lyrics.synced.as_deref().filter(|s| !s.trim().is_empty()).or(lyrics.plain.as_deref());
@@ -209,12 +209,12 @@ pub async fn refresh_lyrics(
     let file_id = find_file_id_by_path(&state.pool, &path)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Fichier introuvable en base : {}", path))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
 
     let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
         .map_err(AppError::from)?
-        .ok_or_else(|| format!("Track introuvable pour ce fichier : {}", path))?;
+        .ok_or(ErrorCode::NotInLibrary)?;
 
     LyricsRepository::delete_by_track_id(&state.pool, &track.id)
         .await

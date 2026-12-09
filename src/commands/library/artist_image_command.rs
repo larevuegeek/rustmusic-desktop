@@ -93,8 +93,8 @@ pub async fn search_artist_portraits(query: String, lang: Option<String>) -> Res
         }
         if failed == langs.len() { Err(AppError::from(ErrorCode::Wikipedia)) } else { Ok(all) }
     });
-    if let (Err(a), Err(b)) = (&deezer, &wiki) {
-        return Err(format!("{a} ; {b}").into());
+    if let (Err(a), Err(_)) = (&deezer, &wiki) {
+        return Err(a.clone());
     }
     let mut out = deezer.unwrap_or_default();
     // Une même image (article présent dans les deux langues) une seule fois.

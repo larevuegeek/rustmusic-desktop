@@ -140,7 +140,7 @@ impl MusicApp {
             return true;
         }
         if let Err(e) = rename_command::check_pattern(pattern.clone()) {
-            r.pattern_error = Some(e.full());
+            r.pattern_error = Some(pattern_error_message(&e));
             r.preview = None;
             return true;
         }

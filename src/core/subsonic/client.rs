@@ -1,5 +1,6 @@
 //! Client OpenSubsonic (Navidrome, Gonic, Airsonic…) : connexion par empreinte ou clé d'API, réponses JSON.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -78,34 +79,35 @@ fn trim_base(raw: &str) -> String {
 /// Message clair pour une erreur Subsonic (`code` du protocole).
 fn explain(code: i64, message: &str) -> String {
     match code {
-        40 => "identifiant ou mot de passe incorrect".into(),
-        41 => "ce serveur refuse la connexion par mot de passe : utilisez une clé d'API".into(),
-        42..=44 => "méthode de connexion refusée par le serveur".into(),
-        50 => "accès refusé pour cet utilisateur".into(),
-        20 | 30 => "version du serveur incompatible".into(),
-        70 => "élément introuvable sur le serveur".into(),
+        40 => ErrorCode::BadCredentials.legacy().into(),
+        41 => ErrorCode::ServerNeedsApiKey.legacy().into(),
+        42..=44 => ErrorCode::AuthMethodRefused.legacy().into(),
+        50 => ErrorCode::AccessDenied.legacy().into(),
+        20 => ErrorCode::ServerTooNew.legacy().into(),
+        30 => ErrorCode::ServerTooOld.legacy().into(),
+        70 => ErrorCode::ItemNotOnServer.legacy().into(),
         _ if !message.is_empty() => message.to_string(),
-        _ => format!("erreur du serveur ({code})"),
+        _ => format!("server error ({code})"),
     }
 }
 
 /// Le contenu de `subsonic-response`, ou l'erreur qu'il annonce.
-const UNREACHABLE: &str = "serveur injoignable";
+const UNREACHABLE: &str = "server unreachable";
 
 /// Erreur de transport (serveur éteint, réseau coupé, proxy en panne, téléchargement coupé) :
 /// l'action peut être retentée. Une réponse HTTP ne l'est que si elle est passagère (408, 429,
 /// 5xx) : un autre refus se répéterait à l'identique et bloquerait la boîte d'envoi.
 pub fn is_unreachable(err: &str) -> bool {
-    if let Some(rest) = err.strip_prefix("serveur : HTTP ") {
+    if let Some(rest) = err.strip_prefix("server: HTTP ") {
         let code: u16 = rest.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0);
         return matches!(code, 408 | 429 | 500..=599);
     }
-    err.starts_with(UNREACHABLE) || ["injoignable", "téléchargement interrompu", "téléchargement figé"].iter().any(|m| err.contains(m))
+    err.starts_with(UNREACHABLE) || ["unreachable", "download interrupted", "download stalled"].iter().any(|m| err.contains(m))
 }
 
 fn unwrap_response(json: Value) -> Result<Value, String> {
     let Some(resp) = json.get("subsonic-response") else {
-        return Err("ce n'est pas un serveur Subsonic".into());
+        return Err(ErrorCode::NotAServer.legacy().into());
     };
     if resp.get("status").and_then(Value::as_str) == Some("ok") {
         return Ok(resp.clone());
@@ -157,13 +159,13 @@ impl Server {
     pub async fn connect(raw_url: &str, auth: Auth) -> Result<(Server, ServerInfo), String> {
         let base = trim_base(raw_url);
         if base.is_empty() {
-            return Err("adresse du serveur vide".into());
+            return Err(ErrorCode::EmptyAddress.legacy().into());
         }
         let candidates = if base.contains("://") { vec![base] } else { vec![format!("https://{base}"), format!("http://{base}")] };
         let mut last = String::new();
         for base in candidates {
             if reqwest::Url::parse(&base).is_err() {
-                last = "adresse du serveur invalide".into();
+                last = ErrorCode::BadUrl.legacy().into();
                 continue;
             }
             let server = Server { base, auth: auth.clone() };
@@ -189,10 +191,10 @@ impl Server {
             .timeout(Duration::from_secs(30))
             .send()
             .await
-            .map_err(|e| format!("{UNREACHABLE} : {e}"))?;
+            .map_err(|e| format!("{UNREACHABLE}: {e}"))?;
         let status = resp.status();
         let json: Value = resp.json().await.map_err(|_| {
-            if status.is_success() { "ce n'est pas un serveur Subsonic".to_string() } else { format!("serveur : HTTP {}", status.as_u16()) }
+            if status.is_success() { ErrorCode::NotAServer.legacy().to_string() } else { format!("server: HTTP {}", status.as_u16()) }
         })?;
         unwrap_response(json)
     }
@@ -223,12 +225,12 @@ mod tests {
 
     #[test]
     fn a_refused_request_is_not_retried() {
-        assert!(!is_unreachable("serveur : HTTP 400"));
-        assert!(!is_unreachable("serveur : HTTP 403 — Forbidden"));
-        assert!(is_unreachable("serveur : HTTP 408"));
-        assert!(is_unreachable("serveur : HTTP 429"));
-        assert!(is_unreachable("serveur : HTTP 503 (maintenance)"));
-        assert!(is_unreachable("serveur injoignable : connexion refusée"));
+        assert!(!is_unreachable("server: HTTP 400"));
+        assert!(!is_unreachable("server: HTTP 403 — Forbidden"));
+        assert!(is_unreachable("server: HTTP 408"));
+        assert!(is_unreachable("server: HTTP 429"));
+        assert!(is_unreachable("server: HTTP 503 (maintenance)"));
+        assert!(is_unreachable("server unreachable: connection refused"));
     }
 
     #[test]
@@ -256,7 +258,7 @@ mod tests {
         assert_eq!((info.kind.as_deref(), info.version.as_deref(), info.open_subsonic), (Some("navidrome"), Some("0.64.2"), true));
         assert_eq!(parse_folders(&resp), vec![MusicFolder { id: "1".into(), name: "Music Library".into() }, MusicFolder { id: "hd".into(), name: "hd".into() }]);
         let failed = serde_json::json!({ "subsonic-response": { "status": "failed", "error": { "code": 40, "message": "Wrong username or password" } } });
-        assert_eq!(unwrap_response(failed).unwrap_err(), "identifiant ou mot de passe incorrect");
+        assert_eq!(unwrap_response(failed).unwrap_err(), ErrorCode::BadCredentials.legacy());
         assert!(unwrap_response(serde_json::json!({ "hello": 1 })).is_err());
     }
 

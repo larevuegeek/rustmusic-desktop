@@ -213,7 +213,7 @@ impl Download {
         match &p.error {
             Some(e) => Err(e.clone()),
             None if p.written >= min_bytes || p.done => Ok(()),
-            None => Err("téléchargement trop lent".into()),
+            None => Err("download too slow".into()),
         }
     }
 }
@@ -310,15 +310,15 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
         .timeout(Duration::from_secs(24 * 3600))
         .send()
         .await
-        .map_err(|e| format!("fichier injoignable : {e}"))?;
+        .map_err(|e| format!("file unreachable: {e}"))?;
     if !resp.status().is_success() {
         // RustMusic Server : message de l'erreur (aucun format commun, conversions saturées…).
         let status = resp.status().as_u16();
         let message = resp.json::<serde_json::Value>().await.ok().and_then(|v| v.get("message").and_then(|m| m.as_str()).map(str::to_string));
         return Err(match (status, message) {
-            (503, Some(m)) => format!("serveur : HTTP 503 ({m})"),
+            (503, Some(m)) => format!("server: HTTP 503 ({m})"),
             (_, Some(m)) => m,
-            _ => format!("fichier refusé : HTTP {status}"),
+            _ => format!("file refused: HTTP {status}"),
         });
     }
     // Un serveur Subsonic répond aux erreurs en JSON ou XML, avec un statut 200.
@@ -328,7 +328,7 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
         let message = serde_json::from_str::<serde_json::Value>(&body)
             .ok()
             .and_then(|v| v.pointer("/subsonic-response/error/message").and_then(|m| m.as_str()).map(str::to_string));
-        return Err(message.unwrap_or_else(|| "le serveur n'a pas envoyé de fichier audio".into()));
+        return Err(message.unwrap_or_else(|| "the server sent no audio file".into()));
     }
     let total = resp.content_length();
     dl.update(|p| p.total = total);
@@ -340,12 +340,12 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
     let mut file = tokio::fs::File::create(&dl.part).await.map_err(|e| e.to_string())?;
     loop {
         if dl.cancelled.load(Ordering::Relaxed) {
-            return Err("téléchargement annulé".into());
+            return Err("download cancelled".into());
         }
         let chunk = tokio::time::timeout(STALL_TIMEOUT, resp.chunk())
             .await
-            .map_err(|_| "téléchargement figé".to_string())?
-            .map_err(|e| format!("téléchargement interrompu : {e}"))?;
+            .map_err(|_| "download stalled".to_string())?
+            .map_err(|e| format!("download interrupted: {e}"))?;
         let Some(chunk) = chunk else { break };
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         // `write_all` de tokio rend la main avant l'écriture réelle : sans `flush`, un lecteur
@@ -358,12 +358,12 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
     let hint = dl.size_hint.load(Ordering::Relaxed);
     let written = dl.progress().0;
     if dl.progress().1.is_none() && hint > 0 && written < hint * 9 / 10 {
-        return Err(format!("flux interrompu par le serveur ({} Ko sur ~{} Ko)", written / 1024, hint / 1024));
+        return Err(format!("stream cut by the server ({} KB of ~{} KB)", written / 1024, hint / 1024));
     }
     // Plus court que la taille annoncée : un fichier tronqué n'entre pas dans le cache, où il
     // passerait ensuite pour complet.
     if let Some(total) = dl.progress().1.filter(|&t| written < t) {
-        return Err(format!("téléchargement interrompu : {} Ko sur {} Ko", written / 1024, total / 1024));
+        return Err(format!("download interrupted: {} KB of {} KB", written / 1024, total / 1024));
     }
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
@@ -408,7 +408,7 @@ impl GrowingFile {
                 .unwrap_or_else(|e| e.into_inner());
             p = next;
             if timeout.timed_out() && p.written == before {
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "épisode en attente de données"));
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "episode waiting for data"));
             }
         }
         if let Some(e) = &p.error {
@@ -464,7 +464,7 @@ impl Read for GrowingFile {
             }
             std::thread::sleep(UNSEEN_WAIT);
         }
-        Err(io::Error::new(io::ErrorKind::TimedOut, "octets reçus introuvables dans le fichier"))
+        Err(io::Error::new(io::ErrorKind::TimedOut, "received bytes missing from the file"))
     }
 }
 
@@ -477,7 +477,7 @@ impl Seek for GrowingFile {
             SeekFrom::End(d) => end() as i64 + d,
         };
         if pos < 0 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "position négative"));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "negative position"));
         }
         self.pos = pos as u64;
         Ok(self.pos)

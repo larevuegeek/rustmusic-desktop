@@ -11,6 +11,7 @@
 //! - pas toujours de pochette (Cover Art Archive est alimentée à la main) ;
 //! - des genres seulement quand la communauté en a voté.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -31,7 +32,7 @@ fn client() -> Result<reqwest::Client, String> {
         .timeout(Duration::from_secs(12))
         .user_agent(format!("RustMusic/{} ( https://rustmusic.dev )", env!("CARGO_PKG_VERSION")))
         .build()
-        .map_err(|e| format!("Client HTTP : {e}"))
+        .map_err(|e| format!("HTTP client: {e}"))
 }
 
 async fn throttle() {
@@ -53,15 +54,15 @@ async fn get_json(path: &str) -> Result<Value, String> {
         .get(format!("{API}/{path}{sep}fmt=json"))
         .send()
         .await
-        .map_err(|e| format!("MusicBrainz injoignable : {e}"))?;
+        .map_err(|e| format!("MusicBrainz unreachable: {e}"))?;
     let status = response.status();
     if status.as_u16() == 503 {
-        return Err("MusicBrainz est surchargé : réessayez dans un instant.".into());
+        return Err(ErrorCode::ServiceBusy.legacy().into());
     }
-    let json: Value = response.json().await.map_err(|e| format!("Réponse MusicBrainz illisible : {e}"))?;
+    let json: Value = response.json().await.map_err(|e| format!("unreadable MusicBrainz response: {e}"))?;
     if !status.is_success() {
         let message = json["error"].as_str().unwrap_or("erreur inconnue");
-        return Err(format!("MusicBrainz : {message}"));
+        return Err(format!("MusicBrainz: {message}"));
     }
     Ok(json)
 }
@@ -164,7 +165,7 @@ pub async fn artist_exists(name: &str) -> Result<bool, String> {
     let mut wait = Duration::from_secs(3);
     for _ in 0..5 {
         match get_json(&path).await {
-            Err(e) if e.contains("surchargé") || e.contains("injoignable") => {
+            Err(e) if e == ErrorCode::ServiceBusy.legacy() || e.contains("unreachable") => {
                 tokio::time::sleep(wait).await;
                 wait *= 2;
             }
@@ -340,13 +341,13 @@ pub async fn album_detail(release_id: &str) -> Result<AlbumDetail, String> {
 
 /// Tout ce qui est connu d'une piste : `id` vaut « enregistrement@édition ».
 pub async fn track_values(id: &str) -> Result<TrackValues, String> {
-    let (recording, release) = id.split_once('@').ok_or_else(|| format!("Identifiant MusicBrainz invalide : {id}"))?;
+    let (recording, release) = id.split_once('@').ok_or_else(|| ErrorCode::BadId.legacy().to_string())?;
     let album = album_detail(release).await?;
     let track = album
         .tracks
         .iter()
         .find(|t| t.id == recording)
-        .ok_or("Piste introuvable dans cette édition")?;
+        .ok_or(ErrorCode::TrackNotInRelease.legacy())?;
     // Total de pistes du disque de la piste, comme l'écrivent les lecteurs.
     let on_disc = album.tracks.iter().filter(|t| t.disc == track.disc).count() as u32;
     Ok(TrackValues {

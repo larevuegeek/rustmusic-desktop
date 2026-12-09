@@ -99,11 +99,8 @@ fn file_name(path: &str) -> String {
 ///
 /// Sert à la saisie : le message d'erreur s'affiche à la frappe, avant qu'on
 /// ait chargé quoi que ce soit.
-pub fn check_pattern(pattern: String) -> Result<Vec<String>, AppError> {
-    match pattern::parse(&pattern) {
-        Ok(tokens) => Ok(pattern::referenced_fields(&tokens)),
-        Err(e) => Err(AppError::text(e)),
-    }
+pub fn check_pattern(pattern: String) -> Result<Vec<String>, PatternError> {
+    pattern::parse(&pattern).map(|tokens| pattern::referenced_fields(&tokens))
 }
 
 /// Calcule le plan, sans rien exécuter.

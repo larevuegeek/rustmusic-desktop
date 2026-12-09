@@ -1,6 +1,7 @@
 //! Radio en direct : le flux arrive dans un tampon (différé jusqu'à 30 min), le décodeur le lit à son rythme.
 //! En pause, le décodeur s'arrête de lire mais le flux continue d'arriver : la reprise repart d'où on était.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::collections::VecDeque;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -151,7 +152,7 @@ pub async fn start(url: &str, bitrate: Option<u32>) -> Result<Arc<Live>, String>
         }
         _ => {
             stop();
-            Err("la radio ne répond pas".into())
+            Err(crate::helper::error::app_error::UNREACHABLE.into())
         }
     }
 }
@@ -259,14 +260,14 @@ async fn run(live: Arc<Live>, ready: tokio::sync::oneshot::Sender<Result<(), Str
         let mut resp = match resp {
             Ok(r) => r,
             Err(e) => {
-                last_error = format!("radio injoignable : {e}");
+                last_error = format!("radio unreachable: {e}");
                 continue;
             }
         };
         let header = |k: &str| resp.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
         let content_type = header(CONTENT_TYPE.as_str()).unwrap_or_default();
         if content_type.starts_with("text/html") {
-            last_error = "cette adresse est une page web, pas un flux audio".into();
+            last_error = ErrorCode::NotAStream.legacy().into();
             break;
         }
         // Liste HLS : relue au fil de l'eau, segment par segment.
@@ -288,15 +289,15 @@ async fn run(live: Arc<Live>, ready: tokio::sync::oneshot::Sender<Result<(), Str
             let chunk = match tokio::time::timeout(STALL, resp.chunk()).await {
                 Ok(Ok(Some(c))) => c,
                 Ok(Ok(None)) => {
-                    last_error = "la radio a coupé le flux".into();
+                    last_error = ErrorCode::RadioStreamEnded.legacy().into();
                     break;
                 }
                 Ok(Err(e)) => {
-                    last_error = format!("flux interrompu : {e}");
+                    last_error = format!("stream interrupted: {e}");
                     break;
                 }
                 Err(_) => {
-                    last_error = "la radio n'envoie plus rien".into();
+                    last_error = "the radio stopped sending data".into();
                     break;
                 }
             };
@@ -331,12 +332,12 @@ async fn run(live: Arc<Live>, ready: tokio::sync::oneshot::Sender<Result<(), Str
 
 async fn fetch_text(url: &str) -> Result<String, String> {
     let resp = client().get(url).timeout(Duration::from_secs(10)).send().await.and_then(|r| r.error_for_status());
-    resp.map_err(|e| format!("liste HLS injoignable : {e}"))?.text().await.map_err(|e| format!("liste HLS illisible : {e}"))
+    resp.map_err(|e| format!("HLS playlist unreachable: {e}"))?.text().await.map_err(|e| format!("unreadable HLS playlist: {e}"))
 }
 
 async fn fetch_bytes(url: &str) -> Result<Vec<u8>, String> {
     let resp = client().get(url).timeout(STALL).send().await.and_then(|r| r.error_for_status());
-    Ok(resp.map_err(|e| format!("segment HLS injoignable : {e}"))?.bytes().await.map_err(|e| format!("segment HLS interrompu : {e}"))?.to_vec())
+    Ok(resp.map_err(|e| format!("HLS segment unreachable: {e}"))?.bytes().await.map_err(|e| format!("HLS segment interrupted: {e}"))?.to_vec())
 }
 
 /// Radio en HLS : la liste est relue au fil de l'eau, le son de chaque nouveau segment rejoint le tampon.
@@ -359,7 +360,7 @@ async fn run_hls(live: Arc<Live>, mut ready: Option<tokio::sync::oneshot::Sender
         let media = match playlist {
             super::hls::Playlist::Master(variants) => {
                 let Some(v) = super::hls::pick(&variants) else {
-                    last_error = "liste HLS sans variante".into();
+                    last_error = "HLS playlist without variants".into();
                     break;
                 };
                 if live.bitrate.load(Ordering::Relaxed) == 0 && v.bandwidth > 0 {
@@ -371,7 +372,7 @@ async fn run_hls(live: Arc<Live>, mut ready: Option<tokio::sync::oneshot::Sender
             super::hls::Playlist::Media(m) => m,
         };
         if media.fmp4 {
-            last_error = "HLS en fragments MP4 : pas encore pris en charge".into();
+            last_error = "HLS with fMP4 segments: not supported yet".into();
             break;
         }
         // Première lecture : les trois derniers segments, de quoi démarrer près du direct.
@@ -412,7 +413,7 @@ async fn run_hls(live: Arc<Live>, mut ready: Option<tokio::sync::oneshot::Sender
             }
         }
         if media.ended && last_seq.is_some_and(|s| s + 1 >= media.sequence + media.segments.len() as u64) {
-            last_error = "la radio a terminé sa diffusion".into();
+            last_error = ErrorCode::RadioStreamEnded.legacy().into();
             break;
         }
         tokio::time::sleep(Duration::from_secs_f64((media.target_duration / 2.0).clamp(1.0, 10.0))).await;

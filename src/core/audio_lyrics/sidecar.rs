@@ -1,5 +1,10 @@
 use std::path::{Path, PathBuf};
 
+/// Extension des paroles ligne à ligne posées à côté du morceau.
+pub const LRC_EXT: &str = "lrc";
+/// Extension des paroles mot à mot posées à côté du morceau.
+pub const LYRICSFILE_EXT: &str = "lyricsfile.yaml";
+
 /// Cherche un fichier `.lrc` à côté du fichier audio.
 /// Exemple : `Nirvana - Smells Like Teen Spirit.flac` → cherche
 /// `Nirvana - Smells Like Teen Spirit.lrc` dans le même dossier.
@@ -24,12 +29,12 @@ fn read_text(path: &Path) -> Option<String> {
 
 /// `Chanson.flac` → `Chanson.lrc`.
 pub fn lrc_path(audio: &Path) -> PathBuf {
-    audio.with_extension("lrc")
+    audio.with_extension(LRC_EXT)
 }
 
 /// `Chanson.flac` → `Chanson.lyricsfile.yaml`.
 pub fn lyricsfile_path(audio: &Path) -> PathBuf {
-    audio.with_extension("lyricsfile.yaml")
+    audio.with_extension(LYRICSFILE_EXT)
 }
 
 /// Fichiers écrits à côté du morceau (réglage `lyrics_save_format`).

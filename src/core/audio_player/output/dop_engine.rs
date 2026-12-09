@@ -274,7 +274,7 @@ impl DopEngine {
             }
             if start.elapsed() > Duration::from_secs(3) {
                 ctl.render_stop.store(true, Ordering::Relaxed);
-                return Err("timeout ouverture stream DoP".to_string());
+                return Err("timeout opening the DoP stream".to_string());
             }
             std::thread::sleep(Duration::from_millis(10));
         }

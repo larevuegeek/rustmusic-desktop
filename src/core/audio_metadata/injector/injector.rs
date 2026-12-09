@@ -63,7 +63,9 @@ impl From<InjectError> for crate::helper::error::app_error::AppError {
     fn from(e: InjectError) -> Self {
         match e {
             InjectError::Io(m) => Self::File(std::io::ErrorKind::Other, m),
-            other => Self::Text(other.to_string()),
+            InjectError::UnsupportedFormat(_) => Self::Code(crate::helper::error::app_error::ErrorCode::TagsUnsupportedFormat),
+            InjectError::Malformed(m) => Self::File(std::io::ErrorKind::InvalidData, m),
+            InjectError::InvalidRequest(m) => Self::Text(m),
         }
     }
 }
@@ -72,11 +74,11 @@ impl std::fmt::Display for InjectError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             InjectError::UnsupportedFormat(m) => {
-                write!(f, "Écriture de tags non prise en charge pour ce format : {m}")
+                write!(f, "tag writing not supported for this format: {m}")
             }
-            InjectError::Malformed(m) => write!(f, "Fichier illisible ou mal formé : {m}"),
-            InjectError::InvalidRequest(m) => write!(f, "Modification impossible : {m}"),
-            InjectError::Io(m) => write!(f, "Erreur d'écriture : {m}"),
+            InjectError::Malformed(m) => write!(f, "unreadable or malformed file: {m}"),
+            InjectError::InvalidRequest(m) => write!(f, "edit refused: {m}"),
+            InjectError::Io(m) => write!(f, "write error: {m}"),
         }
     }
 }
@@ -102,7 +104,7 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
 
     if !path.is_file() {
         return Err(InjectError::Io(format!(
-            "fichier introuvable : {}",
+            "file not found: {}",
             path.display()
         )));
     }
@@ -118,7 +120,7 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
         WritableFormat::Unsupported => Err(InjectError::UnsupportedFormat(
             path.extension()
                 .and_then(|e| e.to_str())
-                .unwrap_or("inconnu")
+                .unwrap_or("unknown")
                 .to_string(),
         )),
     }

@@ -123,7 +123,7 @@ pub fn tag_len(data: &[u8]) -> usize {
 /// exactement comme le fait le parser en lecture.
 fn read_frames(blob: &[u8]) -> Result<(u8, Vec<RawFrame>), InjectError> {
     if blob.len() < 10 || &blob[0..3] != b"ID3" {
-        return Err(InjectError::Malformed("en-tête ID3v2 absent".into()));
+        return Err(InjectError::Malformed("missing ID3v2 header".into()));
     }
 
     let version = blob[3];
@@ -139,7 +139,7 @@ fn read_frames(blob: &[u8]) -> Result<(u8, Vec<RawFrame>), InjectError> {
     // refuse, l'utilisateur garde son fichier intact.
     if blob[5] & 0b1000_0000 != 0 {
         return Err(InjectError::Malformed(
-            "tag désynchronisé : réécriture non prise en charge".into(),
+            "unsynchronised tag: rewriting not supported".into(),
         ));
     }
 
@@ -152,7 +152,7 @@ fn read_frames(blob: &[u8]) -> Result<(u8, Vec<RawFrame>), InjectError> {
     // En-tête étendu : on le saute, comme le parser en lecture.
     if blob[5] & 0b0100_0000 != 0 {
         if body.len() < 4 {
-            return Err(InjectError::Malformed("en-tête étendu tronqué".into()));
+            return Err(InjectError::Malformed("truncated extended header".into()));
         }
         let ext = if version == 4 {
             read_synchsafe(&body[0..4]) as usize
@@ -160,7 +160,7 @@ fn read_frames(blob: &[u8]) -> Result<(u8, Vec<RawFrame>), InjectError> {
             u32::from_be_bytes([body[0], body[1], body[2], body[3]]) as usize + 4
         };
         if ext > body.len() {
-            return Err(InjectError::Malformed("en-tête étendu incohérent".into()));
+            return Err(InjectError::Malformed("inconsistent extended header".into()));
         }
         pos += ext;
     }
@@ -358,7 +358,7 @@ fn resolve_slot(existing: &HashMap<String, Apic>, slot: &ImageSlot) -> Result<Ap
     match &slot.source {
         ImageSource::Existing(id) => {
             let found = existing.get(id).ok_or_else(|| {
-                InjectError::InvalidRequest(format!("image introuvable dans le fichier : {id}"))
+                InjectError::InvalidRequest(format!("image not found in the file: {id}"))
             })?;
             Ok(Apic {
                 picture_type: slot.picture_type,

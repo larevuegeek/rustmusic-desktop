@@ -122,7 +122,7 @@ where
                 Ok(result) => result,
                 // Une tâche qui panique ne doit pas emporter le lot : elle
                 // devient un échec comme un autre.
-                Err(e) => Err(format!("tâche interrompue : {e}")),
+                Err(e) => Err(format!("task interrupted: {e}")),
             };
 
             match result {
@@ -318,7 +318,7 @@ mod tests {
 
         assert_eq!(report.succeeded, 2);
         assert_eq!(report.failures.len(), 1);
-        assert!(report.failures[0].error.contains("tâche interrompue"));
+        assert!(report.failures[0].error.contains("task interrupted"));
     }
 
     #[tokio::test]

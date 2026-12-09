@@ -1,6 +1,7 @@
 //! Client DLNA (UPnP ContentDirectory) : description du serveur, recherche sur le réseau, parcours.
 //! Pas d'identifiants : un serveur DLNA est ouvert à tout le réseau local.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -97,12 +98,12 @@ pub fn parse_description(body: &str, location: &str) -> Option<Description> {
 }
 
 async fn describe(location: &str) -> Result<Description, String> {
-    let resp = client().get(location).timeout(Duration::from_secs(8)).send().await.map_err(|e| format!("serveur injoignable : {e}"))?;
+    let resp = client().get(location).timeout(Duration::from_secs(8)).send().await.map_err(|e| format!("server unreachable: {e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("serveur : HTTP {}", resp.status().as_u16()));
+        return Err(format!("server: HTTP {}", resp.status().as_u16()));
     }
-    let body = resp.text().await.map_err(|e| format!("serveur injoignable : {e}"))?;
-    let d = parse_description(&body, location).ok_or("ce n'est pas un serveur DLNA")?;
+    let body = resp.text().await.map_err(|e| format!("server unreachable: {e}"))?;
+    let d = parse_description(&body, location).ok_or(ErrorCode::NotAServer.legacy())?;
     controls().lock().unwrap_or_else(|e| e.into_inner()).insert(location.to_string(), d.control.clone());
     Ok(d)
 }
@@ -144,7 +145,7 @@ impl Server {
     /// Joint le serveur depuis l'adresse saisie (description, ou simple `hôte:port`).
     pub async fn connect(raw: &str) -> Result<(Server, ServerInfo), String> {
         if raw.trim().is_empty() {
-            return Err("adresse du serveur vide".into());
+            return Err(ErrorCode::EmptyAddress.legacy().into());
         }
         let mut last = String::new();
         for location in candidates(raw) {
@@ -178,7 +179,7 @@ impl Server {
         let flag = if children { "BrowseDirectChildren" } else { "BrowseMetadata" };
         let args = [("ObjectID", id), ("BrowseFlag", flag), ("Filter", "*"), ("StartingIndex", &start), ("RequestedCount", &count), ("SortCriteria", "")];
         let body = call(client(), &control, CONTENT_DIRECTORY, "Browse", &args).await.map_err(|e| {
-            if e.contains("error sending request") { format!("serveur injoignable : {e}") } else { e }
+            if e.contains("error sending request") { format!("server unreachable: {e}") } else { e }
         })?;
         let num = |k: &str| xml::text(&body, k).and_then(|v| v.parse().ok()).unwrap_or(0);
         Ok((xml::text(&body, "Result").unwrap_or_default(), num("NumberReturned"), num("TotalMatches")))

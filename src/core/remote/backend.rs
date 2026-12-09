@@ -1,5 +1,6 @@
 //! Un serveur joint (OpenSubsonic, Jellyfin, DLNA, RustMusic Server) derrière une seule interface.
 
+use crate::helper::error::app_error::ErrorCode;
 use super::*;
 use crate::core::dlna_client::client::Server as Dlna;
 use crate::core::jellyfin::client::{Flavor, Server as Jellyfin};
@@ -24,7 +25,7 @@ impl Backend {
                 let auth = match (api_key, password.filter(|p| !p.is_empty())) {
                     (Some(key), _) => Auth::ApiKey(key.to_string()),
                     (None, Some(pw)) if !username.trim().is_empty() => Auth::from_password(username.trim(), pw),
-                    _ => return Err("identifiant et mot de passe requis".into()),
+                    _ => return Err(ErrorCode::CredentialsRequired.legacy().into()),
                 };
                 let (s, info) = Subsonic::connect(url, auth).await?;
                 Ok((Backend::Subsonic(s), info))
@@ -32,7 +33,7 @@ impl Backend {
             // Emby : même client que Jellyfin, son propre en-tête.
             Kind::Jellyfin | Kind::Emby => {
                 if username.trim().is_empty() {
-                    return Err("nom d'utilisateur requis".into());
+                    return Err(ErrorCode::UsernameRequired.legacy().into());
                 }
                 let flavor = if kind == Kind::Emby { Flavor::Emby } else { Flavor::Jellyfin };
                 let (s, info) = Jellyfin::connect(flavor, url, username, password, api_key).await?;
@@ -44,13 +45,13 @@ impl Backend {
                 Ok((Backend::Dlna(s), info))
             }
             // Appairage ou connexion en plusieurs temps : `server_command::rustmusic_connect`.
-            Kind::RustMusic => Err("RustMusic Server se connecte par appairage".into()),
+            Kind::RustMusic => Err(ErrorCode::PairingRequired.legacy().into()),
         }
     }
 
     /// Le serveur enregistré, d'après ce qui a été gardé.
     pub fn restore(kind: Kind, url: String, username: String, stored: Stored) -> Result<Backend, String> {
-        let missing = || "identifiants du serveur manquants".to_string();
+        let missing = || "missing server credentials".to_string();
         Ok(match kind {
             Kind::Subsonic => Backend::Subsonic(Subsonic {
                 base: url,
@@ -178,7 +179,7 @@ impl Backend {
     pub async fn favorite_songs(&self, folder_id: &str) -> Result<Vec<RemoteSong>, String> {
         match self {
             Backend::Jellyfin(j) => j.favorite_songs(folder_id).await,
-            _ => Err("favoris non listables à part sur ce serveur".into()),
+            _ => Err("favorites can't be listed separately on this server".into()),
         }
     }
 

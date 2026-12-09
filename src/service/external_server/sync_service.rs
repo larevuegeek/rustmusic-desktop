@@ -1,6 +1,7 @@
 //! Synchronisation d'une bibliothèque distante : le catalogue du serveur passe par le même
 //! enregistrement que le scan d'un dossier. Seul ce qui a changé est réécrit.
 
+use crate::helper::error::app_error::AppError;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -114,9 +115,9 @@ enum Step {
 }
 
 /// Synchronise la bibliothèque distante `library_id` ; s'arrête entre deux lots si `token` est annulé.
-pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library_id: i64, token: &TaskToken) -> Result<(), String> {
+pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library_id: i64, token: &TaskToken) -> Result<(), AppError> {
     let start = Instant::now();
-    let library = LibraryRepository::find_library_by_id(pool, library_id).await.map_err(|e| e.to_string())?;
+    let library = LibraryRepository::find_library_by_id(pool, library_id).await?;
     let label = library.server_name.clone().unwrap_or_else(|| library.name.clone());
     let _ = app.emit("import-start", ImportStart { library_id, directory: label.clone() });
     let covers_dir = create_context(app.clone(), pool).covers_dir;
@@ -153,11 +154,11 @@ pub async fn sync_library(app: crate::app::AppHandle, pool: &SqlitePool, library
 }
 
 /// Le cœur, sans l'appli : rend (morceaux listés, interrompu).
-async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &TaskToken, mut report: impl FnMut(Step)) -> Result<(usize, bool), String> {
+async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &TaskToken, mut report: impl FnMut(Step)) -> Result<(usize, bool), AppError> {
     let start = Instant::now();
-    let library = LibraryRepository::find_library_by_id(pool, library_id).await.map_err(|e| e.to_string())?;
+    let library = LibraryRepository::find_library_by_id(pool, library_id).await?;
     let (Some(server_id), Some(folder_id)) = (library.server_id, LibraryRepository::remote_folder_id(pool, library_id).await.ok().flatten()) else {
-        return Err("bibliothèque locale".into());
+        return Err(AppError::text(format!("library {library_id} is not a server library")));
     };
     let server = ServerRepository::server(pool, server_id).await?;
     // Ce qui attendait (favoris, notes, écoutes faits hors connexion) part d'abord : le serveur fera foi ensuite.
@@ -168,7 +169,7 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
     // Jellyfin et Emby : seules les fiches réenregistrées depuis la dernière lecture, une
     // bibliothèque inchangée répond aussitôt. Une lecture complète par semaine voit les suppressions.
     let started = chrono::Utc::now();
-    let (listed, full) = LibraryRepository::remote_listed_at(pool, library_id).await.map_err(|e| e.to_string())?;
+    let (listed, full) = LibraryRepository::remote_listed_at(pool, library_id).await?;
     let since = listing_cutoff(server.lists_changes_since(), listed, full, started);
     let complete = since.is_none();
     let songs = match since {
@@ -213,7 +214,7 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
             }
             pending.push(as_analysis(path, song, covers.get(&key).cloned().flatten()));
         }
-        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(|e| e.to_string())?;
+        let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
         for analysis in pending {
             let name = analysis.filename.clone();
             match save_analysed_to_db(&mut tx, library_id, None, analysis).await {
@@ -221,7 +222,7 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
                 Err(e) => log::warn!("☁️  Morceau ignoré ({name}) : {e}"),
             }
         }
-        tx.commit().await.map_err(|e| e.to_string())?;
+        tx.commit().await?;
         done += chunk.len();
         if last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(100)) || done == total {
             last_emit = Some(Instant::now());

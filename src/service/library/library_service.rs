@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use crate::helper::error::app_error::AppError;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -87,7 +88,7 @@ pub(crate) fn modified_secs(metadata: &std::fs::Metadata) -> Option<String> {
 enum Step {
     /// Déjà indexé et inchangé sur le disque : repris de la base (id du fichier).
     Unchanged(String),
-    Analyse(Result<FileAnalysisResult, String>),
+    Analyse(Result<FileAnalysisResult, AppError>),
 }
 
 /// Un fichier indexé dont la date n'a pas bougé n'est pas relu : le rescan d'une
@@ -110,27 +111,27 @@ fn analyse_or_reuse(
 // Analyse un fichier audio de manière synchrone (compatible rayon)
 // Cette fonction fait le travail CPU : lire les métadonnées du FS,
 // parser le fichier avec symphonia, extraire la cover
-fn analyse_file_sync(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers) -> Result<FileAnalysisResult, String> {
+fn analyse_file_sync(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers) -> Result<FileAnalysisResult, AppError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         analyse_file_inner(file, covers_dir, covers)
     }))
     .unwrap_or_else(|_| {
         let path = file.to_str().unwrap_or("?");
         log::error!("⛔ PANIC attrapé lors de l'analyse de : {}", path);
-        Err(format!("Panic during analysis of {}", path))
+        Err(AppError::text(format!("panic during analysis of {path}")))
     })
 }
 
-fn analyse_file_inner(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers) -> Result<FileAnalysisResult, String> {
-    let path = file.to_str().ok_or("Invalid UTF-8 path")?.to_string();
+fn analyse_file_inner(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers) -> Result<FileAnalysisResult, AppError> {
+    let path = file.to_str().ok_or_else(|| AppError::text("invalid UTF-8 path"))?.to_string();
     let filename = file.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
     let extension = file.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).unwrap_or_default();
 
-    let metadata = std::fs::metadata(&path).map_err(|e| format!("metadata: {}", e))?;
+    let metadata = std::fs::metadata(&path)?;
     let size = metadata.len() as i64;
     let file_modified = modified_secs(&metadata);
 
-    let audio_file = AudioAnalyser::analyse_for_import(file).map_err(|e| e.to_string())?;
+    let audio_file = AudioAnalyser::analyse_for_import(file)?;
 
     // Pochette intégrée d'abord ; à défaut, celle du dossier, partagée par ses morceaux.
     let thumbnail_url = match audio_file.tags.attached_images.first() {
@@ -275,7 +276,7 @@ pub async fn save_dir_to_library(
     library_id: i64,
     directory: String,
     token: &TaskToken,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
 
     // Enregistré avant le listage pour apparaître tout de suite.
     let library_dir = find_or_create_dir(pool_api, library_id, &directory).await?;
@@ -348,7 +349,7 @@ async fn find_or_create_dir(
     pool_api: &SqlitePool,
     library_id: i64,
     directory: &str,
-) -> Result<LibraryDir, String> {
+) -> Result<LibraryDir, AppError> {
     match LibraryDirRepository::find_by_path(pool_api, library_id, directory).await {
         Ok(Some(library_dir)) => Ok(library_dir),
         Ok(None) => {
@@ -367,9 +368,9 @@ async fn find_or_create_dir(
                     exclude_patterns: None,
                 })
                 .await
-                .map_err(|e| e.to_string())
+                .map_err(AppError::from)
         },
-        Err(e) => Err(format!("Failed to find directory: {}", e)),
+        Err(e) => Err(e.into()),
     }
 }
 
@@ -383,7 +384,7 @@ pub async fn save_files_to_library(
     files: Vec<PathBuf>,
     mut progression: Option<&mut RescanProgress>,
     token: &TaskToken,
-) -> Result<Vec<TrackListRow>, String> {
+) -> Result<Vec<TrackListRow>, AppError> {
 
     let start: Instant = Instant::now();
 
@@ -465,8 +466,7 @@ pub async fn save_files_to_library(
         // ── Phase 2 : Écriture DB séquentielle (async, transaction du lot) ──
         // On itère les résultats un par un et on écrit dans la transaction
         // La progression est émise après chaque fichier → UX fluide
-        let mut tx = pool_api.begin_with("BEGIN IMMEDIATE").await
-            .map_err(|e| format!("Failed to begin transaction: {}", e))?;
+        let mut tx = pool_api.begin_with("BEGIN IMMEDIATE").await?;
 
         for (file, step) in analyses {
             processed += 1;
@@ -513,7 +513,7 @@ pub async fn save_files_to_library(
                 Ok(a) => a,
                 Err(e) => {
                     log::warn!("⚠️ Analyse ignorée {} : {}", file_name, e);
-                    skipped.push((file.clone(), e));
+                    skipped.push((file.clone(), e.to_string()));
                     continue;
                 }
             };
@@ -528,13 +528,12 @@ pub async fn save_files_to_library(
                 }
                 Err(e) => {
                     log::warn!("⚠️ DB ignoré {} : {}", file_name, e);
-                    skipped.push((file.clone(), e));
+                    skipped.push((file.clone(), e.to_string()));
                 }
             }
         }
 
-        tx.commit().await
-            .map_err(|e| format!("Failed to commit transaction: {}", e))?;
+        tx.commit().await?;
     }
 
     let elapsed = start.elapsed();
@@ -589,7 +588,7 @@ pub(crate) async fn save_analysed_to_db(
     library_id: i64,
     library_dir_id: Option<String>,
     analysis: FileAnalysisResult,
-) -> Result<(TrackListRow, bool), String> {
+) -> Result<(TrackListRow, bool), AppError> {
     let now = Utc::now();
 
     // ─── Upsert le fichier en DB ───
@@ -600,7 +599,7 @@ pub(crate) async fn save_analysed_to_db(
         file_hash: None, modified_at: analysis.file_modified.clone(),
         status: "pending".to_string(), is_available: true, error_message: None,
         created_at: now.clone(), updated_at: now, last_verified_at: None,
-    }).await.map_err(|e| format!("Failed to insert file: {}", e))?;
+    }).await?;
 
     // L'upsert garde le statut d'un fichier connu.
     let new_one = library_file.status != "indexed";
@@ -632,7 +631,7 @@ pub(crate) async fn save_analysed_to_db(
     };
 
     let library_cache = LibraryCacheRepository::upsert_library_cache(&mut *conn, data)
-        .await.map_err(|e| format!("Failed to upsert cache: {}", e))?;
+        .await?;
 
     let audio_tags = &analysis.audio_file.tags;
 
@@ -651,11 +650,11 @@ pub(crate) async fn save_analysed_to_db(
             name: artist_name.clone(),
             name_normalized: normalize_name(artist_name),
             sort_name: normalize_sort_name(artist_name),
-        }).await.map_err(|e| format!("Failed to insert artist: {}", e))?;
+        }).await?;
 
         let lib_artist = LibraryArtistRepository::insert_library_artist(&mut *conn, LibraryArtistCreate {
             library_id, artist_id: artist.id.clone(),
-        }).await.map_err(|e| format!("Failed to insert library_artist: {}", e))?;
+        }).await?;
 
         all_artist_ids.push(artist.id.clone());
         if i == 0 {
@@ -664,7 +663,7 @@ pub(crate) async fn save_analysed_to_db(
         }
     }
 
-    let artist = first_artist.ok_or("Aucun artiste créé")?;
+    let artist = first_artist.ok_or_else(|| AppError::text("no artist created"))?;
     let artist_id: Option<String> = Some(artist.id.clone());
     let main_artist_id: Option<String> = artist_id.clone();
     let library_artist: Option<LibraryArtist> = first_library_artist;
@@ -680,7 +679,7 @@ pub(crate) async fn save_analysed_to_db(
                     name: album_artist_name.clone(),
                     name_normalized: album_artist_normalized,
                     sort_name: normalize_sort_name(album_artist_name),
-                }).await.map_err(|e| format!("Failed to insert artist (album): {}", e))?;
+                }).await?;
                 let _ = LibraryArtistRepository::insert_library_artist(&mut *conn, LibraryArtistCreate {
                     library_id, artist_id: album_artist.id.clone(),
                 }).await;
@@ -712,7 +711,7 @@ pub(crate) async fn save_analysed_to_db(
             library_id, artist_id: owner.clone(), album_dir,
             title: album_title.clone(), title_normalized: album_title_normalized,
             year, genre, cover_url: analysis.thumbnail_url.clone(), album_type: Some("album".to_string()),
-        }).await.map_err(|e| format!("Failed to insert album: {}", e))?;
+        }).await?;
         let album = switch_to_compilation(
             &mut *conn, album, &owner, artist_album_id.is_some(), library_id,
         ).await?;
@@ -727,7 +726,7 @@ pub(crate) async fn save_analysed_to_db(
     let title_normalized = crate::helper::string::string::sort_title(&title);
 
     let previous_album = LibraryTrackRepository::album_of_file(&mut *conn, library_file.library_id, &library_file.id)
-        .await.map_err(|e| format!("Failed to read track: {}", e))?;
+        .await?;
     let library_track = LibraryTrackRepository::insert_library_track(&mut *conn, LibraryTrackCreate {
         library_id: library_file.library_id, file_id: library_file.id.clone(),
         cache_id: Some(library_cache.id.clone()), artist_id: main_artist_id.clone(),
@@ -742,7 +741,7 @@ pub(crate) async fn save_analysed_to_db(
         duration: Some(analysis.audio_file.duration as f64), bitrate: Some(analysis.audio_file.bitrate as i32),
         sample_rate: Some(analysis.audio_file.sample_rate as i32),
         rating: audio_tags.rating,
-    }).await.map_err(|e| format!("Failed to insert track: {}", e))?;
+    }).await?;
     forget_previous_links(&mut *conn, &library_track.id, previous_album.as_deref(), library_album_id.as_deref()).await?;
 
     // ─── Liaison artistes ↔ track (tous les artistes splittés) ───
@@ -789,14 +788,12 @@ async fn forget_previous_links(
     track_id: &str,
     previous_album: Option<&str>,
     new_album: Option<&str>,
-) -> Result<(), String> {
+) -> Result<(), AppError> {
     ArtistSplitRepository::delete_track_links(&mut *conn, track_id)
-        .await
-        .map_err(|e| format!("Failed to reset artist links: {}", e))?;
+        .await?;
     if let Some(old) = previous_album.filter(|old| Some(*old) != new_album) {
         LibraryAlbumRepository::delete_if_empty(&mut *conn, old)
-            .await
-            .map_err(|e| format!("Failed to drop empty album: {}", e))?;
+            .await?;
     }
     Ok(())
 }
@@ -807,8 +804,8 @@ pub async fn save_track_to_library(
     library_id: i64,
     library_dir_id: Option<String>,
     file: String
-) -> Result<TrackListRow, String> {
-    let mut conn = ctx.pool.acquire().await.map_err(|e| format!("Failed to acquire connection: {}", e))?;
+) -> Result<TrackListRow, AppError> {
+    let mut conn = ctx.pool.acquire().await?;
     save_track_to_library_tx(&mut *conn, &ctx.covers_dir, library_id, library_dir_id, file).await
 }
 
@@ -820,7 +817,7 @@ pub async fn save_track_to_library_tx(
     library_id: i64,
     library_dir_id: Option<String>,
     file: String
-) -> Result<TrackListRow, String> {
+) -> Result<TrackListRow, AppError> {
 
         let file_buf: PathBuf = PathBuf::from(&file);
 
@@ -830,7 +827,7 @@ pub async fn save_track_to_library_tx(
         let path_buf_file: PathBuf = PathBuf::from(&file);
         let filename: String = path_buf_file.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
         let extension: String = path_buf_file.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).unwrap_or_default();
-        let metadata = std::fs::metadata(&file).map_err(|e| format!("Failed to read file metadata: {}", e))?;
+        let metadata = std::fs::metadata(&file)?;
         let size: i64 = metadata.len() as i64;
 
         // Convertir SystemTime en timestamp string pour stockage en DB
@@ -851,7 +848,7 @@ pub async fn save_track_to_library_tx(
             file_hash: None, modified_at: file_modified.clone(),
             status: "pending".to_string(), is_available: true, error_message: None,
             created_at: now.clone(), updated_at: now, last_verified_at: None,
-        }).await.map_err(|e| format!("Failed to insert file: {}", e))?;
+        }).await?;
 
         // ─── ÉTAPE 3 : Skip si fichier inchangé ─────────────────────
         // Comparer la date de modification du fichier sur disque vs en base
@@ -874,7 +871,7 @@ pub async fn save_track_to_library_tx(
         // ─── ÉTAPE 4 : Analyse audio (seulement si fichier nouveau ou modifié) ───
         // C'est l'opération la plus coûteuse : symphonia ouvre le fichier, lit les headers,
         // parse les tags ID3/Vorbis/FLAC, extrait les images embarquées, calcule la durée
-        let audio_file: AudioFile = AudioAnalyser::analyse_for_scan(&file_buf).map_err(|e| e.to_string())?;
+        let audio_file: AudioFile = AudioAnalyser::analyse_for_scan(&file_buf)?;
 
         let thumbnail_url: Option<String> = audio_file.tags.attached_images.first().and_then(|img| {
             if img.image_data.is_empty() { return None; }
@@ -899,7 +896,7 @@ pub async fn save_track_to_library_tx(
         };
 
         let library_cache: LibraryCache = LibraryCacheRepository::upsert_library_cache(&mut *conn, data)
-            .await.map_err(|e| format!("Failed to upsert cache: {}", e))?;
+            .await?;
 
         let audio_tags: &AudioTags = &audio_file.tags;
 
@@ -916,11 +913,11 @@ pub async fn save_track_to_library_tx(
                 name: artist_name.clone(),
                 name_normalized: normalize_name(artist_name),
                 sort_name: normalize_sort_name(artist_name),
-            }).await.map_err(|e| format!("Failed to insert artist: {}", e))?;
+            }).await?;
 
             let lib_artist = LibraryArtistRepository::insert_library_artist(&mut *conn, LibraryArtistCreate {
                 library_id, artist_id: artist.id.clone(),
-            }).await.map_err(|e| format!("Failed to insert library_artist: {}", e))?;
+            }).await?;
 
             all_artist_ids.push(artist.id.clone());
             if i == 0 {
@@ -929,7 +926,7 @@ pub async fn save_track_to_library_tx(
             }
         }
 
-        let artist = first_artist.ok_or("Aucun artiste créé")?;
+        let artist = first_artist.ok_or_else(|| AppError::text("no artist created"))?;
         let artist_id: Option<String> = Some(artist.id.clone());
         let main_artist_id: Option<String> = artist_id.clone();
         let library_artist: Option<LibraryArtist> = first_library_artist;
@@ -944,7 +941,7 @@ pub async fn save_track_to_library_tx(
                         name: album_artist_name.clone(),
                         name_normalized: album_artist_normalized,
                         sort_name: normalize_sort_name(album_artist_name),
-                    }).await.map_err(|e| format!("Failed to insert artist (album): {}", e))?;
+                    }).await?;
                     let _ = LibraryArtistRepository::insert_library_artist(&mut *conn, LibraryArtistCreate {
                         library_id, artist_id: album_artist.id.clone(),
                     }).await;
@@ -972,7 +969,7 @@ pub async fn save_track_to_library_tx(
                 library_id, artist_id: owner.clone(), album_dir,
                 title: album_title.clone(), title_normalized: album_title_normalized,
                 year, genre, cover_url: thumbnail_url.clone(), album_type: Some("album".to_string()),
-            }).await.map_err(|e| format!("Failed to insert album: {}", e))?;
+            }).await?;
             let album = switch_to_compilation(
                 &mut *conn, album, &owner, artist_album_id.is_some(), library_id,
             ).await?;
@@ -987,7 +984,7 @@ pub async fn save_track_to_library_tx(
         let title_normalized = crate::helper::string::string::sort_title(&title);
 
         let previous_album = LibraryTrackRepository::album_of_file(&mut *conn, library_file.library_id, &library_file.id)
-            .await.map_err(|e| format!("Failed to read track: {}", e))?;
+            .await?;
         let library_track: LibraryTrack = LibraryTrackRepository::insert_library_track(&mut *conn, LibraryTrackCreate {
             library_id: library_file.library_id, file_id: library_file.id.clone(),
             cache_id: Some(library_cache.id.clone()), artist_id: main_artist_id.clone(),
@@ -1001,7 +998,7 @@ pub async fn save_track_to_library_tx(
             duration: Some(audio_file.duration as f64), bitrate: Some(audio_file.bitrate as i32),
             sample_rate: Some(audio_file.sample_rate as i32),
             rating: audio_tags.rating,
-        }).await.map_err(|e| format!("Failed to insert track: {}", e))?;
+        }).await?;
         forget_previous_links(&mut *conn, &library_track.id, previous_album.as_deref(), library_album_id.as_deref()).await?;
 
         // ─── Liaison artistes ↔ track (tous les artistes splittés) ───
@@ -1046,7 +1043,7 @@ async fn switch_to_compilation(
     wanted_owner: &str,
     tag_present: bool,
     library_id: i64,
-) -> Result<LibraryAlbum, String> {
+) -> Result<LibraryAlbum, AppError> {
     if tag_present || album.artist_id == wanted_owner || album.album_type == "compilation" {
         return Ok(album);
     }
@@ -1055,7 +1052,7 @@ async fn switch_to_compilation(
         name: "Various Artists".to_string(),
         name_normalized: normalize_name("Various Artists"),
         sort_name: normalize_sort_name("Various Artists"),
-    }).await.map_err(|e| format!("Artiste « Various Artists » : {e}"))?;
+    }).await?;
     let _ = LibraryArtistRepository::insert_library_artist(&mut *conn, LibraryArtistCreate {
         library_id, artist_id: various.id.clone(),
     }).await;

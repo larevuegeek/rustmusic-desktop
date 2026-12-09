@@ -14,7 +14,7 @@ fn with_clipboard(write: impl FnOnce(&mut arboard::Clipboard) -> Result<(), arbo
     if clipboard.is_none() {
         *clipboard = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
     }
-    let clipboard = clipboard.as_mut().ok_or_else(|| "presse-papiers indisponible".to_string())?;
+    let clipboard = clipboard.as_mut().ok_or_else(|| "clipboard unavailable".to_string())?;
     write(clipboard).map_err(|e| e.to_string())
 }
 

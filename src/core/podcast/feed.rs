@@ -1,6 +1,7 @@
 //! Lecture d'un flux RSS de podcast : la chaîne et ses épisodes audio.
 //! Les balises iTunes (`itunes:`) complètent le RSS de base, très inégal d'un éditeur à l'autre.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
@@ -46,12 +47,12 @@ pub struct FeedEpisode {
 const SUMMARY_CHARS: usize = 280;
 
 pub fn parse(body: &str) -> Result<Feed, String> {
-    let channel = xml::first(body, "channel").ok_or("pas un flux RSS : élément <channel> absent")?;
+    let channel = xml::first(body, "channel").ok_or(ErrorCode::NotAFeed.legacy())?;
     // Sans les épisodes ni le bloc <image> : leurs <title> et <link> ne se mêlent pas à ceux de la chaîne.
     let channel_only = xml::without(channel, "item");
     let head = without_unprefixed(&channel_only, "image");
 
-    let title = field(&head, None, "title").ok_or("flux sans titre")?;
+    let title = field(&head, None, "title").ok_or(ErrorCode::NotAFeed.legacy())?;
     let mut seen = HashSet::new();
     let episodes = xml::elements(channel, "item")
         .into_iter()

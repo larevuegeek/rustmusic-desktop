@@ -196,7 +196,7 @@ impl MusicApp {
                 let a = &mut self.views.artist_check;
                 a.running = false;
                 a.run_id = run;
-                a.error = payload.get("error").and_then(Value::as_str).map(str::to_string);
+                a.error = payload.get("error").and_then(Value::as_str).map(|e| AppError::from(e).full());
                 let open = self.views.popin.as_ref().is_some_and(|p| matches!(p.body, PopinBody::ArtistCheck));
                 // Des noms à revoir : la fenêtre s'ouvre (`finished`).
                 if !open && self.views.artist_check.live.iter().any(|x| x.decision != "whole") {

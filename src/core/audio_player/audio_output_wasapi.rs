@@ -451,7 +451,7 @@ fn resolve_wasapi_device(
 }
 
 /// Début du message quand le DAC n'accepte aucun format exclusif.
-pub const NO_FORMAT: &str = "Aucun format exclusive trouvé";
+pub const NO_FORMAT: &str = "no exclusive format found";
 
 pub fn try_negotiate_exclusive_format(
     source_rate: u32,
@@ -499,7 +499,7 @@ pub fn try_negotiate_exclusive_format(
             }
         }
         Err(format!(
-            "{NO_FORMAT} pour {channels} canaux (essayés : {} Hz × 24, 32 et 16 bits)",
+            "{NO_FORMAT} for {channels} channels (tried: {} Hz × 24, 32 and 16 bits)",
             candidates_rates
                 .iter()
                 .map(u32::to_string)
@@ -821,7 +821,7 @@ fn engine_inner(
             }
             _ => {
                 return Err(WasapiPlayerError::Runtime(format!(
-                    "Format inattendu : {}-bit sur {} {:?}",
+                    "unexpected format: {}-bit on {} {:?}",
                     format.bits_per_sample, format.storage_bits, format.sample_type
                 )));
             }
@@ -949,7 +949,7 @@ where
 
     // ─── 2. Conteneur 24 bits accepté au rate porteur DoP ───
     let wave_fmt = dop_format(&audio_client, carrier_rate, channels)
-        .ok_or_else(|| WasapiPlayerError::InitFailed(format!("aucun conteneur DoP accepté à {carrier_rate} Hz")))?;
+        .ok_or_else(|| WasapiPlayerError::InitFailed(format!("no DoP container accepted at {carrier_rate} Hz")))?;
     let bytes_per_frame = wave_fmt.get_blockalign() as usize;
     let sample_bytes = bytes_per_frame / channels as usize;
     log::info!("🎚️  WASAPI DoP : porteur {carrier_rate} Hz sur {} bits", sample_bytes * 8);
@@ -960,7 +960,7 @@ where
     audio_client
         .initialize_client(&wave_fmt, Direction::Render, stream_mode, None)
         .map_err(|e| WasapiPlayerError::InitFailed(format!(
-            "initialize_client DoP (device busy ou rate {carrier_rate} rejeté): {e:?}"
+            "initialize_client DoP (device busy or rate {carrier_rate} rejected): {e:?}"
         )))?;
 
     let event_handle = audio_client

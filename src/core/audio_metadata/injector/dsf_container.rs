@@ -38,11 +38,11 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
 
     let mut header = [0u8; HEADER_LEN as usize];
     file.read_exact(&mut header).map_err(|_| {
-        InjectError::Malformed("fichier trop court pour un en-tête DSF".into())
+        InjectError::Malformed("file too short for a DSF header".into())
     })?;
     if &header[0..4] != b"DSD " {
         return Err(InjectError::Malformed(
-            "signature DSF absente (« DSD » attendu)".into(),
+            "missing DSF signature (DSD expected)".into(),
         ));
     }
 
@@ -68,7 +68,7 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
         // préfère refuser et laisser le fichier intact.
         if blob.len() < 10 || &blob[0..3] != b"ID3" {
             return Err(InjectError::Malformed(
-                "le chunk de métadonnées DSF ne contient pas de tag ID3v2".into(),
+                "the DSF metadata chunk holds no ID3v2 tag".into(),
             ));
         }
         Some(blob)

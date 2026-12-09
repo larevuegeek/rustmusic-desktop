@@ -162,15 +162,15 @@ pub(crate) async fn call(
         Err(first) => {
             log::debug!("📡 {action} : {}, nouvel essai", describe(&first));
             tokio::time::sleep(Duration::from_millis(300)).await;
-            send().await.map_err(|e| format!("{action} : {}", describe(&e)))?
+            send().await.map_err(|e| format!("{action}: {}", describe(&e)))?
         }
     };
     let status = response.status();
-    let body = response.text().await.map_err(|e| format!("{action} : {}", describe(&e)))?;
+    let body = response.text().await.map_err(|e| format!("{action}: {}", describe(&e)))?;
     if status.is_success() {
         Ok(body)
     } else {
-        Err(format!("{action} refusé ({status}) : {}", fault(&body)))
+        Err(format!("{action} refused ({status}): {}", fault(&body)))
     }
 }
 
@@ -178,11 +178,11 @@ pub(crate) async fn call(
 /// sans réponse), délai dépassé après connexion (le lecteur n'a pas répondu), ou échange coupé.
 fn describe(e: &reqwest::Error) -> String {
     let kind = if e.is_connect() {
-        "connexion impossible"
+        "connection failed"
     } else if e.is_timeout() {
-        "délai dépassé"
+        "timed out"
     } else {
-        "échange interrompu"
+        "exchange interrupted"
     };
     let mut causes = Vec::new();
     let mut source = std::error::Error::source(e);
@@ -199,7 +199,7 @@ fn describe(e: &reqwest::Error) -> String {
 
 /// L'erreur vient-elle du réseau (lecteur injoignable) plutôt que d'un refus du lecteur ?
 pub fn is_unreachable(error: &str) -> bool {
-    ["connexion impossible", "délai dépassé", "échange interrompu"].iter().any(|k| error.contains(k))
+    ["connection failed", "timed out", "exchange interrupted"].iter().any(|k| error.contains(k))
 }
 
 fn envelope(service: &str, action: &str, args: &[(&str, &str)]) -> String {
@@ -311,6 +311,6 @@ Connection: close
         drop(listener);
         let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(2)).build().unwrap();
         let err = call(&client, &url, AV_TRANSPORT, "Play", &[]).await.unwrap_err();
-        assert!(err.starts_with("Play : connexion impossible"), "{err}");
+        assert!(err.starts_with("Play: connection failed"), "{err}");
     }
 }

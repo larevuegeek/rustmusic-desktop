@@ -8,6 +8,7 @@
 //! [`Session::persist_with`]). Une session révoquée depuis le serveur (Réglages › Appareils
 //! connectés) demande un nouvel appairage.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -32,7 +33,7 @@ pub const CODECS: &str = "flac,alac,mp3,aac,vorbis,opus,wav,aiff,dsd";
 /// Marge avant l'expiration du jeton d'accès : renouvelé un peu avant.
 const EARLY_REFRESH: Duration = Duration::from_secs(60);
 
-const SESSION_EXPIRED: &str = "session révoquée ou expirée : reconnectez le serveur (nouveau code d'appairage)";
+const SESSION_EXPIRED: &str = ErrorCode::ServerSessionRevoked.legacy();
 
 /// Enregistre le nouveau jeton de renouvellement (en base).
 pub type Persist = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
@@ -142,7 +143,7 @@ struct AppSession {
 
 /// Erreur réseau : formulée pour que la boîte d'envoi la reconnaisse (`is_unreachable`).
 fn unreachable(e: impl std::fmt::Display) -> String {
-    format!("serveur injoignable : {e}")
+    format!("server unreachable: {e}")
 }
 
 /// Adresse saisie → base (`http://hôte:port`, sans `/api` ni `/` final) ; `http://` par défaut.
@@ -188,9 +189,9 @@ async fn read(resp: reqwest::Response) -> Result<Value, String> {
         let message = body.get("message").and_then(Value::as_str).map(str::to_string);
         return Err(match status.as_u16() {
             403 => message.unwrap_or_else(|| "accès refusé pour ce profil".into()),
-            404 => message.unwrap_or_else(|| "élément introuvable sur le serveur".into()),
+            404 => message.unwrap_or_else(|| ErrorCode::ItemNotOnServer.legacy().into()),
             // Mise à jour du serveur, proxy en panne : la boîte d'envoi réessaiera.
-            502..=504 => format!("serveur : HTTP {}", status.as_u16()),
+            502..=504 => format!("server: HTTP {}", status.as_u16()),
             code => message.unwrap_or_else(|| format!("erreur du serveur ({code})")),
         });
     }
@@ -200,10 +201,10 @@ async fn read(resp: reqwest::Response) -> Result<Value, String> {
             .and_then(Value::as_object)
             .map(|m| m.values().filter_map(Value::as_str).map(str::to_string).collect())
             .unwrap_or_default();
-        return Err(if errors.is_empty() { "demande refusée par le serveur".into() } else { errors.join(" ") });
+        return Err(if errors.is_empty() { "request refused by the server".into() } else { errors.join(" ") });
     }
     if body.get("valid").is_none() {
-        return Err("ce n'est pas un serveur RustMusic".into());
+        return Err(ErrorCode::NotAServer.legacy().into());
     }
     Ok(body.get("data").cloned().unwrap_or(Value::Null))
 }
@@ -217,17 +218,17 @@ pub async fn identify(base: &str) -> Result<ServerInfo, String> {
         .await
         .map_err(unreachable)?;
     if !resp.status().is_success() {
-        return Err("ce n'est pas un serveur RustMusic".into());
+        return Err(ErrorCode::NotAServer.legacy().into());
     }
     let data = read(resp).await?;
     if data.get("product").and_then(Value::as_str) != Some(PRODUCT) {
-        return Err("ce n'est pas un serveur RustMusic".into());
+        return Err(ErrorCode::NotAServer.legacy().into());
     }
     if data.get("api").and_then(Value::as_i64).is_some_and(|v| v > API_VERSION) {
-        return Err("serveur plus récent que cette version de RustMusic : mettez RustMusic à jour".into());
+        return Err(ErrorCode::ServerTooNew.legacy().into());
     }
     if data.get("installed").and_then(Value::as_bool) == Some(false) {
-        return Err("serveur pas encore installé : terminez son installation depuis un navigateur".into());
+        return Err(ErrorCode::ServerNotInstalled.legacy().into());
     }
     Ok(ServerInfo {
         name: data.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).map(str::to_string),
@@ -276,15 +277,15 @@ pub async fn connect(base: &str, credentials: Credentials) -> Result<Connected, 
         .await
         .map_err(unreachable)?;
     let data = read(resp).await.map_err(|e| match credentials {
-        Credentials::Pairing(_) if e == SESSION_EXPIRED => "code d'appairage inconnu ou expiré".to_string(),
+        Credentials::Pairing(_) if e == SESSION_EXPIRED => ErrorCode::PairingCodeInvalid.legacy().to_string(),
         _ => e,
     })?;
     if data.get("two_factor").and_then(Value::as_bool) == Some(true) {
-        let challenge = data.get("challenge").and_then(Value::as_str).ok_or("double authentification sans défi")?;
+        let challenge = data.get("challenge").and_then(Value::as_str).ok_or("two-factor authentication without a challenge")?;
         return Ok(Connected::TwoFactor { challenge: challenge.to_string() });
     }
     let session: AppSession = serde_json::from_value(data.get("session").cloned().unwrap_or(Value::Null))
-        .map_err(|_| "le serveur n'a pas ouvert de session d'application (version trop ancienne ?)".to_string())?;
+        .map_err(|_| ErrorCode::ServerTooOld.legacy().to_string())?;
     let until = Instant::now() + Duration::from_secs(session.expires_in.max(60) as u64);
     let cell = Session::new(session.refresh_token.clone(), Some((session.access_token, until)));
     sessions().lock().unwrap_or_else(|e| e.into_inner()).insert(session.refresh_token, cell.clone());
@@ -318,7 +319,7 @@ impl Server {
             .await
             .map_err(unreachable)?;
         let data = read(resp).await?;
-        let session: AppSession = serde_json::from_value(data).map_err(|_| "renouvellement de session illisible".to_string())?;
+        let session: AppSession = serde_json::from_value(data).map_err(|_| "unreadable session renewal".to_string())?;
         let until = Instant::now() + Duration::from_secs(session.expires_in.max(60) as u64);
         {
             let mut tokens = self.session.tokens.lock().unwrap_or_else(|e| e.into_inner());

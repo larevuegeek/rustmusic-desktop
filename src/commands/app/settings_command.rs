@@ -45,7 +45,7 @@ pub async fn reset_application(
 
     // Supprimer le fichier DB
     let mut db_dir = crate::app::platform::paths::data_root()
-        .ok_or_else(|| "Failed to resolve data directory".to_string())?;
+        .ok_or_else(|| AppError::File(std::io::ErrorKind::NotFound, "data directory".into()))?;
     db_dir.push("com.larevuegeek.rustmusic");
     let db_path = db_dir.join("rustmusic.db");
 

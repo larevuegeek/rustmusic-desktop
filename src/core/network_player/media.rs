@@ -61,7 +61,7 @@ pub async fn ensure_started() -> Result<u16, String> {
         Ok(l) => l,
         Err(_) => tokio::net::TcpListener::bind(("0.0.0.0", 0))
             .await
-            .map_err(|e| format!("serveur de diffusion : {e}"))?,
+            .map_err(|e| format!("streaming server: {e}"))?,
     };
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     if PORT.set(port).is_err() {

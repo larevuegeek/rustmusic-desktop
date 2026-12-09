@@ -168,7 +168,6 @@ use crate::mapper::tags::plural as src_plural;
 use crate::mapper::layout::layout_batch::failures_label as batch_failures_label;
 use crate::mapper::layout::layout_batch::file_name as batch_file_name;
 use crate::mapper::player::lyrics::lyrics_fallback;
-use crate::mapper::player::lyrics::source_label as lyrics_source_label;
 use crate::models::player::LyricsStatus;
 use crate::models::player::MiniMsg;
 use crate::models::player::MiniTab;

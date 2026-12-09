@@ -18,7 +18,7 @@ fn program() -> Result<std::path::PathBuf, String> {
     if let Some(appimage) = std::env::var_os("APPIMAGE").filter(|p| !p.is_empty()) {
         return Ok(appimage.into());
     }
-    std::env::current_exe().map_err(|e| format!("exécutable courant : {e}"))
+    std::env::current_exe().map_err(|e| format!("current executable: {e}"))
 }
 
 /// Active ou retire le lancement au démarrage. Activé, l'entrée est réécrite : elle suit
@@ -59,7 +59,7 @@ mod platform {
                 None,
             )
         };
-        status.ok().map_err(|e| format!("registre {path} : {e}"))?;
+        status.ok().map_err(|e| format!("registry {path}: {e}"))?;
         Ok(key)
     }
 
@@ -74,7 +74,7 @@ mod platform {
             // SAFETY: clé ouverte en écriture, nom et données valides.
             unsafe { RegSetValueExW(key, PCWSTR(name.as_ptr()), None, REG_SZ, Some(bytes)) }
                 .ok()
-                .map_err(|e| format!("registre Run : {e}"))
+                .map_err(|e| format!("Run registry key: {e}"))
         } else {
             // SAFETY: clé ouverte en écriture ; une valeur absente n'est pas une erreur.
             let _ = unsafe { RegDeleteValueW(key, PCWSTR(name.as_ptr())) };
@@ -97,7 +97,7 @@ mod platform {
 #[cfg(target_os = "macos")]
 mod platform {
     fn plist() -> Result<std::path::PathBuf, String> {
-        let home = dirs::home_dir().ok_or("dossier personnel introuvable")?;
+        let home = dirs::home_dir().ok_or("home folder not found")?;
         Ok(home.join("Library/LaunchAgents").join(format!("{}.plist", super::NAME)))
     }
 
@@ -110,7 +110,7 @@ mod platform {
         let path = plist()?;
         if !enabled {
             return match std::fs::remove_file(&path) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{} : {e}", path.display())),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", path.display())),
                 _ => Ok(()),
             };
         }
@@ -120,16 +120,16 @@ mod platform {
             program = xml(&program.display().to_string()),
         );
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{} : {e}", dir.display()))?;
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, content).map_err(|e| format!("{} : {e}", path.display()))
+        std::fs::write(&path, content).map_err(|e| format!("{}: {e}", path.display()))
     }
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 mod platform {
     fn desktop_file() -> Result<std::path::PathBuf, String> {
-        let config = dirs::config_dir().ok_or("dossier de configuration introuvable")?;
+        let config = dirs::config_dir().ok_or("config folder not found")?;
         Ok(config.join("autostart").join(format!("{}.desktop", super::NAME)))
     }
 
@@ -137,7 +137,7 @@ mod platform {
         let path = desktop_file()?;
         if !enabled {
             return match std::fs::remove_file(&path) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{} : {e}", path.display())),
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", path.display())),
                 _ => Ok(()),
             };
         }
@@ -157,8 +157,8 @@ mod platform {
             name = super::NAME,
         );
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{} : {e}", dir.display()))?;
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, content).map_err(|e| format!("{} : {e}", path.display()))
+        std::fs::write(&path, content).map_err(|e| format!("{}: {e}", path.display()))
     }
 }

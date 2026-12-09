@@ -112,22 +112,22 @@ impl AudioAnalyser {
                         .and_then(|c| c.audio())
                         .map_or(false, |a| a.sample_rate.is_some())
                 })
-                .ok_or("Aucune piste audio trouvée")?;
+                .ok_or("no audio track")?;
 
             let audio_params = track
                 .codec_params
                 .as_ref()
                 .and_then(|c| c.audio())
                 .cloned()
-                .ok_or("Paramètres codec audio manquants")?;
+                .ok_or("missing codec parameters")?;
 
             (track.id, audio_params, track.duration, track.time_base, track.num_frames)
         };
 
         // ALAC : la profondeur n'est que dans le magic cookie.
         let bits_per_sample: u32 = crate::core::audio_player::pipeline_info::source_bit_depth(&codec_params).unwrap_or(0);
-        let source_sample_rate: u32 = codec_params.sample_rate.ok_or("Pas de sample rate")?;
-        let channels: usize = codec_params.channels.as_ref().ok_or("Pas d'info channels")?.count();
+        let source_sample_rate: u32 = codec_params.sample_rate.ok_or("no sample rate")?;
+        let channels: usize = codec_params.channels.as_ref().ok_or("no channel info")?.count();
 
         let mut duration_sec: Option<f64> = None;
 
@@ -148,7 +148,7 @@ impl AudioAnalyser {
 
         let duration: f32 = duration_sec.unwrap_or(0.0) as f32;
 
-        let path_str: &str = file_path.to_str().ok_or("Chemin non-UTF8")?;
+        let path_str: &str = file_path.to_str().ok_or("non-UTF-8 path")?;
 
         let audio_format: AudioFormat = Self::map_codec_to_format(codec_params.codec, file_path);
 

@@ -5,6 +5,7 @@
 //! playlists s'y demandent de la même façon. Seul change l'en-tête qui porte l'identité de
 //! l'appli et le jeton.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -85,29 +86,29 @@ fn trim_base(raw: &str) -> String {
     s.trim_end_matches('/').to_string()
 }
 
-/// Réponse JSON, ou l'erreur qu'elle annonce (formulée comme pour Subsonic : « serveur injoignable »…).
-async fn read(resp: Result<reqwest::Response, reqwest::Error>, flavor: Flavor) -> Result<Value, String> {
-    let resp = resp.map_err(|e| format!("serveur injoignable : {e}"))?;
+/// Réponse JSON, ou l'erreur qu'elle annonce (formulée comme pour Subsonic : « server unreachable »…).
+async fn read(resp: Result<reqwest::Response, reqwest::Error>) -> Result<Value, String> {
+    let resp = resp.map_err(|e| format!("server unreachable: {e}"))?;
     let status = resp.status();
     if status == reqwest::StatusCode::UNAUTHORIZED {
-        return Err("identifiant, mot de passe ou jeton refusé".into());
+        return Err(ErrorCode::BadCredentials.legacy().into());
     }
     if status == reqwest::StatusCode::NOT_FOUND {
-        return Err("élément introuvable sur le serveur".into());
+        return Err(ErrorCode::ItemNotOnServer.legacy().into());
     }
-    let text = resp.text().await.map_err(|e| format!("serveur injoignable : {e}"))?;
+    let text = resp.text().await.map_err(|e| format!("server unreachable: {e}"))?;
     if !status.is_success() {
         return Err(http_error(status.as_u16(), &text));
     }
     if text.trim().is_empty() {
         return Ok(Value::Null);
     }
-    serde_json::from_str(&text).map_err(|_| format!("ce n'est pas un serveur {}", flavor.name()))
+    serde_json::from_str(&text).map_err(|_| ErrorCode::NotAServer.legacy().to_string())
 }
 
 /// « serveur : HTTP 500 — message du serveur », sur une ligne et sans dépasser 180 caractères.
 fn http_error(code: u16, body: &str) -> String {
-    let head = format!("serveur : HTTP {code}");
+    let head = format!("server: HTTP {code}");
     let message = body.split_whitespace().collect::<Vec<_>>().join(" ");
     if message.is_empty() {
         return head;
@@ -133,7 +134,7 @@ impl Server {
     pub async fn connect(flavor: Flavor, raw_url: &str, username: &str, password: Option<&str>, api_key: Option<&str>) -> Result<(Server, ServerInfo), String> {
         let base = trim_base(raw_url);
         if base.is_empty() {
-            return Err("adresse du serveur vide".into());
+            return Err(ErrorCode::EmptyAddress.legacy().into());
         }
         let candidates = if base.contains("://") { vec![base] } else { vec![format!("https://{base}"), format!("http://{base}")] };
         let mut last = String::new();
@@ -147,20 +148,20 @@ impl Server {
     }
 
     async fn login(flavor: Flavor, base: &str, username: &str, password: Option<&str>, api_key: Option<&str>) -> Result<(Server, ServerInfo), String> {
-        reqwest::Url::parse(base).map_err(|_| "adresse du serveur invalide".to_string())?;
-        let public = read(client().get(format!("{base}/System/Info/Public")).timeout(Duration::from_secs(10)).send().await, flavor).await?;
+        reqwest::Url::parse(base).map_err(|_| ErrorCode::BadUrl.legacy().to_string())?;
+        let public = read(client().get(format!("{base}/System/Info/Public")).timeout(Duration::from_secs(10)).send().await).await?;
         if public.get("Id").is_none() {
-            return Err(format!("ce n'est pas un serveur {}", flavor.name()));
+            return Err(ErrorCode::NotAServer.legacy().to_string());
         }
         let info = info_of(&public, flavor);
         if let Some(key) = api_key.map(str::trim).filter(|k| !k.is_empty()) {
             // Clé d'API : l'utilisateur est retrouvé par son nom.
-            let users = read(client().get(format!("{base}/Users")).header(flavor.header(), authorization(Some(key))).timeout(Duration::from_secs(10)).send().await, flavor).await?;
+            let users = read(client().get(format!("{base}/Users")).header(flavor.header(), authorization(Some(key))).timeout(Duration::from_secs(10)).send().await).await?;
             let user = users
                 .as_array()
                 .and_then(|l| l.iter().find(|u| u.get("Name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(username.trim()))))
-                .ok_or("utilisateur introuvable sur ce serveur")?;
-            let user_id = user.get("Id").and_then(Value::as_str).ok_or("utilisateur sans identifiant")?.to_string();
+                .ok_or(ErrorCode::UserNotFound.legacy())?;
+            let user_id = user.get("Id").and_then(Value::as_str).ok_or("user without id")?.to_string();
             return Ok((Server { base: base.to_string(), token: key.to_string(), user_id, api_key: true, flavor }, info));
         }
         let auth = read(
@@ -171,11 +172,10 @@ impl Server {
                 .timeout(Duration::from_secs(15))
                 .send()
                 .await,
-            flavor,
         )
         .await?;
-        let token = auth.get("AccessToken").and_then(Value::as_str).ok_or("le serveur n'a pas rendu de jeton")?;
-        let user_id = auth.pointer("/User/Id").and_then(Value::as_str).ok_or("le serveur n'a pas rendu l'utilisateur")?;
+        let token = auth.get("AccessToken").and_then(Value::as_str).ok_or("no token in the response")?;
+        let user_id = auth.pointer("/User/Id").and_then(Value::as_str).ok_or("no user in the response")?;
         Ok((Server { base: base.to_string(), token: token.to_string(), user_id: user_id.to_string(), api_key: false, flavor }, info))
     }
 
@@ -188,7 +188,7 @@ impl Server {
 
     pub(crate) async fn get(&self, path: &str, params: &[(&str, &str)]) -> Result<Value, String> {
         let url = reqwest::Url::parse_with_params(&format!("{}{path}", self.base), params).map_err(|e| e.to_string())?;
-        read(client().get(url).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30)).send().await, self.flavor).await
+        read(client().get(url).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30)).send().await).await
     }
 
     pub(crate) async fn send(&self, method: reqwest::Method, path: &str, params: &[(&str, &str)], body: Option<Value>) -> Result<Value, String> {
@@ -199,7 +199,7 @@ impl Server {
         if let Some(b) = body {
             req = req.json(&b);
         }
-        read(req.send().await, self.flavor).await
+        read(req.send().await).await
     }
 
     /// Vérifie la connexion et le jeton.
@@ -228,16 +228,16 @@ mod tests {
 
     #[test]
     fn a_server_error_keeps_its_message() {
-        assert_eq!(http_error(400, "  "), "serveur : HTTP 400");
+        assert_eq!(http_error(400, "  "), "server: HTTP 400");
         assert_eq!(
             http_error(500, "String '2026' was not
  recognized as a valid DateTime."),
-            "serveur : HTTP 500 — String '2026' was not recognized as a valid DateTime."
+            "server: HTTP 500 — String '2026' was not recognized as a valid DateTime."
         );
         let long = http_error(500, &"x".repeat(500));
         assert_eq!(long.chars().count(), 180);
         assert!(long.ends_with('…'));
-        assert!(!crate::core::subsonic::client::is_unreachable("serveur : HTTP 400"));
+        assert!(!crate::core::subsonic::client::is_unreachable("server: HTTP 400"));
     }
 
     #[test]

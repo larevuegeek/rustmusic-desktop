@@ -1,5 +1,6 @@
 //! Import et export de playlists .m3u / .m3u8 (foobar2000, VLC, Winamp…), pour « Cet ordinateur ».
 
+use crate::helper::error::app_error::AppError;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -23,8 +24,8 @@ pub struct M3uImport {
 }
 
 /// Texte d'une liste : UTF-8, sinon Latin-1 (vieilles .m3u de Winamp).
-fn read_text(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{} : {e}", path.display()))?;
+fn read_text(path: &Path) -> Result<String, AppError> {
+    let bytes = std::fs::read(path).map_err(|e| AppError::File(e.kind(), format!("{}: {e}", path.display())))?;
     Ok(String::from_utf8(bytes).unwrap_or_else(|e| e.into_bytes().iter().map(|&b| b as char).collect()))
 }
 
@@ -54,11 +55,11 @@ async fn free_name(pool: &SqlitePool, profile_id: i64, wanted: &str) -> Result<S
 }
 
 /// Une liste devient une playlist de « Cet ordinateur » ; les morceaux absents de la bibliothèque sont comptés.
-pub async fn import(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<M3uImport, String> {
+pub async fn import(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<M3uImport, AppError> {
     let text = read_text(file)?;
     let base = file.parent().unwrap_or(Path::new(""));
     let paths = m3u::parse(&text, base);
-    let (exact, tails) = local_index(pool, profile_id).await.map_err(|e| e.to_string())?;
+    let (exact, tails) = local_index(pool, profile_id).await?;
 
     let mut ids: Vec<String> = Vec::new();
     let mut missing = 0;
@@ -73,22 +74,22 @@ pub async fn import(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<M
     }
 
     let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Playlist".into());
-    let name = free_name(pool, profile_id, stem.trim()).await.map_err(|e| e.to_string())?;
+    let name = free_name(pool, profile_id, stem.trim()).await?;
     let playlist = PlaylistRepository::insert_playlist(pool, profile_id, None, name.clone(), None, "#8b5cf6".into(), "mynaui:music".into(), None, 0, 0)
         .await
-        .map_err(|e| e.to_string())?;
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+        ?;
+    let mut tx = pool.begin().await?;
     for (i, id) in ids.iter().enumerate() {
-        PlaylistItemRepository::insert_playlist_item(&mut *tx, playlist.id, id.clone(), i as i64).await.map_err(|e| e.to_string())?;
+        PlaylistItemRepository::insert_playlist_item(&mut *tx, playlist.id, id.clone(), i as i64).await?;
     }
-    PlaylistRepository::recalculate_stats(&mut *tx, playlist.id).await.map_err(|e| e.to_string())?;
-    tx.commit().await.map_err(|e| e.to_string())?;
+    PlaylistRepository::recalculate_stats(&mut *tx, playlist.id).await?;
+    tx.commit().await?;
     Ok(M3uImport { name, playlist_id: playlist.id, added: ids.len(), missing })
 }
 
 /// Écrit les morceaux dans `dest` ; ceux d'un serveur (sans fichier sur le disque) sont laissés de côté.
 /// Rend (écrits, laissés de côté).
-pub fn export(tracks: &[PlaylistTrackRow], dest: &Path) -> Result<(usize, usize), String> {
+pub fn export(tracks: &[PlaylistTrackRow], dest: &Path) -> Result<(usize, usize), AppError> {
     let entries: Vec<M3uEntry> = tracks
         .iter()
         .filter_map(|t| {
@@ -101,7 +102,7 @@ pub fn export(tracks: &[PlaylistTrackRow], dest: &Path) -> Result<(usize, usize)
             Some(M3uEntry { path, duration: t.duration, label })
         })
         .collect();
-    std::fs::write(dest, m3u::build(&entries)).map_err(|e| format!("{} : {e}", dest.display()))?;
+    std::fs::write(dest, m3u::build(&entries)).map_err(|e| AppError::File(e.kind(), format!("{}: {e}", dest.display())))?;
     Ok((entries.len(), tracks.len() - entries.len()))
 }
 

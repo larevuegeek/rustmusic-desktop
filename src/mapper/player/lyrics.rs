@@ -1,14 +1,27 @@
 use crate::app::music_app::MusicApp;
 
-/// `SOURCES` : la clé de traduction d'une source, sinon son nom.
-pub fn source_label(source: &str) -> String {
+/// D'où vient le texte affiché.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LyricsOrigin {
+    /// Un fichier posé à côté du morceau, par son extension.
+    File(&'static str),
+    /// Une autre source, par la clé de son libellé.
+    Source(&'static str),
+}
+
+/// `from_words_file` : le texte affiché sort du fichier mot à mot posé à côté.
+pub fn lyrics_origin_of(source: &str, from_words_file: bool) -> Option<LyricsOrigin> {
+    use crate::core::audio_lyrics::sidecar::{LRC_EXT, LYRICSFILE_EXT};
+    if from_words_file {
+        return Some(LyricsOrigin::File(LYRICSFILE_EXT));
+    }
     match source {
-        "embedded" => karbon_ui::intl::t("mini.src_embedded"),
-        "sidecar" => karbon_ui::intl::t("mini.src_sidecar"),
-        "lrclib" => karbon_ui::intl::t("mini.src_lrclib"),
-        "manual" => karbon_ui::intl::t("mini.src_manual"),
-        "server" => karbon_ui::intl::t("mini.src_server"),
-        s => s.to_string(),
+        "sidecar" => Some(LyricsOrigin::File(LRC_EXT)),
+        "embedded" => Some(LyricsOrigin::Source("mini.src_embedded")),
+        "lrclib" => Some(LyricsOrigin::Source("mini.src_lrclib")),
+        "manual" => Some(LyricsOrigin::Source("mini.src_manual")),
+        "server" => Some(LyricsOrigin::Source("mini.src_server")),
+        _ => None,
     }
 }
 
@@ -59,6 +72,16 @@ impl MusicApp {
         !self.views.lyrics.words.is_empty() && self.setting_or_default("lyrics_word_sync") == "true"
     }
 
+    /// D'où viennent les paroles affichées : le fichier réellement lu, par son extension, sinon
+    /// la source (tags, LRCLIB…).
+    pub fn lyrics_origin(&self) -> Option<String> {
+        let ly = &self.views.lyrics;
+        Some(match lyrics_origin_of(&ly.source, ly.words_file && (self.lyrics_words() || ly.lines_from_words))? {
+            LyricsOrigin::File(ext) => karbon_ui::intl::t("mini.src_file").replace("{ext}", &format!(".{ext}")),
+            LyricsOrigin::Source(key) => karbon_ui::intl::t(key),
+        })
+    }
+
     /// Les lignes affichées : mot à mot, sinon ligne à ligne.
     pub fn lyrics_lines(&self) -> &[crate::models::player::LyricLine] {
         if self.lyrics_words() { &self.views.lyrics.words } else { &self.views.lyrics.lines }
@@ -81,3 +104,6 @@ impl MusicApp {
         (self.menu == Some(crate::models::app::Menu::Lyrics) || self.views.mini.lyrics_open()) && self.lyrics_words()
     }
 }
+
+#[cfg(test)]
+mod tests;

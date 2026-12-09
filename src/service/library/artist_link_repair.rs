@@ -5,6 +5,7 @@
 //! il saute les fichiers indexés. Ne relit aucun fichier — le tag brut est déjà
 //! en base dans `library_cache.artist`.
 
+use crate::helper::error::app_error::AppError;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 
@@ -33,10 +34,9 @@ pub struct ArtistLinkReport {
 pub async fn repair(
     pool: &SqlitePool,
     library_id: Option<i64>,
-) -> Result<ArtistLinkReport, String> {
+) -> Result<ArtistLinkReport, AppError> {
     let tracks_list = LibraryTrackRepository::find_artist_tags(pool, library_id)
-        .await
-        .map_err(|e| format!("Lecture des pistes : {e}"))?;
+        .await?;
 
     let rules = crate::service::library::artist_split::rules();
     let mut report = ArtistLinkReport {
@@ -47,15 +47,13 @@ pub async fn repair(
     // Cache par nom normalisé, la clé de l'index unique de `artists` : évite un
     // aller-retour par piste.
     let mut known_items: HashMap<String, String> = ArtistRepository::find_ids_by_normalized_name(pool)
-    .await
-    .map_err(|e| format!("Lecture des artistes : {e}"))?
+    .await?
     .into_iter()
     .collect();
 
     let mut tx = pool
         .begin()
-        .await
-        .map_err(|e| format!("Ouverture de la transaction : {e}"))?;
+        .await?;
 
     for track in &tracks_list {
         let raw = match track.artist.as_deref() {
@@ -91,8 +89,7 @@ pub async fn repair(
                             sort_name: normalize_sort_name(name),
                         },
                     )
-                    .await
-                    .map_err(|e| format!("Création de l'artiste « {name} » : {e}"))?;
+                    .await?;
                     report.artists_created += 1;
                     known_items.insert(key.clone(), created.id.clone());
                     created.id
@@ -108,13 +105,11 @@ pub async fn repair(
                     artist_id: artist_id.clone(),
                 },
             )
-            .await
-            .map_err(|e| format!("Rattachement de « {name} » à la bibliothèque : {e}"))?;
+            .await?;
 
             // `changes()` dirait « 1 » même sur un upsert qui n'ajoute rien.
             let already_linked = LibraryTrackArtistRepository::exists(&mut *tx, &track.id, &artist_id)
-            .await
-            .map_err(|e| format!("Vérification de la liaison : {e}"))?;
+            .await?;
 
             LibraryTrackArtistRepository::insert_library_track_artist(
                 &mut *tx,
@@ -124,8 +119,7 @@ pub async fn repair(
                     library_track_id: track.id.clone(),
                 },
             )
-            .await
-            .map_err(|e| format!("Liaison piste ↔ artiste : {e}"))?;
+            .await?;
 
             if !already_linked {
                 report.links_created += 1;
@@ -141,16 +135,14 @@ pub async fn repair(
         if let Some(expected) = first {
             if track.artist_id.as_deref() != Some(expected.as_str()) {
                 LibraryTrackRepository::set_artist(&mut *tx, &track.id, &expected)
-                    .await
-                    .map_err(|e| format!("Correction de l'artiste : {e}"))?;
+                    .await?;
                 report.main_artist_fixed += 1;
             }
         }
     }
 
     tx.commit()
-        .await
-        .map_err(|e| format!("Validation de la transaction : {e}"))?;
+        .await?;
 
     log::info!(
         "🔗 Liaisons d'artistes reprises : {} pistes, dont {} multi-artistes — \

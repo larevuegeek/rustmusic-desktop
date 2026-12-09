@@ -252,7 +252,7 @@ impl Connection {
     fn open(device: &AirplayDevice) -> Result<Self, String> {
         let addr = SocketAddr::new(device.ip.into(), device.port);
         let mut rtsp = Rtsp::connect(addr)?;
-        let local_ip = rtsp.local_ip().ok_or("adresse locale inconnue")?;
+        let local_ip = rtsp.local_ip().ok_or("unknown local address")?;
         let cipher = match device.encryption {
             Encryption::None => None,
             Encryption::Rsa => Some(Cipher::random()?),
@@ -263,7 +263,7 @@ impl Connection {
 
         // L'appareil interroge notre horloge dès la configuration : les ports écoutent avant.
         let bind = |what: &str| -> Result<UdpSocket, String> {
-            let s = UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| format!("port {what} : {e}"))?;
+            let s = UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| format!("port {what}: {e}"))?;
             s.set_read_timeout(Some(Duration::from_millis(200))).ok();
             Ok(s)
         };
@@ -288,7 +288,7 @@ impl Connection {
         let session = setup.header("Session").map(|s| s.split(';').next().unwrap_or(s).trim().to_string());
         let reply = setup.header("Transport").unwrap_or_default();
         let (Some(session), Some(server_port)) = (session, rtsp::transport_param(reply, "server_port")) else {
-            return Err("SETUP : réponse incomplète".into());
+            return Err("SETUP: incomplete response".into());
         };
         let remote_control = rtsp::transport_param(reply, "control_port").unwrap_or(server_port + 1);
         rtsp.set_session(Some(session));
@@ -469,7 +469,7 @@ impl Streamer {
         if let Some((_, track)) = self.shared.slot().as_ref() {
             track.atomics.is_stopped.store(true, Ordering::SeqCst);
             if let Some(app) = APP.get() {
-                let _ = app.emit("network-player-error", format!("AirPlay — {} : {error}", self.name));
+                let _ = app.emit("network-player-error", format!("AirPlay — {}: {error}", self.name));
             }
         }
     }

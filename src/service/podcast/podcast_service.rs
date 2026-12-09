@@ -1,6 +1,7 @@
 //! Podcasts : abonnement, rafraîchissement des flux, vérification de fond.
 //! Coupé dans les réglages, rien ne part sur le réseau.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -61,24 +62,24 @@ pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
 }
 
-pub fn ensure_enabled() -> Result<(), String> {
-    if enabled() { Ok(()) } else { Err("podcasts désactivés dans les réglages".into()) }
+pub fn ensure_enabled() -> Result<(), AppError> {
+    if enabled() { Ok(()) } else { Err(ErrorCode::PodcastsDisabled.into()) }
 }
 
 /// S'abonne au flux (ou retrouve l'abonnement existant) ; renvoie l'id du podcast.
-pub async fn subscribe(pool: &SqlitePool, profile_id: i64, raw_url: &str) -> Result<i64, String> {
+pub async fn subscribe(pool: &SqlitePool, profile_id: i64, raw_url: &str) -> Result<i64, AppError> {
     ensure_enabled()?;
     let url = fetch::normalize_url(raw_url)?;
-    if let Some(id) = PodcastRepository::find_id_by_url(pool, profile_id, &url).await.map_err(|e| e.to_string())? {
+    if let Some(id) = PodcastRepository::find_id_by_url(pool, profile_id, &url).await? {
         return Ok(id);
     }
     let Outcome::Fresh(got) = fetch::fetch(&url, None, None).await? else {
-        return Err("flux vide".into());
+        return Err(ErrorCode::EmptyFeed.into());
     };
     let parsed = feed::parse(&got.body)?;
     let id = PodcastRepository::insert(pool, profile_id, &url, &parsed, got.etag.as_deref(), got.last_modified.as_deref())
         .await
-        .map_err(|e| e.to_string())?;
+        ?;
     log::info!("🎙️  Abonné à « {} » ({} épisodes)", parsed.title, parsed.episodes.len());
     if let Some(image) = parsed.image_url.as_deref() {
         fetch_cover(pool, id, image).await;
@@ -95,7 +96,7 @@ pub struct OpmlImport {
 }
 
 /// Abonne le profil aux flux d'un fichier OPML, quatre à la fois ; ceux déjà suivis sont comptés à part.
-pub async fn import_opml(pool: &SqlitePool, profile_id: i64, xml: &str) -> Result<OpmlImport, String> {
+pub async fn import_opml(pool: &SqlitePool, profile_id: i64, xml: &str) -> Result<OpmlImport, AppError> {
     ensure_enabled()?;
     let mut summary = OpmlImport::default();
     let mut todo = Vec::new();
@@ -131,18 +132,18 @@ pub async fn import_opml(pool: &SqlitePool, profile_id: i64, xml: &str) -> Resul
 }
 
 /// Les abonnements du profil en OPML.
-pub async fn export_opml(pool: &SqlitePool, profile_id: i64) -> Result<(String, usize), String> {
-    let items = PodcastRepository::opml_items(pool, profile_id).await.map_err(|e| e.to_string())?;
+pub async fn export_opml(pool: &SqlitePool, profile_id: i64) -> Result<(String, usize), AppError> {
+    let items = PodcastRepository::opml_items(pool, profile_id).await?;
     Ok((crate::core::podcast::opml::build(&items), items.len()))
 }
 
 /// Aperçu d'un flux sans s'y abonner : rien n'est enregistré.
-pub async fn preview(raw_url: &str) -> Result<crate::entity::podcast::podcast::PodcastPreview, String> {
+pub async fn preview(raw_url: &str) -> Result<crate::entity::podcast::podcast::PodcastPreview, AppError> {
     use crate::entity::podcast::podcast::{PodcastPreview, PreviewEpisode};
     ensure_enabled()?;
     let url = fetch::normalize_url(raw_url)?;
     let Outcome::Fresh(got) = fetch::fetch(&url, None, None).await? else {
-        return Err("flux vide".into());
+        return Err(ErrorCode::EmptyFeed.into());
     };
     let f = feed::parse(&got.body)?;
     let mut episodes = f.episodes;
@@ -169,22 +170,22 @@ pub async fn preview(raw_url: &str) -> Result<crate::entity::podcast::podcast::P
 }
 
 /// Relit un flux ; renvoie le nombre d'épisodes parus depuis.
-pub async fn refresh_one(pool: &SqlitePool, podcast_id: i64) -> Result<usize, String> {
+pub async fn refresh_one(pool: &SqlitePool, podcast_id: i64) -> Result<usize, AppError> {
     ensure_enabled()?;
     let state = PodcastRepository::feed_state(pool, podcast_id)
         .await
-        .map_err(|e| e.to_string())?
-        .ok_or("podcast inconnu")?;
+        ?
+        .ok_or(ErrorCode::PodcastNotFound)?;
     match fetch::fetch(&state.feed_url, state.etag.as_deref(), state.last_modified.as_deref()).await? {
         Outcome::NotModified => {
-            PodcastRepository::touch(pool, podcast_id).await.map_err(|e| e.to_string())?;
+            PodcastRepository::touch(pool, podcast_id).await?;
             Ok(0)
         }
         Outcome::Fresh(got) => {
             let parsed = feed::parse(&got.body)?;
             let added = PodcastRepository::update(pool, podcast_id, &parsed, got.etag.as_deref(), got.last_modified.as_deref())
                 .await
-                .map_err(|e| e.to_string())?;
+                ?;
             if added > 0 {
                 auto_download(pool, podcast_id, added).await;
             }
@@ -283,16 +284,16 @@ const PLAY_MODE_KEY: &str = "podcast_play_mode";
 
 /// Rend l'épisode lisible à `path` : déjà téléchargé, ou téléchargement lancé et assez avancé.
 /// `whole` : attendre le fichier complet (lecteur réseau, ou réglage « après téléchargement »).
-pub async fn prepare(pool: &SqlitePool, path: &Path, whole: bool) -> Result<(), String> {
+pub async fn prepare(pool: &SqlitePool, path: &Path, whole: bool) -> Result<(), AppError> {
     if !download::is_episode_path(path) || path.exists() {
         return Ok(());
     }
-    let id = episode_by_path(pool, path).await.ok_or("épisode inconnu")?;
+    let id = episode_by_path(pool, path).await.ok_or(ErrorCode::EpisodeNotFound)?;
     ensure_enabled()?;
     let whole = whole || SettingsRepository::get(pool, PLAY_MODE_KEY).await.ok().flatten().as_deref() == Some("download");
     let dl = start_download(pool, id, path).await?;
     let (min, wait) = if whole { (u64::MAX, Duration::from_secs(3600)) } else { (PREBUFFER, Duration::from_secs(30)) };
-    tokio::task::spawn_blocking(move || dl.wait_for(min, wait)).await.map_err(|e| e.to_string())?
+    Ok(tokio::task::spawn_blocking(move || dl.wait_for(min, wait)).await??)
 }
 
 /// L'épisode lu à `path`, s'il s'agit d'un chemin du cache des podcasts.
@@ -304,11 +305,11 @@ pub async fn episode_by_path(pool: &SqlitePool, path: &Path) -> Option<i64> {
 }
 
 /// Lance (ou rejoint) le téléchargement de l'épisode `id` vers `path`.
-async fn start_download(pool: &SqlitePool, id: i64, path: &Path) -> Result<std::sync::Arc<download::Download>, String> {
+async fn start_download(pool: &SqlitePool, id: i64, path: &Path) -> Result<std::sync::Arc<download::Download>, AppError> {
     if let Some(dl) = download::get(path) {
         return Ok(dl);
     }
-    let ep = PodcastRepository::playable(pool, id).await.map_err(|e| e.to_string())?.ok_or("épisode inconnu")?;
+    let ep = PodcastRepository::playable(pool, id).await?.ok_or(ErrorCode::EpisodeNotFound)?;
     let pool = pool.clone();
     Ok(download::start(&ep.audio_url, path.to_path_buf(), ep.duration.map(|d| d as f64), move |result| {
         crate::app::platform::runtime::spawn(async move {
@@ -321,9 +322,9 @@ async fn start_download(pool: &SqlitePool, id: i64, path: &Path) -> Result<std::
 }
 
 /// Télécharge un épisode sans l'écouter ; l'interface est prévenue à la fin (`podcast-downloaded`).
-pub async fn download_episode(pool: &SqlitePool, id: i64) -> Result<(), String> {
+pub async fn download_episode(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
     ensure_enabled()?;
-    let ep = PodcastRepository::episode(pool, id).await.map_err(|e| e.to_string())?.ok_or("épisode inconnu")?;
+    let ep = PodcastRepository::episode(pool, id).await?.ok_or(ErrorCode::EpisodeNotFound)?;
     let path = PathBuf::from(&ep.path);
     if path.exists() {
         return Ok(());
@@ -333,8 +334,8 @@ pub async fn download_episode(pool: &SqlitePool, id: i64) -> Result<(), String> 
 
 /// Efface le fichier d'un épisode ; il reste dans la liste, prêt à être retéléchargé.
 /// `None` : rien à effacer (pas de fichier, ou téléchargement en cours qu'on laisse finir).
-pub async fn delete_download(pool: &SqlitePool, id: i64) -> Result<Option<u64>, String> {
-    let ep = PodcastRepository::episode(pool, id).await.map_err(|e| e.to_string())?.ok_or("épisode inconnu")?;
+pub async fn delete_download(pool: &SqlitePool, id: i64) -> Result<Option<u64>, AppError> {
+    let ep = PodcastRepository::episode(pool, id).await?.ok_or(ErrorCode::EpisodeNotFound)?;
     let Some(file) = ep.file_path else { return Ok(None) };
     if download::get(Path::new(&file)).is_some() {
         return Ok(None);
@@ -343,19 +344,19 @@ pub async fn delete_download(pool: &SqlitePool, id: i64) -> Result<Option<u64>, 
     match std::fs::remove_file(&file) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(format!("fichier non supprimé : {e}")),
+        Err(e) => return Err(e.into()),
     }
     if let Some(dir) = Path::new(&file).parent() {
         let _ = std::fs::remove_dir(dir);
     }
-    PodcastRepository::set_file(pool, id, None).await.map_err(|e| e.to_string())?;
+    PodcastRepository::set_file(pool, id, None).await?;
     Ok(Some(size))
 }
 
 /// Vide les téléchargements du profil (ou d'un podcast) ; `played_only` : les écoutés seulement.
 /// Renvoie (fichiers effacés, octets libérés).
-pub async fn delete_downloads(pool: &SqlitePool, profile_id: i64, podcast_id: Option<i64>, played_only: bool) -> Result<(usize, u64), String> {
-    let list = PodcastRepository::downloads(pool, profile_id, podcast_id).await.map_err(|e| e.to_string())?;
+pub async fn delete_downloads(pool: &SqlitePool, profile_id: i64, podcast_id: Option<i64>, played_only: bool) -> Result<(usize, u64), AppError> {
+    let list = PodcastRepository::downloads(pool, profile_id, podcast_id).await?;
     let (mut count, mut bytes) = (0, 0);
     for d in list.into_iter().filter(|d| !played_only || d.played) {
         if let Ok(Some(n)) = delete_download(pool, d.id).await {
@@ -367,8 +368,8 @@ pub async fn delete_downloads(pool: &SqlitePool, profile_id: i64, podcast_id: Op
 }
 
 /// Épisodes téléchargés, avec leur taille sur le disque.
-pub async fn downloads(pool: &SqlitePool, profile_id: i64) -> Result<Vec<crate::entity::podcast::podcast::DownloadView>, String> {
-    let mut list = PodcastRepository::downloads(pool, profile_id, None).await.map_err(|e| e.to_string())?;
+pub async fn downloads(pool: &SqlitePool, profile_id: i64) -> Result<Vec<crate::entity::podcast::podcast::DownloadView>, AppError> {
+    let mut list = PodcastRepository::downloads(pool, profile_id, None).await?;
     for d in &mut list {
         d.size = std::fs::metadata(&d.file_path).map(|m| m.len()).unwrap_or(0);
     }
@@ -492,12 +493,12 @@ pub async fn speed_for(pool: &SqlitePool, path: &Path) -> Option<f32> {
 }
 
 /// Nouvelle vitesse pour l'épisode en cours : appliquée tout de suite, retenue pour son émission.
-pub async fn set_speed(pool: &SqlitePool, path: &Path, speed: f32) -> Result<(), String> {
+pub async fn set_speed(pool: &SqlitePool, path: &Path, speed: f32) -> Result<(), AppError> {
     crate::core::audio_player::time_stretch::set_speed(speed);
     let Some(id) = episode_by_path(pool, path).await else { return Ok(()) };
-    if let Some((podcast_id, _)) = PodcastRepository::speed_of_episode(pool, id).await.map_err(|e| e.to_string())? {
+    if let Some((podcast_id, _)) = PodcastRepository::speed_of_episode(pool, id).await? {
         let speed = crate::core::audio_player::time_stretch::speed();
-        PodcastRepository::set_speed(pool, podcast_id, speed as f64).await.map_err(|e| e.to_string())?;
+        PodcastRepository::set_speed(pool, podcast_id, speed as f64).await?;
     }
     Ok(())
 }

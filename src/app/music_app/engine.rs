@@ -55,6 +55,11 @@ impl MusicApp {
                 self.network_player_error(payload.as_str().unwrap_or_default().to_string());
                 true
             }
+            "podcast-error" | "server-play-error" => {
+                let title = if name == "podcast-error" { "podcasts.error_play" } else { "servers.error_play" };
+                self.play_error(title, payload.as_str().unwrap_or_default());
+                true
+            }
             "playback-ended" => {
                 let path = payload.as_str().unwrap_or("").to_string();
                 self.on_track_ended(&path);

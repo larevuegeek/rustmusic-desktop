@@ -22,7 +22,7 @@
                     {#if ly.status == LyricsStatus::Ready}
                         <div class="flex items-center gap-1.5 text-[10px] text-white/60 mt-0.5">
                             {#if self.lyrics_words()}<div class="px-1.5 py-px rounded bg-accent-500/25 text-accent-300 font-medium">{t("lyrics.word_synced")}</div>{:else if !ly.lines.is_empty()}<div class="px-1.5 py-px rounded bg-emerald-500/20 text-emerald-300 font-medium">{t("lyrics.synced")}</div>{/if}
-                            <div>{lyrics_source_label(&ly.source)}</div>
+                            {#if let Some(origin) = self.lyrics_origin()}<div>{origin}</div>{/if}
                         </div>
                     {/if}
                 </div>

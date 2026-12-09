@@ -69,7 +69,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let hwnd: Option<*mut std::os::raw::c_void> = {
         let raw = crate::app::platform::native_window::main()
-            .ok_or_else(|| "main window introuvable".to_string())?;
+            .ok_or_else(|| "main window not found".to_string())?;
         Some(raw as *mut std::os::raw::c_void)
     };
     #[cfg(not(target_os = "windows"))]

@@ -95,7 +95,7 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
     if let Err(e) = podcast_service::prepare(&pool, &path_file, whole).await {
         log::warn!("🎙️  Épisode illisible : {e}");
         let _ = app_handle.emit("playback-preparing", false);
-        let _ = app_handle.emit("podcast-error", e);
+        let _ = app_handle.emit("podcast-error", e.to_string());
         return;
     }
     // Morceau d'un serveur : pris dans le cache ou téléchargé pendant l'écoute.
@@ -108,7 +108,7 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
         }
         log::warn!("☁️  Morceau distant illisible : {e}");
         let _ = app_handle.emit("playback-preparing", false);
-        let _ = app_handle.emit("server-play-error", e);
+        let _ = app_handle.emit("server-play-error", e.to_string());
         return;
     }
     if PLAY_REQUEST.load(Ordering::SeqCst) != request {

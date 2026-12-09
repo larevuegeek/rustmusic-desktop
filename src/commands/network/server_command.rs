@@ -50,7 +50,7 @@ pub(crate) fn sync_in_background(app: AppHandle, pool: sqlx::SqlitePool, library
 }
 
 async fn entry(state: &AppState, server_id: i64) -> Result<ServerEntry, AppError> {
-    let server = ServerRepository::find_one(&state.pool, server_id).await.map_err(AppError::from)?.ok_or("serveur inconnu")?;
+    let server = ServerRepository::find_one(&state.pool, server_id).await.map_err(AppError::from)?.ok_or(ErrorCode::ServerNotFound)?;
     let libraries = ServerRepository::libraries(&state.pool, server_id).await.map_err(AppError::from)?;
     Ok(ServerEntry { server, libraries })
 }
@@ -201,7 +201,7 @@ pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<
 /// Un autre profil du compte : ses bibliothèques.
 pub async fn rustmusic_profile(url: String, profil: i64) -> Result<Vec<MusicFolder>, AppError> {
     let found = pending().lock().unwrap_or_else(|e| e.into_inner()).get(&url).map(|p| p.server.clone());
-    let mut server = found.ok_or("connexion expirée : reconnectez-vous")?;
+    let mut server = found.ok_or(ErrorCode::SessionExpired)?;
     server.profil = Some(profil);
     let folders = server.music_folders().await?;
     if let Some(p) = pending().lock().unwrap_or_else(|e| e.into_inner()).get_mut(&url) {
@@ -220,7 +220,7 @@ pub async fn rustmusic_abandon() {
 
 /// Enregistre le serveur RustMusic connecté et crée une bibliothèque par bibliothèque choisie.
 pub async fn rustmusic_add(app: AppHandle, state: State<'_, AppState>, profile_id: i64, url: String, name: Option<String>, folder_ids: Vec<String>) -> Result<ServerEntry, AppError> {
-    let p = pending().lock().unwrap_or_else(|e| e.into_inner()).remove(&url).ok_or("connexion expirée : reconnectez-vous")?;
+    let p = pending().lock().unwrap_or_else(|e| e.into_inner()).remove(&url).ok_or(ErrorCode::SessionExpired)?;
     let backend = Backend::RustMusic(p.server.clone());
     let folders = match backend.folders_by_id(&folder_ids).await {
         Ok(f) if !f.is_empty() => f,
@@ -301,7 +301,7 @@ pub async fn server_folders(state: State<'_, AppState>, server_id: i64) -> Resul
 pub async fn server_add_libraries(app: AppHandle, state: State<'_, AppState>, server_id: i64, folder_ids: Vec<String>) -> Result<ServerEntry, AppError> {
     let current = entry(&state, server_id).await?;
     let before: Vec<i64> = current.libraries.iter().map(|l| l.id).collect();
-    let profile_id = profile_of(&state, server_id).await?.ok_or("serveur inconnu")?;
+    let profile_id = profile_of(&state, server_id).await?.ok_or(ErrorCode::ServerNotFound)?;
     let folders = saved_server(&state, server_id).await?.folders_by_id(&folder_ids).await?;
     create_libraries(&state, profile_id, server_id, &current.server.name, &folders).await?;
     let after = entry(&state, server_id).await?;
@@ -422,7 +422,7 @@ pub async fn server_set_transcode(state: State<'_, AppState>, server_id: i64, fo
     let transcode = match format.as_deref() {
         None => None,
         Some(f @ ("mp3" | "opus" | "aac")) => Some((f, bitrate.unwrap_or(192).clamp(32, 320))),
-        Some(other) => return Err(format!("format inconnu : {other}").into()),
+        Some(other) => return Err(AppError::text(format!("unknown format: {other}"))),
     };
     ServerRepository::set_transcode(&state.pool, server_id, transcode).await.map_err(AppError::from)
 }

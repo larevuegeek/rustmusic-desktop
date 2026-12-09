@@ -15,6 +15,7 @@
 //! comme ignorée. Écraser par défaut ferait d'une fausse manœuvre une perte
 //! définitive. Le remplacement existe, mais il se demande.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -82,25 +83,17 @@ pub struct ImportReport {
 const MISSING_EXAMPLES: usize = 8;
 
 /// Lit et valide un fichier d'export.
-pub fn read_bundle(content: &str) -> Result<ExportBundle, String> {
-    let bundle: ExportBundle = serde_json::from_str(content)
-        .map_err(|e| format!("Fichier illisible : {e}"))?;
+pub fn read_bundle(content: &str) -> Result<ExportBundle, AppError> {
+    let bundle: ExportBundle = serde_json::from_str(content).map_err(|_| ErrorCode::NotAnExport)?;
 
     if bundle.format != FORMAT {
-        return Err(format!(
-            "Ce fichier n'est pas un export RustMusic (nature « {} »).",
-            bundle.format
-        ));
+        return Err(ErrorCode::NotAnExport.into());
     }
 
     // Un fichier plus récent peut contenir des notions que cette version ne
     // sait pas placer. Mieux vaut refuser que d'en importer une moitié.
     if bundle.version > VERSION {
-        return Err(format!(
-            "Fichier écrit par une version plus récente (format {} contre {}). \
-             Mets l'application à jour avant de l'importer.",
-            bundle.version, VERSION
-        ));
+        return Err(ErrorCode::ExportTooNew.into());
     }
 
     Ok(bundle)
@@ -367,7 +360,7 @@ mod tests {
     #[test]
     fn a_foreign_file_is_refused() {
         let err = read_bundle(r#"{"hello":"world"}"#).unwrap_err();
-        assert!(err.contains("illisible"), "message : {err}");
+        assert_eq!(err, ErrorCode::NotAnExport.into());
     }
 
     #[test]
@@ -377,7 +370,7 @@ mod tests {
         let fake = r#"{"format":"autre-chose","version":1,"app_version":"1",
                        "exported_at":"","settings":{},"profils":[]}"#;
         let err = read_bundle(fake).unwrap_err();
-        assert!(err.contains("n'est pas un export"), "message : {err}");
+        assert_eq!(err, ErrorCode::NotAnExport.into());
     }
 
     #[test]
@@ -390,7 +383,7 @@ mod tests {
             VERSION + 1
         );
         let err = read_bundle(&future).unwrap_err();
-        assert!(err.contains("plus récente"), "message : {err}");
+        assert_eq!(err, ErrorCode::ExportTooNew.into());
     }
 
     #[test]

@@ -119,7 +119,7 @@ fn open_hw_pcm(hw_id: &str) -> Result<PCM, String> {
             }
         }
     }
-    Err(format!("device toujours occupé après attente : {last}"))
+    Err(format!("device still busy after waiting: {last}"))
 }
 
 /// Configure des `HwParams` DoP standard sur un PCM (S32_LE / carrier / 2ch,
@@ -149,7 +149,7 @@ fn configure_dop_params(pcm: &PCM, carrier_rate: u32, channels: u16) -> Result<(
         .and_then(|h| h.get_rate())
         .map_err(|e| format!("get_rate: {e}"))?;
     if got != carrier_rate {
-        return Err(format!("rate obtenu {got} ≠ carrier {carrier_rate}"));
+        return Err(format!("got rate {got} ≠ carrier {carrier_rate}"));
     }
     Ok(())
 }
@@ -189,7 +189,7 @@ pub fn run_alsa_dop_render(
 ) -> Result<(), String> {
     let ch = channels.max(1) as usize;
 
-    let pcm = open_hw_pcm(hw_id).map_err(|e| format!("ouverture {hw_id}: {e}"))?;
+    let pcm = open_hw_pcm(hw_id).map_err(|e| format!("opening {hw_id}: {e}"))?;
     configure_dop_params(&pcm, carrier_rate, channels)?;
     pcm.prepare().map_err(|e| format!("prepare: {e}"))?;
 

@@ -42,7 +42,7 @@ pub async fn run_advertiser(
         }
     }
     if sockets.is_empty() {
-        return Err(DlnaError::Io(std::io::Error::other("aucune carte réseau pour annoncer le serveur")));
+        return Err(DlnaError::Io(std::io::Error::other("no network interface to announce the server")));
     }
     let usns = build_usns(&config.uuid);
 

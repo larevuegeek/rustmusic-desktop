@@ -79,7 +79,7 @@ impl Resampler {
             WindowFunction::BlackmanHarris2,
             FixedSync::Input,
         )
-        .map_err(|e| format!("Erreur resampler: {:?}", e))?;
+        .map_err(|e| format!("resampler error: {:?}", e))?;
 
         // input_frames_next() peut différer du chunk_size demandé (rubato l'ajuste
         // selon le ratio interne) ; on utilise la valeur effective.

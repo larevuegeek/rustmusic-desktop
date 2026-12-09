@@ -70,17 +70,17 @@ impl std::fmt::Display for PatternError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PatternError::UnknownField(name) => {
-                write!(f, "Champ inconnu : « {name} ». Champs disponibles : {}", FIELDS.join(", "))
+                write!(f, "unknown field: {name} (available: {})", FIELDS.join(", "))
             }
-            PatternError::UnclosedField => write!(f, "Accolade ouvrante sans fermeture."),
-            PatternError::UnclosedGroup => write!(f, "Crochet ouvrant sans fermeture."),
-            PatternError::UnexpectedGroupEnd => write!(f, "Crochet fermant sans ouverture."),
-            PatternError::EmptyField => write!(f, "Accolades vides : « {{}} »."),
+            PatternError::UnclosedField => write!(f, "unclosed brace"),
+            PatternError::UnclosedGroup => write!(f, "unclosed bracket"),
+            PatternError::UnexpectedGroupEnd => write!(f, "unexpected closing bracket"),
+            PatternError::EmptyField => write!(f, "empty braces"),
             PatternError::InvalidPad(pad) => {
-                write!(f, "Complément invalide : « {pad} ». Attendu un nombre, par exemple « 02 ».")
+                write!(f, "invalid padding: {pad}")
             }
             PatternError::GroupWithoutField => {
-                write!(f, "Groupe optionnel sans champ : il ne disparaîtrait jamais.")
+                write!(f, "optional group without a field")
             }
         }
     }

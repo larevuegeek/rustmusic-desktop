@@ -4,6 +4,7 @@
 //! fichier, sinon MusicBrainz (le nom entier existe-t-il ? sinon, ses morceaux ?). La décision
 //! est gardée par nom ; sans réponse sûre, rien ne change et le nom attend l'avis de l'utilisateur.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::{Arc, RwLock};
@@ -151,7 +152,7 @@ pub enum Verdict {
 }
 
 /// Décide pour `name`. `known` dit si un nom existe tel quel (base locale, puis MusicBrainz).
-pub async fn decide<F, Fut>(name: &str, tag: &[String], mut known: F) -> Result<(Verdict, &'static str), String>
+pub async fn decide<F, Fut>(name: &str, tag: &[String], mut known: F) -> Result<(Verdict, &'static str), AppError>
 where
     F: FnMut(String, bool) -> Fut,
     Fut: Future<Output = Result<bool, String>>,
@@ -268,8 +269,8 @@ pub struct Step<'a> {
 }
 
 /// Vérifie `names` et enregistre une règle pour chacun ; trois échecs réseau d'affilée l'arrêtent.
-pub async fn check(pool: &SqlitePool, names: &[String], mut progress: impl FnMut(Step)) -> Result<i64, String> {
-    let run = ArtistSplitRepository::start_run(pool).await.map_err(|e| e.to_string())?;
+pub async fn check(pool: &SqlitePool, names: &[String], mut progress: impl FnMut(Step)) -> Result<i64, AppError> {
+    let run = ArtistSplitRepository::start_run(pool).await?;
     let local: Arc<HashSet<String>> = Arc::new(ArtistSplitRepository::known_names(pool).await.unwrap_or_default().into_iter().collect());
     // Réponses de MusicBrainz, partagées entre les noms : « Chris Brown » n'est demandé qu'une fois.
     let cache: Arc<std::sync::Mutex<HashMap<String, bool>>> = Arc::default();
@@ -309,7 +310,7 @@ pub async fn check(pool: &SqlitePool, names: &[String], mut progress: impl FnMut
             Err(e) => {
                 failures += 1;
                 log::warn!("🎤 « {name} » non vérifié : {e}");
-                error = Some(e);
+                error = Some(e.to_string());
                 if failures >= 3 {
                     break;
                 }
@@ -321,7 +322,7 @@ pub async fn check(pool: &SqlitePool, names: &[String], mut progress: impl FnMut
             Verdict::Split(p) => (SPLIT, p.clone()),
             Verdict::Unknown(p) => (UNKNOWN, p.clone()),
         };
-        ArtistSplitRepository::upsert(pool, name, decision, &parts, source, Some(run)).await.map_err(|e| e.to_string())?;
+        ArtistSplitRepository::upsert(pool, name, decision, &parts, source, Some(run)).await?;
         checked += 1;
         progress(Step { done: i + 1, total: names.len(), name, result: Some((decision, &parts)) });
         if matches!(verdict, Verdict::Split(_)) {
@@ -329,7 +330,7 @@ pub async fn check(pool: &SqlitePool, names: &[String], mut progress: impl FnMut
         }
     }
 
-    ArtistSplitRepository::finish_run(pool, run, checked, error.as_deref()).await.map_err(|e| e.to_string())?;
+    ArtistSplitRepository::finish_run(pool, run, checked, error.as_deref()).await?;
     reload_rules(pool).await;
     relink(pool, &changed).await?;
     log::info!("🎤 Artistes vérifiés : {checked}/{} ({} séparés)", names.len(), changed.len());
@@ -337,13 +338,13 @@ pub async fn check(pool: &SqlitePool, names: &[String], mut progress: impl FnMut
 }
 
 /// Décision de l'utilisateur (garder entier, séparer, ou annuler une correction) ; les pistes suivent.
-pub async fn set_rule(pool: &SqlitePool, name: &str, decision: &str, parts: &[String]) -> Result<(), String> {
+pub async fn set_rule(pool: &SqlitePool, name: &str, decision: &str, parts: &[String]) -> Result<(), AppError> {
     let parts: Vec<String> = parts.iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
     if decision == SPLIT && parts.len() < 2 {
-        return Err("Au moins deux artistes pour séparer".into());
+        return Err(ErrorCode::TwoArtistsNeeded.into());
     }
-    let run = ArtistSplitRepository::find(pool, name).await.map_err(|e| e.to_string())?.and_then(|r| r.run_id);
-    ArtistSplitRepository::upsert(pool, name, decision, &parts, "user", run).await.map_err(|e| e.to_string())?;
+    let run = ArtistSplitRepository::find(pool, name).await?.and_then(|r| r.run_id);
+    ArtistSplitRepository::upsert(pool, name, decision, &parts, "user", run).await?;
     reload_rules(pool).await;
     relink(pool, &[name.to_string()]).await
 }
@@ -351,48 +352,48 @@ pub async fn set_rule(pool: &SqlitePool, name: &str, decision: &str, parts: &[St
 // ─── Liens piste ↔ artistes ───
 
 /// Relie de nouveau les pistes qui mentionnent ces noms, selon les règles du moment.
-pub async fn relink(pool: &SqlitePool, names: &[String]) -> Result<(), String> {
+pub async fn relink(pool: &SqlitePool, names: &[String]) -> Result<(), AppError> {
     if names.is_empty() {
         return Ok(());
     }
     let rules = rules();
     let mut rows: HashMap<String, ArtistRelinkRow> = HashMap::new();
     for n in names {
-        for r in ArtistSplitRepository::tracks_mentioning(pool, n).await.map_err(|e| e.to_string())? {
+        for r in ArtistSplitRepository::tracks_mentioning(pool, n).await? {
             rows.insert(r.id.clone(), r);
         }
     }
     let mut libraries = HashSet::new();
-    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    let mut tx = pool.begin().await?;
     for row in rows.values() {
         let Some(raw) = row.artist.as_deref().filter(|a| !a.trim().is_empty()) else { continue };
         let names = resolve(raw, &tag_of_row(row), &rules);
-        ArtistSplitRepository::delete_track_links(&mut *tx, &row.id).await.map_err(|e| e.to_string())?;
+        ArtistSplitRepository::delete_track_links(&mut *tx, &row.id).await?;
         let mut first: Option<String> = None;
         for n in &names {
             let artist = ArtistRepository::insert_artist(&mut *tx, ArtistCreate { name: n.clone(), name_normalized: normalize_name(n), sort_name: normalize_sort_name(n) })
                 .await
-                .map_err(|e| e.to_string())?;
+                ?;
             LibraryArtistRepository::insert_library_artist(&mut *tx, LibraryArtistCreate { library_id: row.library_id, artist_id: artist.id.clone() })
                 .await
-                .map_err(|e| e.to_string())?;
+                ?;
             LibraryTrackArtistRepository::insert_library_track_artist(
                 &mut *tx,
                 LibraryTrackArtistCreate { library_id: row.library_id, artist_id: artist.id.clone(), library_track_id: row.id.clone() },
             )
             .await
-            .map_err(|e| e.to_string())?;
+            ?;
             first.get_or_insert(artist.id);
         }
         if let Some(main) = first.filter(|m| row.artist_id.as_deref() != Some(m.as_str())) {
-            LibraryTrackRepository::set_artist(&mut *tx, &row.id, &main).await.map_err(|e| e.to_string())?;
+            LibraryTrackRepository::set_artist(&mut *tx, &row.id, &main).await?;
         }
         libraries.insert(row.library_id);
     }
     for lib in libraries {
-        LibraryArtistRepository::recount_tracks(&mut *tx, lib).await.map_err(|e| e.to_string())?;
+        LibraryArtistRepository::recount_tracks(&mut *tx, lib).await?;
     }
-    tx.commit().await.map_err(|e| e.to_string())
+    Ok(tx.commit().await?)
 }
 
 // ─── Bilan, pour la fenêtre de fin ───

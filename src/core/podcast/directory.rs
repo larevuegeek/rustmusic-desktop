@@ -69,12 +69,12 @@ async fn apple_top(country: &str, genre: Option<u32>) -> Result<Vec<DirectoryRes
         .get(&chart)
         .send()
         .await
-        .map_err(|e| format!("classement injoignable : {e}"))?
+        .map_err(|e| format!("charts unreachable: {e}"))?
         .error_for_status()
-        .map_err(|e| format!("classement refusé : {e}"))?
+        .map_err(|e| format!("charts refused: {e}"))?
         .json()
         .await
-        .map_err(|e| format!("classement illisible : {e}"))?;
+        .map_err(|e| format!("unreadable charts: {e}"))?;
     let ids = chart_ids(&json);
     if ids.is_empty() {
         return Ok(Vec::new());
@@ -89,10 +89,10 @@ async fn apple_top(country: &str, genre: Option<u32>) -> Result<Vec<DirectoryRes
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("annuaire injoignable : {e}"))?
+        .map_err(|e| format!("directory unreachable: {e}"))?
         .json()
         .await
-        .map_err(|e| format!("réponse de l'annuaire illisible : {e}"))?;
+        .map_err(|e| format!("unreadable directory response: {e}"))?;
     // L'ordre du classement, pas celui de la réponse.
     let by_id: HashMap<String, DirectoryResult> = found
         .get("results")
@@ -130,12 +130,12 @@ async fn apple(term: &str, country: &str) -> Result<Vec<DirectoryResult>, String
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("annuaire injoignable : {e}"))?
+        .map_err(|e| format!("directory unreachable: {e}"))?
         .error_for_status()
-        .map_err(|e| format!("annuaire indisponible : {e}"))?
+        .map_err(|e| format!("directory unavailable: {e}"))?
         .json()
         .await
-        .map_err(|e| format!("réponse de l'annuaire illisible : {e}"))?;
+        .map_err(|e| format!("unreadable directory response: {e}"))?;
     Ok(parse_apple(&json))
 }
 

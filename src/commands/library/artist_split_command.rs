@@ -38,12 +38,12 @@ pub async fn artist_check_start(app: AppHandle, state: State<'_, AppState>) -> R
                 })
                 .await
             }
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(AppError::from(e)),
         };
         RUNNING.store(false, Ordering::SeqCst);
         let payload = match result {
             Ok(run) => serde_json::json!({ "run_id": run, "error": null }),
-            Err(e) => serde_json::json!({ "run_id": null, "error": e }),
+            Err(e) => serde_json::json!({ "run_id": null, "error": e.to_string() }),
         };
         let _ = app.emit("artist-check-done", payload);
     });
@@ -65,7 +65,7 @@ pub async fn artist_check_report(state: State<'_, AppState>, run_id: Option<i64>
 /// `decision` : « whole » (un seul artiste, annule une séparation) ou « split » avec `parts`.
 pub async fn artist_rule_set(state: State<'_, AppState>, name: String, decision: String, parts: Vec<String>) -> Result<(), AppError> {
     if decision != artist_split::WHOLE && decision != artist_split::SPLIT {
-        return Err(format!("décision inconnue : {decision}").into());
+        return Err(AppError::text(format!("unknown decision: {decision}")));
     }
     artist_split::set_rule(&state.pool, &name, &decision, &parts).await.map_err(AppError::from)
 }

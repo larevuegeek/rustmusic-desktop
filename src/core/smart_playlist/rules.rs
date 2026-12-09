@@ -11,6 +11,7 @@
 //! des fichiers. Rien de tout cela n'entre dans le texte de la requête : la
 //! requête ne contient que des `?`, et les valeurs partent à côté.
 
+use crate::helper::error::app_error::ErrorCode;
 use serde::{Deserialize, Serialize};
 
 use super::field::{self, FieldKind};
@@ -194,7 +195,7 @@ pub enum Bind {
 pub fn build_where(rules: &SmartRules) -> Result<BuiltQuery, String> {
     let total = count_rules(&rules.root);
     if total > MAX_RULES {
-        return Err(format!("Trop de règles ({total}, maximum {MAX_RULES})."));
+        return Err(ErrorCode::TooManyRules.legacy().to_string());
     }
 
     let mut binds = Vec::new();
@@ -215,7 +216,7 @@ fn count_rules(group: &Group) -> usize {
 
 fn group_sql(group: &Group, binds: &mut Vec<Bind>, depth: usize) -> Result<String, String> {
     if depth > MAX_DEPTH {
-        return Err(format!("Groupes imbriqués trop profondément (maximum {MAX_DEPTH})."));
+        return Err(ErrorCode::RulesTooDeep.legacy().to_string());
     }
 
     // Un groupe vide ne filtre rien. `1=1` plutôt qu'une chaîne vide : la
@@ -241,15 +242,15 @@ fn group_sql(group: &Group, binds: &mut Vec<Bind>, depth: usize) -> Result<Strin
     Ok(format!("({})", tracks?.join(linking)))
 }
 
-fn text_value(value: &Option<Value>, op: Op) -> Result<String, String> {
+fn text_value(value: &Option<Value>) -> Result<String, String> {
     match value {
         Some(Value::Text(s)) => Ok(s.clone()),
         Some(Value::Number(n)) => Ok(n.to_string()),
-        _ => Err(format!("L'opérateur « {} » attend une valeur.", op.label())),
+        _ => Err(ErrorCode::RuleNeedsValue.legacy().to_string()),
     }
 }
 
-fn number_value(value: &Option<Value>, op: Op) -> Result<f64, String> {
+fn number_value(value: &Option<Value>) -> Result<f64, String> {
     match value {
         Some(Value::Number(n)) => Ok(*n),
         // Une saisie numérique arrive parfois en texte depuis l'interface.
@@ -259,14 +260,14 @@ fn number_value(value: &Option<Value>, op: Op) -> Result<f64, String> {
             .trim()
             .replace(',', ".")
             .parse::<f64>()
-            .map_err(|_| format!("« {s} » n'est pas un nombre.")),
-        _ => Err(format!("L'opérateur « {} » attend un nombre.", op.label())),
+            .map_err(|_| ErrorCode::RuleNeedsNumber.legacy().to_string()),
+        _ => Err(ErrorCode::RuleNeedsNumber.legacy().to_string()),
     }
 }
 
 fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
     let field = field::resolve(&rule.field)
-        .ok_or_else(|| format!("Champ inconnu : « {} ».", rule.field))?;
+        .ok_or_else(|| format!("unknown field: {}", rule.field))?;
 
     // Le tag éventuel se lie AVANT la valeur : c'est l'ordre des `?` dans
     // l'expression finale, et l'inverser ferait chercher le tag nommé « 4 ».
@@ -283,7 +284,7 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
         // `LIKE` est insensible à la casse en SQLite pour l'ASCII ; le `LOWER`
         // des deux côtés étend ça aux accents des tags français.
         Contains | NotContains | StartsWith | EndsWith | Is | IsNot => {
-            let v = text_value(&rule.value, rule.op)?;
+            let v = text_value(&rule.value)?;
             let pattern = match rule.op {
                 Contains | NotContains => format!("%{}%", escape_like(&v)),
                 StartsWith => format!("{}%", escape_like(&v)),
@@ -311,7 +312,7 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
 
         // ── Nombre ──
         Eq | Neq | Gt | Gte | Lt | Lte => {
-            let n = number_value(&rule.value, rule.op)?;
+            let n = number_value(&rule.value)?;
             binds.push(Bind::Number(n));
             let sign = match rule.op {
                 Eq => "=",
@@ -328,7 +329,7 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
         Between => {
             let (low, high) = match &rule.value {
                 Some(Value::Pair(a, b)) => (*a, *b),
-                _ => return Err("L'opérateur « entre » attend deux valeurs.".to_string()),
+                _ => return Err(ErrorCode::RuleNeedsTwoValues.legacy().to_string()),
             };
             // Bornes remises dans l'ordre : saisir 10 puis 2 est une maladresse,
             // pas une demande de résultat vide.
@@ -340,18 +341,18 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
 
         // ── Date ──
         Before | After => {
-            let v = text_value(&rule.value, rule.op)?;
+            let v = text_value(&rule.value)?;
             binds.push(Bind::Text(v));
             let sign = if rule.op == Before { "<" } else { ">" };
             format!("({e} IS NOT NULL AND {e} {sign} ?)")
         }
         InLast => {
-            let days = number_value(&rule.value, rule.op)?;
+            let days = number_value(&rule.value)?;
             binds.push(Bind::Number(days));
             format!("({e} IS NOT NULL AND {e} >= datetime('now', '-' || ? || ' days'))")
         }
         NotInLast => {
-            let days = number_value(&rule.value, rule.op)?;
+            let days = number_value(&rule.value)?;
             binds.push(Bind::Number(days));
             // Le NULL est inclus volontairement : « pas écouté depuis trente
             // jours » doit ramener ce qui ne l'a jamais été. C'est la lecture
@@ -374,9 +375,9 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
         // C'est ce qui distingue « les genres les plus écoutés » de « les genres
         // qui contiennent le morceau le plus écouté ».
         InTopPlayed => {
-            let n = number_value(&rule.value, rule.op)?;
+            let n = number_value(&rule.value)?;
             if n < 1.0 {
-                return Err("Le classement demande au moins un rang.".to_string());
+                return Err(ErrorCode::RankNeedsOne.legacy().to_string());
             }
 
             // L'expression du champ est nommée `v` dans la sous-requête, et
@@ -450,7 +451,7 @@ pub fn build_order(limit: &Option<Limit>, seed: u32) -> Result<(String, Vec<Bind
             output.push_str(&drawn_order(seed));
         } else {
             let field = field::resolve(key)
-                .ok_or_else(|| format!("Champ de tri inconnu : « {key} »."))?;
+                .ok_or_else(|| format!("unknown sort field: {key}"))?;
             if let Some(name) = field.bind {
                 binds.push(Bind::Text(name));
             }
@@ -560,7 +561,7 @@ mod tests {
             vec![make_rule("rating", Op::Gte, Some(Value::Text("beaucoup".into())))],
         );
         let err = build_where(&r).unwrap_err();
-        assert!(err.contains("n'est pas un nombre"), "message : {err}");
+        assert_eq!(err, ErrorCode::RuleNeedsNumber.legacy());
     }
 
     #[test]
@@ -598,7 +599,7 @@ mod tests {
             Match::All,
             vec![make_rule("lt.title; DROP TABLE x", Op::Is, Some(Value::Text("a".into())))],
         );
-        assert!(build_where(&r).unwrap_err().contains("Champ inconnu"));
+        assert!(build_where(&r).unwrap_err().contains("unknown field"));
     }
 
     #[test]
@@ -651,7 +652,7 @@ mod tests {
             root: node,
             limit: None,
         };
-        assert!(build_where(&r).unwrap_err().contains("profondément"));
+        assert_eq!(build_where(&r).unwrap_err(), ErrorCode::RulesTooDeep.legacy());
     }
 
     #[test]
@@ -675,7 +676,7 @@ mod tests {
             desc: false,
         }), 0)
         .unwrap_err();
-        assert!(err.contains("tri inconnu"), "message : {err}");
+        assert!(err.contains("unknown sort field"), "message : {err}");
     }
 
     #[test]

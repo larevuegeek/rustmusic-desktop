@@ -2,6 +2,7 @@ use crate::models::tags::*;
 use karbon_ui::intl::t;
 use crate::models::layout::Popin;
 use crate::models::layout::PopinBody;
+use crate::core::tag_pattern::pattern::{PatternError, FIELDS as PATTERN_SYNTAX_FIELDS};
 
 /// `PRESETS` : (clé du nom, motif).
 pub const PRESETS: [(&str, &str); 4] = [
@@ -21,6 +22,25 @@ pub const TREE_PRESETS: [(&str, &str); 4] = [
 
 /// `PATTERN_FIELDS`.
 pub const PATTERN_FIELDS: [&str; 10] = ["artist", "albumartist", "album", "title", "year", "genre", "track", "disc", "composer", "ext"];
+
+/// Un motif invalide, dit dans la langue choisie.
+pub fn pattern_error_message(e: &PatternError) -> String {
+    let key = match e {
+        PatternError::UnknownField(_) => "unknown_field",
+        PatternError::UnclosedField => "unclosed_field",
+        PatternError::UnclosedGroup => "unclosed_group",
+        PatternError::UnexpectedGroupEnd => "unexpected_group_end",
+        PatternError::EmptyField => "empty_field",
+        PatternError::InvalidPad(_) => "invalid_pad",
+        PatternError::GroupWithoutField => "group_without_field",
+    };
+    let text = t(&format!("rename.pattern_error.{key}"));
+    match e {
+        PatternError::UnknownField(name) => text.replace("{name}", name).replace("{fields}", &PATTERN_SYNTAX_FIELDS.join(", ")),
+        PatternError::InvalidPad(pad) => text.replace("{pad}", pad),
+        _ => text,
+    }
+}
 
 /// Pour le gabarit.
 pub fn pattern_fields() -> [&'static str; 10] {

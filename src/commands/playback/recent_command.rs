@@ -14,7 +14,7 @@ pub async fn get_recent_files(
 
     let recent_files: Vec<RecentFileListRow> = match RecentFileRepository::get_recent_files(&state.pool, profile_id, source_id).await {
         Ok(recent_files) => recent_files,
-        Err(e) => return Err(format!("Failed to get recent files : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(recent_files)
@@ -33,7 +33,7 @@ pub async fn insert_recent_file(
 
     let _ = match RecentFileRepository::insert_recent_file(&state.pool, profile_id, path).await {
         Ok(library) => library,
-        Err(e) => return Err(format!("Failed to insert recent file : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(())
@@ -47,7 +47,7 @@ pub async fn remove_recent_file(
 
     let _ = match RecentFileRepository::remove_recent_file(&state.pool, profile_id, path).await {
         Ok(r) => r,
-        Err(e) => return Err(format!("Failed to remove recent file : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(())
@@ -61,7 +61,7 @@ pub async fn clear_recent_files(
 
     let _ = match RecentFileRepository::clear_recent_files(&state.pool, profile_id, source_id).await {
         Ok(r) => r,
-        Err(e) => return Err(format!("Failed to clear recent files : {}", e).into())
+        Err(e) => return Err(AppError::from(e))
     };
 
     Ok(())

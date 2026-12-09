@@ -1,18 +1,19 @@
 //! Bibliothèque retrouvée ailleurs (partage réseau remonté sous un autre nom) :
 //! réécrit le début des chemins enregistrés, d'un bloc.
 
+use crate::helper::error::app_error::AppError;
 use sqlx::SqlitePool;
 
 use crate::repository::library::track_path_repository::TrackPathRepository;
 
 /// Remplace `old_path` par `new_one` en tête des chemins (le dossier lui-même et tout
 /// ce qu'il contient), en une transaction. Rend le nombre de fichiers déplacés.
-pub async fn relocate_prefix(pool: &SqlitePool, old_path: &str, new_one: &str) -> Result<u64, String> {
+pub async fn relocate_prefix(pool: &SqlitePool, old_path: &str, new_one: &str) -> Result<u64, AppError> {
     let old_path = old_path.trim_end_matches('/');
     let new_one = new_one.trim_end_matches('/');
-    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(|e| format!("transaction : {e}"))?;
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let files = TrackPathRepository::replace_prefix(&mut tx, old_path, new_one).await?;
-    tx.commit().await.map_err(|e| format!("validation : {e}"))?;
+    tx.commit().await?;
     Ok(files)
 }
 

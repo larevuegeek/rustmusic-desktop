@@ -91,15 +91,15 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
 
     let top = read_top_level(&mut file, file_len)?;
     if top.iter().any(|a| &a.kind == b"moof") {
-        return Err(InjectError::UnsupportedFormat("MP4 fragmenté".into()));
+        return Err(InjectError::UnsupportedFormat("fragmented MP4".into()));
     }
     let mut moovs = top.iter().enumerate().filter(|(_, a)| &a.kind == b"moov");
     let (moov_index, moov_at) = match (moovs.next(), moovs.next()) {
         (Some((i, a)), None) => (i, *a),
-        _ => return Err(InjectError::Malformed("un seul atome « moov » attendu".into())),
+        _ => return Err(InjectError::Malformed("exactly one moov atom expected".into())),
     };
     if moov_at.size > MAX_MOOV_LEN {
-        return Err(InjectError::Malformed(format!("« moov » de {} octets", moov_at.size)));
+        return Err(InjectError::Malformed(format!("moov of {} bytes", moov_at.size)));
     }
 
     // Les `free` collés au `moov` font partie de la place disponible.
@@ -115,10 +115,10 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
     file.seek(SeekFrom::Start(moov_at.offset))?;
     file.read_exact(&mut raw)?;
     let mut moov = parse_atom(&raw, b"")?
-        .ok_or_else(|| InjectError::Malformed("« moov » illisible".into()))?
+        .ok_or_else(|| InjectError::Malformed("unreadable moov".into()))?
         .0;
     if moov.children_mut().is_some_and(|c| c.iter().any(|a| &a.kind == b"mvex")) {
-        return Err(InjectError::UnsupportedFormat("MP4 fragmenté".into()));
+        return Err(InjectError::UnsupportedFormat("fragmented MP4".into()));
     }
 
     // ─── Tags ───
@@ -182,7 +182,7 @@ fn read_top_level(file: &mut fs::File, file_len: u64) -> Result<Vec<TopAtom>, In
         let n = file.read(&mut header)?;
         let (size, _) = atom_size(&header[..n], file_len - offset)?;
         if size < 8 || offset + size > file_len {
-            return Err(InjectError::Malformed(format!("atome de {size} octets à la position {offset}")));
+            return Err(InjectError::Malformed(format!("atom of {size} bytes at offset {offset}")));
         }
         atoms.push(TopAtom { kind: header[4..8].try_into().unwrap(), offset, size });
         offset += size;
@@ -193,12 +193,12 @@ fn read_top_level(file: &mut fs::File, file_len: u64) -> Result<Vec<TopAtom>, In
 /// Taille totale et longueur d'en-tête ; une taille 0 court jusqu'à la fin (`remaining`).
 fn atom_size(header: &[u8], remaining: u64) -> Result<(u64, usize), InjectError> {
     if header.len() < 8 {
-        return Err(InjectError::Malformed("en-tête d'atome tronqué".into()));
+        return Err(InjectError::Malformed("truncated atom header".into()));
     }
     match u32::from_be_bytes(header[0..4].try_into().unwrap()) {
         0 => Ok((remaining, 8)),
         1 => {
-            let large = header.get(8..16).ok_or_else(|| InjectError::Malformed("taille 64 bits tronquée".into()))?;
+            let large = header.get(8..16).ok_or_else(|| InjectError::Malformed("truncated 64-bit size".into()))?;
             Ok((u64::from_be_bytes(large.try_into().unwrap()), 16))
         }
         n => Ok((n as u64, 8)),
@@ -225,7 +225,7 @@ fn parse_atom(data: &[u8], parent: &[u8]) -> Result<Option<(Atom, usize)>, Injec
     }
     let (size, header) = atom_size(data, data.len() as u64)?;
     if size < header as u64 || size > data.len() as u64 {
-        return Err(InjectError::Malformed(format!("atome de {size} octets dans {} disponibles", data.len())));
+        return Err(InjectError::Malformed(format!("atom of {size} bytes in {} available", data.len())));
     }
     let size = size as usize;
     let kind: [u8; 4] = data[4..8].try_into().unwrap();
@@ -234,7 +234,7 @@ fn parse_atom(data: &[u8], parent: &[u8]) -> Result<Option<(Atom, usize)>, Injec
     let atom = if is_container(parent, &kind) {
         // `meta` est une full box chez iTunes, mais pas toujours chez QuickTime.
         let prefix_len = if &kind == b"meta" && body.get(4..8) != Some(b"hdlr") { 4 } else { 0 };
-        let prefix = body.get(..prefix_len).ok_or_else(|| InjectError::Malformed("« meta » tronqué".into()))?;
+        let prefix = body.get(..prefix_len).ok_or_else(|| InjectError::Malformed("truncated meta".into()))?;
         let (children, tail) = parse_children(&body[prefix_len..], &kind)?;
         Atom { kind, body: Body::Container { prefix: prefix.to_vec(), children, tail } }
     } else {
@@ -308,7 +308,7 @@ fn serialize_all(atoms: &[Atom]) -> Vec<u8> {
 
 /// `moov/udta/meta`, créés au besoin avec leur `hdlr` et un `ilst` vide.
 fn meta_of(moov: &mut Atom) -> Result<&mut Atom, InjectError> {
-    let children = moov.children_mut().ok_or_else(|| InjectError::Malformed("« moov » vide".into()))?;
+    let children = moov.children_mut().ok_or_else(|| InjectError::Malformed("empty moov".into()))?;
     if !children.iter().any(|a| &a.kind == b"udta") {
         children.push(Atom { kind: *b"udta", body: Body::Container { prefix: vec![], children: vec![], tail: vec![] } });
     }
@@ -350,7 +350,7 @@ fn shift_chunk_offsets(atom: &mut Atom, from: u64, delta: i64) -> Result<(), Inj
             let width = if &atom.kind == b"stco" { 4 } else { 8 };
             let count = data.get(4..8).map_or(0, |c| u32::from_be_bytes(c.try_into().unwrap())) as usize;
             if data.len() < 8 + count * width {
-                return Err(InjectError::Malformed("table de positions tronquée".into()));
+                return Err(InjectError::Malformed("truncated offset table".into()));
             }
             for entry in data[8..8 + count * width].chunks_exact_mut(width) {
                 let old = if width == 4 {
@@ -361,10 +361,10 @@ fn shift_chunk_offsets(atom: &mut Atom, from: u64, delta: i64) -> Result<(), Inj
                 if old < from {
                     continue;
                 }
-                let new = old.checked_add_signed(delta).ok_or_else(|| InjectError::Malformed("position négative".into()))?;
+                let new = old.checked_add_signed(delta).ok_or_else(|| InjectError::Malformed("negative offset".into()))?;
                 if width == 4 {
                     let new = u32::try_from(new).map_err(|_| {
-                        InjectError::InvalidRequest("audio au-delà de 4 Go : positions 32 bits saturées".into())
+                        InjectError::InvalidRequest("audio beyond 4 GB: 32-bit offsets overflow".into())
                     })?;
                     entry.copy_from_slice(&new.to_be_bytes());
                 } else {
@@ -499,7 +499,7 @@ fn resolve_slot(existing: &[(u32, Vec<u8>)], slot: &ImageSlot) -> Result<(u32, V
             .iter()
             .find(|(_, data)| image_id(data) == *id)
             .cloned()
-            .ok_or_else(|| InjectError::InvalidRequest(format!("image introuvable dans le fichier : {id}"))),
+            .ok_or_else(|| InjectError::InvalidRequest(format!("image not found in the file: {id}"))),
         ImageSource::New { data, mime_type, .. } => {
             let kind = match mime_type.to_ascii_lowercase().as_str() {
                 "image/jpeg" | "image/jpg" => TYPE_JPEG,

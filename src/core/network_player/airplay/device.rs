@@ -64,16 +64,16 @@ pub async fn discover(wait: Duration) -> Vec<AirplayDevice> {
 
 /// Retient l'appareil s'il parle notre AirPlay : UDP, ALAC, sans mot de passe.
 fn from_service(s: &Service) -> Result<AirplayDevice, &'static str> {
-    let ip = s.ip.ok_or("adresse inconnue")?;
+    let ip = s.ip.ok_or("unknown address")?;
     if s.txt("pw").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
-        return Err("protégé par mot de passe");
+        return Err("password protected");
     }
     let has = |key: &str, value: &str| s.txt(key).map_or(true, |list| list.split(',').any(|v| v.trim() == value));
     if !has("tp", "UDP") {
-        return Err("transport UDP absent");
+        return Err("no UDP transport");
     }
     if !has("cn", "1") {
-        return Err("ALAC non accepté");
+        return Err("ALAC not accepted");
     }
     // Sans chiffrement si possible : plus simple, accepté par la plupart des appareils.
     let encryption = if has("et", "0") {
@@ -81,7 +81,7 @@ fn from_service(s: &Service) -> Result<AirplayDevice, &'static str> {
     } else if has("et", "1") {
         Encryption::Rsa
     } else {
-        return Err("chiffrement non pris en charge");
+        return Err("unsupported encryption");
     };
     // « 0011223344@Salon » : le nom suit l'adresse MAC.
     let name = s.instance.split_once('@').map_or(s.instance.as_str(), |(_, n)| n).to_string();

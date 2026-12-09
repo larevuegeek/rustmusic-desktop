@@ -160,7 +160,7 @@ impl MusicApp {
                 let p = path.clone();
                 crate::app::platform::runtime::spawn_blocking(move || (tag_command::read_track_tags(p.clone()), tag_command::read_track_images(p)))
                     .await
-                    .map_err(|e| e.to_string())
+                    .map_err(crate::helper::error::app_error::AppError::from)
             },
             |me, r| {
                 let Some(e) = me.tag_editor() else { return false };
@@ -189,7 +189,7 @@ impl MusicApp {
                             .collect();
                         e.slots = e.original_slots.clone();
                     }
-                    Err(err) => e.error = Some(err),
+                    Err(err) => e.error = Some(err.full()),
                 }
                 true
             },

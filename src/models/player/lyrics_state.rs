@@ -12,6 +12,10 @@ pub struct LyricsState {
     /// Lignes mot à mot (Lyricsfile), vide sans instants par mot.
     pub words: Vec<LyricLine>,
     pub source: String,
+    /// Les mots viennent d'un `.lyricsfile.yaml` posé à côté du morceau.
+    pub words_file: bool,
+    /// Les lignes sont tirées du document mot à mot, faute de lignes synchronisées.
+    pub lines_from_words: bool,
     pub refreshing: bool,
     /// Paroles LRCLIB d'un fichier local : elles peuvent être écrites à côté.
     pub savable: bool,

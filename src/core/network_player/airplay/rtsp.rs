@@ -35,7 +35,7 @@ pub struct Rtsp {
 
 impl Rtsp {
     pub fn connect(addr: SocketAddr) -> Result<Self, String> {
-        let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(4)).map_err(|e| format!("connexion à {addr} : {e}"))?;
+        let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(4)).map_err(|e| format!("connecting to {addr}: {e}"))?;
         stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
         stream.set_write_timeout(Some(Duration::from_secs(5))).ok();
         stream.set_nodelay(true).ok();
@@ -88,11 +88,11 @@ impl Rtsp {
         if let Some((_, data)) = body {
             packet.extend_from_slice(data);
         }
-        self.stream.write_all(&packet).map_err(|e| format!("{method} : {e}"))?;
+        self.stream.write_all(&packet).map_err(|e| format!("{method}: {e}"))?;
 
-        let response = self.read_response().map_err(|e| format!("{method} : {e}"))?;
+        let response = self.read_response().map_err(|e| format!("{method}: {e}"))?;
         if response.status != 200 {
-            return Err(format!("{method} refusé ({})", response.status));
+            return Err(format!("{method} refused ({})", response.status));
         }
         Ok(response)
     }
@@ -100,7 +100,7 @@ impl Rtsp {
     fn read_response(&mut self) -> std::io::Result<Response> {
         let mut line = String::new();
         self.reader.read_line(&mut line)?;
-        let status = parse_status(&line).ok_or_else(|| std::io::Error::other(format!("réponse illisible : {}", line.trim())))?;
+        let status = parse_status(&line).ok_or_else(|| std::io::Error::other(format!("unreadable response: {}", line.trim())))?;
         let mut headers = Vec::new();
         loop {
             line.clear();
@@ -198,8 +198,8 @@ impl Worker {
     /// Envoie une requête et attend sa réponse (au plus `timeout`).
     pub fn call(&self, method: &'static str, headers: Vec<(&'static str, String)>, timeout: Duration) -> Result<(), String> {
         let (reply, answer) = mpsc::channel();
-        self.jobs.as_ref().ok_or("connexion fermée")?.send(Job::Call { method, headers, reply }).map_err(|_| "connexion fermée".to_string())?;
-        answer.recv_timeout(timeout).map_err(|_| format!("{method} : pas de réponse"))?
+        self.jobs.as_ref().ok_or("connection closed")?.send(Job::Call { method, headers, reply }).map_err(|_| "connection closed".to_string())?;
+        answer.recv_timeout(timeout).map_err(|_| format!("{method}: no response"))?
     }
 
     /// Échec d'une requête vitale (maintien de la connexion) depuis le dernier appel.

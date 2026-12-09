@@ -54,16 +54,16 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
 
     let mut head = [0u8; FORM_HEADER_LEN as usize];
     file.read_exact(&mut head).map_err(|_| {
-        InjectError::Malformed("fichier trop court pour un en-tête DFF".into())
+        InjectError::Malformed("file too short for a DFF header".into())
     })?;
     if &head[0..4] != b"FRM8" {
         return Err(InjectError::Malformed(
-            "signature DFF absente (« FRM8 » attendu)".into(),
+            "missing DFF signature (FRM8 expected)".into(),
         ));
     }
     if &head[12..16] != b"DSD " {
         return Err(InjectError::Malformed(
-            "formulaire DFF inattendu (« DSD » attendu)".into(),
+            "unexpected DFF form (DSD expected)".into(),
         ));
     }
 

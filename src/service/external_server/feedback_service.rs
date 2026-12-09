@@ -205,7 +205,7 @@ pub async fn send_to(pool: &SqlitePool, server_id: i64, song_id: &str, feedback:
     let enabled = ServerRepository::find_one(pool, server_id).await.ok().flatten().map(|s| s.enabled);
     let result = match enabled {
         None => return,
-        Some(false) => Err("serveur injoignable : désactivé".to_string()),
+        Some(false) => Err("server unreachable: disabled".to_string()),
         Some(true) => match ServerRepository::server(pool, server_id).await {
             Ok(server) => deliver(pool, &server, song_id, &feedback).await,
             Err(e) => Err(e),

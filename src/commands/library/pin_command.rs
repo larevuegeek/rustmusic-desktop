@@ -3,7 +3,7 @@ use crate::app::State;
 use crate::entity::library::library_pin::LibraryPinView;
 use crate::repository::library::library_pin_repository::LibraryPinRepository;
 use crate::app::platform::app_state::AppState;
-use crate::helper::error::app_error::AppError;
+use crate::helper::error::app_error::{AppError, ErrorCode};
 
 pub async fn get_library_pins(
     state: State<'_, AppState>,
@@ -24,7 +24,7 @@ pub async fn pin_album(
         .await
         .map_err(AppError::from)?;
     if !present {
-        return Err(format!("Album {} absent de la bibliothèque {}", album_id, library_id).into());
+        return Err(ErrorCode::NotInLibrary.into());
     }
 
     LibraryPinRepository::pin_album(&state.pool, library_id, &album_id)
@@ -52,7 +52,7 @@ pub async fn pin_artist(
         .await
         .map_err(AppError::from)?;
     if !present {
-        return Err(format!("Artiste {} absent de la bibliothèque {}", artist_id, library_id).into());
+        return Err(ErrorCode::NotInLibrary.into());
     }
 
     LibraryPinRepository::pin_artist(&state.pool, library_id, &artist_id)

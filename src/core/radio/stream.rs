@@ -1,5 +1,6 @@
 //! Adresse de flux collée : listes .m3u/.pls suivies, en-têtes ICY lus pour décrire la station.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, CONTENT_TYPE};
@@ -48,7 +49,7 @@ pub async fn resolve(raw: &str) -> Result<RadioResult, String> {
 
 /// Flux direct, ou première adresse d'une liste, décrit par ses en-têtes.
 async fn probe(raw: &str) -> Result<RadioResult, String> {
-    let mut url = normalize_url(raw).map_err(|_| "adresse de radio invalide".to_string())?;
+    let mut url = normalize_url(raw).map_err(|_| ErrorCode::BadUrl.legacy().to_string())?;
     for _ in 0..4 {
         let mut resp = client()
             .get(&url)
@@ -56,14 +57,14 @@ async fn probe(raw: &str) -> Result<RadioResult, String> {
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(|e| format!("radio injoignable : {e}"))?;
+            .map_err(|e| format!("radio unreachable: {e}"))?;
         if !resp.status().is_success() {
-            return Err(format!("radio refusée : HTTP {}", resp.status().as_u16()));
+            return Err(format!("radio refused: HTTP {}", resp.status().as_u16()));
         }
         let content_type = resp.headers().get(CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
         match kind(&content_type, resp.url().as_str()) {
             Kind::Audio => return Ok(describe(&url, resp.headers(), &content_type)),
-            Kind::Html => return Err("cette adresse est une page web, pas un flux audio".into()),
+            Kind::Html => return Err(ErrorCode::NotAStream.legacy().into()),
             k => {
                 let limit = if matches!(k, Kind::Playlist) { MAX_PLAYLIST } else { 4096 };
                 let mut body = Vec::new();
@@ -81,12 +82,12 @@ async fn probe(raw: &str) -> Result<RadioResult, String> {
                     Some(next) => url = next,
                     // Type inconnu sans adresse dedans : c'est le son lui-même.
                     None if matches!(k, Kind::Unknown) => return Ok(describe(&url, resp.headers(), &content_type)),
-                    None => return Err("liste de lecture vide".into()),
+                    None => return Err(ErrorCode::NotAStream.legacy().into()),
                 }
             }
         }
     }
-    Err("trop de listes imbriquées".into())
+    Err(ErrorCode::NotAStream.legacy().into())
 }
 
 /// Première adresse d'une liste .m3u (lignes) ou .pls (`File1=`).

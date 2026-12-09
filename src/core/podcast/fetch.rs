@@ -1,5 +1,6 @@
 //! Téléchargement des flux : poli (validateurs HTTP), borné en taille et en temps.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -42,23 +43,23 @@ pub async fn fetch(url: &str, etag: Option<&str>, last_modified: Option<&str>) -
     if let Some(l) = last_modified {
         req = req.header(IF_MODIFIED_SINCE, l);
     }
-    let mut resp = req.send().await.map_err(|e| format!("flux injoignable : {e}"))?;
+    let mut resp = req.send().await.map_err(|e| format!("feed unreachable: {e}"))?;
     if resp.status() == StatusCode::NOT_MODIFIED {
         return Ok(Outcome::NotModified);
     }
     if !resp.status().is_success() {
-        return Err(format!("flux refusé : HTTP {}", resp.status().as_u16()));
+        return Err(format!("feed refused: HTTP {}", resp.status().as_u16()));
     }
     if resp.content_length().is_some_and(|l| l as usize > MAX_BYTES) {
-        return Err("flux trop volumineux".into());
+        return Err(ErrorCode::FeedTooLarge.legacy().into());
     }
     let header = |name: reqwest::header::HeaderName| resp.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
     let (etag, last_modified) = (header(ETAG), header(LAST_MODIFIED));
 
     let mut bytes = Vec::new();
-    while let Some(chunk) = resp.chunk().await.map_err(|e| format!("flux interrompu : {e}"))? {
+    while let Some(chunk) = resp.chunk().await.map_err(|e| format!("feed interrupted: {e}"))? {
         if bytes.len() + chunk.len() > MAX_BYTES {
-            return Err("flux trop volumineux".into());
+            return Err(ErrorCode::FeedTooLarge.legacy().into());
         }
         bytes.extend_from_slice(&chunk);
     }
@@ -90,9 +91,9 @@ pub fn normalize_url(raw: &str) -> Result<String, String> {
     } else if !raw.contains("://") && raw.contains('.') && !raw.contains(' ') {
         format!("https://{raw}")
     } else {
-        return Err("adresse de flux invalide".into());
+        return Err(ErrorCode::BadUrl.legacy().into());
     };
-    reqwest::Url::parse(&url).map_err(|_| "adresse de flux invalide".to_string())?;
+    reqwest::Url::parse(&url).map_err(|_| ErrorCode::BadUrl.legacy().to_string())?;
     Ok(url)
 }
 

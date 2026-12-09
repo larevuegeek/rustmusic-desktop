@@ -59,7 +59,7 @@ fn attribute(list: &str, key: &str) -> Option<String> {
 
 pub fn parse(text: &str, base: &str) -> Result<Playlist, String> {
     if !text.trim_start().starts_with("#EXTM3U") {
-        return Err("ce n'est pas une liste HLS".into());
+        return Err(crate::helper::error::app_error::ErrorCode::NotAStream.legacy().into());
     }
     let mut variants = Vec::new();
     let mut media = Media { target_duration: 6.0, sequence: 0, segments: Vec::new(), ended: false, fmp4: false };

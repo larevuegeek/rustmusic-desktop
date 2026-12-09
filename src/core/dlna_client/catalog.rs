@@ -1,5 +1,6 @@
 //! Catalogue DLNA : dossiers d'un serveur, morceaux d'un dossier (récursif), flux et pochettes.
 
+use crate::helper::error::app_error::ErrorCode;
 use std::collections::HashSet;
 use std::time::Duration;
 
@@ -199,8 +200,8 @@ impl Server {
     /// L'adresse du fichier, redemandée au serveur (elle peut changer d'un démarrage à l'autre).
     pub async fn stream_url(&self, song_id: &str) -> Result<reqwest::Url, String> {
         let (didl, _, _) = self.browse(&decode_id(song_id), false, 0, 1).await?;
-        let (_, inner) = xml::tagged(&didl, "item").into_iter().next().ok_or("morceau introuvable sur le serveur")?;
-        let (_, url) = pick_res(inner).ok_or("le serveur ne donne pas de fichier pour ce morceau")?;
+        let (_, inner) = xml::tagged(&didl, "item").into_iter().next().ok_or(ErrorCode::ItemNotOnServer.legacy())?;
+        let (_, url) = pick_res(inner).ok_or(ErrorCode::ItemNotOnServer.legacy())?;
         reqwest::Url::parse(&self.rebase(&url)).map_err(|e| e.to_string())
     }
 

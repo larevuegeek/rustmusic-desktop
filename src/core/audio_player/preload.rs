@@ -321,14 +321,14 @@ fn decode_track(
     // Morceau distant : son fichier du cache (attendu s'il arrive encore).
     let mss = match crate::core::subsonic::stream::open(path) {
         Some(remote) => {
-            let (source, ext) = remote.map_err(|e| format!("ouverture : {e}"))?;
+            let (source, ext) = remote.map_err(|e| format!("opening: {e}"))?;
             if let Some(ext) = ext {
                 hint.with_extension(&ext);
             }
             MediaSourceStream::new(source, Default::default())
         }
         None => {
-            let file = std::fs::File::open(path).map_err(|e| format!("ouverture : {e}"))?;
+            let file = std::fs::File::open(path).map_err(|e| format!("opening: {e}"))?;
             if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                 hint.with_extension(ext);
             }
@@ -343,7 +343,7 @@ fn decode_track(
             FormatOptions::default(),
             MetadataOptions::default(),
         )
-        .map_err(|e| format!("probe : {e}"))?;
+        .map_err(|e| format!("probe: {e}"))?;
 
     // Replay Gain : tags lus ici, gain calculé à la promotion (réglages du moment).
     crate::core::audio_metadata::tag_format::revisions::skip_id3v1(reader.as_mut());
@@ -362,7 +362,7 @@ fn decode_track(
                 .and_then(|c| c.audio())
                 .map_or(false, |a| a.sample_rate.is_some())
         })
-        .ok_or("aucune piste audio")?;
+        .ok_or("no audio track")?;
 
     let track_id = track.id;
     let codec_params = track
@@ -370,13 +370,13 @@ fn decode_track(
         .as_ref()
         .and_then(|c| c.audio())
         .cloned()
-        .ok_or("paramètres codec absents")?;
+        .ok_or("missing codec parameters")?;
 
-    let source_rate = codec_params.sample_rate.ok_or("pas de sample rate")?;
+    let source_rate = codec_params.sample_rate.ok_or("no sample rate")?;
     let channels = codec_params
         .channels
         .as_ref()
-        .ok_or("pas d'info canaux")?
+        .ok_or("no channel info")?
         .count();
 
     // Exigence de format : un écart imposerait un rééchantillonnage silencieux,
@@ -409,7 +409,7 @@ fn decode_track(
 
     let mut decoder: Box<dyn AudioDecoder> = crate::core::audio_player::codecs::codec_registry()
         .make_audio_decoder(&codec_params, &AudioDecoderOptions::default())
-        .map_err(|e| format!("création décodeur : {e:?}"))?;
+        .map_err(|e| format!("decoder creation: {e:?}"))?;
 
     let mut resampler: Option<Resampler> = Resampler::maybe_new_with_profile(
         source_rate,

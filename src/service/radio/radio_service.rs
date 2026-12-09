@@ -1,6 +1,7 @@
 //! Radios : réglage d'activation, favoris, logos en cache.
 //! Coupées dans les réglages, rien ne part sur le réseau.
 
+use crate::helper::error::app_error::{AppError, ErrorCode};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,8 +28,8 @@ pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
 }
 
-pub fn ensure_enabled() -> Result<(), String> {
-    if ENABLED.load(Ordering::Relaxed) { Ok(()) } else { Err("radios désactivées dans les réglages".into()) }
+pub fn ensure_enabled() -> Result<(), AppError> {
+    if ENABLED.load(Ordering::Relaxed) { Ok(()) } else { Err(ErrorCode::RadiosDisabled.into()) }
 }
 
 /// Logos : `covers/radios/<md5 de l'address>.png`, partagés entre profils et annuaire.
@@ -95,9 +96,9 @@ pub async fn logo(url: &str) -> Option<String> {
 }
 
 /// Ajoute la station aux favoris du profil, logo compris ; déjà là, la rend telle quelle.
-pub async fn add(pool: &SqlitePool, profile_id: i64, station: &RadioResult) -> Result<RadioView, String> {
-    let id = RadioRepository::add(pool, profile_id, station).await.map_err(|e| e.to_string())?;
-    let current = RadioRepository::find_one(pool, id).await.map_err(|e| e.to_string())?.ok_or("radio introuvable")?;
+pub async fn add(pool: &SqlitePool, profile_id: i64, station: &RadioResult) -> Result<RadioView, AppError> {
+    let id = RadioRepository::add(pool, profile_id, station).await?;
+    let current = RadioRepository::find_one(pool, id).await?.ok_or(ErrorCode::RadioNotFound)?;
     if current.logo_path.is_none() {
         if let Some(path) = match station.favicon.as_deref() {
             Some(url) => logo(url).await,
@@ -106,7 +107,7 @@ pub async fn add(pool: &SqlitePool, profile_id: i64, station: &RadioResult) -> R
             let _ = RadioRepository::set_logo(pool, id, &path).await;
         }
     }
-    RadioRepository::find_one(pool, id).await.map_err(|e| e.to_string())?.ok_or_else(|| "radio introuvable".into())
+    RadioRepository::find_one(pool, id).await?.ok_or(ErrorCode::RadioNotFound.into())
 }
 
 #[cfg(test)]
