@@ -341,7 +341,8 @@ impl Application for MusicApp {
         let vm = ViewModel::build(&self.data, self.route(), self.source, Utc::now());
         // Variantes du thème (voir assets/css/theme-modes.css) ; l'état de référence (sombre,
         // contraste élevé) garde les valeurs de `:root` compilées.
-        let variables = (!(dark && contrast)).then(|| self.theme_variables(assets, &vm, dark, contrast));
+        let accent = super::accent::custom(self.data.setting("accent_color")).is_some();
+        let variables = (!(dark && contrast) || accent).then(|| self.theme_variables(assets, &vm, dark, contrast));
         let cx = TemplateContext::new(assets, "rustmusic");
         let cx = match &variables {
             Some(variables) => cx.with_variables(variables),

@@ -48,6 +48,10 @@ pub fn export(
             true
         });
     }
+    // Sélecteur de l'accent personnalisé ouvert (« --open accent-picker »).
+    if value("--open").as_deref() == Some("accent-picker") {
+        music.export_msgs.push(crate::models::app::Msg::Settings(crate::models::settings::SettingsMsg::AccentPicker));
+    }
     // Accueil en mode « Personnaliser » (« --open home-customize »).
     if value("--open").as_deref() == Some("home-customize") {
         music.export_msgs.push(crate::models::app::Msg::Home(crate::models::home::HomeMsg::Customize(true)));

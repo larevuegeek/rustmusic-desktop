@@ -75,7 +75,12 @@ impl MusicApp {
             m @ (SettingsMsg::RefreshDevices | SettingsMsg::Exclusive(_) | SettingsMsg::Quality(_) | SettingsMsg::ReplayGain(_) | SettingsMsg::DacTest) => {
                 return self.settings_audio_update(m);
             }
+            SettingsMsg::AccentPicker => self.views.settings.accent_open = !self.views.settings.accent_open,
+            SettingsMsg::AccentColor(m) => return self.accent_color(m),
             SettingsMsg::Set(key, value) => {
+                if key == "accent_color" {
+                    self.views.settings.accent_open = false;
+                }
                 self.set_setting(key, value.clone());
                 if key == "language" {
                     crate::app::resources::translations::set_language(&value);

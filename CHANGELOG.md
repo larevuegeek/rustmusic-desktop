@@ -1,5 +1,27 @@
 # Changelog
 
+## [Non publié]
+
+### Nouveautés
+- **Couleur d'accent libre** (#73) : dans Réglages → Apparence, la pastille « + » ouvre
+  un sélecteur de couleur sous les pastilles (carré de saturation et de clarté, barre de
+  teinte, aperçu, valeur hexadécimale à taper). La couleur s'applique au relâchement ou
+  à la validation du code ; la pastille prend ensuite cette couleur et garde son « + »
+  pour la modifier. Merci à @Neo-Hamilton pour l'idée du sélecteur.
+
+### Corrections
+- Thème sombre avec contraste élevé : la couleur d'accent choisie s'applique ; elle
+  était ignorée dans ce mode.
+- Paroles : l'étiquette de la source nomme le fichier réellement lu (« fichier .lrc »,
+  « fichier .lyricsfile.yaml »…) ; des paroles mot à mot ne sont plus annoncées comme
+  venant d'un fichier .lrc (#69).
+- Les messages d'erreur s'affichent dans la langue choisie partout (#63) : serveurs
+  (Subsonic, Jellyfin, Emby, DLNA, RustMusic Server), podcasts, radios, lecteurs réseau
+  et AirPlay, playlists intelligentes, écriture des tags, import d'un export, motifs de
+  renommage. Le détail technique, en anglais, reste dessous.
+- Un épisode de podcast ou un morceau de serveur qui ne peut pas se lire le dit dans une
+  notification, et le lecteur s'arrête ; avant, rien ne s'affichait.
+
 ## [0.5.4] - 2026-12-08
 
 Des raccourcis globaux pilotent la lecture depuis n'importe quelle application, Albums,

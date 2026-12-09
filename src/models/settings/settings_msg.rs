@@ -44,4 +44,7 @@ pub enum SettingsMsg {
     GuideTerm(&'static str),
     LicenseToggle,
     OpenUrl(&'static str),
+    /// Accent personnalisé : ouvre ou ferme le sélecteur, geste dans le sélecteur.
+    AccentPicker,
+    AccentColor(karbon_ui::ui::editor::ColorMsg),
 }

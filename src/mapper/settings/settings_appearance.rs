@@ -119,6 +119,9 @@ pub fn theme_palette(light: bool) -> Palette {
     }
 }
 
+/// Clé du sélecteur de l'accent.
+const ACCENT_PICKER: u64 = 73;
+
 /// « #rrggbb ».
 pub(crate) fn valid_accent(v: &str) -> bool {
     v.len() == 7 && v.starts_with('#') && v[1..].chars().all(|c| c.is_ascii_hexdigit())
@@ -134,6 +137,22 @@ pub(crate) fn light_effects() -> &'static (bool, Option<String>) {
 }
 
 impl MusicApp {
+    /// Le sélecteur de l'accent personnalisé, s'il est ouvert, à la couleur en cours.
+    pub(crate) fn accent_picker(&self) -> Option<karbon_ui::ui::prelude::Element> {
+        use karbon_ui::ui::editor::{ColorPicker, EditorPalette};
+        if !self.views.settings.accent_open {
+            return None;
+        }
+        let setting = self.data.setting("accent_color").unwrap_or_default().to_lowercase();
+        let current = if valid_accent(&setting) { setting } else { ACCENTS[0].0.to_string() };
+        let rgb = u32::from_str_radix(&current[1..], 16).unwrap_or(0x22c55e);
+        let rgb = [16, 8, 0].map(|s| ((rgb >> s) & 0xff) as f32 / 255.);
+        let base = if self.dark.get() { EditorPalette::DARK } else { EditorPalette::LIGHT };
+        let palette = EditorPalette { accent: hex(&current), row_height: 28., font_size: 13., ..base };
+        let picker = ColorPicker::new(ACCENT_PICKER, rgb, &self.views.settings.accent_colors, |m| Msg::Settings(SettingsMsg::AccentColor(m)));
+        Some(picker.height(140.).palette(palette).element())
+    }
+
     /// La taille de l'interface choisie, ramenée à l'une de `ZOOMS`.
     pub(crate) fn zoom_percent(&self) -> u32 {
         let v: u32 = self.setting_or_default("interface_zoom").parse().unwrap_or(100);

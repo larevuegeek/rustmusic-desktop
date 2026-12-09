@@ -25,4 +25,7 @@ pub struct SettingsState {
     /// Serveurs RustMusic trouvés sur le réseau, et recherche en cours.
     pub rm_found: Vec<crate::core::rustmusic::discovery::Found>,
     pub rm_searching: bool,
+    /// Sélecteur de l'accent personnalisé ouvert, et ses gestes en cours.
+    pub accent_open: bool,
+    pub accent_colors: karbon_ui::ui::editor::ColorPickerState,
 }

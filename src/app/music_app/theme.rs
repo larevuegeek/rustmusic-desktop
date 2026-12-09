@@ -30,7 +30,9 @@ impl MusicApp {
             v.set(name, VariableValue::Color(c));
         };
         let k = |l: f32, c: f32, a: f32| Color::oklch(l, c * s, h, a);
-        if dark {
+        // Sombre et contraste élevé : l'état de référence garde ses teintes, seul l'accent change.
+        let reference = dark && contrast;
+        if dark && !reference {
             set("--lc-acc", k(0.8, 0.12, 1.));
             set("--lc-play", k(0.8, 0.12, 1.));
             set("--lc-play-tx", k(0.18, 0.04, 1.));
@@ -48,7 +50,7 @@ impl MusicApp {
             set("--mf-1", k(0.3, 0.07, 0.97));
             set("--mf-2", k(0.17, 0.03, 0.98));
             set("--mf-3", k(0.12, 0.012, 1.));
-        } else {
+        } else if !reference {
             set("--lc-acc", k(0.5, 0.14, 1.));
             set("--lc-play", k(0.55, 0.15, 1.));
             set("--lc-fmt-bg", k(0.87, 0.06, 1.));
@@ -65,9 +67,11 @@ impl MusicApp {
             set("--mf-2", k(0.95, 0.03, 1.));
             set("--mf-3", k(0.975, 0.012, 1.));
         }
-        set("--lc-pochette-ombre", k(0.25, 0.08, 0.55));
-        set("--lc-pochette-lisere", k(0.6, 0.08, 0.25));
-        set("--lc-lecture-ombre", k(0.55, 0.13, 0.4));
+        if !reference {
+            set("--lc-pochette-ombre", k(0.25, 0.08, 0.55));
+            set("--lc-pochette-lisere", k(0.6, 0.08, 0.25));
+            set("--lc-lecture-ombre", k(0.55, 0.13, 0.4));
+        }
         // Couleur d'accent choisie : sa palette et les verts du thème qui la suivent.
         if let Some(rgb) = accent {
             for (name, color) in super::accent::variables(rgb, dark) {

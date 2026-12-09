@@ -28,17 +28,23 @@
                 {/if}
             {/each}
             {#if let Some(free) = &acc.1}
-                <div class="w-8 h-8 rounded-full flex items-center justify-center ring-2 ring-offset-2 ring-(--rg-tx) ring-offset-(--rg-carte) text-white"
-                     style:background_color={*free} title={t("settings.accent_custom")}>
-                    <Icon icon="material-symbols:check-rounded" width={18} />
-                </div>
+                <button class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ring-2 ring-offset-2 ring-(--rg-tx) ring-offset-(--rg-carte) text-(--rg-on-g)"
+                        role="radio" aria-checked="true" style:background_color={*free} title={t("settings.accent_custom")} aria-label={t("settings.accent_custom")}
+                        onclick={Msg::Settings(SettingsMsg::AccentPicker)}>
+                    <Icon icon="material-symbols:add-rounded" width={18} />
+                </button>
             {/if}
             {#if acc.1.is_none()}
-                <div class="rg-arc-en-ciel w-8 h-8 rounded-full flex items-center justify-center text-white" title={t("settings.accent_custom")}>
+                <button class="rg-arc-en-ciel w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110 text-white"
+                        role="radio" aria-checked="false" title={t("settings.accent_custom")} aria-label={t("settings.accent_custom")}
+                        onclick={Msg::Settings(SettingsMsg::AccentPicker)}>
                     <Icon icon="material-symbols:add-rounded" width={18} />
-                </div>
+                </button>
             {/if}
         </div>
+        {#if let Some(picker) = self.accent_picker()}
+            <div class="mt-4 w-72">{@element picker}</div>
+        {/if}
     </div>
 {/if}
 {#if let Some(pills) = &r.pills_block()}
