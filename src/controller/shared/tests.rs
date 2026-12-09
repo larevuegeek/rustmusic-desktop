@@ -8,11 +8,7 @@ fn settle(w: &mut ListWindow) {
 
 /// Une zone dont on ne connaît que le décalage : sans vue mesurée, la capacité ne bouge pas.
 fn at(offset: f32, max: f32) -> CarouselGeometry {
-    CarouselGeometry {
-        offset,
-        max,
-        ..Default::default()
-    }
+    CarouselGeometry { offset, max, ..Default::default() }
 }
 
 /// Une zone défilante modèle sur une liste de 1 841 éléments (les albums d'une bibliothèque).
@@ -44,13 +40,7 @@ impl Zone {
         let mut window = ListWindow::default();
         window.set_columns(columns);
         window.jump(index);
-        let mut zone = Self {
-            window,
-            columns,
-            item,
-            viewport,
-            offset: 0.,
-        };
+        let mut zone = Self { window, columns, item, viewport, offset: 0. };
         zone.offset = zone.max() / 2.;
         zone
     }
@@ -92,13 +82,8 @@ impl Zone {
     fn wheel(&mut self, delta: f32) {
         self.offset = (self.offset + delta).clamp(0., self.max());
         let before = self.start();
-        let geometry = CarouselGeometry {
-            offset: self.offset,
-            max: self.max(),
-            viewport: self.viewport,
-            extent: self.extent(),
-            width: 0.,
-        };
+        let geometry =
+            CarouselGeometry { offset: self.offset, max: self.max(), viewport: self.viewport, extent: self.extent(), width: 0. };
         self.window.scrolled(geometry, Self::LEN, false);
         self.anchor(before);
         loop {
@@ -109,11 +94,7 @@ impl Zone {
             self.anchor(before);
         }
         // Le haut de la fenêtre commence une rangée : sinon chaque carte change de colonne.
-        assert_eq!(
-            self.window.start % self.columns,
-            0,
-            "le haut est au milieu d'une rangée"
-        );
+        assert_eq!(self.window.start % self.columns, 0, "le haut est au milieu d'une rangée");
     }
 }
 
@@ -144,16 +125,7 @@ fn grown(item: f32, offset: f32) -> (ListWindow, CarouselGeometry) {
         w.more(1000, true);
     }
     let extent = w.range(1000).len() as f32 * item;
-    (
-        w,
-        CarouselGeometry {
-            offset,
-            max: extent - 1000.,
-            viewport: 1000.,
-            extent,
-            width: 0.,
-        },
-    )
+    (w, CarouselGeometry { offset, max: extent - 1000., viewport: 1000., extent, width: 0. })
 }
 
 #[test]
@@ -173,10 +145,7 @@ fn the_top_slice_leaves_once_the_view_is_far_enough_below_it() {
     assert!(w.scrolled(geometry, 1000, false));
     assert_eq!(w.range(1000).start, SLICE);
     // Et la vue n'est pas dans la zone d'approche du haut : rien ne la rend.
-    let after = CarouselGeometry {
-        offset: geometry.offset - SLICE as f32 * item,
-        ..geometry
-    };
+    let after = CarouselGeometry { offset: geometry.offset - SLICE as f32 * item, ..geometry };
     assert!(!w.scrolled(after, 1000, false));
 }
 
@@ -187,10 +156,7 @@ fn a_grid_slice_is_whole_rows() {
     for columns in [1, 2, 7, 9, 10, 11, 17] {
         w.set_columns(columns);
         assert_eq!(w.slice() % columns, 0, "{columns}");
-        assert!(
-            w.slice() >= SLICE && w.slice() < SLICE + columns,
-            "{columns}"
-        );
+        assert!(w.slice() >= SLICE && w.slice() < SLICE + columns, "{columns}");
     }
 }
 
@@ -267,11 +233,7 @@ fn scrolling_up_reaches_the_top_of_a_large_view() {
         if zone.start() == 0 && zone.offset == 0. {
             return;
         }
-        assert!(
-            notch < 1_999,
-            "bloqué à l'élément {}",
-            zone.position() / ITEM
-        );
+        assert!(notch < 1_999, "bloqué à l'élément {}", zone.position() / ITEM);
     }
 }
 
@@ -280,9 +242,7 @@ fn scrolling_down_reaches_the_end_of_a_large_view() {
     let mut zone = Zone::at(900, ITEM, VIEWPORT);
     for _ in 0..2_000 {
         zone.wheel(NOTCH);
-        if zone.start() + zone.window.range(Zone::LEN).len() == Zone::LEN
-            && zone.offset == zone.max()
-        {
+        if zone.start() + zone.window.range(Zone::LEN).len() == Zone::LEN && zone.offset == zone.max() {
             return;
         }
     }
@@ -298,10 +258,7 @@ fn no_notch_sends_the_view_backwards() {
         for notch in 0..400 {
             zone.wheel(direction * NOTCH);
             let now = zone.position();
-            assert!(
-                (now - last) * direction >= 0.,
-                "cran {notch} : {last} -> {now}"
-            );
+            assert!((now - last) * direction >= 0., "cran {notch} : {last} -> {now}");
             last = now;
         }
     }
@@ -331,11 +288,7 @@ fn every_notch_moves_the_view_by_one_notch() {
             zone.wheel(direction * NOTCH);
         }
         let moved = zone.position() - before;
-        assert!(
-            (moved - direction * 50. * NOTCH).abs() < 1.,
-            "{direction} : {moved} px sur {}",
-            50. * NOTCH
-        );
+        assert!((moved - direction * 50. * NOTCH).abs() < 1., "{direction} : {moved} px sur {}", 50. * NOTCH);
     }
 }
 
@@ -343,21 +296,12 @@ fn every_notch_moves_the_view_by_one_notch() {
 fn the_window_fits_a_large_view_but_stays_bounded() {
     let mut w = ListWindow::default();
     let built = w.range(Zone::LEN).len();
-    let geometry = CarouselGeometry {
-        max: 5000.,
-        viewport: VIEWPORT,
-        extent: built as f32 * ITEM,
-        ..Default::default()
-    };
+    let geometry = CarouselGeometry { max: 5000., viewport: VIEWPORT, extent: built as f32 * ITEM, ..Default::default() };
     w.scrolled(geometry, Zone::LEN, false);
     assert!(w.capacity >= SLICE + ((VIEWPORT + 2. * 600.) / ITEM).ceil() as usize);
     assert!(w.capacity <= CEILING);
     // Une vue démesurée ne dépasse pas le plafond.
-    let huge = CarouselGeometry {
-        viewport: 1e9,
-        extent: built as f32,
-        ..geometry
-    };
+    let huge = CarouselGeometry { viewport: 1e9, extent: built as f32, ..geometry };
     w.scrolled(huge, Zone::LEN, false);
     assert_eq!(w.capacity, CEILING);
 }
@@ -368,36 +312,20 @@ fn the_capacity_never_shrinks_and_ignores_an_unmeasured_view() {
     let built = w.range(Zone::LEN).len() as f32;
     for geometry in [
         at(0., 5000.),
-        CarouselGeometry {
-            viewport: f32::NAN,
-            extent: built * ITEM,
-            ..at(0., 5000.)
-        },
-        CarouselGeometry {
-            viewport: VIEWPORT,
-            extent: 0.,
-            ..at(0., 5000.)
-        },
+        CarouselGeometry { viewport: f32::NAN, extent: built * ITEM, ..at(0., 5000.) },
+        CarouselGeometry { viewport: VIEWPORT, extent: 0., ..at(0., 5000.) },
     ] {
         w.scrolled(geometry, Zone::LEN, false);
         assert_eq!(w.capacity, 96, "{geometry:?}");
     }
     // Une petite vue de grands éléments demande à peine plus : la tranche, ses deux zones
     // d'approche et la vue doivent tenir pour qu'elle puisse partir.
-    let small = CarouselGeometry {
-        viewport: 300.,
-        extent: built * 200.,
-        ..at(0., 5000.)
-    };
+    let small = CarouselGeometry { viewport: 300., extent: built * 200., ..at(0., 5000.) };
     w.scrolled(small, Zone::LEN, false);
     let kept = w.capacity;
     assert!((96..=130).contains(&kept), "{kept}");
     // Et la capacité ne rétrécit jamais.
-    let smaller = CarouselGeometry {
-        viewport: 100.,
-        extent: built * 200.,
-        ..at(0., 5000.)
-    };
+    let smaller = CarouselGeometry { viewport: 100., extent: built * 200., ..at(0., 5000.) };
     w.scrolled(smaller, Zone::LEN, false);
     assert_eq!(w.capacity, kept);
 }
@@ -405,13 +333,7 @@ fn the_capacity_never_shrinks_and_ignores_an_unmeasured_view() {
 /// Onze cartes de 150 px séparées de 18 px dans une vue de 950 px.
 fn eleven_cards(offset: f32) -> crate::models::shared::CarouselGeometry {
     let extent = 11. * 150. + 10. * 18.;
-    crate::models::shared::CarouselGeometry {
-        offset,
-        max: extent - 950.,
-        viewport: 950.,
-        extent,
-        width: 0.,
-    }
+    crate::models::shared::CarouselGeometry { offset, max: extent - 950., viewport: 950., extent, width: 0. }
 }
 
 #[test]
@@ -435,13 +357,7 @@ fn an_arrow_snaps_a_free_scroll_to_a_card() {
     use super::carousel::slide_target;
     // Vingt cartes, défilées à la main à 180 px : repart du bord de la 2e carte (168).
     let extent = 20. * 150. + 19. * 18.;
-    let g = crate::models::shared::CarouselGeometry {
-        offset: 180.,
-        max: extent - 950.,
-        viewport: 950.,
-        extent,
-        width: 0.,
-    };
+    let g = crate::models::shared::CarouselGeometry { offset: 180., max: extent - 950., viewport: 950., extent, width: 0. };
     assert_eq!(slide_target(g, 180., true, 20), 168. + 840.);
 }
 
@@ -521,10 +437,7 @@ fn every_setup_scrolls_both_ways_on_whole_rows_and_never_goes_back() {
             for notch in 0..500 {
                 zone.wheel(direction * NOTCH);
                 let now = zone.position();
-                assert!(
-                    (now - last) * direction >= 0.,
-                    "{columns} colonnes, cran {notch} : {last} -> {now}"
-                );
+                assert!((now - last) * direction >= 0., "{columns} colonnes, cran {notch} : {last} -> {now}");
                 last = now;
             }
         }
@@ -538,24 +451,15 @@ fn every_setup_reaches_both_ends_of_the_list() {
         let mut down = Zone::grid(columns, 900, item, VIEWPORT);
         let reached = (0..3_000).any(|_| {
             down.wheel(NOTCH);
-            down.start() + down.window.range(Zone::LEN).len() == Zone::LEN
-                && down.offset == down.max()
+            down.start() + down.window.range(Zone::LEN).len() == Zone::LEN && down.offset == down.max()
         });
-        assert!(
-            reached,
-            "{columns} colonnes : bloqué vers le bas à l'élément {}",
-            down.position() / item
-        );
+        assert!(reached, "{columns} colonnes : bloqué vers le bas à l'élément {}", down.position() / item);
         let mut up = Zone::grid(columns, 900, item, VIEWPORT);
         let reached = (0..3_000).any(|_| {
             up.wheel(-NOTCH);
             up.start() == 0 && up.offset == 0.
         });
-        assert!(
-            reached,
-            "{columns} colonnes : bloqué vers le haut à l'élément {}",
-            up.position() / item
-        );
+        assert!(reached, "{columns} colonnes : bloqué vers le haut à l'élément {}", up.position() / item);
     }
 }
 
@@ -570,20 +474,12 @@ fn a_view_taller_than_the_ceiling_is_slower_but_never_stuck() {
         zone.wheel(NOTCH);
         zone.offset == zone.max() && zone.start() + zone.window.range(Zone::LEN).len() == Zone::LEN
     });
-    assert!(
-        reached,
-        "bloqué vers le bas à l'élément {}",
-        zone.position() / item
-    );
+    assert!(reached, "bloqué vers le bas à l'élément {}", zone.position() / item);
     let reached = (0..3_000).any(|_| {
         zone.wheel(-NOTCH);
         zone.start() == 0 && zone.offset == 0.
     });
-    assert!(
-        reached,
-        "bloqué vers le haut à l'élément {}",
-        zone.position() / item
-    );
+    assert!(reached, "bloqué vers le haut à l'élément {}", zone.position() / item);
 }
 
 #[test]
@@ -601,13 +497,7 @@ fn a_false_column_count_cannot_empty_or_overflow_the_window() {
     let item = 30.;
     let extent = w.range(5_000).len() as f32 * item;
     for offset in [0., 1_000., 20_000., 1e9] {
-        let geometry = CarouselGeometry {
-            offset,
-            max: extent,
-            viewport: 1_000.,
-            extent,
-            width: 0.,
-        };
+        let geometry = CarouselGeometry { offset, max: extent, viewport: 1_000., extent, width: 0. };
         w.scrolled(geometry, 5_000, false);
         let range = w.range(5_000);
         assert!(range.start < range.end, "{offset} : {range:?}");

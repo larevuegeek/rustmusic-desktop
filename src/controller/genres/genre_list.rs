@@ -1,15 +1,15 @@
 //! La liste des genres : chargement des données et réponse aux messages.
 
+use crate::models::genres::*;
 use crate::app::music_app::MusicApp;
-use crate::commands::library::library_command;
 use crate::controller::shared::grid;
-use crate::mapper::albums::NO_GENRE;
-use crate::mapper::albums::sort_letter;
 use crate::models::app::Msg;
 use crate::models::app::Route;
 use crate::models::app::Section;
-use crate::models::genres::*;
+use crate::mapper::albums::NO_GENRE;
+use crate::mapper::albums::sort_letter;
 use crate::models::shared::ListWindow;
+use crate::commands::library::library_command;
 
 impl MusicApp {
     pub(crate) fn genres_open(&mut self) {
@@ -51,15 +51,8 @@ impl MusicApp {
             GenresMsg::Scrolled(geometry) => {
                 let (len, export) = (self.genres_visible().len(), self.export);
                 let width = self.viewport.get().0;
-                let columns = grid::columns(
-                    self.views.view_mode,
-                    geometry.width,
-                    width,
-                    grid::genres(width),
-                );
-                let Some(page) = self.views.genres.as_mut() else {
-                    return false;
-                };
+                let columns = grid::columns(self.views.view_mode, geometry.width, width, grid::genres(width));
+                let Some(page) = self.views.genres.as_mut() else { return false };
                 let realigned = page.window.set_columns(columns);
                 return page.window.scrolled(geometry, len, export) || realigned;
             }

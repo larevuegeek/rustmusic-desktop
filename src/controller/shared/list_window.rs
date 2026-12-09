@@ -1,9 +1,9 @@
 //! La fenêtre glissante des listes en mémoire : elle grandit par pas à l'approche du bas,
 //! recule d'une tranche vers le haut et saute à un élément (lettre).
 
+use std::ops::Range;
 use crate::app::music_app::MusicApp;
 use crate::models::shared::{CarouselGeometry, ListWindow};
-use std::ops::Range;
 
 /// Éléments ajoutés quand on approche du bas, ou rendus quand on remonte.
 pub(crate) const SLICE: usize = 48;
@@ -37,15 +37,7 @@ impl Default for ListWindow {
 
 impl ListWindow {
     pub(crate) fn new(capacity: usize) -> Self {
-        Self {
-            capacity,
-            start: 0,
-            end: capacity,
-            target_end: 0,
-            view: 0,
-            target: None,
-            columns: 1,
-        }
+        Self { capacity, start: 0, end: capacity, target_end: 0, view: 0, target: None, columns: 1 }
     }
 
     /// Une nouvelle zone qui repart du haut (filtres, tri, autre liste).
@@ -123,12 +115,7 @@ impl ListWindow {
 
     /// Défilement de la zone : la tranche voisine à l'approche d'un bord, après avoir
     /// agrandi la fenêtre pour qu'elle tienne la vue (`fit`).
-    pub(crate) fn scrolled(
-        &mut self,
-        geometry: CarouselGeometry,
-        len: usize,
-        at_once: bool,
-    ) -> bool {
+    pub(crate) fn scrolled(&mut self, geometry: CarouselGeometry, len: usize, at_once: bool) -> bool {
         self.fit(geometry, len);
         let CarouselGeometry { offset, max, .. } = geometry;
         if self.trim(geometry, len, at_once) {

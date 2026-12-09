@@ -13,21 +13,12 @@ pub(crate) struct Grid {
 }
 
 /// `ui/templates/albums/AlbumList.ui` : `minmax(180px,1fr)`, `gap-x-5`.
-pub(crate) const ALBUMS: Grid = Grid {
-    min: 180.,
-    gap: 20.,
-};
+pub(crate) const ALBUMS: Grid = Grid { min: 180., gap: 20. };
 /// `ui/templates/artists/ArtistList.ui` : `minmax(160px,1fr)`, `gap-x-5`.
-pub(crate) const ARTISTS: Grid = Grid {
-    min: 160.,
-    gap: 20.,
-};
+pub(crate) const ARTISTS: Grid = Grid { min: 160., gap: 20. };
 /// `ui/templates/genres/GenreList.ui` : 220 px, ou 170 px avec `max-[900px]`.
 pub(crate) fn genres(window_width: f32) -> Grid {
-    Grid {
-        min: if window_width <= 900. { 170. } else { 220. },
-        gap: 18.,
-    }
+    Grid { min: if window_width <= 900. { 170. } else { 220. }, gap: 18. }
 }
 
 /// Marges latérales de la zone défilante de ces pages : `pl-4 md:pl-8 pr-10 md:pr-14`.
@@ -41,11 +32,7 @@ pub(crate) fn columns(mode: ViewMode, width: f32, window_width: f32, grid: Grid)
     if mode != ViewMode::Grid || !width.is_finite() || width <= 0. {
         return 1;
     }
-    let inset = if window_width >= WIDE_FROM {
-        INSET_WIDE
-    } else {
-        INSET_NARROW
-    };
+    let inset = if window_width >= WIDE_FROM { INSET_WIDE } else { INSET_NARROW };
     // `auto-fill` : autant de cartes de `min` que la largeur en tient, écarts compris.
     (((width - inset + grid.gap) / (grid.min + grid.gap)).floor() as usize).clamp(1, MAX_COLUMNS)
 }
