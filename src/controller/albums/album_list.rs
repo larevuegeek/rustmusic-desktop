@@ -43,10 +43,9 @@ impl MusicApp {
             }
             _ => {}
         }
-        if let AlbumsMsg::Scrolled(offset, max) = msg {
-            let len = self.albums_filtered().len();
+        if let AlbumsMsg::Range(range) = msg {
             let Some(page) = self.views.albums.as_mut() else { return false };
-            return page.window.scrolled(offset, max, len, export);
+            return page.window.requested(range, export);
         }
         let letter_index = match &msg {
             AlbumsMsg::Letter(l) => self.albums_filtered().iter().position(|(_, x)| x == l),
@@ -79,7 +78,7 @@ impl MusicApp {
                 page.window.jump(i);
                 reset = false;
             }
-            AlbumsMsg::Scrolled(..) => unreachable!("traité plus haut"),
+            AlbumsMsg::Range(..) => unreachable!("traité plus haut"),
             _ => {}
         }
         if reset {

@@ -8,8 +8,8 @@ pub enum AlbumsMsg {
     ClearFilters,
     View(ViewMode),
     Letter(String),
-    /// Défilement de la grille : décalage et décalage maximal (fenêtre qui glisse).
-    Scrolled(f32, f32),
+    /// Éléments à bâtir, demandés par la grille fenêtrée (`onrange`).
+    Range(std::ops::Range<usize>),
     SearchSettled(u64),
     /// Lecture de l'album (bouton de la carte).
     Play(String),

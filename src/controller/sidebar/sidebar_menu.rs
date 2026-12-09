@@ -78,6 +78,10 @@ impl MusicApp {
             ItemMsg::Pin => set_pinned(self, m.kind, m.library_id, m.id, !m.pinned, m.title),
             ItemMsg::Check => return self.artist_check_update(ArtistCheckMsg::One(m.title)),
             ItemMsg::Portrait => return self.portrait_open(m.id, m.title),
+            ItemMsg::Reveal => self.reveal_collection(match m.kind {
+                PinKind::Album => crate::models::library::CollectionSource::Album { id: m.id, artist: None },
+                PinKind::Artist => crate::models::library::CollectionSource::Artist(m.id),
+            }),
             ItemMsg::Close => {}
         }
         true

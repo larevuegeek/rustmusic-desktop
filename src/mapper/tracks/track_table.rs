@@ -237,6 +237,7 @@ impl MusicApp {
             detailed,
             filler: flexible.is_none(),
             target: None,
+            window: None,
         }
     }
 

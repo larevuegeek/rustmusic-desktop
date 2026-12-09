@@ -15,7 +15,10 @@ pub struct ArtistView {
     pub albums_n: Option<(String, String)>,
     pub tracks_n: (String, String),
     pub duration: String,
-    pub period: Option<String>,
+    /// Première et dernière années (une seule si égales), chacune vers sa page.
+    pub years: Vec<(String, crate::models::app::Msg)>,
+    /// Décennies de la discographie, vers leur page.
+    pub decades: Vec<crate::models::app::Choice>,
     pub liked_all: bool,
     pub has_tracks: bool,
     pub genres: Vec<String>,

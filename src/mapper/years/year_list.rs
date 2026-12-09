@@ -239,3 +239,13 @@ impl MusicApp {
             .unwrap_or_default()
     }
 }
+
+/// La page d'une année (dans sa décennie).
+pub fn year_open(year: i64) -> crate::models::app::Msg {
+    crate::models::app::Msg::Years(crate::models::years::YearsMsg::Open(year - year.rem_euclid(10), Some(year)))
+}
+
+/// La page d'une décennie.
+pub fn decade_open(decade: i64) -> crate::models::app::Msg {
+    crate::models::app::Msg::Years(crate::models::years::YearsMsg::Open(decade, None))
+}

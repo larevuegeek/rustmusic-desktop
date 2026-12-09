@@ -20,6 +20,7 @@ impl MusicApp {
         page.path = Some(path.clone());
         page.search.clear();
         page.window.reset();
+        page.files_window.reset();
         // Les rangs cochés désignaient les fichiers du dossier quitté.
         if let Some(s) = self.views.selection.as_mut() {
             s.picked.clear();
@@ -46,6 +47,7 @@ impl MusicApp {
         let Some(page) = self.views.folders.as_mut() else { return false };
         page.search = value;
         page.window.reset();
+        page.files_window.reset();
         true
     }
 
@@ -105,10 +107,15 @@ impl MusicApp {
                     me.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)))
                 });
             }
-            FoldersMsg::Scrolled(offset, max) => {
-                let (len, export) = (self.folders_visible().len(), self.export);
+            FoldersMsg::Range(range) => {
+                let export = self.export;
                 let Some(page) = self.views.folders.as_mut() else { return false };
-                return page.window.scrolled(offset, max, len, export);
+                return page.window.requested(range, export);
+            }
+            FoldersMsg::FilesRange(range) => {
+                let export = self.export;
+                let Some(page) = self.views.folders.as_mut() else { return false };
+                return page.files_window.requested(range, export);
             }
             _ => {}
         }
@@ -120,10 +127,12 @@ impl MusicApp {
                 page.entries.clear();
                 page.search.clear();
                 page.window.reset();
+                page.files_window.reset();
             }
             FoldersMsg::Sort(k) => {
                 page.sort = k;
                 page.window.reset();
+                page.files_window.reset();
                 self.menu = None;
             }
             FoldersMsg::Covers => page.without_covers = !page.without_covers,

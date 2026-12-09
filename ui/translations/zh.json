@@ -1081,6 +1081,9 @@
         "cover_search_deezer": "在 Deezer 上搜索",
         "edit_playlist": "编辑播放列表",
         "enqueue_all": "全部加入队列",
+        "reveal_explorer": "在资源管理器中显示",
+        "reveal_finder": "在访达中显示",
+        "reveal_files": "在文件夹中显示",
         "no_playlist": "暂无播放列表",
         "play_all_album": "播放整张专辑",
         "play_all_genre": "播放该流派全部曲目",
@@ -2076,7 +2079,8 @@
         "same_genre": "同流派",
         "no_tracks": "此艺人暂无曲目。",
         "loading": "正在加载艺人…",
-        "error": "无法加载艺人"
+        "error": "无法加载艺人",
+        "decades": "艺人的年代"
     },
     "track_view": {
         "back": "曲目",

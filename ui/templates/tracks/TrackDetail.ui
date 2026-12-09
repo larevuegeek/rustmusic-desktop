@@ -76,7 +76,7 @@
                     {#if let Some(y) = &tv.year}
                         <div class="text-(--rg-mu2)">·</div>
                         <button class="hover:text-(--rg-tx) hover:underline underline-offset-2 cursor-pointer" title={t_with("album_view.year_title", &[("y", &y.0)])}
-                                onclick={Msg::Go(y.1.clone())}><div>{y.0}</div></button>
+                                onclick={y.1.clone()}><div>{y.0}</div></button>
                     {/if}
                     {#if let Some(d) = &tv.duration}
                         <div class="text-(--rg-mu2)">·</div>

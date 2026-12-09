@@ -216,10 +216,7 @@ impl MusicApp {
             Msg::ChainMenu => return self.chain_menu(),
             Msg::CopyText(text) => return self.copy_text(text),
             Msg::QueueRemove(id) => return self.queue_remove(&id),
-            Msg::QueueScrolled(offset, max) => {
-                let len = crate::mapper::player::queue::upcoming_total(&self.data.queue);
-                return self.views.queue_window.scrolled(offset, max, len, self.export);
-            }
+            Msg::QueueRange(range) => return self.views.queue_window.requested(range, self.export),
             Msg::PreampSet(v) => return self.settings_preamp(v, true),
             Msg::PlayArtist(id) => self.play_artist(id),
             Msg::Slide(id, forward, count) => return self.carousel_slide(id, forward, count),

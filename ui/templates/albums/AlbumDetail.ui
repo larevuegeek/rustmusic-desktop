@@ -92,7 +92,7 @@
                     {#if let Some(y) = &av.year}
                         <div class="text-(--rg-mu2)">·</div>
                         <button class="hover:text-(--rg-tx) hover:underline underline-offset-2 cursor-pointer" title={t_with("album_view.year_title", &[("y", &y.to_string())])}
-                                onclick={Msg::Go(Route::Library(Section::Albums))}><div>{y}</div></button>
+                                onclick={crate::mapper::years::year_list::year_open(i64::from(*y))}><div>{y}</div></button>
                     {/if}
                     <div class="text-(--rg-mu2)">·</div>
                     <div>{av.tracks_count}</div>

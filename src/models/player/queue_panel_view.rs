@@ -19,4 +19,7 @@ pub struct QueuePanelView {
     /// « 11 à venir », absent quand rien ne suit le morceau en cours.
     pub upcoming_count: Option<String>,
     pub upcoming: Vec<QueueRowView>,
+    /// Titres à venir en tout et rang du premier bâti (grille fenêtrée).
+    pub total: usize,
+    pub shown_from: usize,
 }

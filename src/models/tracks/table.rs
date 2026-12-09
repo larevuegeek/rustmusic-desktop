@@ -10,4 +10,6 @@ pub struct Table {
     pub filler: bool,
     /// Ligne amenée en haut quand la zone défilante apparaît (`scroll-initial-target`).
     pub target: Option<usize>,
+    /// Table fenêtrée : morceaux en tout, rang du premier bâti, message de plage.
+    pub window: Option<(usize, usize, fn(std::ops::Range<usize>) -> crate::models::app::Msg)>,
 }

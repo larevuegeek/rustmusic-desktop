@@ -1,5 +1,5 @@
 <button class="card-artist group relative w-full flex flex-col items-center gap-2.5 min-w-0 text-center cursor-pointer"
-        onclick={artist.open.clone()}>
+        onclick={artist.open.clone()} oncontextmenu={{ let (route, id, name) = artist.menu_keys(); move |r: ContextMenuRequest| crate::mapper::artists::artist_item::artist_menu(&route, &id, &name, TrackMenuAt::from_request(&r)) }}>
     <div class="relative w-full aspect-square">
         <div class="absolute inset-0 rounded-full overflow-hidden bg-(--rg-s2) shadow-[0_12px_18px_-10px_rgba(0,0,0,0.35)] dark:shadow-[0_12px_20px_-10px_rgba(0,0,0,0.7)]">
             {#if artist.portrait.is_some()}

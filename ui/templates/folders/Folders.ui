@@ -78,8 +78,7 @@
 
         <div class="flex-1 relative min-h-0">
             {#each [page.window.view] as view (view)}
-            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-4 md:pr-14 pb-16"
-                 onscroll={|s: ScrollMetrics| Msg::Folders(FoldersMsg::Scrolled(s.offset, s.max_offset()))}>
+            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-4 md:pr-14 pb-16">
                 {#if page.loading}
                     <div class="flex items-center justify-center py-20 text-(--rg-mu)"><Spinner width={26.} /></div>
                 {:else if fv.is_root && self.no_library_dirs()}
@@ -101,26 +100,26 @@
                     </div>
                 {:else}
                     {#if self.views.view_mode == ViewMode::Grid}
-                        {#if !fv.dirs.is_empty()}
-                            <div class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-4">
+                        {#if fv.total > 0}
+                            <k-virtual-grid count={fv.total} start={fv.shown_from} onrange={|r| Msg::Folders(FoldersMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-4">
                                 {#each fv.dirs as entry (entry.path.as_str())}<div class="min-w-0" memo={crate::mapper::folders::folder_list::entry_key(entry, cx.resources, true)}>{@include "DirTile.ui"}</div>{/each}
-                            </div>
+                            </k-virtual-grid>
                         {/if}
-                        {#if !fv.files.is_empty()}
-                            {#if fv.dirs.is_empty()}
-                                <div class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-4">
+                        {#if fv.files_total > 0}
+                            {#if fv.total == 0}
+                                <k-virtual-grid count={fv.files_total} start={fv.files_from} onrange={|r| Msg::Folders(FoldersMsg::FilesRange(r))} class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-4">
                                     {#each fv.files as entry (entry.path.as_str())}<div class="min-w-0" memo={crate::mapper::folders::folder_list::entry_key(entry, cx.resources, true)}>{@include "FileTile.ui"}</div>{/each}
-                                </div>
+                                </k-virtual-grid>
                             {:else}
-                                <div class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-7">
+                                <k-virtual-grid count={fv.files_total} start={fv.files_from} onrange={|r| Msg::Folders(FoldersMsg::FilesRange(r))} class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-7">
                                     {#each fv.files as entry (entry.path.as_str())}<div class="min-w-0" memo={crate::mapper::folders::folder_list::entry_key(entry, cx.resources, true)}>{@include "FileTile.ui"}</div>{/each}
-                                </div>
+                                </k-virtual-grid>
                             {/if}
                         {/if}
                     {:else}
-                        <div class="flex flex-col pt-2">
+                        <k-virtual-grid count={fv.total} start={fv.shown_from} onrange={|r| Msg::Folders(FoldersMsg::Range(r))} class="grid grid-cols-1 pt-2">
                             {#each fv.dirs.iter().chain(fv.files.iter()) as (i, entry) (entry.path.as_str())}<div class="flex flex-col" memo={(i, crate::mapper::folders::folder_list::entry_key(entry, cx.resources, false))}>{@include "EntryRow.ui"}</div>{/each}
-                        </div>
+                        </k-virtual-grid>
                     {/if}
                 {/if}
             </div>

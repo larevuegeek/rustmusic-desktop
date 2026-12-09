@@ -1081,6 +1081,9 @@
     "cover_search_deezer": "Buscar en Deezer",
     "edit_playlist": "Editar la playlist",
     "enqueue_all": "Añadir todo a la cola",
+    "reveal_explorer": "Mostrar en el Explorador",
+    "reveal_finder": "Mostrar en Finder",
+    "reveal_files": "Mostrar en la carpeta",
     "no_playlist": "Ninguna playlist",
     "play_all_album": "Reproducir todo el álbum",
     "play_all_genre": "Reproducir todo el género",
@@ -2076,7 +2079,8 @@
     "same_genre": "Del mismo género",
     "no_tracks": "No hay pistas de este artista.",
     "loading": "Cargando el artista…",
-    "error": "No se pudo cargar el artista"
+    "error": "No se pudo cargar el artista",
+    "decades": "Décadas del artista"
   },
   "track_view": {
     "back": "Pistas",

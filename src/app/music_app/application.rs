@@ -169,7 +169,7 @@ use crate::mapper::layout::layout_batch::failures_label as batch_failures_label;
 use crate::mapper::layout::layout_batch::file_name as batch_file_name;
 use crate::mapper::player::lyrics::lyrics_fallback;
 use crate::models::player::LyricsStatus;
-use crate::models::player::{LyricsPrintMsg, PrintPart, PrintSize};
+use crate::models::player::{LyricsPrintMsg, PrintSize};
 use crate::models::player::MiniMsg;
 use crate::models::player::MiniTab;
 use crate::models::player::PlayingLink;

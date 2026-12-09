@@ -13,6 +13,8 @@ pub enum FoldersMsg {
     EditTags,
     Sort(&'static str),
     Covers,
-    /// Défilement de la liste : décalage et décalage maximal (fenêtre qui glisse).
-    Scrolled(f32, f32),
+    /// Éléments à bâtir, demandés par la grille fenêtrée (`onrange`).
+    Range(std::ops::Range<usize>),
+    /// Fichiers à bâtir, en grille (leur grille fenêtrée suit celle des dossiers).
+    FilesRange(std::ops::Range<usize>),
 }

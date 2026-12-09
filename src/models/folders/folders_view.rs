@@ -6,6 +6,12 @@ pub struct FoldersView {
     pub roots: Vec<RootItem>,
     pub dirs: Vec<EntryItem>,
     pub files: Vec<EntryItem>,
+    /// Grille : dossiers en tout (liste : entrées) et rang du premier bâti.
+    pub total: usize,
+    pub shown_from: usize,
+    /// Grille : fichiers en tout et rang du premier bâti.
+    pub files_total: usize,
+    pub files_from: usize,
     pub crumbs: Vec<Crumb>,
     pub dir_count: Option<String>,
     pub file_count: Option<String>,

@@ -1,10 +1,9 @@
-/// Fenêtre glissante sur une liste déjà en mémoire : seuls les éléments `start..end` sont
-/// bâtis. Elle grandit par pas à l'approche du bas et lâche une tranche en haut au-delà de
-/// `capacity` ; l'ancrage du défilement garde l'élément regardé en place.
+/// La plage bâtie d'une longue liste en mémoire : celle que sa grille fenêtrée demande
+/// (`<k-virtual-grid onrange>`), atteinte par pas en bas pour ne pas tout bâtir d'un coup.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ListWindow {
-    /// Éléments gardés au plus.
-    pub capacity: usize,
+    /// Éléments bâtis à l'ouverture, avant la première demande de la grille.
+    pub initial: usize,
     pub start: usize,
     pub end: usize,
     /// Fin visée quand la fenêtre grandit par pas ; 0 : rien en cours.

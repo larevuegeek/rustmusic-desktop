@@ -1081,6 +1081,9 @@
     "cover_search_deezer": "Search on Deezer",
     "edit_playlist": "Edit playlist",
     "enqueue_all": "Add all to queue",
+    "reveal_explorer": "Show in Explorer",
+    "reveal_finder": "Show in Finder",
+    "reveal_files": "Show in folder",
     "no_playlist": "No playlists",
     "play_all_album": "Play whole album",
     "play_all_genre": "Play whole genre",
@@ -2076,7 +2079,8 @@
     "same_genre": "Same genre",
     "no_tracks": "No tracks for this artist.",
     "loading": "Loading artist…",
-    "error": "Couldn't load the artist"
+    "error": "Couldn't load the artist",
+    "decades": "Artist's decades"
   },
   "track_view": {
     "back": "Tracks",

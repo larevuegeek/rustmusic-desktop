@@ -1,6 +1,5 @@
 {#each [wv.view] as view (view)}
-<div class="flex-1 min-w-0 overflow-auto scrollbar-app pb-30"
-     onscroll={|s: ScrollMetrics| Msg::Tags(TagsMsg::Scrolled(s.offset, s.max_offset()))}>
+<div class="flex-1 min-w-0 overflow-auto scrollbar-app pb-30">
     <div class="flex flex-col" style:min_width={wv.min_width}>
         <div class="relative z-10 h-10 flex items-center bg-(--rg-champ) border-b border-(--rg-bd) text-[11.5px] font-bold tracking-[0.08em] text-(--rg-mu)">
             <div class="w-12 shrink-0 flex justify-center">
@@ -48,8 +47,9 @@
             <div class="w-8 shrink-0"></div>
         </div>
 
+        <k-virtual-grid count={wv.lines_total} start={wv.shown_from} onrange={|r| Msg::Tags(TagsMsg::Range(r))} class="grid grid-cols-1">
         {#each wv.rows as (k, row) (row.path.as_str())}
-            <div class="rg-tt-rangee relative h-13 flex items-center" class:rg-tt-on={row.on} class:rg-tt-trait={k > 0} class:opacity-45={!row.readable}
+            <div class="rg-tt-rangee relative h-13 flex items-center" class:rg-tt-on={row.on} class:rg-tt-trait={wv.shown_from + k > 0} class:opacity-45={!row.readable}
                  onclick={Msg::Tags(TagsMsg::Pick(row.path.clone()))}>
                 <div class="w-12 shrink-0 flex justify-center">
                     {#if row.on}
@@ -76,6 +76,7 @@
                 </div>
             </div>
         {/each}
+        </k-virtual-grid>
         {#if wv.rows.is_empty()}
             <p class="m-0 px-6 py-16 text-center text-[14px] text-(--rg-mu)">{t("workshop.all_clear")}</p>
         {/if}

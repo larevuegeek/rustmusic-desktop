@@ -162,10 +162,10 @@ impl MusicApp {
                     p.window.reset();
                 }
             }
-            ShowMsg::Scrolled(offset, max) => {
-                let (len, export) = (self.show_visible().len(), self.export);
+            ShowMsg::Range(range) => {
+                let export = self.export;
                 let Some(p) = self.views.show.as_mut() else { return false };
-                return p.window.scrolled(offset, max, len, export);
+                return p.window.requested(range, export);
             }
             ShowMsg::Description => {
                 if let Some(p) = self.views.show.as_mut() {

@@ -1,67 +1,87 @@
-use super::list_window::{CONTEXT, SLICE, STEP};
+use super::list_window::{CARDS, CONTEXT, STEP};
 use crate::models::shared::ListWindow;
 
-/// Fait grandir la fenêtre jusqu'au bout, comme les images successives.
-fn settle(w: &mut ListWindow) {
-    while w.advance(STEP) {}
+/// Laisse la fenêtre finir de grandir, image par image.
+fn settle(w: &mut ListWindow) -> usize {
+    let mut frames = 0;
+    while w.advance(STEP) {
+        frames += 1;
+    }
+    frames
 }
 
 #[test]
 fn a_new_window_shows_the_first_items() {
-    let w = ListWindow::new(96);
-    assert_eq!(w.range(1000), 0..96);
-    assert_eq!(w.range(30), 0..30);
+    let w = ListWindow::default();
+    assert_eq!(w.range(1000), 0..CARDS);
+    assert_eq!(w.range(10), 0..10);
 }
 
 #[test]
-fn approaching_the_bottom_grows_by_steps_then_drops_a_slice_on_top() {
-    let mut w = ListWindow::new(96);
-    assert!(w.scrolled(1000., 1200., 1000, false));
-    assert_eq!(w.range(1000), 0..96 + STEP);
+fn a_request_below_grows_by_steps() {
+    let mut w = ListWindow::default();
+    assert!(w.requested(24..CARDS + 60, false));
+    assert_eq!(w.range(1000).start, 24);
+    assert_eq!(w.end, CARDS + STEP);
     assert!(w.growing());
-    settle(&mut w);
+    assert_eq!(settle(&mut w), 60 / STEP - 1);
+    assert_eq!(w.range(1000), 24..CARDS + 60);
     assert!(!w.growing());
-    assert_eq!(w.range(1000), SLICE..96 + SLICE);
 }
 
 #[test]
-fn a_window_never_grows_past_the_list() {
-    let mut w = ListWindow::new(96);
-    assert!(!w.scrolled(1000., 1200., 96, false));
-    assert!(w.more(100, true));
-    // Au-delà de la capacité, la première tranche part en haut.
-    assert_eq!(w.range(100), SLICE..100);
-    assert!(!w.more(100, true));
+fn the_same_request_twice_changes_nothing() {
+    let mut w = ListWindow::default();
+    assert!(w.requested(0..200, false));
+    // Encore en train de grandir : la même demande ne relance rien.
+    assert!(!w.requested(0..200, false));
+    settle(&mut w);
+    assert!(!w.requested(0..200, false));
 }
 
 #[test]
-fn growing_does_not_stack_a_second_slice() {
-    let mut w = ListWindow::new(96);
-    assert!(w.more(1000, false));
-    assert!(!w.more(1000, false));
+fn a_shrinking_request_applies_at_once() {
+    let mut w = ListWindow::default();
+    w.requested(0..400, true);
+    assert!(w.requested(120..240, false));
+    assert_eq!(w.range(1000), 120..240);
+    assert!(!w.growing());
 }
 
 #[test]
-fn approaching_the_top_gives_back_the_slice_before() {
-    let mut w = ListWindow::new(96);
-    w.jump(500);
-    assert_eq!(w.range(1000), 500 - CONTEXT..596 - CONTEXT);
-    assert!(w.scrolled(100., 5000., 1000, false));
-    assert_eq!(w.range(1000).start, 500 - CONTEXT - SLICE);
-    assert_eq!(w.range(1000).len(), 96);
+fn a_far_request_is_built_at_once() {
+    let mut w = ListWindow::default();
+    // Barre de défilement tirée loin : rien en commun avec la plage bâtie.
+    assert!(w.requested(5000..5120, false));
+    assert_eq!(w.range(10_000), 5000..5120);
+    assert!(!w.growing());
+}
+
+#[test]
+fn an_export_builds_everything_at_once() {
+    let mut w = ListWindow::default();
+    assert!(w.requested(0..2000, true));
+    assert_eq!(w.range(2000), 0..2000);
+}
+
+#[test]
+fn a_shorter_list_shows_its_end() {
+    let mut w = ListWindow::default();
+    w.requested(900..1000, true);
+    assert_eq!(w.range(300), 300 - CARDS..300);
 }
 
 #[test]
 fn a_jump_targets_the_item_inside_a_new_zone() {
-    let mut w = ListWindow::new(96);
+    let mut w = ListWindow::default();
     let view = w.view;
-    w.jump(5);
-    assert_eq!(w.range(1000), 0..96);
-    assert_eq!(w.target_slot(), Some(5));
+    w.jump(500);
     assert_eq!(w.view, view + 1);
+    assert_eq!(w.range(1000), 500 - CONTEXT..500 - CONTEXT + CARDS);
+    assert_eq!(w.target_slot(), Some(CONTEXT));
     w.reset();
-    assert_eq!(w.target_slot(), None);
-    assert_eq!(w.range(1000), 0..96);
+    assert_eq!(w.range(1000), 0..CARDS);
+    assert_eq!(w.target, None);
 }
 
 /// Onze cartes de 150 px séparées de 18 px dans une vue de 950 px.

@@ -16,6 +16,41 @@ impl CollectionMenu {
     pub fn is_album(&self) -> bool {
         matches!(self.source, CollectionSource::Album { .. })
     }
+
+    /// « Afficher dans l'Explorateur » : un album ou un artiste.
+    pub fn can_reveal(&self) -> bool {
+        matches!(self.source, CollectionSource::Album { .. } | CollectionSource::Artist(_))
+    }
+}
+
+/// Libellé d'« Afficher dans le dossier » selon le système (Explorateur, Finder).
+pub fn reveal_label() -> String {
+    t(if cfg!(target_os = "windows") {
+        "menu.reveal_explorer"
+    } else if cfg!(target_os = "macos") {
+        "menu.reveal_finder"
+    } else {
+        "menu.reveal_files"
+    })
+}
+
+/// Ce que sélectionne « Afficher dans le dossier » pour ces morceaux : leur dossier commun
+/// (celui d'un artiste), ou le premier morceau s'ils sont dans un seul dossier ou si ce
+/// dossier commun est une racine de bibliothèque.
+pub(crate) fn reveal_target(paths: &[&str], roots: &[&str]) -> Option<String> {
+    use std::path::Path;
+    let first = *paths.first()?;
+    let mut common = Path::new(first).parent()?.to_path_buf();
+    for p in &paths[1..] {
+        while !Path::new(p).starts_with(&common) {
+            if !common.pop() {
+                return Some(first.to_string());
+            }
+        }
+    }
+    let single = paths.iter().all(|p| Path::new(p).parent() == Some(common.as_path()));
+    let root = roots.iter().any(|r| Path::new(r).starts_with(&common));
+    Some(if single || root { first.to_string() } else { common.to_string_lossy().into_owned() })
 }
 
 impl MusicApp {

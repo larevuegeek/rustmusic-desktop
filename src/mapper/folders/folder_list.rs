@@ -208,8 +208,16 @@ impl MusicApp {
             })
             .collect();
         let visible = self.folders_visible();
-        let total = visible.len();
-        let window = &visible[page.window.range(total)];
+        // Grille : dossiers puis fichiers, chacun sa fenêtre ; liste : une seule fenêtre.
+        let nd = visible.iter().take_while(|e| e.is_dir).count();
+        let (total, files_total) = if self.views.view_mode == ViewMode::Grid { (nd, visible.len() - nd) } else { (visible.len(), 0) };
+        let (shown, files_shown) = (page.window.range(total), page.files_window.range(files_total));
+        let (shown_from, files_from) = (shown.start, files_shown.start);
+        let window: Vec<&DirEntry> = if self.views.view_mode == ViewMode::Grid {
+            visible[shown].iter().chain(&visible[nd + files_shown.start..nd + files_shown.end]).copied().collect()
+        } else {
+            visible[shown].to_vec()
+        };
         let covers = !page.without_covers;
         // En sélection : rang de chaque fichier parmi ceux du dossier (`folder_tracks`).
         let ranks: std::collections::HashMap<&str, usize> = if self.selecting() {
@@ -247,6 +255,10 @@ impl MusicApp {
             roots,
             dirs,
             files,
+            total,
+            shown_from,
+            files_total,
+            files_from,
             crumbs,
             dir_count: count(nb_dirs, "library_head.folders_one", "library_head.folders_n"),
             file_count: count(nb_files, "library_head.files_one", "library_head.files_n"),

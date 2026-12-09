@@ -265,7 +265,7 @@ impl MusicApp {
                 page.credits.iter().map(|c| (c.name.clone(), c.library_artist_id.as_ref().map(|_| Route::Artist(c.artist_id.clone())))).collect()
             },
             album: track.album.clone().map(|a| (a, track.album_id.clone().map(Route::Album))),
-            year: year.map(|y| (y.to_string(), Route::Decade(y))),
+            year: year.map(|y| (y.to_string(), crate::mapper::years::year_list::year_open(y))),
             duration: track.duration.map(intl::clock),
             number: number.map(|n| (n.to_string(), total.map(|tt| t("track_view.of_total").replace("{total}", &tt.to_string())))),
             listen,

@@ -12,6 +12,8 @@ pub enum CollectionMenuMsg {
     /// Pochette choisie sur le disque.
     PickCover,
     EditTags,
+    /// Le dossier de l'album, ou celui de l'artiste, dans l'Explorateur (le Finder).
+    Reveal,
     /// Bibliothèque d'un serveur : tous les morceaux gardés hors ligne.
     KeepOffline,
     Close,

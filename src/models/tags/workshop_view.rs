@@ -30,6 +30,9 @@ pub struct WorkshopView {
     pub columns: Vec<Column>,
     pub all_columns: Vec<(usize, String, bool)>,
     pub rows: Vec<Row>,
+    /// Lignes en tout et rang de la première bâtie (grille fenêtrée).
+    pub lines_total: usize,
+    pub shown_from: usize,
     /// Génération de la zone défilante : un tri ou un filtre repart du haut.
     pub view: u64,
     pub all_selected: bool,

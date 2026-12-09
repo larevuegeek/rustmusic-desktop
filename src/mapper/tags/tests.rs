@@ -14,15 +14,11 @@ fn file(i: usize) -> WorkshopFile {
 #[test]
 fn a_whole_library_builds_only_a_slice_of_the_workshop() {
     let mut page = WorkshopPage { files: (0..14_231).map(file).collect(), ..Default::default() };
-    let first = page.window_lines().len();
-    assert!(first <= page.window.capacity);
+    assert_eq!(page.window_lines().len(), page.window.initial);
     assert_eq!(page.window_lines()[0].path, "C:/musique/00000.flac");
-    // Près du bas : la tranche suivante arrive, la fenêtre reste bornée.
-    for _ in 0..400 {
-        let len = page.lines().len();
-        page.window.scrolled(10_000., 10_100., len, true);
-    }
+    // La grille demande les lignes autour de la vue : seules celles-ci sont bâties.
+    page.window.requested(10_000..10_150, false);
     let later = page.window_lines();
-    assert!(later.len() <= page.window.capacity + crate::controller::shared::list_window::SLICE);
-    assert!(later[0].path.as_str() > "C:/musique/00000.flac");
+    assert_eq!(later.len(), 150);
+    assert_eq!(later[0].path, "C:/musique/10000.flac");
 }

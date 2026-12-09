@@ -280,6 +280,8 @@ impl MusicApp {
             all_columns: (0..13).map(|c| (c, label(c), c == crate::mapper::tags::TITLE || p.shown.contains(&c))).collect(),
             columns,
             rows,
+            lines_total: lines.len(),
+            shown_from: p.window.range(lines.len()).start,
             view: p.window.view,
             all_selected,
             some_selected,

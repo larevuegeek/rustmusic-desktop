@@ -9,8 +9,7 @@
     </div>
 {:else}
 {#if let Some(sv) = self.show_view()}
-<div class="relative h-full overflow-y-auto scrollbar-app"
-     onscroll={|s: ScrollMetrics| Msg::Show(ShowMsg::Scrolled(s.offset, s.max_offset()))}>
+<div class="relative h-full overflow-y-auto scrollbar-app">
     <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-4 md:-mx-8 px-4 md:px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
@@ -157,14 +156,18 @@
             {#if sv.empty}
                 <p class="m-0 py-6 text-sm text-(--rg-mu)">{t("podcasts.no_unplayed")}</p>
             {:else}
-                {#each sv.months as (k, g) (k)}
-                    <div class="mt-6 mb-1 flex items-center gap-3 text-[12px] font-bold uppercase tracking-widest text-(--rg-mu)">
-                        <div>{g.0}</div><div class="flex-1 h-px bg-(--rg-line)"></div>
-                    </div>
-                    <div class="flex flex-col gap-0.5">
-                        {#each g.1 as e (e.id)}{@include "EpisodeRow.ui"}{/each}
-                    </div>
-                {/each}
+                <k-virtual-grid count={sv.total} start={sv.shown_from} onrange={|r| Msg::Show(ShowMsg::Range(r))} class="grid grid-cols-1 gap-y-0.5">
+                    {#each sv.episodes as row (row.1.id)}
+                        <div class="flex flex-col min-w-0">
+                            {#if let Some(month) = &row.0}
+                                <div class="mt-6 mb-1 flex items-center gap-3 text-[12px] font-bold uppercase tracking-widest text-(--rg-mu)">
+                                    <div>{month}</div><div class="flex-1 h-px bg-(--rg-line)"></div>
+                                </div>
+                            {/if}
+                            {@const e = &row.1}{@include "EpisodeRow.ui"}
+                        </div>
+                    {/each}
+                </k-virtual-grid>
             {/if}
         </div>
     </div>

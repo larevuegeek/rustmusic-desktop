@@ -7,7 +7,7 @@ pub enum GenresMsg {
     OpenUntagged,
     ClearFilters,
     Letter(String),
-    /// Défilement de la liste : décalage et décalage maximal (fenêtre qui glisse).
-    Scrolled(f32, f32),
+    /// Éléments à bâtir, demandés par la grille fenêtrée (`onrange`).
+    Range(std::ops::Range<usize>),
     Play(String, bool),
 }

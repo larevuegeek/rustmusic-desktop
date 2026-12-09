@@ -47,23 +47,23 @@
 
         <div class="flex-1 relative min-h-0">
             {#each [page.window.view] as view (view)}
-            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16"
-                 onscroll={|s: ScrollMetrics| Msg::Genres(GenresMsg::Scrolled(s.offset, s.max_offset()))}>
+            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
                 {#if gv.items.is_empty()}
                     <EmptyResult message={t("genres_view.no_match")} clear_label={t("genres_view.clear_filters")}
                                  onclear={if page.active_filters() {Some(Msg::Genres(GenresMsg::ClearFilters))} else {None}} />
                 {:else if self.views.view_mode == ViewMode::Grid}
-                    <div class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-3">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genres(GenresMsg::Range(r))}
+                                    class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-3">
                         {#each gv.items as genre (genre.name.as_str())}
                             <div class="relative min-w-0" memo={(genre, gv.target.as_deref() == Some(genre.name.as_str()), genre.covers.iter().map(|c| cx.resources.cover_small_id(c)).collect::<Vec<_>>())} style:scroll_initial_target={gv.target.as_deref() == Some(genre.name.as_str())}>{@include "GenreCard.ui"}</div>
                         {/each}
-                    </div>
+                    </k-virtual-grid>
                 {:else}
-                    <div class="flex flex-col pt-2">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genres(GenresMsg::Range(r))} class="grid grid-cols-1 pt-2">
                         {#each gv.items as (i, genre) (genre.name.as_str())}
                             <div class="flex flex-col" memo={(i, genre, gv.target.as_deref() == Some(genre.name.as_str()), genre.covers.iter().map(|c| cx.resources.cover_small_id(c)).collect::<Vec<_>>())} style:scroll_initial_target={gv.target.as_deref() == Some(genre.name.as_str())}>{@include "GenreRow.ui"}</div>
                         {/each}
-                    </div>
+                    </k-virtual-grid>
                 {/if}
             </div>
             {/each}

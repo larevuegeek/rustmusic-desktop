@@ -13,7 +13,7 @@ pub struct TrackView {
     /// Artistes crédités, avec leur page s'ils sont dans la bibliothèque.
     pub credits: Vec<(String, Option<Route>)>,
     pub album: Option<(String, Option<Route>)>,
-    pub year: Option<(String, Route)>,
+    pub year: Option<(String, crate::models::app::Msg)>,
     pub duration: Option<String>,
     /// « Piste 3 sur 12 ».
     pub number: Option<(String, Option<String>)>,

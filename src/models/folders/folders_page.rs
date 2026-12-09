@@ -12,5 +12,8 @@ pub struct FoldersPage {
     pub sort: &'static str,
     pub without_covers: bool,
     /// Les éléments bâtis du dossier ouvert.
+    /// Dossiers en grille (tout, en liste).
     pub window: ListWindow,
+    /// Fichiers en grille.
+    pub files_window: ListWindow,
 }

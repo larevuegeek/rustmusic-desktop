@@ -72,15 +72,18 @@ impl MusicApp {
             (e.title.clone(), progress_pct, t_with("podcasts.remaining", &[("t", &episode_duration(d - e.position))]), self.episode_state(e) == Some(true))
         });
         let visible = self.show_visible();
-        let mut months: Vec<(String, String, Vec<EpisodeRow>)> = Vec::new();
-        for e in &visible[page.window.range(visible.len())] {
-            let key = e.published_at.as_deref().and_then(|d| d.get(..7)).unwrap_or("").to_string();
-            if months.last().is_none_or(|(c, ..)| *c != key) {
-                months.push((key.clone(), if key.is_empty() { t("podcasts.undated") } else { month_title(&key) }, Vec::new()));
-            }
+        let month = |i: usize| visible[i].published_at.as_deref().and_then(|d| d.get(..7)).unwrap_or("");
+        let range = page.window.range(visible.len());
+        let shown_from = range.start;
+        let mut episodes: Vec<(Option<String>, EpisodeRow)> = Vec::new();
+        for i in range {
+            let e = visible[i];
+            // Titre du mois sur le premier épisode du mois (comparé au précédent de toute la liste).
+            let key = month(i);
+            let header = (i == 0 || month(i - 1) != key).then(|| if key.is_empty() { t("podcasts.undated") } else { month_title(key) });
             let d = e.duration.unwrap_or(0) as f64;
             let in_progress = !e.played && e.position > 0. && e.position < d;
-            months.last_mut().unwrap().2.push(EpisodeRow {
+            episodes.push((header, EpisodeRow {
                 id: e.id,
                 new_one: e.is_new && !e.played,
                 date: episode_date(e.published_at.as_deref()),
@@ -95,7 +98,7 @@ impl MusicApp {
                 playback: self.episode_state(e),
                 download: page.downloads.contains(&e.id),
                 menu: page.menu_episode == Some(e.id) && self.menu == Some(Menu::Popup("podcast.episode")),
-            });
+            }));
         }
         Some(ShowView {
             title: p.title.clone(),
@@ -112,7 +115,9 @@ impl MusicApp {
             has_unplayed: unplayed > 0,
             description: p.description.clone().filter(|d| !d.trim().is_empty()).map(|d| html_text(&d)),
             description_open: page.description,
-            months: months.into_iter().map(|(_, title, l)| (title, l)).collect(),
+            total: visible.len(),
+            shown_from,
+            episodes,
             empty: visible.is_empty(),
             older: page.older,
             unplayed_only: page.unplayed_only,

@@ -31,6 +31,14 @@ pub fn avatar(name: &str) -> (String, f32) {
     (initials, hue as f32)
 }
 
+/// Menu d'un artiste ou d'un compositeur, ouvert en `at`.
+pub fn artist_menu(route: &Route, id: &str, name: &str, at: crate::models::tracks::TrackMenuAt) -> Msg {
+    match route {
+        Route::Composer(name) => Msg::CollOpen(at, name.clone(), crate::models::library::CollectionSource::Composer(name.clone())),
+        _ => Msg::Sidebar(crate::models::sidebar::SidebarMsg::ItemOpen(at, crate::models::sidebar::PinKind::Artist, id.to_string(), name.to_string())),
+    }
+}
+
 impl ArtistItem {
     /// Ce que coche la sélection : l'artiste ou le compositeur.
     pub fn source(&self) -> Option<crate::models::library::CollectionSource> {
@@ -49,11 +57,12 @@ impl ArtistItem {
 
     /// Menu de l'artiste, ou du compositeur (ses morceaux).
     pub fn menu(&self) -> Msg {
-        let at = crate::models::tracks::TrackMenuAt::Named(self.more_id());
-        match &self.route {
-            Route::Composer(name) => Msg::CollOpen(at, name.clone(), crate::models::library::CollectionSource::Composer(name.clone())),
-            _ => Msg::Sidebar(crate::models::sidebar::SidebarMsg::ItemOpen(at, crate::models::sidebar::PinKind::Artist, self.id.clone(), self.name.clone())),
-        }
+        artist_menu(&self.route, &self.id, &self.name, crate::models::tracks::TrackMenuAt::Named(self.more_id()))
+    }
+
+    /// Le menu du clic droit : `route`, `id` et `name` de la carte (`artist_menu`).
+    pub fn menu_keys(&self) -> (Route, String, String) {
+        (self.route.clone(), self.id.clone(), self.name.clone())
     }
 
     pub fn from_view(a: &ArtistListRow) -> Self {

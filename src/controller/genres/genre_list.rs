@@ -47,10 +47,10 @@ impl MusicApp {
                 }
                 return self.handle(Msg::Go(Route::Library(Section::Albums)));
             }
-            GenresMsg::Scrolled(offset, max) => {
-                let (len, export) = (self.genres_visible().len(), self.export);
+            GenresMsg::Range(range) => {
+                let export = self.export;
                 let Some(page) = self.views.genres.as_mut() else { return false };
-                return page.window.scrolled(offset, max, len, export);
+                return page.window.requested(range, export);
             }
             GenresMsg::Letter(l) => {
                 let Some(i) = self.genres_visible().iter().position(|g| sort_letter(&g.name) == l) else { return false };
@@ -79,7 +79,7 @@ impl MusicApp {
                 page.main_items = false;
                 page.without_genre = false;
             }
-            GenresMsg::Play(..) | GenresMsg::OpenUntagged | GenresMsg::Scrolled(..) | GenresMsg::Letter(_) => {}
+            GenresMsg::Play(..) | GenresMsg::OpenUntagged | GenresMsg::Range(..) | GenresMsg::Letter(_) => {}
         }
         page.window.reset();
         true

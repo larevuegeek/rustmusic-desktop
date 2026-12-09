@@ -5,3 +5,6 @@ pub(crate) mod library_header;
 pub(crate) mod library_import;
 pub(crate) mod library_stats;
 pub(crate) mod library_fetch;
+
+#[cfg(test)]
+mod tests;

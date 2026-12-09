@@ -88,6 +88,18 @@ impl MusicApp {
         );
     }
 
+    /// Le dossier d'un album ou d'un artiste dans l'Explorateur (le Finder).
+    pub(crate) fn reveal_collection(&mut self, source: CollectionSource) {
+        self.collection_with_tracks(source, |me, tracks_list| {
+            let roots: Vec<&str> = me.data.library_dirs.iter().map(|d| d.path.as_str()).collect();
+            let paths: Vec<&str> = tracks_list.iter().map(|x| x.path.as_str()).collect();
+            if let Some(target) = crate::mapper::library::collection_menu::reveal_target(&paths, &roots) {
+                crate::app::music_app::tasks::reveal(&target);
+            }
+            false
+        })
+    }
+
     /// Toute la collection dans la file, lecture depuis le premier morceau.
     pub(crate) fn play_collection(&mut self, source: CollectionSource) {
         let profile = self.data.profile_id().unwrap_or(0);
@@ -212,6 +224,7 @@ impl MusicApp {
                 me.offline_keep(paths, None);
                 false
             }),
+            CollectionMenuMsg::Reveal => self.reveal_collection(m.source),
             CollectionMenuMsg::EditTags => {
                 if let CollectionSource::Album { id, .. } = m.source {
                     return self.handle(Msg::Go(Route::Tags(Some(id))));

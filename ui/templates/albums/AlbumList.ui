@@ -53,26 +53,26 @@
 
         <div class="flex-1 relative min-h-0">
             {#each [page.window.view] as view (view)}
-            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16"
-                 onscroll={|s: ScrollMetrics| Msg::Albums(AlbumsMsg::Scrolled(s.offset, s.max_offset()))}>
+            <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
                 {#if av.items.is_empty()}
                     <EmptyResult message={av.empty.clone()} clear_label={t("albums_view.clear_filters")}
                                  onclear={if page.active_filters() {Some(Msg::Albums(AlbumsMsg::ClearFilters))} else {None}} />
                 {:else}
                     {#if self.views.view_mode == ViewMode::Grid}
-                        <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
+                        <k-virtual-grid count={av.total} start={av.shown_from} onrange={|r| Msg::Albums(AlbumsMsg::Range(r))}
+                                        class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
                             {#each av.items as album (album.id.as_str())}
                                 <div class="relative min-w-0" memo={(debug_key(album), av.target.as_deref() == Some(album.id.as_str()), cx.resources.cover_id(&album.cover))} style:scroll_initial_target={av.target.as_deref() == Some(album.id.as_str())}>
                                     {@include "AlbumCard.ui"}
                                 </div>
                             {/each}
-                        </div>
+                        </k-virtual-grid>
                     {:else}
-                        <div class="flex flex-col pt-2">
+                        <k-virtual-grid count={av.total} start={av.shown_from} onrange={|r| Msg::Albums(AlbumsMsg::Range(r))} class="grid grid-cols-1 pt-2">
                             {#each av.items as (i, album) (album.id.as_str())}
                                 <div class="flex flex-col" memo={(i, debug_key(album), av.target.as_deref() == Some(album.id.as_str()), cx.resources.cover_id(&album.cover))} style:scroll_initial_target={av.target.as_deref() == Some(album.id.as_str())}>{@include "AlbumRow.ui"}</div>
                             {/each}
-                        </div>
+                        </k-virtual-grid>
                     {/if}
                 {/if}
             </div>

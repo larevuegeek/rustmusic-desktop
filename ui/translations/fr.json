@@ -1081,6 +1081,9 @@
     "cover_search_deezer": "Chercher sur Deezer",
     "edit_playlist": "Modifier la playlist",
     "enqueue_all": "Ajouter tout à la file",
+    "reveal_explorer": "Afficher dans l'Explorateur",
+    "reveal_finder": "Afficher dans le Finder",
+    "reveal_files": "Afficher dans le dossier",
     "no_playlist": "Aucune playlist",
     "play_all_album": "Lire tout l'album",
     "play_all_genre": "Lire tout le genre",
@@ -2076,7 +2079,8 @@
     "same_genre": "Du même genre",
     "no_tracks": "Aucun titre pour cet artiste.",
     "loading": "Chargement de l'artiste…",
-    "error": "Impossible de charger l'artiste"
+    "error": "Impossible de charger l'artiste",
+    "decades": "Décennies de l'artiste"
   },
   "track_view": {
     "back": "Morceaux",

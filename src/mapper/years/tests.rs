@@ -47,3 +47,11 @@ fn the_most_present_artists_come_first() {
     assert_eq!(top_artists(&refs, 3), ["Yes", "Can"]);
     assert_eq!(top_artists(&refs, 1), ["Yes"]);
 }
+
+#[test]
+fn a_year_link_opens_the_year_inside_its_decade() {
+    use crate::models::{app::Msg, years::YearsMsg};
+    assert_eq!(super::year_list::year_open(1995), Msg::Years(YearsMsg::Open(1990, Some(1995))));
+    assert_eq!(super::year_list::year_open(2000), Msg::Years(YearsMsg::Open(2000, Some(2000))));
+    assert_eq!(super::year_list::decade_open(2010), Msg::Years(YearsMsg::Open(2010, None)));
+}

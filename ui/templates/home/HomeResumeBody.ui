@@ -34,8 +34,31 @@
             {/if}
         {/if}
 
-        <div class="text-[#3d403c] dark:text-white/85 truncate" class:text-sm={tier == 0} class:text-base={tier == 1 || tier == 2} class:text-lg={tier == 3}
-             title={[f.artist_name.as_str(), f.album.as_str(), f.year.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")}>{[f.artist_name.as_str(), f.album.as_str(), f.year.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")}</div>
+        <div class="flex items-center gap-1.5 min-w-0 whitespace-nowrap text-[#3d403c] dark:text-white/85" class:text-sm={tier == 0} class:text-base={tier == 1 || tier == 2} class:text-lg={tier == 3}>
+            {#if !f.artist_name.is_empty()}
+                {#if let Some(open) = self.playing_link(PlayingLink::Artist, &f.year).filter(|_| vm.hero_loaded)}
+                    <div class="shrink-0 max-w-[60%] min-w-0 truncate cursor-pointer hover:underline underline-offset-3" onclick={open} title={f.artist_name.as_str()}>{f.artist_name}</div>
+                {:else}
+                    <div class="shrink-0 max-w-[60%] min-w-0 truncate" title={f.artist_name.as_str()}>{f.artist_name}</div>
+                {/if}
+            {/if}
+            {#if !f.album.is_empty()}
+                {#if !f.artist_name.is_empty()}<div class="shrink-0">·</div>{/if}
+                {#if let Some(open) = self.playing_link(PlayingLink::Album, &f.year).filter(|_| vm.hero_loaded)}
+                    <div class="min-w-0 truncate cursor-pointer hover:underline underline-offset-3" onclick={open} title={f.album.as_str()}>{f.album}</div>
+                {:else}
+                    <div class="min-w-0 truncate" title={f.album.as_str()}>{f.album}</div>
+                {/if}
+            {/if}
+            {#if !f.year.is_empty()}
+                {#if !f.artist_name.is_empty() || !f.album.is_empty()}<div class="shrink-0">·</div>{/if}
+                {#if let Some(open) = self.playing_link(PlayingLink::Year, &f.year)}
+                    <div class="shrink-0 cursor-pointer hover:underline underline-offset-3" onclick={open}>{f.year}</div>
+                {:else}
+                    <div class="shrink-0">{f.year}</div>
+                {/if}
+            {/if}
+        </div>
 
         {#if tier >= 2}
         <div class="flex items-center gap-3 mt-2.5 text-sm font-mono [.home-maquette_&]:font-(family-name:--font-mono) tabular-nums text-[#5e625d] dark:text-white/75">

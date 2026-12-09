@@ -13,6 +13,7 @@ use karbon_ui::intl;
 use crate::helper::string::string::hue;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Msg;
+use crate::models::genres::GenreMsg;
 use crate::models::app::{Route, Section};
 use crate::mapper::albums::album_detail::album_item;
 use crate::mapper::albums::album_detail::sort_tracks;
@@ -206,16 +207,6 @@ impl MusicApp {
         page.view.unwrap_or(if albums.is_empty() && page.period.is_none() { "morceaux" } else { "albums" })
     }
 
-    /// Éléments de la liste de l'onglet ouvert.
-    pub(crate) fn genre_list_len(&self) -> usize {
-        let albums = self.genre_albums();
-        match self.genre_tab(&albums) {
-            "albums" => albums.len(),
-            "artistes" => self.genre_artists().1.len(),
-            _ => self.genre_tracks().len(),
-        }
-    }
-
 
     pub fn genre_view(&self) -> Option<GenreView> {
         let page = self.views.genre.as_ref()?;
@@ -230,6 +221,11 @@ impl MusicApp {
         let (as_artist, artists) = self.genre_artists();
         let all_artists = if filtered { self.artists_of(page.tracks.iter().collect()).1 } else { artists.clone() };
         let view = self.genre_tab(&albums);
+        let mut total = match view {
+            "albums" => albums.len(),
+            "artistes" => artists.len(),
+            _ => 0,
+        };
         let mix = page.mix.as_deref().and_then(|k| self.mix_tile(k));
         let quality = page.quality.as_ref();
         let h = match (page.period, &mix) {
@@ -327,7 +323,8 @@ impl MusicApp {
         let (mut tracks, mut table) = (Vec::new(), None);
         if view == "morceaux" {
             let tries = self.genre_sorted();
-            let range = page.window.range(tries.len());
+            total = tries.len();
+            let range = page.window.range(total);
             let first = range.start;
             let visible = &tries[range];
             if grid {
@@ -361,7 +358,9 @@ impl MusicApp {
                     })
                     .collect();
             } else {
-                table = Some(self.track_table(visible, false, Some(&page.sort), page.asc, false));
+                let mut tb = self.track_table(visible, false, Some(&page.sort), page.asc, false);
+                tb.window = Some((total, first, |r| Msg::Genre(GenreMsg::Range(r))));
+                table = Some(tb);
             }
         }
         let portrait = as_artist.and_then(|a| a.thumbnail_path.clone()).or_else(|| page.photo.clone());
@@ -472,6 +471,8 @@ impl MusicApp {
             view,
             album_sorts,
             sorts,
+            total,
+            shown_from: page.window.range(total).start,
             albums: if view == "albums" { albums[page.window.range(albums.len())].iter().map(|a| album_item(a)).collect() } else { Vec::new() },
             artists: if view == "artistes" { artists[page.window.range(artists.len())].iter().map(|a| ArtistItem::from_view(a)).collect() } else { Vec::new() },
             tracks,

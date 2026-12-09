@@ -6,5 +6,7 @@ pub enum ItemMsg {
     Check,
     /// La fenêtre du portrait (artiste).
     Portrait,
+    /// Le dossier dans l'Explorateur (le Finder).
+    Reveal,
     Close,
 }

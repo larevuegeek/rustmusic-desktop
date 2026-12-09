@@ -56,6 +56,8 @@ pub fn queue_view(
         next_label,
         can_clear: upcoming_total(queue) > 0 && current.is_some(),
         rows: upcoming(queue, window).into_iter().map(|(index, track)| queue_row(index, track)).collect(),
+        total: upcoming_total(queue),
+        shown_from: window.range(upcoming_total(queue)).start,
     }
 }
 

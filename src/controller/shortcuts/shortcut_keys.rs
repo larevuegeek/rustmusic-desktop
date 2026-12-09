@@ -2,7 +2,7 @@
 //! RustMusic, et saisie d'une nouvelle combinaison dans Réglages › Raccourcis.
 
 use crate::app::music_app::MusicApp;
-use crate::models::app::{Route, SettingsPage};
+use crate::models::app::{Msg, Route, SettingsPage};
 use crate::mapper::settings::{binding_text, ACTIONS};
 use karbon_ui::hotkeys::Hotkey;
 use karbon_ui::intl::t;
@@ -33,6 +33,12 @@ impl MusicApp {
         // Une fenêtre par-dessus garde ses touches.
         if self.views.popin.is_some() {
             return false;
+        }
+        // Boutons de côté de la souris (ou touches Précédent, Suivant) : l'historique, comme un navigateur.
+        match press.key {
+            KeyCode::BrowserBack => return self.handle(Msg::Back),
+            KeyCode::BrowserForward => return self.handle(Msg::Forward),
+            _ => {}
         }
         let Some(hotkey) = Hotkey::from_press(&press) else { return false };
         let Some(action) = ACTIONS.iter().map(|a| a.0).find(|a| self.shortcut_hotkeys(a).contains(&hotkey)) else {

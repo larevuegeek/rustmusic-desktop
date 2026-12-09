@@ -15,7 +15,11 @@ pub struct ShowView {
     pub has_unplayed: bool,
     pub description: Option<String>,
     pub description_open: bool,
-    pub months: Vec<(String, Vec<EpisodeRow>)>,
+    /// Épisodes bâtis, chacun avec le titre de son mois s'il l'ouvre.
+    pub episodes: Vec<(Option<String>, EpisodeRow)>,
+    /// Épisodes en tout et rang du premier bâti (grille fenêtrée).
+    pub total: usize,
+    pub shown_from: usize,
     pub empty: bool,
     pub older: bool,
     pub unplayed_only: bool,

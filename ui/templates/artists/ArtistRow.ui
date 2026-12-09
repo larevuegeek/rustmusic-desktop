@@ -1,6 +1,7 @@
 <button class="group relative w-full grid items-center gap-4 py-2 pr-3 rounded-xl text-left cursor-pointer transition-colors
                grid-cols-[56px_minmax(0,1fr)_90px_90px_90px_110px] max-[900px]:grid-cols-[48px_minmax(0,1fr)_80px_40px] hover:bg-(--rg-carte)"
-        class:pl-2={artist.checked.is_none()} class:pl-12={artist.checked.is_some()} class:rg-picked={artist.checked == Some(true)} onclick={artist.open.clone()}>
+        class:pl-2={artist.checked.is_none()} class:pl-12={artist.checked.is_some()} class:rg-picked={artist.checked == Some(true)} onclick={artist.open.clone()}
+        oncontextmenu={{ let (route, id, name) = artist.menu_keys(); move |r: ContextMenuRequest| crate::mapper::artists::artist_item::artist_menu(&route, &id, &name, TrackMenuAt::from_request(&r)) }}>
     {#if i > 0}
         <div class="absolute top-0 left-19 right-3 h-px bg-(--rg-line) group-hover:opacity-0"></div>
     {/if}

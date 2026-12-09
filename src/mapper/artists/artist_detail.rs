@@ -106,11 +106,23 @@ impl MusicApp {
         let track_count = if page.loading_tracks { tracks.len() as i64 } else { artist.total_tracks };
         let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
         let ans: Vec<i32> = own.iter().filter_map(|a| a.year).filter(|y| *y > 0).collect();
-        let period = match (ans.iter().min(), ans.iter().max()) {
-            (Some(a), Some(b)) if a == b => Some(a.to_string()),
-            (Some(a), Some(b)) => Some(format!("{a} – {b}")),
-            _ => None,
+        let year = |y: i32| (y.to_string(), crate::mapper::years::year_list::year_open(i64::from(y)));
+        let years = match (ans.iter().min(), ans.iter().max()) {
+            (Some(a), Some(b)) if a == b => vec![year(*a)],
+            (Some(a), Some(b)) => vec![year(*a), year(*b)],
+            _ => Vec::new(),
         };
+        let decades: std::collections::BTreeSet<i64> = ans.iter().map(|y| i64::from(*y) / 10 * 10).collect();
+        let decades = decades
+            .into_iter()
+            .map(|d| crate::models::app::Choice {
+                label: intl::t_with("home.decade_name", &[("d", &crate::mapper::genres::genre_detail::short_decade(d))]),
+                icon: "material-symbols:calendar-month-outline-rounded".into(),
+                active: false,
+                msg: crate::mapper::years::year_list::decade_open(d),
+                icon_only: false,
+            })
+            .collect();
         let mut count: Vec<(String, usize)> = Vec::new();
         for x in tracks {
             for g in x.genre.as_deref().map(split_genres).unwrap_or_default() {
@@ -137,7 +149,7 @@ impl MusicApp {
         let discography = (!disco.is_empty()).then(|| {
             let items = disco
                 .iter()
-                .map(|a| AlbumItem { open: Msg::Artist(ArtistMsg::GoTo(a.id.clone())), ..album_item(a) })
+                .map(|a| AlbumItem { open: Msg::Go(Route::Album(a.id.clone())), ..album_item(a) })
                 .collect();
             self.carousel(
                 "discographie",
@@ -281,7 +293,8 @@ impl MusicApp {
             albums_n: (nb_albums > 0).then(|| (intl::number(nb_albums), pl(nb_albums, "library_head.albums_one", "library_head.albums_n"))),
             tracks_n: (intl::number(track_count), pl(track_count, "library_head.tracks_one", "library_head.tracks_n")),
             duration: if duration_s > 0. { intl::duration(duration_s) } else { String::new() },
-            period,
+            years,
+            decades,
             liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.liked.contains(&x.path)),
             has_tracks: !tracks.is_empty(),
             genres,

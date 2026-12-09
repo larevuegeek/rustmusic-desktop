@@ -99,6 +99,8 @@ pub fn panel(queue: &QueueStateRow, current: Option<&QueueTrack>, status: Status
         now_playing: current.map(now_playing),
         upcoming_count: (total > 0)
             .then(|| t_count(total as i64, "queue_panel.upcoming_one", "queue_panel.upcoming_n")),
+        total,
+        shown_from: window.range(total).start,
         upcoming: upcoming(queue, window)
             .into_iter()
             .map(|(index, track)| QueueRowView {

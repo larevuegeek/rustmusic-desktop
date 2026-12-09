@@ -1,6 +1,5 @@
 <div class="relative flex-1 min-h-0 flex flex-col border-t border-(--lc-trait) bg-(--lc-panneau)">
-    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pb-2"
-         onscroll={|s: ScrollMetrics| Msg::QueueScrolled(s.offset, s.max_offset())}>
+    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pb-2">
         {#if let Some(in_progress) = &q.now_playing}
             <div class="flex items-center justify-between px-4 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-(--lc-mu)"><div>{t("mini.now_playing")}</div></div>
             <div class="flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] bg-(--lc-encours)">
@@ -31,6 +30,7 @@
         {#if q.rows.is_empty()}
             <p class="m-0 px-4 py-4 text-xs text-(--lc-mu)">{t("mini.queue_empty")}</p>
         {:else}
+            <k-virtual-grid count={q.total} start={q.shown_from} onrange={|r| Msg::QueueRange(r)} class="grid grid-cols-1">
             {#each q.rows as row (row.queue_id.as_str())}
                 <div class="group flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] cursor-pointer transition-colors hover:bg-(--lc-survol)"
                      onclick={Msg::Mini(MiniMsg::Play(row.index))}>
@@ -53,6 +53,7 @@
                     </button>
                 </div>
             {/each}
+            </k-virtual-grid>
         {/if}
     </div>
 </div>

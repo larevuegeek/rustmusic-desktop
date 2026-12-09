@@ -1081,6 +1081,9 @@
     "cover_search_deezer": "Auf Deezer suchen",
     "edit_playlist": "Playlist bearbeiten",
     "enqueue_all": "Alles zur Warteschlange",
+    "reveal_explorer": "Im Explorer anzeigen",
+    "reveal_finder": "Im Finder anzeigen",
+    "reveal_files": "Im Ordner anzeigen",
     "no_playlist": "Keine Playlist",
     "play_all_album": "Ganzes Album abspielen",
     "play_all_genre": "Ganzes Genre abspielen",
@@ -2076,7 +2079,8 @@
     "same_genre": "Gleiches Genre",
     "no_tracks": "Keine Titel für diesen Künstler.",
     "loading": "Künstler wird geladen…",
-    "error": "Künstler konnte nicht geladen werden"
+    "error": "Künstler konnte nicht geladen werden",
+    "decades": "Jahrzehnte des Künstlers"
   },
   "track_view": {
     "back": "Titel",

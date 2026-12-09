@@ -46,6 +46,9 @@ pub struct GenreView {
     pub view: &'static str,
     pub album_sorts: Vec<Choice>,
     pub sorts: Vec<SortChoice>,
+    /// Éléments de l'onglet en tout et rang du premier bâti (grille fenêtrée).
+    pub total: usize,
+    pub shown_from: usize,
     pub albums: Vec<AlbumItem>,
     pub artists: Vec<ArtistItem>,
     /// Les morceaux de la grille, ligne par ligne.

@@ -175,10 +175,12 @@ impl MusicApp {
         };
         let visible = self.genres_visible();
         let letters = LETTERS.iter().map(|l| (*l, visible.iter().any(|g| sort_letter(&g.name) == *l))).collect();
-        let items: Vec<GenreItem> = if page.without_genre {
-            vec![self.genre_item(&pseudo, total, max, true)]
+        let (items, count, shown_from): (Vec<GenreItem>, usize, usize) = if page.without_genre {
+            (vec![self.genre_item(&pseudo, total, max, true)], 1, 0)
         } else {
-            visible[page.window.range(visible.len())].iter().map(|g| self.genre_item(g, total, max, false)).collect()
+            let range = page.window.range(visible.len());
+            let from = range.start;
+            (visible[range].iter().map(|g| self.genre_item(g, total, max, false)).collect(), visible.len(), from)
         };
         let target = page.window.target_slot().and_then(|k| items.get(k)).map(|g| g.name.clone());
         let (sort_label, sort_icon) = SORTS
@@ -193,6 +195,8 @@ impl MusicApp {
         let views = self.view_choices();
         Some(GenresView {
             items,
+            total: count,
+            shown_from,
             target,
             untagged: pseudo.total_albums,
             untagged_n: intl::number(pseudo.total_albums),

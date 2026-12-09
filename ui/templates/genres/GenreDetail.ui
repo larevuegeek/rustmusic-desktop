@@ -20,8 +20,7 @@
     <div class="flex items-center justify-center h-full text-(--rg-mu)"><Spinner width={26.} /></div>
 {:else}
 {#if let Some(gv) = self.genre_view()}
-<div class="relative h-full overflow-y-auto scrollbar-app"
-     onscroll={|s: ScrollMetrics| Msg::Genre(GenreMsg::Scrolled(s.offset, s.max_offset()))}>
+<div class="relative h-full overflow-y-auto scrollbar-app">
     <div class="album-lueur absolute inset-x-0 top-0 h-115 pointer-events-none" style:--h={gv.tint.0} style:--s={gv.tint.1}></div>
 
     <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
@@ -194,25 +193,25 @@
                 <p class="m-0 py-10 text-center text-sm text-(--rg-mu)">{gv.empty}</p>
             {:else}
                 {#if self.views.view_mode == ViewMode::Grid}
-                    <div class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6">
                         {#each gv.albums as album (album.id.as_str())}<div class="min-w-0">{@include "../albums/AlbumCard.ui"}</div>{/each}
-                    </div>
+                    </k-virtual-grid>
                 {:else}
-                    <div class="flex flex-col">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-1">
                         {#each gv.albums as (i, album) (album.id.as_str())}{@include "../albums/AlbumRow.ui"}{/each}
-                    </div>
+                    </k-virtual-grid>
                 {/if}
             {/if}
         {:else if gv.view == "artistes"}
             <p class="m-0 -mt-2 mb-4 text-[13px] text-(--rg-mu)">{gv.artists_desc}</p>
             {#if self.views.view_mode == ViewMode::Grid}
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6">
+                <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6">
                     {#each gv.artists as artist (artist.id.as_str())}<div class="min-w-0">{@include "../artists/ArtistCard.ui"}</div>{/each}
-                </div>
+                </k-virtual-grid>
             {:else}
-                <div class="flex flex-col">
+                <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-1">
                     {#each gv.artists as (i, artist) (artist.id.as_str())}{@include "../artists/ArtistRow.ui"}{/each}
-                </div>
+                </k-virtual-grid>
             {/if}
         {:else}
             <section>
@@ -221,9 +220,9 @@
                 {:else if !gv.has_tracks}
                     <p class="m-0 py-10 text-center text-sm text-(--rg-mu)">{gv.empty}</p>
                 {:else if self.views.view_mode == ViewMode::Grid}
-                    <div class="grid grid-cols-2 gap-x-7 gap-y-0.5 @max-[900px]:grid-cols-1">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-2 gap-x-7 gap-y-0.5 @max-[900px]:grid-cols-1">
                         {#each gv.tracks as track (track.i)}<div class="min-w-0">{@include "../albums/AlbumTrackRow.ui"}</div>{/each}
-                    </div>
+                    </k-virtual-grid>
                 {:else}
                     {#if let Some(table) = &gv.table}
                         {@include "../tracks/TrackTable.ui"}

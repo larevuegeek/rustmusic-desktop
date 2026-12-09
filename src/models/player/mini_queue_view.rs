@@ -9,4 +9,7 @@ pub struct MiniQueueView {
     pub can_clear: bool,
     /// Les titres à venir bâtis (fenêtre qui glisse) ; vide : « Aucun morceau à suivre ».
     pub rows: Vec<MiniQueueRow>,
+    /// Titres à venir en tout et rang du premier bâti (grille fenêtrée).
+    pub total: usize,
+    pub shown_from: usize,
 }

@@ -55,7 +55,31 @@
                     {/if}
                     <div class="flex gap-1"><div class="font-bold text-(--rg-tx)">{av.tracks_n.0}</div><div>{av.tracks_n.1}</div></div>
                     {#if !av.duration.is_empty()}<div class="text-(--rg-mu2)">·</div><div>{av.duration}</div>{/if}
-                    {#if let Some(p) = &av.period}<div class="text-(--rg-mu2)">·</div><div>{p}</div>{/if}
+                    {#if !av.years.is_empty()}
+                        <div class="text-(--rg-mu2)">·</div>
+                        <div class="flex items-center gap-1">
+                            {#each av.years as (i, y) (i)}
+                                {#if i > 0}<div>–</div>{/if}
+                                <button class="hover:text-(--rg-tx) hover:underline underline-offset-2 cursor-pointer" title={t_with("album_view.year_title", &[("y", &y.0)])}
+                                        onclick={y.1.clone()}><div>{y.0}</div></button>
+                            {/each}
+                        </div>
+                        <div class="relative -my-1">
+                            <button id="artist.decades" class="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors text-(--rg-mu) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
+                                    title={t("artist_view.decades")} aria-label={t("artist_view.decades")} aria-expanded={self.popup("artist.decades")} aria-haspopup="menu"
+                                    onclick={Msg::Menu(Menu::Popup("artist.decades"))}>
+                                <Icon icon="material-symbols:more-horiz" width={18} />
+                            </button>
+                            {#if self.popup("artist.decades")}
+                                <k-popover anchor={Anchor::Element(ElementId::named("artist.decades"))} menu placement="bottom-start" offset="8"
+                                           aria-label={t("artist_view.decades")} onclose={Msg::CloseMenu} class="rg-menu w-55">
+                                    {#each av.decades as (i, o) (i)}
+                                        <MenuItem icon={o.icon.as_str()} active={o.active} onclick={o.msg.clone()}>{o.label}</MenuItem>
+                                    {/each}
+                                </k-popover>
+                            {/if}
+                        </div>
+                    {/if}
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5 mt-2">

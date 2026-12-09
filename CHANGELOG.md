@@ -20,8 +20,29 @@
 - **Images agrandies** : un clic sur la pochette d'un album ou sur le portrait d'un artiste,
   dans leur page, l'affiche en grand (le portrait reste rond) ; clic droit pour la copier.
   La pochette agrandie du lecteur est aussi plus nette.
+- **Années de l'artiste** : dans la page d'un artiste, la première et la dernière année
+  mènent chacune à la page de leur année ; le bouton « … » à côté propose les décennies
+  de sa discographie.
+- **Boutons de côté de la souris** : les boutons Précédent et Suivant d'une souris (et
+  les touches du même nom de certains claviers) reviennent à la page précédente ou
+  passent à la suivante, comme dans un navigateur.
+- **Afficher dans l'Explorateur** (le Finder sur Mac) : le clic droit sur un album ou
+  un artiste, et le menu « … » d'un artiste, ouvrent son dossier ; pour un morceau,
+  l'entrée existante prend ce nom. Les cartes et lignes d'artistes ont maintenant un
+  menu au clic droit.
+- **Accueil** : dans le morceau en cours, l'artiste, l'album et l'année mènent à leur page.
 
 ### Corrections
+- Grandes bibliothèques en grille large (#74) : la grille des albums, artistes ou genres
+  ne reste plus bloquée près du début sur un grand écran. Les longues listes (albums,
+  artistes, genres, page d'un genre, dossiers, épisodes d'un podcast, atelier des tags,
+  file d'attente) passent par la grille fenêtrée de karbon-ui : elle demande elle-même
+  les cartes autour de la vue, en rangées entières, et la barre de défilement couvre
+  toute la liste dès l'ouverture. Merci à @aitonydev pour le diagnostic.
+- Page d'un artiste : un clic sur un album de la discographie ouvre sa page (il dépliait
+  seulement l'album dans la liste des titres, plus bas, hors de vue).
+- L'année d'un album ou d'un morceau, dans leur page, mène à la page de cette année
+  (elle ouvrait la liste des albums, ou une mauvaise décennie).
 - Thème sombre avec contraste élevé : la couleur d'accent choisie s'applique ; elle
   était ignorée dans ce mode.
 - Paroles : l'étiquette de la source nomme le fichier réellement lu (« fichier .lrc »,

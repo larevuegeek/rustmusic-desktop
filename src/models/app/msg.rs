@@ -119,11 +119,11 @@ pub enum Msg {
     Repeat,
     /// Un morceau de la file, par index.
     PlayQueue(usize),
-    /// Volet de la file : vider, retirer un titre (`queue_id`), défilement de la liste
-    /// (décalage et décalage maximal : fenêtre qui glisse).
+    /// Volet de la file : vider, retirer un titre (`queue_id`), titres à bâtir (demandés
+    /// par la grille fenêtrée).
     QueueClear,
     QueueRemove(String),
-    QueueScrolled(f32, f32),
+    QueueRange(std::ops::Range<usize>),
     /// Pochette du morceau en cours agrandie, ou refermée.
     CoverZoom(bool),
     /// Agrandit une image (pochette d'album, portrait d'artiste rond).

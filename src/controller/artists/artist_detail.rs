@@ -3,8 +3,6 @@
 use crate::models::artists::*;
 use std::collections::HashSet;
 use crate::app::music_app::MusicApp;
-use crate::models::app::Msg;
-use crate::models::app::Route;
 use crate::commands::library::library_command;
 
 /// « Various Artists » n'est pas un artiste voisin.
@@ -104,20 +102,6 @@ impl MusicApp {
                     page.open_items.clear();
                 } else {
                     page.open_items = keys.into_iter().collect();
-                }
-            }
-            ArtistMsg::GoTo(id) => {
-                if !self.artist_group() {
-                    if let Some(page) = self.views.artist.as_mut() {
-                        page.sort = "year".into();
-                        page.asc = false;
-                    }
-                }
-                if !self.artist_groups().iter().any(|g| g.key == id) {
-                    return self.handle(Msg::Go(Route::Album(id)));
-                }
-                if let Some(page) = self.views.artist.as_mut() {
-                    page.open_items.insert(id);
                 }
             }
             ArtistMsg::Covers => self.views.artist_artwork = !self.views.artist_artwork,
