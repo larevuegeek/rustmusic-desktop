@@ -8,6 +8,18 @@
   teinte, aperçu, valeur hexadécimale à taper). La couleur s'applique au relâchement ou
   à la validation du code ; la pastille prend ensuite cette couleur et garde son « + »
   pour la modifier. Merci à @Neo-Hamilton pour l'idée du sélecteur.
+- **Paroles à imprimer** : le volet des paroles a un bouton Imprimer. Une fenêtre règle
+  la page avant l'impression : taille du texte (jusqu'à « Karaoké »), alignement à gauche
+  ou centré, une ou deux colonnes, et ce qui figure en tête (titre, artiste, album et
+  année, pochette, traductions s'il y en a), avec l'aperçu de la première page. La page
+  s'ouvre dans le navigateur, prête à imprimer ; les couplets ne sont jamais coupés
+  entre deux pages. La mise en page est gardée pour la fois suivante.
+- **Paroles en texte** : un bouton Télécharger écrit les paroles dans un fichier .txt du
+  dossier Téléchargements (« Artiste - Titre.txt »), sans jamais écraser un fichier.
+  L'enregistrement à côté du morceau garde son bouton, désormais une disquette.
+- **Images agrandies** : un clic sur la pochette d'un album ou sur le portrait d'un artiste,
+  dans leur page, l'affiche en grand (le portrait reste rond) ; clic droit pour la copier.
+  La pochette agrandie du lecteur est aussi plus nette.
 
 ### Corrections
 - Thème sombre avec contraste élevé : la couleur d'accent choisie s'applique ; elle
@@ -21,6 +33,14 @@
   renommage. Le détail technique, en anglais, reste dessous.
 - Un épisode de podcast ou un morceau de serveur qui ne peut pas se lire le dit dans une
   notification, et le lecteur s'arrête ; avant, rien ne s'affichait.
+- Enchaînement sans blanc : le morceau suivant n'est plus compté comme écouté dès sa
+  première seconde, et sa position de reprise n'est plus faussée par celle du précédent.
+- L'application ne se ferme plus d'un coup au passage d'un morceau à l'autre en lecture
+  sans blanc : la barre de progression recevait un instant la position du morceau
+  précédent, plus grande que la durée du suivant. Pendant ce passage, le lecteur montre
+  aussi le bon morceau au lieu du dernier de l'historique.
+- Si l'interface s'arrête sur une erreur, RustMusic le dit dans une fenêtre et l'écrit
+  dans le journal ; avant, l'application disparaissait sans aucun message.
 
 ## [0.5.4] - 2026-12-08
 

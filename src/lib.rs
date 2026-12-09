@@ -321,7 +321,15 @@ pub fn run() -> karbon_ui::Result<()> {
     // ─── INTERFACE ───────────────────────────────────
     let result = match export_args() {
         Some((path, size, scale, renderer)) => crate::app::export(app, events, &path, size, scale, renderer),
-        None => crate::app::run(app, events),
+        None => {
+            let result = crate::app::run(app, events);
+            // Une erreur de la boucle ferme la fenêtre : sans ceci, l'appli disparaissait sans trace.
+            if let Err(error) = &result {
+                use karbon_ui::intl::t;
+                crate::helper::fatal::alert(&t("errors.ui_stopped_title"), &format!("{}\n\n{error}", t("errors.ui_stopped")));
+            }
+            result
+        }
     };
 
     crate::core::system::window_geometry::on_exit();

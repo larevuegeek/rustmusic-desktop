@@ -2,6 +2,7 @@ pub(crate) mod audio_chain;
 pub(crate) mod cover_zoom;
 pub(crate) mod listening;
 pub(crate) mod lyrics;
+pub(crate) mod lyrics_print;
 pub(crate) mod media_controls;
 pub(crate) mod mini_window;
 pub(crate) mod network_players;

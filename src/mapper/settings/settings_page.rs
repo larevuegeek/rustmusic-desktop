@@ -61,6 +61,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("show_collapsed_library", "true"), ("show_collapsed_rescan", "true"), ("show_collapsed_profile", "true"),
     ("show_collapsed_folders", "true"), ("show_player_like", "true"), ("show_player_queue", "true"), ("show_player_lyrics", "true"), ("show_player_add", "true"),
     ("lyrics_word_sync", "true"), ("lyrics_autosave", "false"), ("lyrics_save_format", "lrc"),
+    ("lyrics_print", ""),
 ];
 
 /// Page, adresse, icône, libellé, sous-titre, phrase d'en-tête, réglages

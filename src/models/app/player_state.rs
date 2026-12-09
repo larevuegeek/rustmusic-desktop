@@ -37,6 +37,8 @@ pub struct PlayerState {
     pub scrobbled: bool,
     /// Début de l'écoute en cours (secondes Unix), pour les services d'écoute.
     pub listen_started_at: i64,
+    /// Enchaînement sans blanc : le moteur peut encore rendre la position de l'ancien morceau.
+    pub advanced_at: Option<std::time::Instant>,
     /// La reprise de session a déjà eu lieu : seule la première lecture reprend.
     pub resumed_once: bool,
     /// La radio écoutée, à la place du morceau.

@@ -1,0 +1,102 @@
+<div class="flex flex-col min-h-0">
+    <div class="h-[min(540px,calc(88vh_-_150px))] flex min-h-0">
+        <div class="w-72 shrink-0 min-h-0 overflow-y-auto scrollbar-none flex flex-col gap-6 p-6 border-r border-(--rg-bd)">
+            <div class="flex flex-col gap-2.5">
+                <div class="text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("lyrics.print_text_size")}</div>
+                <div class="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={t("lyrics.print_text_size")}>
+                    {#each lp.sizes() as (i, s) (i)}
+                        {#if s.2}
+                            <button class="h-17 flex flex-col items-center justify-end gap-1.5 pb-2 rounded-[10px] border-[1.5px] cursor-pointer border-(--rg-g) bg-(--rg-gbg) text-(--rg-g)"
+                                    role="radio" aria-checked={true} onclick={Msg::LyricsPrint(LyricsPrintMsg::Size(s.0))}>
+                                <div class="font-extrabold leading-none" class:rg-print-a0={i == 0} class:rg-print-a1={i == 1} class:rg-print-a2={i == 2} class:rg-print-a3={i == 3}>A</div>
+                                <div class="text-[10.5px] font-semibold">{s.1.clone()}</div>
+                            </button>
+                        {:else}
+                            <button class="h-17 flex flex-col items-center justify-end gap-1.5 pb-2 rounded-[10px] border-[1.5px] cursor-pointer transition-colors border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx)"
+                                    role="radio" aria-checked={false} onclick={Msg::LyricsPrint(LyricsPrintMsg::Size(s.0))}>
+                                <div class="font-extrabold leading-none" class:rg-print-a0={i == 0} class:rg-print-a1={i == 1} class:rg-print-a2={i == 2} class:rg-print-a3={i == 3}>A</div>
+                                <div class="text-[10.5px] font-semibold">{s.1.clone()}</div>
+                            </button>
+                        {/if}
+                    {/each}
+                </div>
+            </div>
+            <div class="flex flex-col gap-2.5">
+                <div class="text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("lyrics.print_layout")}</div>
+                <div class="flex items-center gap-2">
+                    <SegmentedControl subtle label={t("lyrics.print_align")} options={lp.align_choices()} />
+                    <SegmentedControl subtle label={t("lyrics.print_columns")} options={lp.column_choices()} />
+                </div>
+            </div>
+            <div class="flex flex-col gap-1">
+                <div class="mb-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("lyrics.print_show")}</div>
+                {#each lp.parts() as (i, p) (i)}
+                    <div class="h-8.5 -mx-2 px-2 flex items-center gap-2.5 rounded-lg cursor-pointer transition-colors hover:bg-(--rg-hover)"
+                         role="checkbox" aria-checked={p.2} onclick={Msg::LyricsPrint(LyricsPrintMsg::Toggle(p.0))}>
+                        {@const on = p.2}{@include "../shared/inputs/Checkbox.ui"}
+                        <div class="text-[13px] text-(--rg-tx)">{p.1.clone()}</div>
+                    </div>
+                {/each}
+            </div>
+        </div>
+
+        <div class="flex-1 min-w-0 min-h-0 flex flex-col items-center justify-center gap-3 p-6 bg-(--rg-creux)">
+            <div class="relative w-[316px] h-[447px] shrink-0 overflow-hidden flex flex-col px-[27px] pt-6 rounded-[3px] bg-white text-[#161616] shadow-[0_12px_32px_rgba(0,0,0,0.22)] ring-1 ring-black/6">
+                {#if lp.has_header()}
+                    {#if lp.layout.centered}
+                        <div class="shrink-0 flex flex-col items-center gap-2 pb-2.5 mb-2.5 border-b border-[#d8d8d8] text-center">
+                            {#if let Some(cover) = lp.shown_cover()}<img class="w-12 h-12 rounded-[2px] object-cover" src={cx.resources.cover(cover)} alt="">{/if}
+                            <div class="flex flex-col items-center gap-0.5">
+                                {#if lp.shows_title()}<div class="text-[13.8px] font-extrabold leading-tight">{lp.title}</div>{/if}
+                                {#if let Some(artist) = lp.shown_artist()}<div class="text-[8px] font-semibold text-[#3a3a3a]">{artist}</div>{/if}
+                                {#if let Some(album) = lp.shown_album()}<div class="text-[5.8px] text-[#6b6b6b]">{album}</div>{/if}
+                            </div>
+                        </div>
+                    {:else}
+                        <div class="shrink-0 flex items-center gap-2.5 pb-2.5 mb-2.5 border-b border-[#d8d8d8]">
+                            {#if let Some(cover) = lp.shown_cover()}<img class="w-12 h-12 shrink-0 rounded-[2px] object-cover" src={cx.resources.cover(cover)} alt="">{/if}
+                            <div class="min-w-0 flex flex-col gap-0.5">
+                                {#if lp.shows_title()}<div class="text-[13.8px] font-extrabold leading-tight">{lp.title}</div>{/if}
+                                {#if let Some(artist) = lp.shown_artist()}<div class="text-[8px] font-semibold text-[#3a3a3a]">{artist}</div>{/if}
+                                {#if let Some(album) = lp.shown_album()}<div class="text-[5.8px] text-[#6b6b6b]">{album}</div>{/if}
+                            </div>
+                        </div>
+                    {/if}
+                {/if}
+                {@const size = lp.layout.size}
+                <div class="min-h-0 flex gap-[18px] leading-[1.42] font-medium"
+                     class:rg-print-small={size == PrintSize::Small} class:rg-print-medium={size == PrintSize::Medium}
+                     class:rg-print-large={size == PrintSize::Large} class:rg-print-karaoke={size == PrintSize::Karaoke}>
+                    {#each lp.preview_columns() as (c, column) (c)}
+                        <div class="flex-1 min-w-0 flex flex-col">
+                            {#each column as (j, row) (j)}
+                                {#if row.text.is_empty()}
+                                    <div class="shrink-0" style:height={Length::Px(lp.gap_px())}></div>
+                                {:else if row.translation}
+                                    <div class="text-[0.78em] italic text-[#6b6b6b]" class:text-center={lp.layout.centered}>{row.text.clone()}</div>
+                                {:else}
+                                    <div class:text-center={lp.layout.centered}>{row.text.clone()}</div>
+                                {/if}
+                            {/each}
+                        </div>
+                    {/each}
+                </div>
+                <div class="absolute left-0 right-0 bottom-0 h-6 bg-white"></div>
+            </div>
+            <div class="text-[11.5px] text-(--rg-mu)">{t("lyrics.print_preview_hint")}</div>
+        </div>
+    </div>
+
+    <div class="shrink-0 flex items-center gap-3 px-6 py-3.5 border-t border-(--rg-bd) bg-(--rg-creux)">
+        <div class="flex-1 min-w-0 flex items-center gap-2 text-[11.5px] text-(--rg-mu)">
+            <Icon icon="lucide:globe" width={13} /><div class="min-w-0">{t("lyrics.print_browser_hint")}</div>
+        </div>
+        <button class="h-10 px-4 flex items-center rounded-xl text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-hover) hover:text-(--rg-tx)"
+                onclick={Msg::ClosePopin}><div>{t("common.cancel")}</div></button>
+        <button class="h-10 pl-4 pr-5 rounded-xl text-sm font-bold cursor-pointer flex items-center gap-2 transition hover:brightness-110 bg-(--rg-g) text-(--rg-on-g) disabled:opacity-50 disabled:cursor-default"
+                disabled={lp.busy} onclick={Msg::LyricsPrint(LyricsPrintMsg::Print)}>
+            {#if lp.busy}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={17} /></div>{:else}<Icon icon="lucide:printer" width={17} />{/if}
+            <div>{t("lyrics.print_action")}</div>
+        </button>
+    </div>
+</div>

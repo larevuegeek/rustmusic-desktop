@@ -43,6 +43,13 @@ impl Popin {
         }
     }
 
+    pub fn lyrics_print(&self) -> Option<&crate::models::player::LyricsPrintState> {
+        match &self.body {
+            PopinBody::LyricsPrint(p) => Some(p),
+            _ => None,
+        }
+    }
+
     pub fn is_whats_new(&self) -> bool {
         matches!(self.body, PopinBody::WhatsNew)
     }
@@ -80,10 +87,12 @@ impl MusicApp {
                     out.extend(pe.hits.iter().filter_map(|h| h.thumb.clone()));
                 }
                 PopinBody::BatchEdit(b) => out.extend(b.cover.as_ref().map(|c| c.src.clone())),
+                PopinBody::LyricsPrint(lp) => out.extend(lp.cover.clone()),
                 PopinBody::ArtistCheck => out.extend(self.views.artist_check.images.values().cloned()),
                 _ => {}
             }
         }
+        out.extend(self.zoomed_image().map(|(key, _)| key));
         if let Some(c) = &self.views.cover_search {
             out.extend(c.results.iter().filter_map(|h| h.thumb.clone()));
         }

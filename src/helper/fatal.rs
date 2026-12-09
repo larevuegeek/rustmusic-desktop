@@ -17,10 +17,15 @@
 
 /// Affiche l'erreur par tous les canaux disponibles, puis quitte.
 pub fn fatal(title: &str, message: &str) -> ! {
+    alert(title, message);
+    std::process::exit(1);
+}
+
+/// Journal, sortie d'erreur et boîte de dialogue, sans quitter.
+pub fn alert(title: &str, message: &str) {
     log::error!("{title} — {message}");
     eprintln!("\n{title}\n{message}\n");
     show_dialog(title, message);
-    std::process::exit(1);
 }
 
 #[cfg(target_os = "windows")]

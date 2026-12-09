@@ -17,6 +17,7 @@ pub(crate) mod typed_confirm;
 pub(crate) mod typed_kind;
 pub(crate) mod typed_msg;
 pub(crate) mod update;
+pub(crate) mod zoomed_image;
 
 pub(crate) use banner_msg::*;
 pub(crate) use banners::*;
@@ -37,3 +38,4 @@ pub(crate) use typed_confirm::*;
 pub(crate) use typed_kind::*;
 pub(crate) use typed_msg::*;
 pub(crate) use update::*;
+pub(crate) use zoomed_image::*;

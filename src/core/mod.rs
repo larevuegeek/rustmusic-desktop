@@ -28,6 +28,7 @@ pub mod audio_lyrics {
     pub mod embedded;
     pub mod local_lyrics;
     pub mod lrclib_client;
+    pub mod print_page;
     pub mod sidecar;
 }
 

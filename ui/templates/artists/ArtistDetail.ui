@@ -26,8 +26,10 @@
 
         <div class="relative flex flex-wrap items-end gap-8 pt-3 pb-7">
             <div class="relative w-55 aspect-square shrink-0 rounded-full overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.3)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-                {#if av.portrait.is_some()}
-                    <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&av.portrait)} alt="">
+                {#if let Some(portrait) = &av.portrait}
+                    <button class="w-full h-full cursor-pointer" aria-label={t("common.enlarge_image")} title={t("common.enlarge_image")} onclick={Msg::ImageZoom(portrait.clone(), true)}>
+                        <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&av.portrait)} alt="">
+                    </button>
                 {:else}
                     <div class="w-full h-full flex items-center justify-center text-(--rg-mu) bg-(--rg-s2)">
                         <Icon icon="material-symbols:person-rounded" width={96} />

@@ -37,4 +37,6 @@ pub enum PopinBody {
     Source(Box<crate::models::tags::SourceState>),
     /// Aperçu d'un import de sauvegarde.
     ImportPreview(Box<crate::models::settings::ImportPreview>),
+    /// Mise en page des paroles à imprimer.
+    LyricsPrint(Box<crate::models::player::LyricsPrintState>),
 }

@@ -126,6 +126,8 @@ pub enum Msg {
     QueueScrolled(f32, f32),
     /// Pochette du morceau en cours agrandie, ou refermée.
     CoverZoom(bool),
+    /// Agrandit une image (pochette d'album, portrait d'artiste rond).
+    ImageZoom(String, bool),
     /// Menu du clic droit sur la pochette agrandie, ou fermé.
     CoverMenu(Option<crate::models::tracks::TrackMenuAt>),
     /// Copie de la pochette agrandie dans le presse-papiers.
@@ -151,6 +153,9 @@ pub enum Msg {
     /// Paroles : écrire à côté du morceau, suivre les mots (`true`) ou les lignes.
     LyricsSave,
     LyricsWords(bool),
+    /// Paroles : texte brut dans le dossier Téléchargements, fenêtre d'impression.
+    LyricsDownload,
+    LyricsPrint(crate::models::player::LyricsPrintMsg),
     /// Panneau des lots : annuler, fermer.
     BatchCancel,
     BatchDismiss,

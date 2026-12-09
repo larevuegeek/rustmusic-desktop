@@ -33,6 +33,19 @@ pub(crate) fn details(data: &Data) -> Option<Record> {
         })
         .map(with_duration_label);
     }
+    // Changement de morceau : sa fiche audio se relit ; le morceau de la file en attendant,
+    // pas le dernier de l'historique (autre titre, autre durée).
+    if let Some(track) = data.player.path.as_ref().and_then(|p| data.current_track().filter(|t| &t.path == p)) {
+        return Some(Record {
+            path: track.path.clone(),
+            title: display_title(Some(track.title.as_str()).filter(|t| !t.is_empty()), &track.path, &karbon_ui::intl::t("common.unknown_title")),
+            artist_name: readable_artists(track.artist.as_deref()).unwrap_or_default(),
+            duration: if data.player.duration > 0. { data.player.duration } else { track.duration.unwrap_or(0.) },
+            cover_path: track.cover.clone(),
+            ..Default::default()
+        })
+        .map(with_duration_label);
+    }
     if data.player.closed {
         return None;
     }

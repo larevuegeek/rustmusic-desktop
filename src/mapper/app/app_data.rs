@@ -32,6 +32,7 @@ impl Default for PlayerState {
             counted: false,
             scrobbled: false,
             listen_started_at: 0,
+            advanced_at: None,
             resumed_once: false,
             radio: None,
             closed: false,

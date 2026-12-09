@@ -86,6 +86,7 @@ impl MusicApp {
                         // audio, la durée et les contrôles média (sinon la ligne d'état reste vide).
                         self.data.player.path = None;
                         self.data.player.position = 0.;
+                        self.data.player.advanced_at = Some(std::time::Instant::now());
                         self.data.player.audio = None;
                         self.restore_current_track();
                         // Enchaîné sans blanc : une écoute comme une autre (historique, compteurs).

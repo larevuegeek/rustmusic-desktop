@@ -159,3 +159,26 @@ mod layout {
         assert!(!preset("clean").unwrap().matches(&ORDER, &parse_sizes(None), &[]));
     }
 }
+
+#[test]
+fn while_the_audio_file_reloads_the_queue_track_is_shown() {
+    use crate::entity::queue::queue_track::QueueTrack;
+    use crate::models::app::Data;
+    let mut data = Data::default();
+    let track = QueueTrack {
+        queue_id: "q".into(),
+        profile_id: 1,
+        position: 0,
+        path: "S:/a/Teen Spirit.mp3".into(),
+        title: "Smells Like Teen Spirit".into(),
+        artist: Some("Nirvana".into()),
+        duration: Some(299.7),
+        cover: None,
+    };
+    data.queue.tracks = vec![track];
+    data.queue.current_index = 0;
+    data.player.path = Some("S:/a/Teen Spirit.mp3".into());
+    let record = super::home_resume::details(&data).expect("le morceau en cours");
+    assert_eq!(record.title, "Smells Like Teen Spirit");
+    assert_eq!(record.duration, 299.7);
+}

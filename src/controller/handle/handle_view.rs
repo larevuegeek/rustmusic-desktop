@@ -177,6 +177,8 @@ impl MusicApp {
                 let Some(path) = self.views.lyrics.path.clone() else { return false };
                 self.lyrics_save(path, false);
             }
+            Msg::LyricsDownload => return self.lyrics_download(),
+            Msg::LyricsPrint(m) => return self.lyrics_print_update(m),
             Msg::LyricsWords(on) => self.set_setting("lyrics_word_sync", if on { "true" } else { "false" }),
             Msg::BatchCancel => return self.batch_cancel(),
             Msg::PlaylistForm(m) => return self.playlist_form_update(m),
@@ -208,6 +210,7 @@ impl MusicApp {
             Msg::Source(m) => return self.source_update(m),
             Msg::BatchDismiss => self.views.batch = None,
             Msg::CoverZoom(open) => return self.cover_zoom(open),
+            Msg::ImageZoom(src, round) => return self.image_zoom(src, round),
             Msg::CoverMenu(at) => return self.cover_menu(at),
             Msg::CoverCopy => return self.cover_copy(),
             Msg::ChainMenu => return self.chain_menu(),

@@ -8,6 +8,6 @@
                     opacity-0 group-hover/progress:opacity-100 transition-opacity duration-150 pointer-events-none"
              style:left={Length::Percent(progress)}></div>
     </div>
-    <input id="player.progress" class="absolute inset-0 w-full h-full cursor-pointer opacity-0" type="range" min="0" max={vm.details.duration.max(0.1)} step="0.1"
-           value={self.position()} onchange={Msg::Seek} aria-label={t("common.progress")}>
+    <input id="player.progress" class="absolute inset-0 w-full h-full cursor-pointer opacity-0" type="range" min="0" max={seek_max} step="0.1"
+           value={seek_value} onchange={Msg::Seek} aria-label={t("common.progress")}>
 </div>

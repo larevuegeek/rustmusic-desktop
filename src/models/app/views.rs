@@ -84,9 +84,9 @@ pub struct Views {
     pub tags: Option<crate::models::tags::WorkshopPage>,
     /// L'inventaire « À corriger » de l'atelier vide.
     pub tag_audit: crate::models::tags::TagAudit,
-    /// Pochette du morceau en cours agrandie (clic sur celle du lecteur).
-    pub cover_zoom: bool,
-    /// Menu du clic droit sur la pochette agrandie.
+    /// Image agrandie : pochette du lecteur, d'un album, portrait d'un artiste.
+    pub zoom: Option<crate::models::layout::ZoomedImage>,
+    /// Menu du clic droit sur l'image agrandie.
     pub cover_menu: Option<crate::models::tracks::TrackMenuAt>,
     /// Menu du clic droit sur l'en-tête d'une colonne du tableau des morceaux.
     pub column_menu: Option<crate::models::tracks::ColumnMenu>,

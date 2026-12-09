@@ -27,7 +27,7 @@
         </div>
         <div class="absolute top-1/2 -mt-2.75 w-5.5 h-5.5 rounded-full bg-[#ecefed] shadow-[0_2px_10px_rgba(0,0,0,0.5)] pointer-events-none left-[calc((100%-22px)*var(--fill,0))]"></div>
         <input class="absolute inset-0 w-full h-full cursor-pointer opacity-0" type="range" min="0" max={f64::from(z.max)} step={f64::from(z.step)}
-               value={f64::from(z.volume)} aria-label={t("amp_remote.volume")}
+               value={f64::from(z.volume.clamp(0., z.max))} aria-label={t("amp_remote.volume")}
                oninput={{ let zone = z.zone; move |v: f64| Msg::AmpRemote(AmpRemoteMsg::Drag(zone, v)) }}
                onchange={{ let zone = z.zone; move |v: f64| Msg::AmpRemote(AmpRemoteMsg::Release(zone, v)) }}>
     </div>

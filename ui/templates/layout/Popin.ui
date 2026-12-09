@@ -47,6 +47,9 @@
         {#if let Some(f) = &popin.smart()}
             <div class="min-h-0 flex flex-col">{@include "../playlists/PlaylistSmart.ui"}</div>
         {/if}
+        {#if let Some(lp) = &popin.lyrics_print()}
+            {@include "../player/LyricsPrint.ui"}
+        {/if}
         {#if let Some(pe) = &popin.portrait()}
             <div class="min-h-0 flex flex-col">{@include "../artists/ArtistPortrait.ui"}</div>
         {/if}

@@ -169,6 +169,7 @@ use crate::mapper::layout::layout_batch::failures_label as batch_failures_label;
 use crate::mapper::layout::layout_batch::file_name as batch_file_name;
 use crate::mapper::player::lyrics::lyrics_fallback;
 use crate::models::player::LyricsStatus;
+use crate::models::player::{LyricsPrintMsg, PrintPart, PrintSize};
 use crate::models::player::MiniMsg;
 use crate::models::player::MiniTab;
 use crate::models::player::PlayingLink;
@@ -352,11 +353,8 @@ impl Application for MusicApp {
         let volume = (f64::from(self.data.volume) / 100.) as f32;
         let muted = self.data.volume == 0;
         let full_page = self.route().is_full_page();
-        let progress = if vm.details.duration > 0. {
-            (self.data.player.position / vm.details.duration * 100.).clamp(0., 100.) as f32
-        } else {
-            0.
-        };
+        // Curseur de position : karbon-ui ferme la fenêtre sur une valeur hors de [0, max].
+        let (seek_max, seek_value, progress) = crate::mapper::player::seek::seek_range(self.data.player.position, vm.details.duration);
         // En mode mini, la fenêtre n'affiche que le mini ou le micro-lecteur.
         if self.views.mini.active {
             return ui_file!("/ui/templates/player/mini/Mini.ui", context = cx, styles = css);

@@ -113,6 +113,23 @@ pub fn export(
     if value("--open").as_deref() == Some("lyrics") {
         music.export_msgs.push(crate::models::app::Msg::Menu(crate::models::app::Menu::Lyrics));
     }
+    // Impression des paroles (« --open lyrics-print[:small|large|karaoke][:center][:2] »).
+    if let Some(rest) = value("--open").and_then(|o| o.strip_prefix("lyrics-print").map(String::from)) {
+        use crate::models::app::Msg;
+        use crate::models::player::{LyricsPrintMsg, PrintSize};
+        music.export_msgs.push(Msg::Menu(crate::models::app::Menu::Lyrics));
+        music.export_msgs.push(Msg::LyricsPrint(LyricsPrintMsg::Open));
+        for part in rest.split(':').filter(|p| !p.is_empty()) {
+            music.export_msgs.push(Msg::LyricsPrint(match part {
+                "small" => LyricsPrintMsg::Size(PrintSize::Small),
+                "large" => LyricsPrintMsg::Size(PrintSize::Large),
+                "karaoke" => LyricsPrintMsg::Size(PrintSize::Karaoke),
+                "center" => LyricsPrintMsg::Centered(true),
+                "2" => LyricsPrintMsg::Columns(2),
+                _ => LyricsPrintMsg::Size(PrintSize::Medium),
+            }));
+        }
+    }
     // Bouton « Ajouter à une playlist » du lecteur, menu ouvert.
     if value("--open").as_deref() == Some("player-add") {
         music.export_msgs.push(crate::models::app::Msg::PlayerAddToPlaylist(String::new()));
@@ -322,6 +339,11 @@ pub fn export(
             "output_sample_rate": 48_000, "output_channels": 2, "device_name": "Haut-parleurs (Realtek(R) Audio)",
             "resampler_active": true, "quality_profile": "high", "backend": "CPAL shared", "bit_perfect": false,
         }));
+    }
+    // Image d'une page agrandie (« --open image-zoom:<chemin>[:round] »).
+    if let Some(rest) = value("--open").and_then(|o| o.strip_prefix("image-zoom:").map(String::from)) {
+        let (src, round) = match rest.strip_suffix(":round") { Some(s) => (s.to_string(), true), None => (rest, false) };
+        music.export_msgs.push(crate::models::app::Msg::ImageZoom(src, round));
     }
     // Pochette du lecteur agrandie (« --open cover-zoom »), avec son menu (« cover-zoom:menu »).
     if let Some(o) = value("--open").filter(|o| o.starts_with("cover-zoom")) {

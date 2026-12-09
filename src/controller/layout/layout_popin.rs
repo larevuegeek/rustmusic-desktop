@@ -31,6 +31,10 @@ impl MusicApp {
                 self.views.popin = Some(Popin { body, ..popin });
                 return self.portrait_update(crate::models::artists::PortraitMsg::Apply);
             }
+            body @ PopinBody::LyricsPrint(_) => {
+                self.views.popin = Some(Popin { body, ..popin });
+                return self.lyrics_print_update(crate::models::player::LyricsPrintMsg::Print);
+            }
             body @ PopinBody::ImportPreview(_) => {
                 self.views.popin = Some(Popin { body, ..popin });
                 return self.backup_confirm();

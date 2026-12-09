@@ -11,6 +11,9 @@ use crate::app::music_app::*;
 use crate::models::app::Msg;
 use crate::query::track::track_list_row::TrackListRow;
 
+/// Au-delà, juste après un enchaînement, la position lue est celle du morceau précédent.
+const STALE_AFTER_ADVANCE: f64 = 2.;
+
 impl MusicApp {
     // ─── Lecture ────────────────────────────────────────────────────────────
 
@@ -369,6 +372,14 @@ impl MusicApp {
             return self.sleep_end.is_some() || lyrics;
         }
         let (position, duration) = crate::commands::playback::playback::progress();
+        // Juste après un enchaînement, une position avancée est celle de l'ancien morceau :
+        // elle compterait l'écoute du nouveau et fausserait sa reprise.
+        if let Some(at) = self.data.player.advanced_at {
+            if position > STALE_AFTER_ADVANCE && at.elapsed() < std::time::Duration::from_secs(2) {
+                return self.sleep_end.is_some() || lyrics;
+            }
+            self.data.player.advanced_at = None;
+        }
         let changed = (position - self.data.player.position).abs() >= 0.05
             || (duration > 0. && (duration - self.data.player.duration).abs() > 0.5);
         self.data.player.position = position;

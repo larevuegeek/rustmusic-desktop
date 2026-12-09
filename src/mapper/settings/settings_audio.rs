@@ -152,7 +152,7 @@ impl MusicApp {
 
     /// Le préampli affiché (brouillon pendant le glissement).
     pub fn preamp(&self) -> f32 {
-        self.views.settings.audio.preamp.or(self.views.settings.audio.status.as_ref().map(|s| s.preamp)).unwrap_or(0.0)
+        self.views.settings.audio.preamp.or(self.views.settings.audio.status.as_ref().map(|s| s.preamp)).unwrap_or(0.0).clamp(-15., 15.)
     }
 
     pub fn preamp_label(&self) -> String {
