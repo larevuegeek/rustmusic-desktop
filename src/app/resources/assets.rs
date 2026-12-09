@@ -68,6 +68,8 @@ impl Assets {
             covers: ImageLoader::new(resources.image_decoder())
                 .budget(128 * 1024 * 1024)
                 .thumbnail_edge(COVER_EDGE)
+                // Un défilement rapide demande des dizaines de pochettes par image.
+                .max_in_flight(24)
                 .resolve(covers::on_disk),
             radio_logo: resources.decode_image(include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/assets/radio_logo.png")))?,
             no_cd: resources.decode_image(include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/assets/no-cd.png")))?,

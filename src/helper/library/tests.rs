@@ -49,3 +49,26 @@ fn repeated_genre_fields_join_only_when_split() {
     assert_eq!(read(&["Jazz", "Funk"], ""), "Funk");
     assert_eq!(read(&["", "Funk"], ";"), "Funk");
 }
+
+/// Miniature absente : la pochette entière sert tout de suite, la 2x est générée en fond
+/// (JPEG lisible, jamais de fichier partiel), puis servie aux affichages suivants.
+#[test]
+fn missing_thumbnail_is_generated_in_the_background_then_used() {
+    use super::covers::on_disk;
+    let root = std::env::temp_dir().join(format!("rm-miniature-{}", std::process::id()));
+    let full = root.join("full").join("pochette.jpg");
+    std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+    image::RgbImage::from_pixel(900, 600, image::Rgb([200, 40, 40])).save(&full).unwrap();
+    let path = full.to_str().unwrap();
+    assert_eq!(on_disk(path, 448), full);
+    let small = root.join("2x").join("pochette.jpg");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !small.is_file() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(on_disk(path, 448), small);
+    let image = image::open(&small).unwrap();
+    assert_eq!((image.width(), image.height()), (500, 333));
+    assert!(!root.join("2x").join("pochette.part").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -1,4 +1,4 @@
-use super::list_window::{CARDS, CONTEXT, STEP};
+use super::list_window::{AT_ONCE, CARDS, CONTEXT, STEP};
 use crate::models::shared::ListWindow;
 
 /// Laisse la fenêtre finir de grandir, image par image.
@@ -18,14 +18,24 @@ fn a_new_window_shows_the_first_items() {
 }
 
 #[test]
-fn a_request_below_grows_by_steps() {
+fn a_large_request_below_grows_by_steps() {
     let mut w = ListWindow::default();
-    assert!(w.requested(24..CARDS + 60, false));
+    let grow = AT_ONCE + 2 * STEP;
+    assert!(w.requested(24..CARDS + grow, false));
     assert_eq!(w.range(1000).start, 24);
     assert_eq!(w.end, CARDS + STEP);
     assert!(w.growing());
-    assert_eq!(settle(&mut w), 60 / STEP - 1);
-    assert_eq!(w.range(1000), 24..CARDS + 60);
+    assert_eq!(settle(&mut w), grow / STEP - 1);
+    assert_eq!(w.range(1000), 24..CARDS + grow);
+    assert!(!w.growing());
+}
+
+#[test]
+fn a_scroll_below_is_built_at_once() {
+    let mut w = ListWindow::default();
+    // Deux rangées de plus en bas, une de moins en haut : aucun trou dans la vue.
+    assert!(w.requested(8..CARDS + 16, false));
+    assert_eq!(w.range(1000), 8..CARDS + 16);
     assert!(!w.growing());
 }
 

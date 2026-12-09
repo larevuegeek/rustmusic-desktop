@@ -10,6 +10,10 @@ use crate::models::shared::ListWindow;
 /// dépasse le temps d'une image.
 pub(crate) const STEP: usize = 12;
 
+/// Croissance bâtie d'un coup : celle d'un défilement (quelques rangées). Par pas, le
+/// bas prendrait du retard sur la vue et laisserait des trous.
+pub(crate) const AT_ONCE: usize = 4 * STEP;
+
 /// Éléments gardés au-dessus de l'élément visé (une rangée ou deux de grille).
 pub(crate) const CONTEXT: usize = 12;
 
@@ -54,15 +58,15 @@ impl ListWindow {
         true
     }
 
-    /// La plage demandée par la grille (`onrange`) : le haut tout de suite, le bas par pas
-    /// (d'un coup avec `at_once`, ou pour une plage sans lien avec celle bâtie). `true` si
-    /// la vue change.
+    /// La plage demandée par la grille (`onrange`) : le haut tout de suite, le bas d'un
+    /// coup s'il grandit de peu (défilement), sinon par pas (d'un coup aussi avec
+    /// `at_once`, ou pour une plage sans lien avec celle bâtie). `true` si la vue change.
     pub(crate) fn requested(&mut self, range: Range<usize>, at_once: bool) -> bool {
         let goal = if self.growing() { self.target_end } else { self.end };
         if range.start == self.start && range.end == goal {
             return false;
         }
-        if at_once || range.start >= self.end || range.end <= self.start {
+        if at_once || range.start >= self.end || range.end <= self.start || range.end <= self.end + AT_ONCE {
             (self.start, self.end, self.target_end) = (range.start, range.end, 0);
             return true;
         }

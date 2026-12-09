@@ -155,7 +155,8 @@ pub fn generate_thumbnail(
     let src_image_rgba = DynamicImage::ImageRgba8(src_image.to_rgba8());
 
     let (w, h) = (src_image_rgba.width(), src_image_rgba.height());
-    let ratio = f64::min(size as f64 / w as f64, size as f64 / h as f64);
+    // Jamais agrandie : une petite pochette garde sa taille.
+    let ratio = f64::min(size as f64 / w as f64, size as f64 / h as f64).min(1.0);
 
     let dst_width = (w as f64 * ratio) as u32;
     let dst_height = (h as f64 * ratio) as u32;
@@ -170,10 +171,18 @@ pub fn generate_thumbnail(
         .map_err(|e| format!("Erreur resize: {}", e))?;
 
     let result = image::RgbaImage::from_raw(dst_width, dst_height, dst_image.buffer().to_vec()).unwrap();
-    DynamicImage::ImageRgba8(result).save(output_path)
-        .map_err(|e| format!("Erreur save resize: {}", e))?;
-    
-    Ok(())
+    // Écrite à côté puis renommée : un lecteur ne voit jamais de fichier à moitié écrit.
+    let format = image::ImageFormat::from_path(output_path).map_err(|e| e.to_string())?;
+    let partial = output_path.with_extension("part");
+    let saved = match format {
+        image::ImageFormat::Jpeg => DynamicImage::ImageRgba8(result).to_rgb8().save_with_format(&partial, format),
+        _ => DynamicImage::ImageRgba8(result).save_with_format(&partial, format),
+    };
+    saved.and_then(|_| std::fs::rename(&partial, output_path).map_err(image::ImageError::IoError))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&partial);
+            format!("Erreur save resize: {}", e)
+        })
 }
 
 /// Résout le chemin d'un thumbnail.
@@ -203,10 +212,21 @@ pub fn resolve_thumbnail(path: &str) -> Option<String> {
         return None;
     }
 
+    // Une génération par miniature à la fois.
+    static RUNNING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        if running.contains(&path_buf) {
+            return Some(full_path);
+        }
+        running.push(path_buf.clone());
+    }
+
     // Lancer la génération en background via le pool limité (50% des cores)
     let thumb_path = path_buf.clone();
     let full_clone = full_buf.clone();
     thumbnail_pool().spawn(move || {
+        let _done = Finished(&RUNNING, thumb_path.clone());
         if let Some(parent) = thumb_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -224,6 +244,14 @@ pub fn resolve_thumbnail(path: &str) -> Option<String> {
 
     // Retourner le full immédiatement
     Some(full_path)
+}
+
+/// Retire la miniature de la liste des générations en cours, même après une panique.
+struct Finished(&'static std::sync::Mutex<Vec<PathBuf>>, PathBuf);
+impl Drop for Finished {
+    fn drop(&mut self) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| *p != self.1);
+    }
 }
 
 /// Sauvegarde une image artiste dans full/ + génère les miniatures 1x/2x en background

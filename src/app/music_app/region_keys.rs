@@ -80,27 +80,15 @@ impl MusicApp {
         // `self.menu` (la liste reste ouverte), sa bibliothèque et ses dossiers lus.
         let _ = write!(key, "|{:?}{:?}", self.views.library_manage, self.views.library_manage_nested);
         Self::covers_key(assets, &mut key, std::iter::once(&vm.profile_avatar));
-        let pins: Vec<Option<String>> = [PinKind::Album, PinKind::Artist]
-            .into_iter()
-            .flat_map(|kind| self.sidebar_pins(kind))
-            .map(|pin| pin.cover.clone())
-            .collect();
-        let podcasts: Vec<Option<String>> = self.sidebar_podcast_favs().into_iter().map(|p| p.cover).collect();
-        let covers: Vec<Option<String>> = vm
-            .podcast_covers
-            .iter()
-            .chain(vm.sidebar_playlists.iter().flat_map(|p| &p.covers))
-            .cloned()
-            .map(Some)
-            .collect();
-        Self::covers_key(
-            assets,
-            &mut key,
-            pins.iter()
-                .chain(&podcasts)
-                .chain(&covers)
-                .chain(std::iter::once(&vm.radio_logo)),
-        );
+        // Épingles en vignette (160 px) ; vignettes et logo par leur clé de cache.
+        for pin in [PinKind::Album, PinKind::Artist].into_iter().flat_map(|kind| self.sidebar_pins(kind)) {
+            let _ = write!(key, ",{}", assets.cover_small_id(&pin.cover));
+        }
+        let podcasts: Vec<String> = self.sidebar_podcast_favs().into_iter().filter_map(|p| p.cover).collect();
+        let keys = vm.podcast_covers.iter().chain(vm.sidebar_playlists.iter().flat_map(|p| &p.covers)).chain(&podcasts);
+        for cover in keys.chain(vm.radio_logo.as_ref()) {
+            let _ = write!(key, ",{}", assets.image_id(cover));
+        }
         key
     }
 

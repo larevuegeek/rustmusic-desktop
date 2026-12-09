@@ -39,6 +39,12 @@
   file d'attente) passent par la grille fenêtrée de karbon-ui : elle demande elle-même
   les cartes autour de la vue, en rangées entières, et la barre de défilement couvre
   toute la liste dès l'ouverture. Merci à @aitonydev pour le diagnostic.
+- Défilement rapide des grilles : plus de trous ni de clignotement, les rangées du bas
+  sont bâties d'un coup au lieu de 12 cartes par image. Les pochettes visibles passent
+  avant celles déjà dépassées, et se décodent en parallèle sous Windows : en plein
+  écran, 7 à 13 fois moins de pochettes d'attente qu'avant. Les miniatures des
+  pochettes ajoutées depuis la 0.5 sont de nouveau créées : sans elles, ces pochettes
+  se décodaient en pleine taille à chaque affichage.
 - Page d'un artiste : un clic sur un album de la discographie ouvre sa page (il dépliait
   seulement l'album dans la liste des titres, plus bas, hors de vue).
 - L'année d'un album ou d'un morceau, dans leur page, mène à la page de cette année
