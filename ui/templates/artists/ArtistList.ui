@@ -24,43 +24,36 @@
     {#each self.views.artists.iter() as page (page.library_id)}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-                {#if av.modes.len() > 1}
-                    <div class="order-0 relative shrink-0 flex h-9.5 p-0.75 rounded-[11px] border bg-(--rg-carte) border-(--rg-bd)" role="radiogroup" aria-label={t("composers_view.mode_label")}>
-                        {#each av.modes as o (o.key)}
-                            {#if o.active}
-                                <button role="radio" aria-checked="true" class="relative z-1 flex items-center gap-2 h-full px-3 rounded-[8px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer
-                                               bg-(--rg-gbg) border-(--rg-gbd) shadow-[0_1px_6px_rgba(0,0,0,0.12)] text-(--rg-gtx)"
-                                        title={o.label.as_str()} onclick={Msg::Artists(ArtistsMsg::Mode(o.key))}>
-                                    <Icon icon={o.icon} width={18} />
-                                    <div class="@max-4xl:hidden">{o.label}</div>
-                                    <div class="min-w-6 px-1.5 py-px rounded-full text-[11px] font-bold tabular-nums text-center bg-(--rg-g) text-(--rg-on-g) @max-4xl:hidden">{o.count}</div>
-                                </button>
-                            {:else}
-                                <button role="radio" aria-checked="false" class="relative z-1 flex items-center gap-2 h-full px-3 rounded-[8px] border border-transparent text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors
-                                               text-(--rg-mu) hover:text-(--rg-tx)"
-                                        title={o.label.as_str()} onclick={Msg::Artists(ArtistsMsg::Mode(o.key))}>
-                                    <Icon icon={o.icon} width={18} />
-                                    <div class="@max-4xl:hidden">{o.label}</div>
-                                    <div class="min-w-6 px-1.5 py-px rounded-full text-[11px] font-bold tabular-nums text-center bg-(--rg-s2) text-(--rg-mu) @max-4xl:hidden">{o.count}</div>
-                                </button>
-                            {/if}
-                        {/each}
-                    </div>
-                {/if}
-                <SearchField class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36" value={page.search.clone()}
-                             placeholder={av.placeholder.clone()} clear_label={t("artists_view.clear_filters")} field={Field::ArtistsSearch} />
-
-                <div class="order-2 @max-2xl:order-4 @max-2xl:basis-full flex flex-wrap items-center gap-2.5">
-                    <FilterChip icon="material-symbols:no-accounts-outline-rounded" pressed={page.without_portrait} title={t("artists_view.no_portrait")} onclick={Msg::Artists(ArtistsMsg::NoPortrait)}>
-                        <div class="w-auto @max-6xl:hidden">{t("artists_view.no_portrait")}</div>
-                    </FilterChip>
-                    {#if page.active_filters()}
-                        <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("artists_view.clear_filters")} onclick={Msg::Artists(ArtistsMsg::ClearFilters)} />
-                    {/if}
+            {#if av.modes.len() > 1}
+                <div class="mb-3 flex flex-wrap items-end gap-x-6 @max-4xl:gap-x-4 gap-y-1" role="radiogroup" aria-label={t("composers_view.mode_label")}>
+                    {#each av.modes as o (o.key)}
+                        {#if o.active}
+                            <button role="radio" aria-checked="true" class="flex items-start gap-1 whitespace-nowrap cursor-pointer text-(--rg-tx)"
+                                    onclick={Msg::Artists(ArtistsMsg::Mode(o.key))}>
+                                <div class="text-[21px] @max-4xl:text-[17px] font-extrabold tracking-[-0.015em] leading-tight">{o.label}</div>
+                                <div class="mt-0.5 text-[11px] font-bold tabular-nums text-(--rg-gtx)">{o.count}</div>
+                            </button>
+                        {:else}
+                            <button role="radio" aria-checked="false" class="flex items-start gap-1 whitespace-nowrap cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx2)"
+                                    onclick={Msg::Artists(ArtistsMsg::Mode(o.key))}>
+                                <div class="text-[21px] @max-4xl:text-[17px] font-extrabold tracking-[-0.015em] leading-tight">{o.label}</div>
+                                <div class="mt-0.5 text-[11px] font-bold tabular-nums">{o.count}</div>
+                            </button>
+                        {/if}
+                    {/each}
                 </div>
+            {/if}
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="order-1 flex-auto min-w-0 flex items-center gap-2.5">
+                    <SearchField class="w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink" value={page.search.clone()}
+                                 placeholder={av.placeholder.clone()} clear_label={t("artists_view.clear_filters")} field={Field::ArtistsSearch} />
 
-                <div class="order-3 flex-1 @max-6xl:hidden"></div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        {#if let Some(fv) = self.artist_filters_view(self.popup("artists.filters"))}
+                            {@include "../shared/filters/FiltersPanel.ui"}
+                        {/if}
+                    </div>
+                </div>
 
                 <div class="order-3 flex items-center gap-2.5">
                     <MenuSelect anchor="artists.sort" open={self.popup("artists.sort")} label={av.sort_label.clone()} icon={av.sort_icon} options={av.sorts.clone()} />

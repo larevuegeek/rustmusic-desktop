@@ -1,0 +1,11 @@
+{#if x.on}
+    <button class="w-[calc((100%-18px)/4)] h-13 px-2.5 py-1.75 flex flex-col items-start justify-between rounded-xl border-[1.5px] text-left cursor-pointer bg-(--rg-gbg) border-(--rg-g) text-(--rg-tx)" aria-pressed="true" onclick={x.msg.clone()}>
+        <div class="w-full truncate text-[13px] font-extrabold text-(--rg-tx)">{x.label}</div>
+        <div class="text-[11px] whitespace-nowrap text-(--rg-mu)">{x.count}</div>
+    </button>
+{:else}
+    <button class="w-[calc((100%-18px)/4)] h-13 px-2.5 py-1.75 flex flex-col items-start justify-between rounded-xl border-[1.5px] text-left cursor-pointer transition-colors bg-(--rg-s2) border-transparent text-(--rg-tx2)" aria-pressed="false" onclick={x.msg.clone()}>
+        <div class="w-full truncate text-[13px] font-extrabold text-(--rg-tx)">{x.label}</div>
+        <div class="text-[11px] whitespace-nowrap text-(--rg-mu)">{x.count}</div>
+    </button>
+{/if}

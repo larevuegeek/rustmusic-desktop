@@ -20,6 +20,9 @@
     background: oklch(0.3 0.08 var(--h, 150));
     color: oklch(0.8 0.14 var(--h, 150));
 }
+.rg-sigle-teinte {
+    color: oklch(0.8 0.13 var(--h, 150));
+}
 
 /* Halo d'en-tête des radios et des podcasts : deux halos en haut de l'en-tête, .rose (radios) ou .violet
    (podcasts), fondus vers le bas. */
@@ -68,4 +71,5 @@
     .avatar-artiste { background: oklch(0.92 0.04 var(--h, 150)); color: oklch(0.42 0.1 var(--h, 150)); }
     .rg-teinte-vive { background: oklch(0.8 0.09 var(--h, 150)); }
     .rg-icone-teinte { background: oklch(0.93 0.04 var(--h, 150)); color: oklch(0.55 0.16 var(--h, 150)); }
+    .rg-sigle-teinte { color: oklch(0.5 0.15 var(--h, 150)); }
 }

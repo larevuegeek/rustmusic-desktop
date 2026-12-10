@@ -1,0 +1,13 @@
+{#if x.on}
+    <button class="w-[calc((100%-24px)/5)] h-19.5 px-2 py-2.25 flex flex-col items-start justify-between rounded-xl border-[1.5px] text-left cursor-pointer bg-(--rg-gbg) border-(--rg-g) text-(--rg-tx)" aria-pressed="true" title={x.detail.as_str()} onclick={x.msg.clone()}>
+        <div class="rg-sigle-teinte text-[15px] font-extrabold tracking-[0.02em]" style:--h={x.hue}>{x.tag}</div>
+        <div class="w-full text-[11.5px] font-semibold leading-[1.2]">{x.label}</div>
+        <div class="text-[11px] whitespace-nowrap text-(--rg-mu)">{x.count}</div>
+    </button>
+{:else}
+    <button class="w-[calc((100%-24px)/5)] h-19.5 px-2 py-2.25 flex flex-col items-start justify-between rounded-xl border-[1.5px] text-left cursor-pointer transition-colors bg-(--rg-s2) border-transparent text-(--rg-tx2) hover:text-(--rg-tx)" aria-pressed="false" title={x.detail.as_str()} onclick={x.msg.clone()}>
+        <div class="rg-sigle-teinte text-[15px] font-extrabold tracking-[0.02em]" style:--h={x.hue}>{x.tag}</div>
+        <div class="w-full text-[11.5px] font-semibold leading-[1.2]">{x.label}</div>
+        <div class="text-[11px] whitespace-nowrap text-(--rg-mu)">{x.count}</div>
+    </button>
+{/if}

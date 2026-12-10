@@ -45,6 +45,7 @@ impl MusicApp {
                 (r, on_disk)
             },
             move |me, (r, on_disk)| {
+                let synced_only = me.setting_or_default("lyrics_synced_only") == "true";
                 let l = &mut me.views.lyrics;
                 if l.path.as_deref() != Some(path.as_str()) {
                     return false;
@@ -54,6 +55,8 @@ impl MusicApp {
                 l.savable = false;
                 l.words_file = false;
                 l.lines_from_words = false;
+                l.words_online = false;
+                l.plain_hidden = false;
                 match r {
                     Ok(Some(p)) => {
                         let source = serde_json::to_value(&p.source).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
@@ -63,18 +66,25 @@ impl MusicApp {
                         l.words_file = p.words().is_some() && matches!(source.as_str(), "embedded" | "sidecar");
                         let lines = synced.unwrap_or_else(|| doc.lines.clone());
                         let plain = p.plain.clone().or(doc.plain.clone());
+                        // Mots du fichier, sinon ceux de LRCLIB posés sur ses lignes (#70).
+                        let words = p.shown_words().and_then(parse_lyricsfile).filter(|d| d.has_words()).map(|d| d.lines).unwrap_or_default();
                         if source == "none" || (plain.is_none() && lines.is_empty()) {
                             l.status = LyricsStatus::Empty;
+                        } else if synced_only && lines.is_empty() && words.is_empty() {
+                            l.status = LyricsStatus::Empty;
+                            l.plain_hidden = true;
                         } else {
-                            if doc.has_words() {
-                                l.words = doc.lines;
-                            }
+                            l.words = words;
+                            l.words_online = p.words_online;
                             l.lines = lines;
                             l.plain = plain;
-                            l.savable = source == "lrclib" && on_disk;
+                            l.savable = (source == "lrclib" || p.words_online) && on_disk;
                             l.source = source;
                             l.status = LyricsStatus::Ready;
-                            if l.savable && me.setting_or_default("lyrics_autosave") == "true" {
+                            if p.words_lookup {
+                                me.lyrics_lookup_words(path.clone(), on_disk);
+                            }
+                            if me.lyrics_autosave_wanted() {
                                 me.lyrics_save(path, true);
                             }
                         }
@@ -90,8 +100,47 @@ impl MusicApp {
         );
     }
 
+    /// Mot à mot de LRCLIB pour des paroles du fichier, cherché après leur affichage ; posé
+    /// sur les lignes déjà là s'il arrive, puis enregistré si le réglage le veut.
+    fn lyrics_lookup_words(&mut self, path: String, on_disk: bool) {
+        let app = self.backend.app.clone();
+        let request = path.clone();
+        self.backend.call(
+            async move { lyrics_command::lookup_words(app.state(), request).await },
+            move |me, r| {
+                let words = match r {
+                    Ok(Some(p)) if p.words_online => p.shown_words().and_then(parse_lyricsfile).map(|d| d.lines).unwrap_or_default(),
+                    Ok(_) => return false,
+                    Err(e) => {
+                        log::warn!("Mot à mot LRCLIB non cherché pour {path} : {e}");
+                        return false;
+                    }
+                };
+                let l = &mut me.views.lyrics;
+                if l.path.as_deref() != Some(path.as_str()) || l.status != LyricsStatus::Ready || words.is_empty() || !l.words.is_empty() {
+                    return false;
+                }
+                l.words = words;
+                l.words_online = true;
+                l.savable = on_disk;
+                if me.lyrics_autosave_wanted() {
+                    me.lyrics_save(path, true);
+                }
+                true
+            },
+        );
+    }
+
+    /// Enregistrement automatique : des paroles LRCLIB, ou les mots LRCLIB de paroles du
+    /// fichier si le format choisi garde les mots.
+    fn lyrics_autosave_wanted(&self) -> bool {
+        let l = &self.views.lyrics;
+        l.savable && self.setting_or_default("lyrics_autosave") == "true" && (!l.words_online || self.setting_or_default("lyrics_save_format") != "lrc")
+    }
+
     /// Export : paroles mot à mot inventées, en milieu de ligne, sans recherche en ligne.
-    pub(crate) fn lyrics_preview(&mut self, mini: bool) {
+    /// `case` : `file` (lignes d'un `.lrc`, mots de LRCLIB), `hidden` (texte brut masqué).
+    pub(crate) fn lyrics_preview(&mut self, mini: bool, case: &str) {
         let line = |at: f64, words: &[&str]| LyricLine {
             at,
             text: words.concat().trim().to_string(),
@@ -118,6 +167,14 @@ impl MusicApp {
             savable: true,
             ..Default::default()
         };
+        match case {
+            "file" => {
+                self.views.lyrics.source = "sidecar".into();
+                self.views.lyrics.words_online = true;
+            }
+            "hidden" => self.views.lyrics = LyricsState { path: self.views.lyrics.path.take(), status: LyricsStatus::Empty, plain_hidden: true, ..Default::default() },
+            _ => {}
+        }
         self.data.player.position = 13.5;
         if mini {
             self.mini_update(MiniMsg::Toggle);
@@ -134,7 +191,11 @@ impl MusicApp {
             return;
         }
         self.views.lyrics.saving = true;
-        let format = SaveFormat::parse(&self.setting_or_default("lyrics_save_format"));
+        // Mots de LRCLIB sur des paroles du fichier : seul le Lyricsfile est à écrire.
+        let format = match self.views.lyrics.words_online {
+            true => SaveFormat::Lyricsfile,
+            false => SaveFormat::parse(&self.setting_or_default("lyrics_save_format")),
+        };
         let app = self.backend.app.clone();
         let request = path.clone();
         self.backend.call(
@@ -149,7 +210,11 @@ impl MusicApp {
                         if mine {
                             let l = &mut me.views.lyrics;
                             l.savable = false;
-                            if !names.is_empty() {
+                            if !names.is_empty() && l.words_online {
+                                // Mots posés à côté des lignes du fichier, qui restent les mêmes.
+                                l.words_online = false;
+                                l.words_file = true;
+                            } else if !names.is_empty() {
                                 l.source = "sidecar".into();
                                 l.words_file |= names.iter().any(|n| n.ends_with(crate::core::audio_lyrics::sidecar::LYRICSFILE_EXT));
                             }

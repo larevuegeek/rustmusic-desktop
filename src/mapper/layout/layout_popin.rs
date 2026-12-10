@@ -93,6 +93,8 @@ impl MusicApp {
             }
         }
         out.extend(self.zoomed_image().map(|(key, _)| key));
+        // Recherches récentes, sous le champ vide.
+        out.extend(self.recent_view().into_iter().flat_map(|v| v.items).filter_map(|i| i.cover));
         if let Some(c) = &self.views.cover_search {
             out.extend(c.results.iter().filter_map(|h| h.thumb.clone()));
         }

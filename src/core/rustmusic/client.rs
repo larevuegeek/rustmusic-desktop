@@ -19,7 +19,7 @@ use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::core::podcast::fetch::client;
+use crate::core::remote::proxy::{send_error, ProxyHeaders};
 use crate::core::subsonic::client::{MusicFolder, ServerInfo};
 
 /// Ce que le serveur dit de lui (`GET /api/server`).
@@ -95,6 +95,8 @@ pub struct Server {
     /// Profil d'écoute (`X-Profil-Id`) ; `None` : le premier du compte.
     pub profil: Option<i64>,
     pub session: Arc<Session>,
+    /// En-têtes privés (proxy inverse) ; vides le plus souvent.
+    pub proxy: ProxyHeaders,
 }
 
 impl std::fmt::Debug for Server {
@@ -142,8 +144,8 @@ struct AppSession {
 }
 
 /// Erreur réseau : formulée pour que la boîte d'envoi la reconnaisse (`is_unreachable`).
-fn unreachable(e: impl std::fmt::Display) -> String {
-    format!("server unreachable: {e}")
+fn unreachable(e: reqwest::Error) -> String {
+    send_error(&e)
 }
 
 /// Adresse saisie → base (`http://hôte:port`, sans `/api` ni `/` final) ; `http://` par défaut.
@@ -210,9 +212,9 @@ async fn read(resp: reqwest::Response) -> Result<Value, String> {
 }
 
 /// `GET /api/server` : identité du serveur, sans session.
-pub async fn identify(base: &str) -> Result<ServerInfo, String> {
-    let resp = client()
-        .get(format!("{base}/api/server"))
+pub async fn identify(base: &str, proxy: &ProxyHeaders) -> Result<ServerInfo, String> {
+    let resp = proxy
+        .get(&format!("{base}/api/server"))
         .timeout(Duration::from_secs(8))
         .send()
         .await
@@ -265,13 +267,13 @@ pub fn parse_pairing(input: &str) -> (Option<String>, String) {
 }
 
 /// Se connecte : appairage, mot de passe ou code de double authentification.
-pub async fn connect(base: &str, credentials: Credentials) -> Result<Connected, String> {
+pub async fn connect(base: &str, credentials: Credentials, proxy: ProxyHeaders) -> Result<Connected, String> {
     let (path, body) = match &credentials {
         Credentials::Pairing(code) => ("pairing/claim", json!({ "code": parse_pairing(code).1 })),
         Credentials::Password { login, password } => ("login", json!({ "login": login, "password": password })),
         Credentials::TwoFactor { challenge, code } => ("2fa/verify", json!({ "challenge": challenge, "code": code.trim() })),
     };
-    let resp = as_app(client().post(format!("{base}/api/auth/{path}")))
+    let resp = as_app(proxy.post(&format!("{base}/api/auth/{path}")))
         .json(&body)
         .send()
         .await
@@ -289,13 +291,13 @@ pub async fn connect(base: &str, credentials: Credentials) -> Result<Connected, 
     let until = Instant::now() + Duration::from_secs(session.expires_in.max(60) as u64);
     let cell = Session::new(session.refresh_token.clone(), Some((session.access_token, until)));
     sessions().lock().unwrap_or_else(|e| e.into_inner()).insert(session.refresh_token, cell.clone());
-    Ok(Connected::Ready(Server { base: base.to_string(), profil: None, session: cell }))
+    Ok(Connected::Ready(Server { base: base.to_string(), profil: None, session: cell, proxy }))
 }
 
 impl Server {
     /// Le serveur enregistré : son jeton de renouvellement et son profil.
-    pub fn restore(base: String, refresh: &str, profil: Option<i64>) -> Server {
-        Server { base, profil, session: session_for(refresh) }
+    pub fn restore(base: String, refresh: &str, profil: Option<i64>, proxy: ProxyHeaders) -> Server {
+        Server { base, profil, session: session_for(refresh), proxy }
     }
 
     /// Un jeton d'accès valable : celui en mémoire, sinon renouvelé (une fois pour toutes les
@@ -310,8 +312,9 @@ impl Server {
             return Ok(t);
         }
         let refresh = self.session.refresh_token();
-        let resp = client()
-            .post(format!("{}/api/auth/refresh", self.base))
+        let resp = self
+            .proxy
+            .post(&format!("{}/api/auth/refresh", self.base))
             .header("X-RustMusic-Client", "desktop")
             .json(&json!({ "refresh_token": refresh }))
             .timeout(Duration::from_secs(15))
@@ -350,7 +353,7 @@ impl Server {
     }
 
     fn builder(&self, method: Method, path: &str, token: &str) -> RequestBuilder {
-        let mut req = client().request(method, self.url(path)).bearer_auth(token);
+        let mut req = self.proxy.request(method, &self.url(path)).bearer_auth(token);
         if let Some(p) = self.profil {
             req = req.header("X-Profil-Id", p.to_string());
         }
@@ -402,7 +405,7 @@ impl Server {
 
     /// Le serveur répond, et la session tient toujours.
     pub async fn ping(&self) -> Result<ServerInfo, String> {
-        let info = identify(&self.base).await?;
+        let info = identify(&self.base, &self.proxy).await?;
         self.access_token().await?;
         Ok(info)
     }
@@ -435,7 +438,7 @@ impl Server {
     /// Ferme la session de cet appareil sur le serveur (il disparaît de ses appareils connectés).
     pub async fn logout(&self) {
         let refresh = self.session.refresh_token();
-        let _ = as_app(client().post(format!("{}/api/auth/logout", self.base)))
+        let _ = as_app(self.proxy.post(&format!("{}/api/auth/logout", self.base)))
             .json(&json!({ "refresh_token": refresh }))
             .timeout(Duration::from_secs(4))
             .send()
@@ -464,9 +467,9 @@ mod tests {
 
     #[test]
     fn a_restored_client_finds_the_live_session() {
-        let a = Server::restore("http://nas:3000".into(), "r-test-1", Some(2));
+        let a = Server::restore("http://nas:3000".into(), "r-test-1", Some(2), Default::default());
         a.session.tokens.lock().unwrap().access = Some(("acc".into(), Instant::now() + Duration::from_secs(600)));
-        let b = Server::restore("http://nas:3000".into(), "r-test-1", Some(2));
+        let b = Server::restore("http://nas:3000".into(), "r-test-1", Some(2), Default::default());
         assert_eq!(b.session.valid_access().as_deref(), Some("acc"));
         // Bientôt expiré : renouvelé avant.
         b.session.tokens.lock().unwrap().access = Some(("old".into(), Instant::now() + Duration::from_secs(10)));
@@ -476,7 +479,7 @@ mod tests {
     #[tokio::test]
     async fn envelopes_and_http_errors_read_clearly() {
         // Pas de serveur : l'erreur est classée « injoignable » (la boîte d'envoi réessaiera).
-        let err = identify("http://127.0.0.1:9").await.unwrap_err();
+        let err = identify("http://127.0.0.1:9", &Default::default()).await.unwrap_err();
         assert!(crate::core::subsonic::client::is_unreachable(&err), "{err}");
     }
 

@@ -1,12 +1,12 @@
 use sqlx::SqlitePool;
 
-use crate::core::remote::{Backend, Kind, ServerInfo, Stored};
+use crate::core::remote::{proxy, Backend, Kind, ServerInfo, Stored};
 use crate::entity::server::server::{ServerAccess, ServerLibrary, ServerView};
 
 pub struct ServerRepository;
 
 const COLUMNS: &str = "id, kind, name, url, username, enabled, server_type, server_version, open_subsonic, extensions, \
-                       transcode_format, transcode_bitrate, pin_playlists, device_id, last_sync_at, created_at";
+                       transcode_format, transcode_bitrate, pin_playlists, device_id, last_sync_at, created_at,                        (SELECT group_concat(json_extract(h.value, '$.name'), ', ')                           FROM json_each(CASE WHEN json_valid(custom_headers) THEN custom_headers ELSE '[]' END) h) AS header_names";
 
 impl ServerRepository {
     pub async fn find_by_profile(pool: &SqlitePool, profile_id: i64) -> Result<Vec<ServerView>, sqlx::Error> {
@@ -26,7 +26,7 @@ impl ServerRepository {
     }
 
     pub async fn access(pool: &SqlitePool, id: i64) -> Result<Option<ServerAccess>, sqlx::Error> {
-        sqlx::query_as::<_, ServerAccess>("SELECT kind, url, username, token, salt, api_key, user_id FROM media_servers WHERE id = ?")
+        sqlx::query_as::<_, ServerAccess>("SELECT kind, url, username, token, salt, api_key, user_id, custom_headers FROM media_servers WHERE id = ?")
             .bind(id)
             .fetch_optional(pool)
             .await
@@ -35,7 +35,8 @@ impl ServerRepository {
     /// Le serveur enregistré, prêt à être interrogé.
     pub async fn server(pool: &SqlitePool, id: i64) -> Result<Backend, String> {
         let a = Self::access(pool, id).await.map_err(|e| e.to_string())?.ok_or("serveur inconnu")?;
-        let stored = Stored { token: a.token, salt: a.salt, api_key: a.api_key, user_id: a.user_id };
+        let headers = proxy::parse_stored(a.custom_headers.as_deref()).map_err(|c| c.legacy().to_string())?;
+        let stored = Stored { token: a.token, salt: a.salt, api_key: a.api_key, user_id: a.user_id, headers };
         let backend = Backend::restore(Kind::parse(&a.kind), a.url, a.username, stored)?;
         // RustMusic Server : chaque renouvellement de session consomme le jeton gardé, le
         // suivant est enregistré aussitôt (sinon le prochain lancement serait déconnecté).
@@ -75,10 +76,11 @@ impl ServerRepository {
     pub async fn upsert(pool: &SqlitePool, profile_id: i64, name: &str, username: &str, server: &Backend, info: &ServerInfo) -> Result<i64, sqlx::Error> {
         let s = server.stored();
         sqlx::query_scalar(
-            "INSERT INTO media_servers (profil_id, name, url, username, token, salt, api_key, user_id, kind, server_type, server_version, open_subsonic, extensions, device_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            "INSERT INTO media_servers (profil_id, name, url, username, token, salt, api_key, user_id, kind, server_type, server_version, open_subsonic, extensions, device_id, custom_headers)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(profil_id, url, username) DO UPDATE SET
                token = excluded.token, salt = excluded.salt, api_key = excluded.api_key, user_id = excluded.user_id, kind = excluded.kind,
+               custom_headers = excluded.custom_headers,
                device_id = excluded.device_id,
                server_type = excluded.server_type, server_version = excluded.server_version,
                open_subsonic = excluded.open_subsonic, extensions = excluded.extensions, enabled = 1
@@ -97,6 +99,8 @@ impl ServerRepository {
         .bind(&info.version)
         .bind(info.open_subsonic)
         .bind(info.extensions.join(","))
+        .bind(&info.device_id)
+        .bind(proxy::to_stored(&s.headers))
         .fetch_one(pool)
         .await
     }
@@ -254,6 +258,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn private_headers_are_kept_but_only_their_names_are_listed() {
+        use crate::core::remote::proxy::{HeaderEntry, ProxyHeaders};
+        use crate::core::subsonic::client::{Auth, Server};
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+        let entries = vec![HeaderEntry::new("CF-Access-Client-Id", "id.access"), HeaderEntry::new("CF-Access-Client-Secret", "very-secret")];
+        let proxy = ProxyHeaders::new("https://nas.example.com", &entries, Kind::Subsonic).unwrap();
+        let nas = Backend::Subsonic(Server { base: "https://nas.example.com".into(), auth: Auth::ApiKey("k".into()), proxy });
+        let info = ServerInfo { device_id: Some("dev-1".into()), ..Default::default() };
+        let id = ServerRepository::upsert(&pool, 1, "NAS", "demo", &nas, &info).await.unwrap();
+
+        let view = ServerRepository::find_one(&pool, id).await.unwrap().unwrap();
+        assert_eq!(view.header_names.as_deref(), Some("CF-Access-Client-Id, CF-Access-Client-Secret"));
+        assert_eq!(view.device_id.as_deref(), Some("dev-1"));
+        assert!(!serde_json::to_string(&view).unwrap().contains("very-secret"));
+        let back = ServerRepository::server(&pool, id).await.unwrap();
+        assert_eq!(back.proxy().unwrap().entries(), entries);
+
+        // Ajouté de nouveau sans en-tête : ils disparaissent.
+        let bare = Backend::Subsonic(Server { base: "https://nas.example.com".into(), auth: Auth::ApiKey("k".into()), proxy: Default::default() });
+        ServerRepository::upsert(&pool, 1, "NAS", "demo", &bare, &info).await.unwrap();
+        assert_eq!(ServerRepository::find_one(&pool, id).await.unwrap().unwrap().header_names, None);
+        assert!(ServerRepository::server(&pool, id).await.unwrap().proxy().unwrap().is_empty());
+
+        // JSON abîmé : la liste des serveurs reste lisible, le serveur refuse de partir sans ses en-têtes.
+        sqlx::query("UPDATE media_servers SET custom_headers = '{oops' WHERE id = ?").bind(id).execute(&pool).await.unwrap();
+        assert_eq!(ServerRepository::find_one(&pool, id).await.unwrap().unwrap().header_names, None);
+        assert!(ServerRepository::server(&pool, id).await.is_err());
+    }
+
+    #[tokio::test]
     async fn disabled_server_hides_its_libraries_and_removal_deletes_them() {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
@@ -261,7 +297,7 @@ mod tests {
         let local = LibraryRepository::insert_library(&pool, &LibraryCreate { profile_id: 1, name: "Locale".into(), description: None }).await.unwrap();
         let info = ServerInfo { kind: Some("navidrome".into()), ..Default::default() };
         use crate::core::subsonic::client::{Auth, Server};
-        let nas = |auth| Backend::Subsonic(Server { base: "https://nas".into(), auth });
+        let nas = |auth| Backend::Subsonic(Server { base: "https://nas".into(), auth, proxy: Default::default() });
         let sid = ServerRepository::upsert(&pool, 1, "NAS", "demo", &nas(Auth::from_password("demo", "demo")), &info).await.unwrap();
         // Même adresse et utilisateur : le même serveur, identifiants rafraîchis.
         assert_eq!(ServerRepository::upsert(&pool, 1, "NAS", "demo", &nas(Auth::from_password("demo", "demo")), &info).await.unwrap(), sid);

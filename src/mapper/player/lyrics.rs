@@ -25,6 +25,11 @@ pub fn lyrics_origin_of(source: &str, from_words_file: bool) -> Option<LyricsOri
     }
 }
 
+/// Source à nommer : LRCLIB pour ses mots posés sur les lignes du fichier, quand ils s'affichent.
+pub fn lyrics_source_shown(source: &str, words_online: bool, words: bool) -> &str {
+    if words_online && words { "lrclib" } else { source }
+}
+
 /// Sans pochette, un dégradé choisi par le chemin (`bg-linear-to-br`,
 /// trois teintes Tailwind à 40 %, 30 %, 40 %).
 pub fn lyrics_fallback(path: Option<&str>) -> Vec<karbon_ui::ui::prelude::Background> {
@@ -76,10 +81,27 @@ impl MusicApp {
     /// la source (tags, LRCLIB…).
     pub fn lyrics_origin(&self) -> Option<String> {
         let ly = &self.views.lyrics;
-        Some(match lyrics_origin_of(&ly.source, ly.words_file && (self.lyrics_words() || ly.lines_from_words))? {
+        let words = self.lyrics_words();
+        let online = ly.words_online && words;
+        let source = lyrics_source_shown(&ly.source, ly.words_online, words);
+        Some(match lyrics_origin_of(source, !online && ly.words_file && (words || ly.lines_from_words))? {
             LyricsOrigin::File(ext) => karbon_ui::intl::t("mini.src_file").replace("{ext}", &format!(".{ext}")),
             LyricsOrigin::Source(key) => karbon_ui::intl::t(key),
         })
+    }
+
+    /// Bulle du bouton enregistrer : les mots trouvés sur LRCLIB vont dans un `.lyricsfile.yaml`.
+    pub fn lyrics_save_title(&self) -> String {
+        use karbon_ui::intl::t;
+        match self.views.lyrics.words_online {
+            true => format!("{} · {} (.lyricsfile.yaml)", t("lyrics.words_found"), t("lyrics.save")),
+            false => t("lyrics.save"),
+        }
+    }
+
+    /// Sous « Pas de paroles » : rien de trouvé, ou du texte brut masqué par les réglages.
+    pub fn lyrics_empty_desc(&self) -> String {
+        karbon_ui::intl::t(if self.views.lyrics.plain_hidden { "lyrics.plain_hidden_desc" } else { "lyrics.empty_desc" })
     }
 
     /// Les lignes affichées : mot à mot, sinon ligne à ligne.

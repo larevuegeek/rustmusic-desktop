@@ -6,6 +6,7 @@ use crate::core::dlna_client::client::Server as Dlna;
 use crate::core::jellyfin::client::{Flavor, Server as Jellyfin};
 use crate::core::rustmusic::client::Server as RustMusic;
 use crate::core::subsonic::client::{Auth, Server as Subsonic};
+use super::proxy::{HeaderEntry, ProxyHeaders};
 
 /// Un serveur joint, quelle que soit sa sorte.
 #[derive(Debug, Clone)]
@@ -18,7 +19,7 @@ pub enum Backend {
 
 impl Backend {
     /// Joint le serveur : mot de passe (empreinte ou jeton de session) ou clé d'API.
-    pub async fn connect(kind: Kind, url: &str, username: &str, password: Option<&str>, api_key: Option<&str>) -> Result<(Backend, ServerInfo), String> {
+    pub async fn connect(kind: Kind, url: &str, username: &str, password: Option<&str>, api_key: Option<&str>, headers: &[HeaderEntry]) -> Result<(Backend, ServerInfo), String> {
         let api_key = api_key.map(str::trim).filter(|k| !k.is_empty());
         match kind {
             Kind::Subsonic => {
@@ -27,7 +28,7 @@ impl Backend {
                     (None, Some(pw)) if !username.trim().is_empty() => Auth::from_password(username.trim(), pw),
                     _ => return Err(ErrorCode::CredentialsRequired.legacy().into()),
                 };
-                let (s, info) = Subsonic::connect(url, auth).await?;
+                let (s, info) = Subsonic::connect(url, auth, headers).await?;
                 Ok((Backend::Subsonic(s), info))
             }
             // Emby : même client que Jellyfin, son propre en-tête.
@@ -36,11 +37,14 @@ impl Backend {
                     return Err(ErrorCode::UsernameRequired.legacy().into());
                 }
                 let flavor = if kind == Kind::Emby { Flavor::Emby } else { Flavor::Jellyfin };
-                let (s, info) = Jellyfin::connect(flavor, url, username, password, api_key).await?;
+                let (s, info) = Jellyfin::connect(flavor, url, username, password, api_key, headers).await?;
                 Ok((Backend::Jellyfin(s), info))
             }
             // DLNA : ouvert au réseau local, sans identifiants.
             Kind::Dlna => {
+                if !headers.is_empty() {
+                    return Err(ErrorCode::ProxyHeaderReserved.legacy().into());
+                }
                 let (s, info) = Dlna::connect(url).await?;
                 Ok((Backend::Dlna(s), info))
             }
@@ -52,8 +56,11 @@ impl Backend {
     /// Le serveur enregistré, d'après ce qui a été gardé.
     pub fn restore(kind: Kind, url: String, username: String, stored: Stored) -> Result<Backend, String> {
         let missing = || "missing server credentials".to_string();
+        // En-têtes enregistrés revérifiés : un réglage devenu invalide ne part pas tel quel.
+        let proxy = ProxyHeaders::new(&url, &stored.headers, kind).map_err(|c| c.legacy().to_string())?;
         Ok(match kind {
             Kind::Subsonic => Backend::Subsonic(Subsonic {
+                proxy,
                 base: url,
                 auth: match (stored.api_key, stored.token, stored.salt) {
                     (Some(key), _, _) => Auth::ApiKey(key),
@@ -65,22 +72,23 @@ impl Backend {
                 let user_id = stored.user_id.ok_or_else(missing)?;
                 let flavor = if kind == Kind::Emby { Flavor::Emby } else { Flavor::Jellyfin };
                 match (stored.api_key, stored.token) {
-                    (Some(key), _) => Backend::Jellyfin(Jellyfin { base: url, token: key, user_id, api_key: true, flavor }),
-                    (None, Some(token)) => Backend::Jellyfin(Jellyfin { base: url, token, user_id, api_key: false, flavor }),
+                    (Some(key), _) => Backend::Jellyfin(Jellyfin { base: url, token: key, user_id, api_key: true, flavor, proxy }),
+                    (None, Some(token)) => Backend::Jellyfin(Jellyfin { base: url, token, user_id, api_key: false, flavor, proxy }),
                     _ => return Err(missing()),
                 }
             }
             Kind::Dlna => Backend::Dlna(Dlna { location: url }),
             Kind::RustMusic => {
                 let refresh = stored.token.ok_or_else(missing)?;
-                Backend::RustMusic(RustMusic::restore(url, &refresh, stored.user_id.and_then(|p| p.parse().ok())))
+                Backend::RustMusic(RustMusic::restore(url, &refresh, stored.user_id.and_then(|p| p.parse().ok()), proxy))
             }
         })
     }
 
     /// Ce qu'il faut garder pour le rejoindre plus tard.
     pub fn stored(&self) -> Stored {
-        match self {
+        let headers = self.proxy().map(ProxyHeaders::entries).unwrap_or_default();
+        let stored = match self {
             Backend::Subsonic(s) => match &s.auth {
                 Auth::Token { token, salt, .. } => Stored { token: Some(token.clone()), salt: Some(salt.clone()), ..Default::default() },
                 Auth::ApiKey(key) => Stored { api_key: Some(key.clone()), ..Default::default() },
@@ -93,6 +101,17 @@ impl Backend {
             },
             Backend::Dlna(_) => Stored::default(),
             Backend::RustMusic(r) => Stored { token: Some(r.session.refresh_token()), user_id: r.profil.map(|p| p.to_string()), ..Default::default() },
+        };
+        Stored { headers, ..stored }
+    }
+
+    /// En-têtes privés du serveur (DLNA : aucun).
+    pub fn proxy(&self) -> Option<&ProxyHeaders> {
+        match self {
+            Backend::Subsonic(s) => Some(&s.proxy),
+            Backend::Jellyfin(j) => Some(&j.proxy),
+            Backend::Dlna(_) => None,
+            Backend::RustMusic(r) => Some(&r.proxy),
         }
     }
 
@@ -195,10 +214,12 @@ impl Backend {
     /// Requête du flux : adresse et en-têtes (RustMusic Server : session et formats décodés).
     /// `offline` : le fichier pour l'écoute hors ligne (RustMusic Server : par son cache des
     /// conversions, taille connue et reprise possible).
-    pub async fn stream_request(&self, song_id: &str, transcode: Option<(&str, i64)>, offline: bool) -> Result<(reqwest::Url, Vec<(String, String)>), String> {
+    /// Les en-têtes privés suivent, liés à l'adresse du serveur.
+    pub async fn stream_request(&self, song_id: &str, transcode: Option<(&str, i64)>, offline: bool) -> Result<(reqwest::Url, Vec<(String, String)>, ProxyHeaders), String> {
+        let proxy = self.proxy().cloned().unwrap_or_default();
         match self {
-            Backend::RustMusic(r) => Ok((r.stream_url(song_id, transcode, offline)?, r.auth_headers().await?)),
-            _ => Ok((self.stream_url(song_id, transcode).await?, Vec::new())),
+            Backend::RustMusic(r) => Ok((r.stream_url(song_id, transcode, offline)?, r.auth_headers().await?, proxy)),
+            _ => Ok((self.stream_url(song_id, transcode).await?, Vec::new(), proxy)),
         }
     }
 

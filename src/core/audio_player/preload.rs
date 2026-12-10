@@ -310,7 +310,7 @@ pub fn run_preload(format: StreamFormat, is_stopped: Arc<AtomicBool>) {
 /// Décode un fichier entier en mémoire, au format de sortie donné.
 ///
 /// Retourne `Ok(None)` quand la piste ne peut pas être enchaînée : format
-/// différent, trop volumineuse, ou décodage interrompu.
+/// différent, trop volumineuse, décodage interrompu, ou morceau distant incomplet.
 fn decode_track(
     path: &Path,
     fmt: StreamFormat,
@@ -319,9 +319,11 @@ fn decode_track(
 ) -> Result<Option<PreloadedTrack>, String> {
     let mut hint = Hint::new();
     // Morceau distant : son fichier du cache (attendu s'il arrive encore).
-    let mss = match crate::core::subsonic::stream::open(path) {
-        Some(remote) => {
-            let (source, ext) = remote.map_err(|e| format!("opening: {e}"))?;
+    let opened = crate::core::subsonic::stream::open(path);
+    let remote = opened.is_some();
+    let mss = match opened {
+        Some(result) => {
+            let (source, ext) = result.map_err(|e| format!("opening: {e}"))?;
             if let Some(ext) = ext {
                 hint.with_extension(&ext);
             }
@@ -432,6 +434,11 @@ fn decode_track(
             Ok(None) => break, // fin du fichier
             Err(e) => {
                 log::debug!("📦 Préchargement interrompu (lecture packet) : {e:?}");
+                // Distant : l'erreur vient souvent du réseau, la piste serait tronquée.
+                if remote {
+                    log::info!("⏭  Pas d'enchaînement : lecture de {} interrompue", path.display());
+                    return Ok(None);
+                }
                 break;
             }
         };
@@ -470,6 +477,24 @@ fn decode_track(
                 path.display()
             );
             return Ok(None);
+        }
+    }
+
+    // Distant : promu seulement si son fichier est arrivé en entier (la fin du téléchargement
+    // peut suivre de peu celle du décodage).
+    if remote {
+        loop {
+            match crate::core::subsonic::stream::complete(path, std::time::Duration::from_millis(100)) {
+                Some(true) => break,
+                Some(false) => {
+                    log::info!("⏭  Pas d'enchaînement : {} n'est pas arrivé en entier", path.display());
+                    return Ok(None);
+                }
+                None if GENERATION.load(Ordering::Relaxed) != generation || is_stopped.load(Ordering::Relaxed) => {
+                    return Ok(None);
+                }
+                None => {}
+            }
         }
     }
 
@@ -519,3 +544,6 @@ fn estimate_duration(reader: &Box<dyn FormatReader>, track_id: u32, source_rate:
         .map(|n| n as f64 / source_rate as f64)
         .unwrap_or(0.0)
 }
+
+#[cfg(test)]
+mod tests;

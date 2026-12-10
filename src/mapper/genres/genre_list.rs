@@ -90,13 +90,13 @@ impl GenreItem {
 
 impl GenresPage {
     pub fn active_filters(&self) -> bool {
-        !self.search.trim().is_empty() || self.main_items || self.without_genre
+        !self.search.trim().is_empty() || !self.picked.is_empty() || self.filters.count() > 0 || self.without_genre
     }
 }
 
 /// Les genres par nom, nombre d'albums, dernière écoute ou nombre de titres (par défaut).
-pub(crate) fn sort_genres(list: &mut [&GenreView], sort: &str) {
-    let by_name = |x: &&GenreView, y: &&GenreView| natural_cmp(&sort_key(&x.name), &sort_key(&y.name));
+pub(crate) fn sort_genres<G: std::ops::Deref<Target = GenreView>>(list: &mut [G], sort: &str) {
+    let by_name = |x: &G, y: &G| natural_cmp(&sort_key(&x.name), &sort_key(&y.name));
     match sort {
         "albums" => list.sort_by(|x, y| y.total_albums.cmp(&x.total_albums).then(by_name(x, y))),
         "name" => list.sort_by(by_name),
@@ -114,7 +114,12 @@ impl MusicApp {
         let covers = std::array::from_fn(|k| g.covers.get(k).cloned());
         let part = g.total_tracks as f64 / total.max(1) as f64 * 100.;
         let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
-        let open = if special { Msg::Genres(GenresMsg::OpenUntagged) } else { Msg::Go(Route::Genre(g.name.clone())) };
+        let carry = self.views.genres.as_ref().is_some_and(|p| p.filters.uses_facts());
+        let open = match () {
+            _ if special => Msg::Genres(GenresMsg::OpenUntagged),
+            _ if carry => Msg::Genres(GenresMsg::Open(g.name.clone())),
+            _ => Msg::Go(Route::Genre(g.name.clone())),
+        };
         let (open, checked) = self.pickable((!special).then(|| crate::models::library::CollectionSource::Genre(g.name.clone())), open);
         GenreItem {
             name: g.name.clone(),
@@ -136,34 +141,19 @@ impl MusicApp {
         }
     }
 
-    /// Les genres filtrés et triés (sans la carte « Sans genre »).
-    pub(crate) fn genres_visible(&self) -> Vec<&GenreView> {
-        let Some(page) = self.views.genres.as_ref() else { return Vec::new() };
-        if page.without_genre {
-            return Vec::new();
-        }
-        let genres = &self.data.genres;
-        let total = match self.data.library() {
-            Some(l) if l.total_tracks > 0 => l.total_tracks,
-            _ => genres.iter().map(|g| g.total_tracks).sum(),
-        };
-        let threshold = (total as f64 * 0.03).max(50.);
-        let q = page.search.trim().to_lowercase();
-        let mut visible: Vec<&GenreView> = genres
-            .iter()
-            .filter(|g| (q.is_empty() || format!("{} {}", g.name, g.top_artists.join(", ")).to_lowercase().contains(&q)) && (!page.main_items || g.total_tracks as f64 >= threshold))
-            .collect();
-        sort_genres(&mut visible, &page.sort);
-        visible
-    }
-
-
     pub fn genres_view(&self) -> Option<GenresView> {
         let page = self.views.genres.as_ref()?;
         let library = self.data.library()?;
         let genres = &self.data.genres;
-        let total = if library.total_tracks > 0 { library.total_tracks } else { genres.iter().map(|g| g.total_tracks).sum() };
-        let max = genres.iter().map(|g| g.total_tracks).max().unwrap_or(1);
+        let visible = self.genres_visible();
+        // Filtres par album : parts et barres rapportées aux titres qui les passent.
+        let (total, max) = if page.filters.uses_facts() {
+            let kept = self.data.albums.iter().filter(|a| page.filters.album_passes(a)).map(|a| a.total_tracks).sum();
+            (kept, visible.iter().map(|g| g.total_tracks).max().unwrap_or(1))
+        } else {
+            let total = if library.total_tracks > 0 { library.total_tracks } else { genres.iter().map(|g| g.total_tracks).sum() };
+            (total, genres.iter().map(|g| g.total_tracks).max().unwrap_or(1))
+        };
         let without: Vec<_> = self.data.albums.iter().filter(|a| a.genre.is_none()).collect();
         let pseudo = GenreView {
             name: String::new(),
@@ -173,7 +163,6 @@ impl MusicApp {
             top_artists: Vec::new(),
             last_played_at: None,
         };
-        let visible = self.genres_visible();
         let letters = LETTERS.iter().map(|l| (*l, visible.iter().any(|g| sort_letter(&g.name) == *l))).collect();
         let (items, count, shown_from): (Vec<GenreItem>, usize, usize) = if page.without_genre {
             (vec![self.genre_item(&pseudo, total, max, true)], 1, 0)
@@ -210,8 +199,10 @@ impl MusicApp {
     }
 
     pub(crate) fn genres_covers(&self) -> Vec<String> {
-        self.genres_view()
-            .map(|v| v.items.into_iter().flat_map(|i| i.covers.into_iter().flatten()).map(|p| crate::app::resources::assets::small_key(&p)).collect())
-            .unwrap_or_default()
+        // Liste de recherche ouverte : ses pochettes d'abord.
+        let hits = if self.popup(crate::mapper::genres::genre_filters::GENRES_SEARCH) { self.genre_hits() } else { Vec::new() };
+        let hits = hits.into_iter().flat_map(|g| g.covers.iter().take(4).cloned());
+        let page = self.genres_view().map(|v| v.items.into_iter().flat_map(|i| i.covers.into_iter().flatten()).collect::<Vec<_>>()).unwrap_or_default();
+        hits.chain(page).map(|p| crate::app::resources::assets::small_key(&p)).collect()
     }
 }

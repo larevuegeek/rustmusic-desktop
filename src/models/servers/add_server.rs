@@ -36,4 +36,12 @@ pub struct AddServer {
     /// Profils d'écoute du compte (identifiant, nom), et celui choisi.
     pub profils: Vec<(i64, String)>,
     pub profil: Option<i64>,
+    /// Section « Accès derrière un proxy » ouverte.
+    pub proxy_open: bool,
+    /// En-têtes privés saisis (jamais relus d'un serveur enregistré).
+    pub headers: Vec<HeaderDraft>,
+    /// Ligne refusée à la vérification.
+    pub bad_header: Option<usize>,
+    /// Valeurs des en-têtes affichées en clair.
+    pub headers_reveal: bool,
 }

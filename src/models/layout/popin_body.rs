@@ -35,6 +35,8 @@ pub enum PopinBody {
     BatchEdit(Box<crate::models::tags::BatchEditor>),
     /// Tags complétés depuis une source en ligne.
     Source(Box<crate::models::tags::SourceState>),
+    /// Morceau du lecteur sans tags, complété d'après son chemin ou en ligne.
+    Fix(Box<crate::models::tags::FixState>),
     /// Aperçu d'un import de sauvegarde.
     ImportPreview(Box<crate::models::settings::ImportPreview>),
     /// Mise en page des paroles à imprimer.

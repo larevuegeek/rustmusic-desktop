@@ -1,7 +1,8 @@
 use super::album_detail::{disc_order, sort_tracks};
-use super::album_list::{filter_albums, NO_GENRE};
+use super::album_list::filter_albums;
 use super::album_sort::{natural_cmp, sort_key, sort_letter};
 use crate::models::albums::AlbumsPage;
+use crate::models::shared::ListFilters;
 use crate::query::album::album_list_row::AlbumListRow;
 use crate::query::track::track_list_row::TrackListRow;
 use std::cmp::Ordering;
@@ -63,9 +64,9 @@ fn search_and_genre_filters_combine() {
     let mut page = AlbumsPage::new(1);
     page.search_term = "nirvana".into();
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Bleach", "Nevermind"]);
-    page.facets.genre = Some("rock".into());
+    page.filters.genres = vec!["rock".into()];
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Nevermind"]);
-    page.facets.genre = Some(NO_GENRE.into());
+    page.filters = ListFilters { without_genre: true, ..Default::default() };
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Bleach"]);
 }
 
@@ -87,4 +88,21 @@ fn an_album_is_split_by_disc_unless_sorted() {
     assert_eq!(disc_groups(&tracks, true), [(1, vec![0, 1, 3]), (2, vec![2])]);
     assert_eq!(disc_groups(&tracks, false), [(0, vec![0, 1, 2, 3])]);
     assert_eq!(disc_groups(&tracks[..2], true), [(0, vec![0, 1])]);
+}
+
+#[test]
+fn album_filters_take_several_choices_per_group_and_join_the_groups() {
+    let mut best = album("Best Of", "Various", Some(1995), Some("Rock; Pop"));
+    best.album_type = "compilation".into();
+    best.cover_url = Some("c.jpg".into());
+    let albums = [album("Nevermind", "Nirvana", Some(1991), Some("Rock")), album("Thriller", "Michael Jackson", Some(1982), Some("Pop")), best];
+    let mut page = AlbumsPage::new(1);
+    page.filters.genres = vec!["rock".into(), "pop".into()];
+    assert_eq!(titles(&filter_albums(&page, &albums)), ["Best Of", "Nevermind", "Thriller"]);
+    page.filters.decades = vec![1990];
+    assert_eq!(titles(&filter_albums(&page, &albums)), ["Best Of", "Nevermind"]);
+    page.filters.types = vec!["compilation".into()];
+    assert_eq!(titles(&filter_albums(&page, &albums)), ["Best Of"]);
+    page.filters.without_cover = true;
+    assert!(filter_albums(&page, &albums).is_empty());
 }

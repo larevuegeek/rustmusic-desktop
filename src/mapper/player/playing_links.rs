@@ -1,4 +1,4 @@
-//! Les infos cliquables de la barre du lecteur : la fiche du morceau, de son artiste, de
+//! Les infos cliquables de la barre du lecteur : la fiche du morceau, de ses artistes, de
 //! son album, de son année et de ses genres.
 
 use crate::app::music_app::MusicApp;
@@ -21,6 +21,25 @@ impl MusicApp {
             PlayingLink::Album => Route::Album(self.playing_place()?.library_album_id.clone()?),
         };
         Some(Msg::Go(route))
+    }
+
+    /// Les artistes de la barre, chacun avec sa page (sans lien hors de la bibliothèque) :
+    /// ceux du morceau, ou l'artiste de l'album (`player_artists`). Vide : le texte du tag.
+    pub fn playing_artists(&self) -> Vec<(String, Option<Msg>)> {
+        let Some(place) = self.playing_place() else { return Vec::new() };
+        let go = |id: &str| Some(Msg::Go(Route::Artist(id.to_string())));
+        if self.data.setting("player_artists") == Some("album") {
+            return match (&place.album_artist_id, &place.album_artist_name) {
+                (Some(id), Some(name)) => vec![(name.clone(), go(id))],
+                _ => Vec::new(),
+            };
+        }
+        self.views
+            .sidebar
+            .place_artists
+            .iter()
+            .map(|a| (a.name.clone(), a.library_artist_id.as_ref().and_then(|_| go(&a.artist_id))))
+            .collect()
     }
 
     /// La page d'un genre du morceau, dans la bibliothèque ouverte.

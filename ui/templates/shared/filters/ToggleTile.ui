@@ -1,0 +1,19 @@
+{#if w.on}
+    <button class="flex-1 min-w-0 h-11.5 px-3 flex items-center gap-2.5 rounded-xl border-[1.5px] text-left cursor-pointer bg-(--rg-gbg) border-(--rg-g)" aria-pressed="true" title={w.detail.as_str()} onclick={w.msg.clone()}>
+        <div class="w-7 h-7 shrink-0 flex items-center justify-center rounded-lg bg-(--rg-g) text-(--rg-on-g)"><Icon icon={w.icon} width={16} /></div>
+        <div class="flex-1 min-w-0 flex flex-col">
+            <div class="truncate text-[13px] font-bold text-(--rg-tx)">{w.label}</div>
+            <div class="text-[11px] whitespace-nowrap text-(--rg-mu)">{w.count}</div>
+        </div>
+        <div class="relative w-7.5 h-4.5 shrink-0 rounded-full bg-(--rg-g)"><div class="absolute top-0.75 left-3.75 w-3 h-3 rounded-full bg-white"></div></div>
+    </button>
+{:else}
+    <button class="flex-1 min-w-0 h-11.5 px-3 flex items-center gap-2.5 rounded-xl border-[1.5px] text-left cursor-pointer transition-colors bg-(--rg-s2) border-transparent" aria-pressed="false" title={w.detail.as_str()} onclick={w.msg.clone()}>
+        <div class="w-7 h-7 shrink-0 flex items-center justify-center rounded-lg bg-(--rg-carte) text-(--rg-tx2)"><Icon icon={w.icon} width={16} /></div>
+        <div class="flex-1 min-w-0 flex flex-col">
+            <div class="truncate text-[13px] font-bold text-(--rg-tx)">{w.label}</div>
+            <div class="text-[11px] whitespace-nowrap text-(--rg-mu)">{w.count}</div>
+        </div>
+        <div class="relative w-7.5 h-4.5 shrink-0 rounded-full bg-(--rg-off)"><div class="absolute top-0.75 left-0.75 w-3 h-3 rounded-full bg-white"></div></div>
+    </button>
+{/if}

@@ -208,6 +208,11 @@ impl MusicApp {
         self.data.setting("mini_volume_layout") == Some("horizontal")
     }
 
+    /// File et paroles accompagnées du panneau « En cours » à gauche (sinon fond flouté seul).
+    pub fn now_playing_stage(&self) -> bool {
+        self.data.setting("now_playing_pane") != Some("blur")
+    }
+
     /// Les onglets de bibliothèque sont dans la barre latérale (seuls ou avec ceux du haut).
     pub fn tabs_in_sidebar(&self) -> bool {
         self.data.tabs_placement() != 1

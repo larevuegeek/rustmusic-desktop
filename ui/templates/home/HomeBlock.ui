@@ -34,6 +34,13 @@
                 {/if}
             {/each}
             <div class="w-px h-4 mx-0.5 bg-(--rg-bd)"></div>
+            {#if let Some(on) = w.subtitle}
+                <button class="w-6.5 h-6.5 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2)"
+                        title={if on {t("home.subtitle_hide")} else {t("home.subtitle_show")}} aria-label={if on {t("home.subtitle_hide")} else {t("home.subtitle_show")}}
+                        aria-pressed={on} onclick={Msg::Home(HomeMsg::Subtitle(w.key, !on))}>
+                    <Icon icon={if on {"material-symbols:subtitles-outline-rounded"} else {"material-symbols:subtitles-off-outline-rounded"}} width={15} />
+                </button>
+            {/if}
             <button class="w-6.5 h-6.5 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2)"
                     title={t("home.widget_hide")} aria-label={t("home.widget_hide")} onclick={Msg::Home(HomeMsg::Show(w.key, false))}>
                 <Icon icon="material-symbols:visibility-off-outline-rounded" width={15} />

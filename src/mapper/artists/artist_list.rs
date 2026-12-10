@@ -12,6 +12,10 @@ use crate::mapper::albums::sort_key;
 use crate::mapper::albums::sort_letter;
 use crate::mapper::tracks::track_list::LETTERS;
 use crate::models::artists::ArtistItem;
+use std::collections::HashMap;
+use crate::helper::library::genre_split::delimiters;
+use crate::mapper::shared::list_filters::{filters_view, Group, PanelSpec, Toggle, Traits};
+use crate::models::shared::FiltersView;
 
 pub const SORTS: [(&str, &str, &str); 4] = [
     ("name", "artists_view.sort_name", "material-symbols:sort-by-alpha-rounded"),
@@ -22,7 +26,7 @@ pub const SORTS: [(&str, &str, &str); 4] = [
 
 impl ArtistsPage {
     pub fn active_filters(&self) -> bool {
-        !self.search.trim().is_empty() || self.without_portrait
+        !self.search.trim().is_empty() || self.filters.is_active()
     }
 }
 
@@ -40,9 +44,9 @@ impl MusicApp {
         self.artists_mode() == "composers"
     }
 
-    pub(crate) fn artists_filtered(&self) -> Vec<Entry> {
-        let Some(page) = self.views.artists.as_ref() else { return Vec::new() };
-        let mut list: Vec<Entry> = if self.by_composer() {
+    /// Les entrées du mode, avant tri et filtres.
+    fn artist_entries(&self, page: &ArtistsPage) -> Vec<Entry> {
+        if self.by_composer() {
             page.composers
                 .iter()
                 .map(|c| Entry {
@@ -74,7 +78,33 @@ impl MusicApp {
                     portrait: a.thumbnail_path.is_some(),
                 })
                 .collect()
+        }
+    }
+
+    /// Ce que le panneau regarde de chaque artiste : la réunion des albums où il figure.
+    fn artist_traits(&self, page: &ArtistsPage) -> HashMap<String, Traits> {
+        let delims = delimiters();
+        let albums: HashMap<&str, Traits> = self.data.albums.iter().map(|a| (a.id.as_str(), Traits::of_album(a, &delims))).collect();
+        let mut out: HashMap<String, Traits> = HashMap::new();
+        let mut link = |artist: &str, album: &str| {
+            if let Some(t) = albums.get(album) {
+                out.entry(artist.to_string()).or_default().merge(t.clone());
+            }
         };
+        for a in &self.data.albums {
+            if let Some(id) = &a.artist_id {
+                link(id, &a.id);
+            }
+        }
+        for (artist, ids) in &page.album_links {
+            ids.iter().for_each(|id| link(artist, id));
+        }
+        out
+    }
+
+    pub(crate) fn artists_filtered(&self) -> Vec<Entry> {
+        let Some(page) = self.views.artists.as_ref() else { return Vec::new() };
+        let mut list = self.artist_entries(page);
         let by_name = |x: &Entry, y: &Entry| natural_cmp(&x.key, &y.key);
         match page.sort.as_str() {
             "albums" => list.sort_by(|x, y| y.albums.cmp(&x.albums).then(by_name(x, y))),
@@ -83,8 +113,45 @@ impl MusicApp {
             _ => list.sort_by(by_name),
         }
         let q = page.search_term.trim().to_lowercase();
-        list.retain(|e| (q.is_empty() || e.name.contains(&q)) && (!page.without_portrait || !e.portrait));
+        let f = &page.filters;
+        list.retain(|e| (q.is_empty() || e.name.contains(&q)) && (!f.without_portrait || !e.portrait));
+        if f.on_albums() && !self.by_composer() {
+            let traits = self.artist_traits(page);
+            let none = Traits::default();
+            list.retain(|e| f.passes(traits.get(&e.item.id).unwrap_or(&none), Group::Image));
+        }
         list
+    }
+
+    /// Le panneau Filtres : rubriques tirées des albums où figure chaque artiste.
+    pub fn artist_filters_view(&self, open: bool) -> Option<FiltersView> {
+        let page = self.views.artists.as_ref()?;
+        let by_composer = self.by_composer();
+        let entries = self.artist_entries(page);
+        let all = entries.len() as i64;
+        let shown = self.artists_filtered().len() as i64;
+        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let spec = PanelSpec {
+            anchor: "artists.filters",
+            wrap: |m| Msg::Artists(ArtistsMsg::Filter(m)),
+            unit: ("library_head.artists_one", "library_head.artists_n"),
+            toggles: vec![Toggle::NoPortrait("artists_view.no_portrait_hint")],
+            albums: !by_composer,
+            types: false,
+            live: nums("artists_view.live_one", "artists_view.live_n"),
+            show: nums("artists_view.show_one", "artists_view.show_n"),
+        };
+        // Les artistes de la recherche, chacun décrit une fois.
+        let pool = || {
+            let q = page.search_term.trim().to_lowercase();
+            let traits = if open && !by_composer { self.artist_traits(page) } else { HashMap::new() };
+            entries
+                .iter()
+                .filter(|e| q.is_empty() || e.name.contains(&q))
+                .map(|e| Traits { weight: 1, no_image: !e.portrait, ..traits.get(&e.item.id).cloned().unwrap_or_default() })
+                .collect()
+        };
+        Some(filters_view(&page.filters, spec, self.data.genres.len(), open, &pool))
     }
 
     pub fn artists_view(&self) -> Option<ArtistsView> {
@@ -123,17 +190,17 @@ impl MusicApp {
         let mode = self.artists_mode();
         let album_artists = self.data.artists.iter().filter(|a| a.total_albums > 0).count();
         let mut modes = vec![
-            ("artists", "composers_view.mode_artists", "material-symbols:artist-outline-rounded", self.data.artists.len()),
-            ("album_artists", "composers_view.mode_album_artists", "material-symbols:album-outline-rounded", album_artists),
+            ("artists", "composers_view.mode_artists", self.data.artists.len()),
+            ("album_artists", "composers_view.mode_album_artists", album_artists),
         ];
         if !page.composers.is_empty() {
-            modes.push(("composers", "composers_view.mode_composers", "material-symbols:stylus-note-rounded", page.composers.len()));
+            modes.push(("composers", "composers_view.mode_composers", page.composers.len()));
         }
-        let n = modes.iter().find(|m| m.0 == mode).map(|m| m.3).unwrap_or(0);
+        let n = modes.iter().find(|m| m.0 == mode).map(|m| m.2).unwrap_or(0);
         let placeholder = t_with(if by_composer { "composers_view.filter" } else { "artists_view.filter" }, &[("n", &intl::number(n as i64))]);
         let modes = modes
             .into_iter()
-            .map(|(key, label, icon, count)| ArtistMode { key, label: t(label), icon, count: intl::number(count as i64), active: key == mode })
+            .map(|(key, label, count)| ArtistMode { key, label: t(label), count: intl::number(count as i64), active: key == mode })
             .collect();
         Some(ArtistsView {
             target: page.window.target_slot().and_then(|k| items.get(k)).map(|it| it.id.clone()),

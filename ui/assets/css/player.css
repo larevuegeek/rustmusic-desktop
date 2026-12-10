@@ -12,8 +12,8 @@
 }
 /* .lecteur-pochette */
 .lecteur-pochette { box-shadow: 0px 10px 26px var(--lc-pochette-ombre), 0px 0px 0px 1px var(--lc-pochette-lisere); }
-/* .lecteur-lecture { box-shadow: 0 8px 22px oklch(0.55 calc(0.13 * var(--ls)) var(--lh) / 0.4) } */
-.lecteur-lecture { box-shadow: 0px 8px 22px var(--lc-lecture-ombre); }
+/* .lecteur-lecture { box-shadow: 0 6px 16px oklch(0.55 calc(0.13 * var(--ls)) var(--lh) / 0.3) } */
+.lecteur-lecture { box-shadow: 0px 6px 16px var(--lc-lecture-ombre); }
 /* .lecteur-dossier : chemin tronqué par la gauche, la fin (dossier de l'album) reste lisible. */
 .lecteur-dossier { direction: rtl; text-align: left; }
 /* .lecteur-chaine-ouverte : bloc qualité dont le détail de la chaîne audio est ouvert. */

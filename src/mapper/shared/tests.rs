@@ -45,3 +45,29 @@ fn tracks_take_the_year_of_their_album() {
     let kept: Vec<&str> = filter_tracks(&f, &tracks, &albums).iter().map(|x| x.filename.as_str()).collect();
     assert_eq!(kept, ["1", "3"]);
 }
+
+#[test]
+fn an_artist_carries_every_album_it_appears_on() {
+    use super::list_filters::{Group, Traits};
+    use crate::models::shared::ListFilters;
+    let mut artist = Traits::default();
+    artist.merge(Traits::of_album(&album("a", Some(1994), Some("Rock")), ";"));
+    artist.merge(Traits::of_album(&album("b", Some(2003), Some("rock; Jazz")), ";"));
+    assert_eq!(artist.genres, vec!["Rock".to_string(), "Jazz".to_string()]);
+    assert_eq!(artist.decades, vec![1990, 2000]);
+    let f = ListFilters { genres: vec!["jazz".into()], decades: vec![1990], ..Default::default() };
+    // Jazz d'un album, années 90 d'un autre : l'artiste passe.
+    assert!(f.passes(&artist, Group::None));
+    let f = ListFilters { decades: vec![1980], ..Default::default() };
+    assert!(!f.passes(&artist, Group::None) && f.passes(&artist, Group::Decade));
+    // Favoris et portrait ne se jugent pas sur les albums.
+    assert!(!ListFilters { favorites: true, without_portrait: true, ..Default::default() }.on_albums());
+}
+
+#[test]
+fn a_menu_always_has_a_name() {
+    // Un album au tag vide (#84) : karbon-ui refuse un menu sans nom.
+    assert!(!super::label::or_untitled("").is_empty());
+    assert!(!super::label::or_untitled("  ").trim().is_empty());
+    assert_eq!(super::label::or_untitled("Core"), "Core");
+}

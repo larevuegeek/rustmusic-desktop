@@ -78,6 +78,8 @@
     /* .dark .lecteur, puis :root[data-contrast="high"].dark .lecteur */
     --lc-acc: oklch(0.8 0.0084 267);                     /* oklch(0.8 calc(0.12 * var(--ls)) var(--lh)) */
     --lc-play: oklch(0.8 0.0084 267);                    /* 0.12 * ls */
+    /* Halo du panneau « En cours » (posé par stage_variables). */
+    --lc-glow: oklch(0.6 0.0112 267);
     --lc-play-tx: oklch(0.18 0.0028 267);                /* 0.04 * ls */
     --lc-tx: #ffffff;
     --lc-tx2: #e4e9e6;
@@ -101,7 +103,7 @@
     --lc-lisere: oklch(0.4 0.0042 267 / 0.35);           /* 0.06 * ls */
     --lc-pochette-ombre: oklch(0.25 0.0056 267 / 0.55);  /* 0.08 * ls */
     --lc-pochette-lisere: oklch(0.6 0.0056 267 / 0.25);  /* 0.08 * ls */
-    --lc-lecture-ombre: oklch(0.55 0.0091 267 / 0.4);    /* 0.13 * ls */
+    --lc-lecture-ombre: oklch(0.55 0.0091 267 / 0.3);    /* 0.13 * ls */
     /* Menus Sortie et Réseau du lecteur (.dark .lecteur, puis .dark des réglages). */
     --lc-menu: #131715;
     --lc-menu-bd: #262d29;
@@ -124,6 +126,10 @@
     --rg-off: #2a312d;
     --rg-bd2: #2e3632;
     --rg-am: #f0b35a;
+    --rg-hl-artist: #7cc4ff;
+    --rg-hl-album: #c79bff;
+    --rg-hl-year: #ffb86b;
+    --rg-hl-track: #6fe3b0;
     --rg-ambg: #2a2113;
     --rg-ambd: #4a3a1c;
 }

@@ -4,6 +4,8 @@ use crate::models::app::Route;
 /// Un résultat de recherche.
 #[derive(Debug, Clone)]
 pub struct SearchHit {
+    /// L'identifiant de l'élément ; le nom pour un compositeur.
+    pub id: String,
     pub title: String,
     pub subtitle: String,
     pub genre: ResultKind,

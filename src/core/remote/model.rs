@@ -53,4 +53,6 @@ pub struct Stored {
     pub salt: Option<String>,
     pub api_key: Option<String>,
     pub user_id: Option<String>,
+    /// En-têtes privés (proxy inverse).
+    pub headers: Vec<proxy::HeaderEntry>,
 }

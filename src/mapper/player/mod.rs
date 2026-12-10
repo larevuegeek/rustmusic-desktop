@@ -1,6 +1,7 @@
 pub(crate) mod listening;
 pub(crate) mod lyrics;
 pub(crate) mod lyrics_print;
+pub(crate) mod now_playing_stage;
 pub(crate) mod mini;
 pub(crate) mod outputs;
 pub(crate) mod pipeline;

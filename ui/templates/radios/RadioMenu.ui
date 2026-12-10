@@ -1,5 +1,5 @@
 {#if let Some(m) = &self.views.radio_menu}
-    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={m.name.as_str()}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={or_untitled(&m.name)}
                onclose={Msg::Radios(RadiosMsg::MenuClose)}
                class="w-57.5 py-1.5 bg-(--rg-s2) border border-(--rg-bd) dark:border-[#2a312d] rounded-xl shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)] overflow-hidden">
         <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] hover:text-rose-300 transition-colors"

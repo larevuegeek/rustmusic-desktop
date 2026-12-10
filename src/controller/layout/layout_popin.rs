@@ -17,7 +17,7 @@ impl MusicApp {
                 self.handle(*msg);
             }
             PopinBody::WhatsNew | PopinBody::ArtistCheck | PopinBody::History(_) => {}
-            body @ (PopinBody::Rename(_) | PopinBody::Source(_)) => self.views.popin = Some(Popin { body, ..popin }),
+            body @ (PopinBody::Rename(_) | PopinBody::Source(_) | PopinBody::Fix(_)) => self.views.popin = Some(Popin { body, ..popin }),
             body @ PopinBody::BatchEdit(_) => {
                 self.views.popin = Some(Popin { body, ..popin });
                 return self.batch_editor_update(crate::models::tags::BatchEditorMsg::Submit);

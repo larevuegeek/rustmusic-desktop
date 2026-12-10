@@ -1,0 +1,87 @@
+<div class="px-3.5 py-3 rounded-xl border border-(--rg-bd) bg-(--rg-creux) font-mono text-[12.5px] leading-relaxed text-(--rg-mu2) flex flex-wrap" title={fx.path.as_str()}>
+    {#each fv.path as (i, pc) (i)}
+        {#if pc.kind == "artist"}<div class="whitespace-pre font-semibold text-(--rg-hl-artist)">{pc.text}</div>
+        {:else if pc.kind == "album"}<div class="whitespace-pre font-semibold text-(--rg-hl-album)">{pc.text}</div>
+        {:else if pc.kind == "year"}<div class="whitespace-pre font-semibold text-(--rg-hl-year)">{pc.text}</div>
+        {:else if pc.kind == "track"}<div class="whitespace-pre font-semibold text-(--rg-hl-track)">{pc.text}</div>
+        {:else if pc.kind == "title"}<div class="whitespace-pre font-semibold text-(--rg-tx)">{pc.text}</div>
+        {:else}<div class="whitespace-pre">{pc.text}</div>{/if}
+    {/each}
+</div>
+
+{#if let Some(st) = &fv.strip}
+    <div class="mt-3 flex items-center gap-3 pl-3 pr-2 py-2 rounded-xl border bg-(--rg-gbg) border-(--rg-gbd)">
+        {#if let Some(c) = &fx.cover}
+            <img class="w-9 h-9 shrink-0 rounded-md object-cover" src={cx.resources.cover(&c.src)} alt="">
+        {:else}
+            <div class="w-9 h-9 shrink-0 rounded-md flex items-center justify-center text-(--rg-g)"><Icon icon="material-symbols:check-circle-outline-rounded" width={20} /></div>
+        {/if}
+        <div class="flex-1 min-w-0 leading-tight">
+            <div class="text-[13px] font-bold text-(--rg-tx) truncate">{st.0}</div>
+            <div class="mt-0.5 text-[12px] text-(--rg-gtx) truncate">{st.1}</div>
+        </div>
+        <button class="h-8 px-3 shrink-0 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
+                onclick={Msg::Fix(FixMsg::Unpick)}><div>{t("fix.unpick")}</div></button>
+    </div>
+{/if}
+
+<div class="mt-4 grid grid-cols-4 gap-x-3 gap-y-3.5">
+    {#each fv.fields as fd (fd.index)}
+        <div class="flex flex-col gap-1.5 min-w-0" class:col-span-4={fd.index == 0} class:col-span-2={fd.index == 1 || fd.index == 2}>
+            <div class="flex items-baseline justify-between gap-2 min-w-0">
+                <div class="text-[11.5px] font-bold tracking-[0.04em] text-(--rg-mu) truncate">{fd.label}</div>
+                {#if fd.online}
+                    <div class="text-[11px] font-semibold text-(--rg-gtx) truncate">{fd.source}</div>
+                {:else}
+                    <div class="text-[11px] text-(--rg-mu2) truncate">{fd.source}</div>
+                {/if}
+            </div>
+            <input class="rg-field w-full h-10 px-3 rounded-[10px] border outline-none text-[14px] bg-(--rg-s2) border-(--rg-bd) text-(--rg-tx) focus:border-(--rg-g)"
+                   class:font-semibold={fd.index == 0}
+                   type="text" value={fd.value.as_str()} aria-label={fd.label.as_str()}
+                   oninput={{ let i = fd.index; move |v: String| Msg::Fix(FixMsg::Value(i, v)) }}>
+        </div>
+    {/each}
+</div>
+
+{#if let Some(sl) = &fv.siblings_label}
+    <div class="mt-5 rounded-xl border border-(--rg-bd) overflow-hidden">
+        <div class="flex items-center gap-3.5 px-4 py-3 bg-(--rg-creux)">
+            <div class="flex-1 min-w-0">
+                <div class="text-[13.5px] font-bold">{sl}</div>
+                <div class="mt-0.5 text-[12px] text-(--rg-mu)">{fv.siblings_hint}</div>
+            </div>
+            {#if fx.siblings}
+                <button class="relative w-8.5 h-5 shrink-0 rounded-full cursor-pointer transition duration-150 bg-(--rg-g)" role="switch" aria-checked="true" aria-label={sl.as_str()}
+                        onclick={Msg::Fix(FixMsg::Siblings)}>
+                    <div class="absolute top-0.75 left-0.75 w-3.5 h-3.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-150 translate-x-3.5"></div>
+                </button>
+            {:else}
+                <button class="relative w-8.5 h-5 shrink-0 rounded-full cursor-pointer transition duration-150 bg-(--rg-off)" role="switch" aria-checked="false" aria-label={sl.as_str()}
+                        onclick={Msg::Fix(FixMsg::Siblings)}>
+                    <div class="absolute top-0.75 left-0.75 w-3.5 h-3.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-150"></div>
+                </button>
+            {/if}
+        </div>
+        {#if fx.siblings}
+            <div class="max-h-60 overflow-y-auto scrollbar-app">
+                {#each fv.rows as r (r.index)}
+                    <div class="h-10 flex items-center gap-3 px-4 text-[13px] border-t border-(--rg-bd)" class:opacity-50={r.done}>
+                        {#if r.done}
+                            <div class="w-4.5 h-4.5 shrink-0 flex items-center justify-center text-(--rg-mu2)" title={t("fix.already")}><Icon icon="material-symbols:check-rounded" width={15} /></div>
+                        {:else if r.on}
+                            <button class="w-4.5 h-4.5 shrink-0 rounded-[5px] flex items-center justify-center cursor-pointer bg-(--rg-g) text-(--rg-on-g)"
+                                    role="checkbox" aria-checked="true" aria-label={r.file.as_str()} onclick={Msg::Fix(FixMsg::ToggleFile(r.index))}><Icon icon="material-symbols:check-rounded" width={13} /></button>
+                        {:else}
+                            <button class="w-4.5 h-4.5 shrink-0 rounded-[5px] border-2 border-(--rg-bd2) cursor-pointer"
+                                    role="checkbox" aria-checked="false" aria-label={r.file.as_str()} onclick={Msg::Fix(FixMsg::ToggleFile(r.index))}><div></div></button>
+                        {/if}
+                        <div class="w-7 shrink-0 text-right tabular-nums font-semibold text-(--rg-hl-track)">{r.number}</div>
+                        <div class="flex-1 min-w-0 truncate font-semibold text-(--rg-tx)">{r.title}</div>
+                        <div class="max-w-[40%] shrink-0 truncate font-mono text-[11.5px] text-(--rg-mu2)">{r.file}</div>
+                    </div>
+                {/each}
+            </div>
+        {/if}
+    </div>
+{/if}

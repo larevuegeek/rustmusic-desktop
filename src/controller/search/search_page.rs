@@ -48,6 +48,7 @@ impl MusicApp {
             SearchMsg::Filter(f) => self.views.search.filtre = f,
             SearchMsg::Open(n) => {
                 let Some(r) = self.views.search.results.get(n).cloned() else { return false };
+                self.recent_record(&r.result_type, r.id.clone(), r.thumbnail_path.clone());
                 match r.result_type.as_str() {
                     "track" => {
                         let Some(path) = r.path.clone() else { return false };
@@ -105,6 +106,10 @@ impl MusicApp {
             self.data.search.clear();
             if self.open(Menu::Search) {
                 self.menu = None;
+            }
+            // Champ vidé : les recherches récentes reviennent.
+            if query.is_empty() {
+                self.recent_load();
             }
             return;
         }

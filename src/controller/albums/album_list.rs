@@ -24,7 +24,6 @@ impl MusicApp {
         true
     }
 
-
     pub(crate) fn albums_update(&mut self, msg: AlbumsMsg) -> bool {
         let export = self.export;
         match msg {
@@ -58,14 +57,15 @@ impl MusicApp {
                 page.sort = k;
                 self.menu = None;
             }
-            AlbumsMsg::Compilations => page.compilations = !page.compilations,
-            AlbumsMsg::NoCover => page.without_cover = !page.without_cover,
+            AlbumsMsg::Filter(m) => {
+                if !page.filters.apply(m) {
+                    return true;
+                }
+            }
             AlbumsMsg::ClearFilters => {
                 page.search.clear();
                 page.search_term.clear();
-                page.compilations = false;
-                page.without_cover = false;
-                page.facets = Default::default();
+                page.filters = Default::default();
             }
             AlbumsMsg::SearchSettled(n) => {
                 if n != page.search_gen {

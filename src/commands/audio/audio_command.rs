@@ -5,6 +5,9 @@
 //! the in-memory resolved profile up to date so player threads pick changes
 //! up on the next track.
 
+use std::path::PathBuf;
+use std::sync::Mutex;
+
 use serde::Serialize;
 use crate::app::State;
 
@@ -82,13 +85,58 @@ pub async fn init_from_settings(state: &AppState) {
     crate::core::audio_player::preload::set_gapless_enabled(gapless);
 }
 
+/// Demandes de morceau suivant, numérotées : seule la dernière s'applique.
+pub struct NextRequests(Mutex<(u64, Option<PathBuf>)>);
+
+impl NextRequests {
+    pub const fn new() -> Self {
+        Self(Mutex::new((0, None)))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, (u64, Option<PathBuf>)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Nouvelle demande : son numéro ; son morceau devient aussitôt le suivant voulu.
+    pub fn begin(&self, path: Option<PathBuf>) -> u64 {
+        let mut last = self.lock();
+        last.0 += 1;
+        last.1 = path;
+        last.0
+    }
+
+    /// Applique `apply` si `request` est toujours la dernière (sous le verrou : rien ne passe entre les deux).
+    pub fn finish(&self, request: u64, apply: impl FnOnce()) -> bool {
+        let last = self.lock();
+        if last.0 != request {
+            return false;
+        }
+        apply();
+        true
+    }
+
+    /// Morceau suivant de la dernière demande.
+    pub fn wanted(&self) -> Option<PathBuf> {
+        self.lock().1.clone()
+    }
+}
+
+static NEXT: NextRequests = NextRequests::new();
+
+/// Le morceau suivant demandé en dernier : son téléchargement est épargné au lancement d'un morceau.
+pub fn wanted_next() -> Option<PathBuf> {
+    NEXT.wanted()
+}
+
 /// Annonce la piste qui suivra, pour permettre son préchargement.
 ///
 /// Appelée par le frontend chaque fois que « la suite » change : nouvelle
 /// lecture, réordonnancement, shuffle, repeat, ajout ou retrait. `None`
 /// signifie « rien après » (fin de file, minuterie de fin de morceau).
 pub async fn set_next_track(state: crate::app::State<'_, AppState>, path: Option<String>) -> Result<(), AppError> {
-    let path = path.map(std::path::PathBuf::from);
+    let path = path.map(PathBuf::from);
+    // Numéro pris avant l'attente : une préparation lente ne remplace pas une demande plus récente.
+    let request = NEXT.begin(path.clone());
     // Suivant distant : son téléchargement commence dès maintenant, l'enchaînement le trouvera prêt.
     // Un lecteur réseau, lui, le reçoit entier.
     if let Some(p) = &path {
@@ -98,7 +146,9 @@ pub async fn set_next_track(state: crate::app::State<'_, AppState>, path: Option
             log::warn!("☁️  Morceau suivant indisponible : {e}");
         }
     }
-    crate::commands::playback::playback::set_next(path);
+    if !NEXT.finish(request, || crate::commands::playback::playback::set_next(path)) {
+        log::debug!("⏭  Morceau suivant dépassé par une demande plus récente");
+    }
     Ok(())
 }
 
@@ -226,3 +276,6 @@ pub async fn set_audio_quality_setting(
         cpu_cores: detect::logical_cpu_count(),
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -119,6 +119,28 @@ impl LibraryArtistRepository {
         Ok(artists)
     }
 
+    /// Paires (artiste, album) : chaque album où l'artiste a au moins un titre.
+    pub async fn find_album_links<'e, E>(exec: E, library_id: i64) -> Result<Vec<(String, String)>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>
+    {
+        sqlx::query_as::<_, (String, String)>(
+            r#"
+            SELECT lt.artist_id, lt.library_album_id
+            FROM library_tracks lt
+            WHERE lt.library_id = ?1 AND lt.artist_id IS NOT NULL AND lt.library_album_id IS NOT NULL
+            UNION
+            SELECT lta.artist_id, lt.library_album_id
+            FROM library_track_artists lta
+            INNER JOIN library_tracks lt ON lt.id = lta.library_track_id
+            WHERE lta.library_id = ?1 AND lt.library_album_id IS NOT NULL
+            "#
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await
+    }
+
     /// Artistes similaires : même genre, même library, excluant l'artiste donné.
     /// Les artistes sont tirés au sort d'abord, leurs comptes ne sont faits que pour eux :
     /// sur 21 000 albums, compter pour tout le genre avant le tirage prenait des secondes.

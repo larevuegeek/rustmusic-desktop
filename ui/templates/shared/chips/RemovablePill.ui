@@ -1,0 +1,5 @@
+<button class="shrink-0 h-7.5 pl-3 pr-1.5 flex items-center gap-1.5 rounded-full border text-[12.5px] font-semibold whitespace-nowrap cursor-pointer bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-gtx)"
+        title={t_with("genres_view.remove", &[("name", &p.label)])} aria-label={t_with("genres_view.remove", &[("name", &p.label)])} onclick={p.msg.clone()}>
+    <div>{p.label}</div>
+    <div class="flex w-4.5 h-4.5 items-center justify-center rounded-full bg-black/15"><Icon icon="material-symbols:close-rounded" width={12} /></div>
+</button>

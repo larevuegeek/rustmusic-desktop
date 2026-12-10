@@ -22,6 +22,8 @@ pub struct GenrePage {
     pub asc: bool,
     /// Les filtres qui ne sont pas l'axe de la fiche.
     pub facets: crate::models::shared::Facets,
+    /// Décennies, niveaux et formats choisis sur la liste des genres avant d'ouvrir celui-ci.
+    pub carried: crate::models::genres::GenreFilters,
     /// Les éléments bâtis de l'onglet ouvert (albums, morceaux ou artistes).
     pub window: ListWindow,
 }

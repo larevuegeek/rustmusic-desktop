@@ -78,11 +78,15 @@ impl AudioPlayer {
 
     pub fn pause(&self) {
         self.is_paused.store(true, Ordering::SeqCst);
+        // Pause prolongée : la sortie partagée sera rendue au système.
+        crate::core::audio_player::output::shared_engine::pause();
         log::debug!("⏸️ Lecture mise en pause");
     }
 
     pub fn resume(&self) {
         self.is_paused.store(false, Ordering::SeqCst);
+        // Sortie rendue pendant la pause : rouverte, la piste repart au même point.
+        crate::core::audio_player::output::shared_engine::resume();
         log::debug!("▶️ Lecture reprise");
     }
 

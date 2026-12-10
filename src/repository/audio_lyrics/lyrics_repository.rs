@@ -15,7 +15,7 @@ impl LyricsRepository {
     {
         let row = sqlx::query_as::<_, Lyrics>(
             r#"
-            SELECT track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile
+            SELECT track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile, online_words, online_words_checked_at
             FROM lyrics
             WHERE track_id = ?
             "#
@@ -48,8 +48,13 @@ impl LyricsRepository {
                 source     = excluded.source,
                 fetched_at = excluded.fetched_at,
                 lrclib_id  = excluded.lrclib_id,
-                lyricsfile = excluded.lyricsfile
-            RETURNING track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile
+                lyricsfile = excluded.lyricsfile,
+                -- Mots de LRCLIB gardés tant que les paroles du fichier ne changent pas.
+                online_words = CASE WHEN lyrics.plain IS excluded.plain AND lyrics.synced IS excluded.synced
+                                    THEN lyrics.online_words END,
+                online_words_checked_at = CASE WHEN lyrics.plain IS excluded.plain AND lyrics.synced IS excluded.synced
+                                               THEN lyrics.online_words_checked_at END
+            RETURNING track_id, plain, synced, source, fetched_at, lrclib_id, lyricsfile, online_words, online_words_checked_at
             "#
         )
         .bind(&data.track_id)
@@ -63,6 +68,26 @@ impl LyricsRepository {
         .await?;
 
         Ok(row)
+    }
+
+    /// Mot à mot de LRCLIB pour des paroles lues dans les fichiers (#70) : noté même
+    /// absent, pour ne pas le redemander à chaque écoute.
+    pub async fn set_online_words<'e, E>(
+        exec: E,
+        track_id: &str,
+        words: Option<&str>,
+    ) -> Result<()>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>
+    {
+        sqlx::query("UPDATE lyrics SET online_words = ?, online_words_checked_at = ? WHERE track_id = ?")
+            .bind(words)
+            .bind(chrono::Utc::now().timestamp())
+            .bind(track_id)
+            .execute(exec)
+            .await?;
+
+        Ok(())
     }
 
     /// Marque qu'on a cherché mais rien trouvé. Évite de re-spammer LRCLIB.

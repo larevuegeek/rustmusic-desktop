@@ -98,6 +98,7 @@ pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 5] = [
             ("show_player_queue", "player.queue", &["material-symbols-light:queue-music-rounded"]),
             ("show_player_lyrics", "player.lyrics", &["material-symbols-light:lyrics-outline-rounded"]),
             ("show_player_add", "menu.add_to_playlist", &["material-symbols-light:playlist-add-rounded"]),
+            ("show_player_output", "player.output_name", &["material-symbols-light:speaker-outline-rounded"]),
         ],
     ),
 ];
@@ -396,6 +397,26 @@ impl MusicApp {
             ),
         );
 
+        // ─── Lecteur ───
+        let player_artists = if s("player_artists") == "album" { "album" } else { "track" };
+        let artists_row = OptionRow::new(
+            "player_artists",
+            t("settings.player_artists"),
+            t("settings.player_artists_desc"),
+            Control::Segmented(
+                segments("player_artists", player_artists, &[("track", t("settings.player_artists_track")), ("album", t("settings.player_artists_album"))]),
+                false,
+            ),
+        );
+
+        let pane = if s("now_playing_pane") == "blur" { "blur" } else { "stage" };
+        let pane_row = OptionRow::new(
+            "now_playing_pane",
+            t("settings.now_playing_pane"),
+            t("settings.now_playing_pane_desc"),
+            Control::Segmented(segments("now_playing_pane", pane, &[("stage", t("settings.now_playing_pane_stage")), ("blur", t("settings.now_playing_pane_blur"))]), false),
+        );
+
         // ─── Mini-lecteur ───
         let mini = if s("mini_volume_layout") == "horizontal" { "horizontal" } else { "vertical" };
         let mini_row = OptionRow::new(
@@ -513,6 +534,13 @@ impl MusicApp {
                     ),
                     self.keep(position, ""),
                 ],
+            ),
+            self.option_group(
+                "player",
+                Some(t("settings.player_group")),
+                Some(t("settings.player_group_hint")),
+                Some("settings.player_group"),
+                vec![self.keep(artists_row, "artistes artists album"), self.keep(pane_row, "en cours now playing file queue paroles lyrics flou blur")],
             ),
             self.option_group("mini", Some(t("settings.mini_group")), Some(t("settings.mini_group_hint")), Some("settings.mini_group"), vec![self.keep(mini_row, "mini volume")]),
             self.option_group(

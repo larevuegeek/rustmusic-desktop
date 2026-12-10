@@ -52,6 +52,11 @@
 @media (prefers-color-scheme: light) {
     .rg-menu { background: var(--rg-carte); border-color: var(--rg-bd); box-shadow: 0px 18px 40px rgba(0, 0, 0, 0.18); }
 }
+/* Panneau Filtres des genres : surface de carte, bord marqué, grande ombre. */
+.rg-menu.rg-filtres { padding: 0; background: var(--rg-carte); border-color: var(--rg-bd2); border-radius: 16px; box-shadow: 0px 24px 60px rgba(0, 0, 0, 0.55); }
+@media (prefers-color-scheme: light) {
+    .rg-menu.rg-filtres { box-shadow: 0px 24px 60px rgba(40, 30, 10, 0.18); }
+}
 @media (prefers-contrast: no-preference) {
     .rg-field:focus-within {
         border-color: color-mix(in oklab, var(--rg-g) 75%, transparent);

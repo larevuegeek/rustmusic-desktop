@@ -10,7 +10,8 @@
 //!   (ou `current_position_frames` en LiveDecode), un fade-in de 2048
 //!   samples est appliqué pour éviter le clic, et le flag est cleared.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use cpal::traits::{DeviceTrait, StreamTrait};
 use ringbuf::traits::Consumer;
@@ -22,8 +23,8 @@ use super::types::{AudioBackend, PlaybackAtomics, SymphoniaSharedState};
 pub struct CpalSymphoniaOutput {
     /// Flux propre (hog mode macOS) ; `None` en partagé, servi par le moteur persistant.
     stream: Option<cpal::Stream>,
-    /// Partagé : de quoi se brancher au moteur, au démarrage.
-    pending: Option<(cpal::Device, cpal::StreamConfig, super::shared_engine::RenderFn)>,
+    /// Partagé : de quoi se brancher au moteur au démarrage (la pause du lecteur comprise).
+    pending: Option<(cpal::Device, cpal::StreamConfig, Arc<AtomicBool>, super::shared_engine::RenderFn)>,
     /// Partagé : la piste branchée, débranchée au Drop.
     track: Option<u64>,
     sample_rate: u32,
@@ -54,12 +55,13 @@ impl CpalSymphoniaOutput {
     {
         let sample_rate = config.sample_rate;
         let channels = config.channels;
+        let paused = atomics.is_paused.clone();
         let render = render_fn(consumer, atomics, shared, margin, sample_rate);
 
         if persistent {
             return Ok(Self {
                 stream: None,
-                pending: Some((device, config.clone(), Box::new(render))),
+                pending: Some((device, config, paused, Box::new(render))),
                 track: None,
                 sample_rate,
                 channels,
@@ -100,8 +102,8 @@ impl CpalSymphoniaOutput {
 
 impl AudioOutput for CpalSymphoniaOutput {
     fn start(&mut self) -> Result<(), AudioOutputError> {
-        if let Some((device, config, render)) = self.pending.take() {
-            self.track = Some(super::shared_engine::attach(&device, &config, &self.device_name, render)?);
+        if let Some((device, config, paused, render)) = self.pending.take() {
+            self.track = Some(super::shared_engine::attach(&device, &config, &self.device_name, paused, render)?);
             return Ok(());
         }
         match &self.stream {

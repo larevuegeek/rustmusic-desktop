@@ -62,6 +62,7 @@ pub(crate) fn result(r: &SearchResult) -> SearchHit {
         ResultKind::Track => None,
     };
     SearchHit {
+        id: r.id.clone(),
         title: r.title.clone(),
         subtitle: r.subtitle.clone().unwrap_or_default(),
         genre,
@@ -127,6 +128,16 @@ impl ResultKind {
             Self::Album => "lucide:disc-album",
             Self::Artist => "lucide:mic-2",
             Self::Composer => "material-symbols:stylus-note-rounded",
+        }
+    }
+
+    /// Le type tel que rangé en base (`track`, `album`…).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Track => "track",
+            Self::Album => "album",
+            Self::Artist => "artist",
+            Self::Composer => "composer",
         }
     }
 

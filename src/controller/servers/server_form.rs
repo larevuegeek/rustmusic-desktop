@@ -11,12 +11,14 @@ use crate::models::layout::ToastKind;
 use crate::commands::network::server_command;
 use crate::commands::network::server_command::RustMusicStep;
 use crate::core::rustmusic::client::Credentials;
+use crate::core::remote::proxy::{self, HeaderEntry};
+use crate::helper::error::app_error::AppError;
 
 /// Les sortes de serveur, dans l'ordre des tuiles (RustMusic Server en tête).
 pub const KINDS: [&str; 5] = ["rustmusic", "subsonic", "jellyfin", "dlna", "emby"];
 
 /// Formulaire vide : type de départ, fenêtre RustMusic dédiée ou non.
-fn new_form(kind: usize, dedicated: bool) -> AddServer {
+pub(crate) fn new_form(kind: usize, dedicated: bool) -> AddServer {
     AddServer {
         kind,
         dedicated,
@@ -42,12 +44,39 @@ fn new_form(kind: usize, dedicated: bool) -> AddServer {
         rm_found: Vec::new(),
         profils: Vec::new(),
         profil: None,
+        proxy_open: false,
+        headers: Vec::new(),
+        bad_header: None,
+        headers_reveal: false,
+    }
+}
+
+/// Lignes ajoutées par un bouton de la section.
+fn preset_rows(preset: HeaderPreset) -> Vec<HeaderDraft> {
+    let named = |n: &str| HeaderDraft { name: n.into(), ..Default::default() };
+    match preset {
+        HeaderPreset::Custom => vec![HeaderDraft::default()],
+        HeaderPreset::Basic => vec![HeaderDraft { basic: true, ..Default::default() }],
+        HeaderPreset::Cloudflare => vec![named("CF-Access-Client-Id"), named("CF-Access-Client-Secret")],
     }
 }
 
 /// Code d'appairage tapé : dix caractères au plus, en majuscules, sans tiret. Le tiret
 /// n'est que dessiné (les cases) : inséré dans le champ, il laissait le curseur avant la
 /// sixième lettre, et la suite du code s'écrivait dans le désordre.
+/// En-têtes vérifiés avant tout envoi ; refusés, la ligne fautive est signalée et la section ouverte.
+fn checked_headers(f: &mut AddServer) -> Option<Vec<HeaderEntry>> {
+    match f.header_check() {
+        Ok(h) => Some(h),
+        Err((row, code)) => {
+            f.bad_header = Some(row);
+            f.proxy_open = true;
+            f.error = Some(AppError::from(code).full());
+            None
+        }
+    }
+}
+
 pub(crate) fn pairing_code(input: &str) -> String {
     input.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).take(10).collect()
 }
@@ -237,6 +266,30 @@ impl MusicApp {
                 f.error = None;
             }
             ServerFormMsg::Profil(id) => return self.server_form_profil(id),
+            ServerFormMsg::ProxyToggle => f.proxy_open = !f.proxy_open,
+            ServerFormMsg::HeadersReveal => f.headers_reveal = !f.headers_reveal,
+            ServerFormMsg::HeaderAdd(preset) => {
+                let room = proxy::MAX_HEADERS.saturating_sub(f.headers.len());
+                let rows = preset_rows(preset);
+                if f.busy || rows.len() > room {
+                    return false;
+                }
+                f.headers.extend(rows);
+                f.proxy_open = true;
+                f.bad_header = None;
+                f.error = None;
+            }
+            ServerFormMsg::HeaderName(i, v) => return self.server_form_header(i, |h| h.name = v),
+            ServerFormMsg::HeaderValue(i, v) => return self.server_form_header(i, |h| h.value = v),
+            ServerFormMsg::HeaderUser(i, v) => return self.server_form_header(i, |h| h.user = v),
+            ServerFormMsg::HeaderRemove(i) => {
+                if f.busy || i >= f.headers.len() {
+                    return false;
+                }
+                f.headers.remove(i);
+                f.bad_header = None;
+                f.error = None;
+            }
             ServerFormMsg::Connect => return self.server_form_connect(),
             ServerFormMsg::Back if f.challenge.is_some() && f.probe.is_none() => {
                 f.challenge = None;
@@ -284,6 +337,16 @@ impl MusicApp {
         true
     }
 
+    /// Saisie dans une ligne d'en-tête.
+    fn server_form_header(&mut self, i: usize, set: impl FnOnce(&mut HeaderDraft)) -> bool {
+        let Some(f) = self.add_server() else { return false };
+        let Some(h) = f.headers.get_mut(i) else { return false };
+        set(h);
+        f.bad_header = None;
+        f.error = None;
+        true
+    }
+
     /// Ferme sur le serveur la session ouverte pour une connexion pas ajoutée.
     pub(crate) fn server_form_abandon(&mut self) {
         self.backend.call(async move { Ok::<_, String>(server_command::rustmusic_abandon().await) }, |_, _| false);
@@ -317,10 +380,11 @@ impl MusicApp {
             }
             Credentials::Password { login: f.username.trim().to_string(), password: f.password.clone() }
         };
+        let Some(headers) = checked_headers(f) else { return true };
         f.busy = true;
         let url = f.url.trim().to_string();
         let kind = f.kind;
-        self.backend.call(async move { server_command::rustmusic_connect(url, credentials).await }, move |me, r| {
+        self.backend.call(async move { server_command::rustmusic_connect(url, credentials, headers).await }, move |me, r| {
             let Some(f) = me.add_server() else { return false };
             f.busy = false;
             match r {
@@ -400,13 +464,14 @@ impl MusicApp {
             f.error = Some(t("servers.fill_fields"));
             return true;
         }
+        let Some(headers) = checked_headers(f) else { return true };
         f.busy = true;
         let kind = f.kind;
         let (url, user) = (f.url.trim().to_string(), f.username.trim().to_string());
         let (pass, key) = if f.with_key { (None, Some(f.api_key.trim().to_string())) } else { (Some(f.password.clone()), None) };
         self.backend.call(
             async move {
-                server_command::server_probe(Some(KINDS[kind].into()), url, user, pass, key)
+                server_command::server_probe(Some(KINDS[kind].into()), url, user, pass, key, headers)
                     .await
                     .map(|p| Probe { url: p.url, name: p.name, kind_label: type_label(kind, &p.info), folders: p.folders.into_iter().map(|f| (f.id, f.name)).collect() })
             },
@@ -435,7 +500,7 @@ impl MusicApp {
     pub(crate) fn server_form_add(&mut self) -> bool {
         let profile = self.data.profile_id();
         let Some(f) = self.add_server() else { return false };
-        let Some(probe) = &f.probe else { return false };
+        let Some(probe_url) = f.probe.as_ref().map(|p| p.url.clone()) else { return false };
         let ids: Vec<String> = match &f.dlna {
             Some(d) => d.selected.iter().map(|s| s.0.clone()).collect(),
             None => f.chosen.clone(),
@@ -445,9 +510,10 @@ impl MusicApp {
         }
         let Some(profile) = profile else { return false };
         f.error = None;
+        let Some(headers) = checked_headers(f) else { return true };
         f.busy = true;
         let kind = KINDS[f.kind].to_string();
-        let (url, user) = (probe.url.clone(), f.username.trim().to_string());
+        let (url, user) = (probe_url, f.username.trim().to_string());
         let (pass, key) = if f.with_key { (None, Some(f.api_key.trim().to_string())) } else { (Some(f.password.clone()), None) };
         let name = Some(f.name.trim().to_string()).filter(|n| !n.is_empty());
         let rustmusic = f.is_rustmusic();
@@ -457,7 +523,7 @@ impl MusicApp {
                 if rustmusic {
                     return server_command::rustmusic_add(app.clone(), app.state(), profile, url, name, ids).await;
                 }
-                server_command::server_add(app.clone(), app.state(), profile, Some(kind), url, user, pass, key, name, ids).await
+                server_command::server_add(app.clone(), app.state(), profile, Some(kind), url, user, pass, key, headers, name, ids).await
             },
             |me, r| {
                 match r {

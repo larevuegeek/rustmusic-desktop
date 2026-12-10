@@ -4,6 +4,7 @@
 use serde::Serialize;
 use crate::app::{AppHandle, State};
 
+use crate::core::remote::proxy::{HeaderEntry, ProxyHeaders};
 use crate::core::remote::{Backend, Kind, MusicFolder, ServerInfo};
 use crate::core::rustmusic::client::{self as rustmusic, Connected, Credentials, Profil};
 use crate::entity::library::library::LibraryCreate;
@@ -113,8 +114,8 @@ pub struct ServerProbe {
 }
 
 /// Teste la connexion et liste les bibliothèques du serveur ; rien n'est enregistré.
-pub async fn server_probe(kind: Option<String>, url: String, username: String, password: Option<String>, api_key: Option<String>) -> Result<ServerProbe, AppError> {
-    let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref()).await?;
+pub async fn server_probe(kind: Option<String>, url: String, username: String, password: Option<String>, api_key: Option<String>, headers: Vec<HeaderEntry>) -> Result<ServerProbe, AppError> {
+    let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref(), &headers).await?;
     let folders = server.music_folders().await?;
     Ok(ServerProbe { name: default_name(&info, server.base()), url: server.base().to_string(), info, folders })
 }
@@ -164,7 +165,7 @@ pub async fn rustmusic_discover() -> Vec<crate::core::rustmusic::discovery::Foun
 
 /// Se connecte (appairage, mot de passe, code de double authentification) et liste les
 /// bibliothèques du premier profil ; rien n'est enregistré.
-pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<RustMusicStep, AppError> {
+pub async fn rustmusic_connect(url: String, credentials: Credentials, headers: Vec<HeaderEntry>) -> Result<RustMusicStep, AppError> {
     // Lien `rustmusic://pair?url=…` collé dans le champ du code : il donne aussi l'adresse.
     let url = match (&credentials, url.trim().is_empty()) {
         (Credentials::Pairing(code), true) => rustmusic::parse_pairing(code).0.unwrap_or_default(),
@@ -174,8 +175,9 @@ pub async fn rustmusic_connect(url: String, credentials: Credentials) -> Result<
         return Err(ErrorCode::EmptyAddress.into());
     }
     let base = rustmusic::trim_base(&url);
-    let info = rustmusic::identify(&base).await?;
-    let mut server = match rustmusic::connect(&base, credentials).await? {
+    let proxy = ProxyHeaders::new(&base, &headers, Kind::RustMusic)?;
+    let info = rustmusic::identify(&base, &proxy).await?;
+    let mut server = match rustmusic::connect(&base, credentials, proxy).await? {
         Connected::TwoFactor { challenge } => return Ok(RustMusicStep::TwoFactor(challenge)),
         Connected::Ready(server) => server,
     };
@@ -257,10 +259,11 @@ pub async fn server_add(
     username: String,
     password: Option<String>,
     api_key: Option<String>,
+    headers: Vec<HeaderEntry>,
     name: Option<String>,
     folder_ids: Vec<String>,
 ) -> Result<ServerEntry, AppError> {
-    let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref()).await?;
+    let (server, info) = Backend::connect(kind_of(kind.as_deref()), &url, &username, password.as_deref(), api_key.as_deref(), &headers).await?;
     let folders = server.folders_by_id(&folder_ids).await?;
     if folders.is_empty() {
         return Err(ErrorCode::NoLibraryChosen.into());

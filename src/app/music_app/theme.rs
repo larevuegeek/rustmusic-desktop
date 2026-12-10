@@ -10,13 +10,7 @@ impl MusicApp {
     /// (`--lh`, `--ls` appliqués aux jetons du lecteur, comme
     /// `app.css` : les dégradés et les ombres les lisent à la construction de la vue).
     pub(crate) fn theme_variables(&self, assets: &Assets, vm: &ViewModel, dark: bool, contrast: bool) -> CssVariables {
-        let (h, s) = vm
-            .details
-            .cover_path
-            .as_deref()
-            .and_then(|p| assets.covers.get(p))
-            .map(|image| image.dominant_hue())
-            .unwrap_or((150., 0.));
+        let (h, s) = cover_hue(assets, vm);
         let accent = super::accent::custom(self.data.setting("accent_color"));
         let key = (dark, contrast, h.to_bits(), s.to_bits(), accent);
         let mut cache = self.theme_cache.borrow_mut();
@@ -70,7 +64,7 @@ impl MusicApp {
         if !reference {
             set("--lc-pochette-ombre", k(0.25, 0.08, 0.55));
             set("--lc-pochette-lisere", k(0.6, 0.08, 0.25));
-            set("--lc-lecture-ombre", k(0.55, 0.13, 0.4));
+            set("--lc-lecture-ombre", k(0.55, 0.13, 0.3));
         }
         // Couleur d'accent choisie : sa palette et les verts du thème qui la suivent.
         if let Some(rgb) = accent {
@@ -81,4 +75,35 @@ impl MusicApp {
         *cache = Some((key, v.clone()));
         v
     }
+
+    /// Jetons du lecteur pour le panneau « En cours », toujours sombre (posé sur le fond
+    /// assombri), teinté par la pochette comme le lecteur en mode sombre.
+    pub(crate) fn stage_variables(&self, assets: &Assets, vm: &ViewModel) -> Vec<(&'static str, Color)> {
+        let (h, s) = cover_hue(assets, vm);
+        let k = |l: f32, c: f32, a: f32| Color::oklch(l, c * s, h, a);
+        vec![
+            ("--lc-acc", k(0.8, 0.12, 1.)),
+            ("--lc-glow", k(0.6, 0.16, 1.)),
+            ("--lc-tx", Color::hex(0xf2f5f3)),
+            ("--lc-tx2", Color::hex(0xcfd6d2)),
+            ("--lc-mu", Color::hex(0xa3aba6)),
+            ("--lc-mu2", Color::hex(0x5f6863)),
+            ("--lc-ic", Color::rgba(255, 255, 255, 196)),
+            ("--lc-ic-fort", Color::rgba(255, 255, 255, 240)),
+            ("--lc-survol", Color::rgba(255, 255, 255, 18)),
+            ("--lc-rail", Color::rgba(255, 255, 255, 36)),
+            ("--lc-fmt-bg", k(0.32, 0.07, 1.)),
+            ("--lc-fmt-tx", k(0.92, 0.07, 1.)),
+        ]
+    }
+}
+
+/// Teinte dominante de la pochette du morceau chargé (vert neutre sans pochette).
+fn cover_hue(assets: &Assets, vm: &ViewModel) -> (f32, f32) {
+    vm.details
+        .cover_path
+        .as_deref()
+        .and_then(|p| assets.covers.get(p))
+        .map(|image| image.dominant_hue())
+        .unwrap_or((150., 0.))
 }

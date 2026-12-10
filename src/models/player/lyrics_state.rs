@@ -16,6 +16,10 @@ pub struct LyricsState {
     pub words_file: bool,
     /// Les lignes sont tirées du document mot à mot, faute de lignes synchronisées.
     pub lines_from_words: bool,
+    /// Les mots viennent de LRCLIB, les lignes du fichier (#70).
+    pub words_online: bool,
+    /// Seulement du texte brut, masqué par le réglage `lyrics_synced_only`.
+    pub plain_hidden: bool,
     pub refreshing: bool,
     /// Paroles LRCLIB d'un fichier local : elles peuvent être écrites à côté.
     pub savable: bool,

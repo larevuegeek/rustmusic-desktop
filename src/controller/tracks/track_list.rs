@@ -71,7 +71,10 @@ impl MusicApp {
 
     /// Recharge une fenêtre qui commence à `start_point` ; `anchor` = index absolu à amener en haut.
     pub(crate) fn tracks_load(&mut self, start_point: i64, anchor: Option<i64>) {
+        // Les albums retenus se recalculent : la bibliothèque a pu changer depuis.
+        let ids = self.tracks_album_ids();
         let Some(page) = self.views.tracks.as_mut() else { return };
+        page.album_ids = ids;
         page.token += 1;
         page.loading_state = true;
         if !page.a_venir.is_empty() {
@@ -184,7 +187,25 @@ impl MusicApp {
         true
     }
 
+    /// Les albums qui passent le panneau, en liste pour la base.
+    fn tracks_album_ids(&self) -> Option<String> {
+        let f = &self.views.tracks.as_ref()?.filters;
+        if !f.on_albums() {
+            return None;
+        }
+        let delims = crate::helper::library::genre_split::delimiters();
+        let ids: Vec<&str> = self.data.albums.iter().filter(|a| f.album_passes(a, &delims)).map(|a| a.id.as_str()).collect();
+        serde_json::to_string(&ids).ok()
+    }
+
     pub(crate) fn tracks_update(&mut self, msg: TracksMsg) -> bool {
+        if let TracksMsg::Filter(m) = msg {
+            let Some(page) = self.views.tracks.as_mut() else { return false };
+            if page.filters.apply(m) {
+                self.tracks_reload();
+            }
+            return true;
+        }
         let Some(page) = self.views.tracks.as_mut() else { return false };
         let mut reload = true;
         match msg {
@@ -201,17 +222,11 @@ impl MusicApp {
                 page.detailed = on;
                 reload = false;
             }
-            TracksMsg::Lossless => page.lossless = !page.lossless,
-            TracksMsg::Favorites => page.favorites = !page.favorites,
-            TracksMsg::NoCover => page.without_cover = !page.without_cover,
+            TracksMsg::Filter(_) => unreachable!("traité plus haut"),
             TracksMsg::ClearFilters => {
                 page.search.clear();
                 page.sent.clear();
-                page.lossless = false;
-                page.favorites = false;
-                page.without_cover = false;
-                page.facets = Default::default();
-                page.quality_albums = None;
+                page.filters = Default::default();
             }
             TracksMsg::SearchSettled(n) => {
                 if n != page.search_gen {

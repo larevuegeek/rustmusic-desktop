@@ -1,0 +1,42 @@
+<k-popover anchor="workshop.cell" combobox placement="bottom-start" offset="6"
+           aria-label={t("workshop.suggest_title")} onclose={Msg::Tags(TagsMsg::SuggestClose)} class="rg-menu p-0 w-110 overflow-hidden">
+    <div class="flex flex-col gap-2 px-1.5 pt-2 pb-1.5 max-h-80 overflow-y-auto scrollbar-app">
+        {#each sg.groups as (gi, g) (gi)}
+            <div class="flex flex-col gap-0.5">
+                <div class="px-2.5 pt-0.5 pb-1 text-[11.5px] font-semibold text-(--rg-mu2)">{g.label}</div>
+                {#each g.items as (ii, it) (ii)}
+                    {#if it.on}
+                        <div class="flex items-center gap-3 px-2.5 py-2 rounded-[10px] cursor-pointer bg-(--rg-gbg)"
+                             role="option" aria-selected="true" onclick={it.msg.clone()}>
+                            <div class="flex-1 min-w-0 truncate text-[13.5px] font-semibold text-(--rg-tx)">{it.value}</div>
+                            {#if !it.from.is_empty()}<div class="shrink-0 max-w-44 truncate text-[11.5px] text-(--rg-gtx)">{it.from}</div>{/if}
+                        </div>
+                    {:else}
+                        <div class="flex items-center gap-3 px-2.5 py-2 rounded-[10px] cursor-pointer transition-colors hover:bg-(--rg-bd)"
+                             role="option" aria-selected="false" onclick={it.msg.clone()}>
+                            <div class="flex-1 min-w-0 truncate text-[13.5px] text-(--rg-tx)">{it.value}</div>
+                            {#if !it.from.is_empty()}<div class="shrink-0 max-w-44 truncate text-[11.5px] text-(--rg-mu2)">{it.from}</div>{/if}
+                        </div>
+                    {/if}
+                {/each}
+            </div>
+        {/each}
+    </div>
+    {#if let Some(fill) = &sg.fill}
+        <div class="px-1.5 pb-1.5">
+            <div class="flex items-center gap-2 px-2.5 py-2 rounded-[10px] cursor-pointer transition-colors text-[12.5px] font-semibold text-(--rg-gtx) hover:bg-(--rg-gbg)"
+                 role="option" aria-selected="false" onclick={Msg::Tags(TagsMsg::FillColumn)}>
+                <div class="flex shrink-0"><Icon icon="material-symbols:arrow-downward-rounded" width={16} /></div>
+                <div class="min-w-0">{fill}</div>
+            </div>
+        </div>
+    {/if}
+    <div class="flex items-center gap-4 px-4 py-2.5 border-t border-(--rg-bd) text-[12px] text-(--rg-mu)">
+        {#each [("↑↓".to_string(), t("workshop.key_move")), (t("genres_view.key_enter"), t("workshop.key_enter")), ("Tab".to_string(), t("workshop.key_tab"))] as (i, k) (i)}
+            <div class="flex items-center gap-1.5">
+                <div class="h-5 px-1.5 flex items-center rounded-md border border-(--rg-bd2) font-mono text-[10.5px] font-semibold text-(--rg-tx2)">{k.0}</div>
+                <div>{k.1}</div>
+            </div>
+        {/each}
+    </div>
+</k-popover>

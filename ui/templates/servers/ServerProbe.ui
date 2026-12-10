@@ -63,7 +63,7 @@
         <p class="m-0 text-xs leading-relaxed text-(--rg-mu)">{t(if sf.is_dlna() { "servers.dlna_choose_hint" } else { "servers.libraries_note" })}</p>
     </div>
 {/if}
-{#if let Some(e) = &sf.error}
+{#if let Some(e) = sf.error.as_ref().filter(|_| sf.bad_header.is_none())}
     <div class="flex items-center gap-2 px-4 py-3 rounded-xl border border-red-500/25 bg-red-500/8 text-sm text-red-400">
         <div class="flex shrink-0"><Icon icon="material-symbols:warning-outline-rounded" width={17} /></div><div class="min-w-0">{e}</div>
     </div>

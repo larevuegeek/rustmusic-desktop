@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::core::podcast::fetch::client;
+use crate::core::remote::proxy::{send_error, HeaderEntry, ProxyHeaders};
+use crate::core::remote::Kind;
 use crate::core::subsonic::client::{MusicFolder, ServerInfo};
 
 /// Jellyfin ou Emby.
@@ -47,6 +48,8 @@ pub struct Server {
     /// Le jeton est une clé d'API (sinon un jeton de session).
     pub api_key: bool,
     pub flavor: Flavor,
+    /// En-têtes privés (proxy inverse) ; vides le plus souvent.
+    pub proxy: ProxyHeaders,
 }
 
 /// Identité de l'appli auprès du serveur (affichée dans ses « appareils »).
@@ -88,7 +91,7 @@ fn trim_base(raw: &str) -> String {
 
 /// Réponse JSON, ou l'erreur qu'elle annonce (formulée comme pour Subsonic : « server unreachable »…).
 async fn read(resp: Result<reqwest::Response, reqwest::Error>) -> Result<Value, String> {
-    let resp = resp.map_err(|e| format!("server unreachable: {e}"))?;
+    let resp = resp.map_err(|e| send_error(&e))?;
     let status = resp.status();
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return Err(ErrorCode::BadCredentials.legacy().into());
@@ -131,15 +134,26 @@ fn info_of(v: &Value, flavor: Flavor) -> ServerInfo {
 
 impl Server {
     /// Joint le serveur ; `password` (jeton de session) ou `api_key` (et le nom d'utilisateur pour s'y rattacher).
-    pub async fn connect(flavor: Flavor, raw_url: &str, username: &str, password: Option<&str>, api_key: Option<&str>) -> Result<(Server, ServerInfo), String> {
+    pub async fn connect(flavor: Flavor, raw_url: &str, username: &str, password: Option<&str>, api_key: Option<&str>, headers: &[HeaderEntry]) -> Result<(Server, ServerInfo), String> {
         let base = trim_base(raw_url);
         if base.is_empty() {
             return Err(ErrorCode::EmptyAddress.legacy().into());
         }
         let candidates = if base.contains("://") { vec![base] } else { vec![format!("https://{base}"), format!("http://{base}")] };
         let mut last = String::new();
+        let kind = if flavor == Flavor::Emby { Kind::Emby } else { Kind::Jellyfin };
         for base in candidates {
-            match Self::login(flavor, &base, username, password, api_key).await {
+            // HTTP refusé aux en-têtes privés : l'erreur de l'essai en HTTPS reste la plus parlante.
+            let proxy = match ProxyHeaders::new(&base, headers, kind) {
+                Ok(p) => p,
+                Err(code) => {
+                    if last.is_empty() {
+                        last = code.legacy().into();
+                    }
+                    continue;
+                }
+            };
+            match Self::login(flavor, &base, username, password, api_key, proxy).await {
                 Ok(found) => return Ok(found),
                 Err(e) => last = e,
             }
@@ -147,26 +161,26 @@ impl Server {
         Err(last)
     }
 
-    async fn login(flavor: Flavor, base: &str, username: &str, password: Option<&str>, api_key: Option<&str>) -> Result<(Server, ServerInfo), String> {
+    async fn login(flavor: Flavor, base: &str, username: &str, password: Option<&str>, api_key: Option<&str>, proxy: ProxyHeaders) -> Result<(Server, ServerInfo), String> {
         reqwest::Url::parse(base).map_err(|_| ErrorCode::BadUrl.legacy().to_string())?;
-        let public = read(client().get(format!("{base}/System/Info/Public")).timeout(Duration::from_secs(10)).send().await).await?;
+        let public = read(proxy.get(&format!("{base}/System/Info/Public")).timeout(Duration::from_secs(10)).send().await).await?;
         if public.get("Id").is_none() {
             return Err(ErrorCode::NotAServer.legacy().to_string());
         }
         let info = info_of(&public, flavor);
         if let Some(key) = api_key.map(str::trim).filter(|k| !k.is_empty()) {
             // Clé d'API : l'utilisateur est retrouvé par son nom.
-            let users = read(client().get(format!("{base}/Users")).header(flavor.header(), authorization(Some(key))).timeout(Duration::from_secs(10)).send().await).await?;
+            let users = read(proxy.get(&format!("{base}/Users")).header(flavor.header(), authorization(Some(key))).timeout(Duration::from_secs(10)).send().await).await?;
             let user = users
                 .as_array()
                 .and_then(|l| l.iter().find(|u| u.get("Name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(username.trim()))))
                 .ok_or(ErrorCode::UserNotFound.legacy())?;
             let user_id = user.get("Id").and_then(Value::as_str).ok_or("user without id")?.to_string();
-            return Ok((Server { base: base.to_string(), token: key.to_string(), user_id, api_key: true, flavor }, info));
+            return Ok((Server { base: base.to_string(), token: key.to_string(), user_id, api_key: true, flavor, proxy }, info));
         }
         let auth = read(
-            client()
-                .post(format!("{base}/Users/AuthenticateByName"))
+            proxy
+                .post(&format!("{base}/Users/AuthenticateByName"))
                 .header(flavor.header(), authorization(None))
                 .json(&json!({ "Username": username.trim(), "Pw": password.unwrap_or("") }))
                 .timeout(Duration::from_secs(15))
@@ -176,7 +190,7 @@ impl Server {
         .await?;
         let token = auth.get("AccessToken").and_then(Value::as_str).ok_or("no token in the response")?;
         let user_id = auth.pointer("/User/Id").and_then(Value::as_str).ok_or("no user in the response")?;
-        Ok((Server { base: base.to_string(), token: token.to_string(), user_id: user_id.to_string(), api_key: false, flavor }, info))
+        Ok((Server { base: base.to_string(), token: token.to_string(), user_id: user_id.to_string(), api_key: false, flavor, proxy }, info))
     }
 
     /// Adresse complète, jeton en paramètre (flux, images : sans en-tête possible côté lecteur).
@@ -188,14 +202,14 @@ impl Server {
 
     pub(crate) async fn get(&self, path: &str, params: &[(&str, &str)]) -> Result<Value, String> {
         let url = reqwest::Url::parse_with_params(&format!("{}{path}", self.base), params).map_err(|e| e.to_string())?;
-        read(client().get(url).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30)).send().await).await
+        read(self.proxy.get(url.as_str()).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30)).send().await).await
     }
 
     pub(crate) async fn send(&self, method: reqwest::Method, path: &str, params: &[(&str, &str)], body: Option<Value>) -> Result<Value, String> {
         let url = reqwest::Url::parse_with_params(&format!("{}{path}", self.base), params).map_err(|e| e.to_string())?;
         // Emby, derrière certains proxys, refuse un POST sans corps (HTTP 400) ; `{}` passe partout.
         let body = body.or_else(|| matches!(method, reqwest::Method::POST | reqwest::Method::PUT).then(|| json!({})));
-        let mut req = client().request(method, url).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30));
+        let mut req = self.proxy.request(method, url.as_str()).header(self.flavor.header(), authorization(Some(&self.token))).timeout(Duration::from_secs(30));
         if let Some(b) = body {
             req = req.json(&b);
         }
@@ -274,7 +288,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "réseau"]
     async fn real_demo_login() {
-        let (server, info) = Server::connect(Flavor::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None).await.unwrap();
+        let (server, info) = Server::connect(Flavor::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None, &[]).await.unwrap();
         let folders = server.music_folders().await.unwrap();
         println!("Jellyfin {:?} ; utilisateur {} ; bibliothèques {folders:?}", info.version, server.user_id);
         assert!(!folders.is_empty());

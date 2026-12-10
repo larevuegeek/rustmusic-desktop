@@ -31,16 +31,6 @@ fn renumbered(mut tracks: Vec<QueueTrack>) -> Vec<QueueTrack> {
     tracks
 }
 
-/// La pastille d'état : libellé, en lecture.
-fn status_label(s: &Status) -> (String, bool) {
-    match s {
-        Status::Playing => (t("queue_panel.status_playing"), true),
-        Status::Paused => (t("home.paused"), false),
-        Status::Ended => (t("queue_panel.status_ended"), false),
-        Status::Ready => (t("queue_panel.status_ready"), false),
-    }
-}
-
 /// Rang du morceau qui suivra le courant (`current`, sur `len`) à sa fin, selon la répétition.
 pub fn following_index(current: i32, len: usize, repeat_mode: &str) -> Option<usize> {
     let current = usize::try_from(current).ok().filter(|c| *c < len)?;
@@ -84,17 +74,22 @@ pub fn now_playing(track: &QueueTrack) -> QueueNowPlayingView {
     }
 }
 
+/// « 8 morceaux · 29 min » : titres de la file et leur durée totale.
+fn count_label(queue: &QueueStateRow) -> String {
+    let count = t_count(queue.tracks.len() as i64, "queue_panel.tracks_one", "queue_panel.tracks_n");
+    let seconds: f64 = queue.tracks.iter().filter_map(|t| t.duration).sum();
+    if seconds > 0. { format!("{count} · {}", intl::duration(seconds)) } else { count }
+}
+
 /// Le volet de la file : `current` est le morceau en cours, `window` les titres à venir bâtis.
 pub fn panel(queue: &QueueStateRow, current: Option<&QueueTrack>, status: Status, window: &ListWindow) -> QueuePanelView {
-    let (label, playing) = status_label(&status);
+    let playing = status == Status::Playing;
     let next = next_index(queue);
     let total = upcoming_total(queue);
     QueuePanelView {
         playing,
         paused: status == Status::Paused,
-        status: label,
-        count: t_count(queue.tracks.len() as i64, "queue_panel.tracks_one", "queue_panel.tracks_n"),
-        toggle_label: if playing { t("home.pause_short") } else { t("home.play") },
+        count: count_label(queue),
         has_tracks: !queue.tracks.is_empty(),
         now_playing: current.map(now_playing),
         upcoming_count: (total > 0)

@@ -6,6 +6,12 @@ pub enum TagsMsg {
     Edit(String, usize),
     Draft(String),
     Commit,
+    /// Touche dans la case ; proposition choisie (fichier, champ, valeur) ; liste fermée ;
+    /// colonne remplie.
+    CellKey(karbon_ui::ui::runtime::Key),
+    Suggest(String, usize, String),
+    SuggestClose,
+    FillColumn,
     Sort(usize),
     /// Menu ouvert : « tags », « files », « issues », « columns », ou « col:<n> ».
     Menu(Option<String>),

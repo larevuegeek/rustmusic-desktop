@@ -28,6 +28,7 @@
                         {/if}
                     </div>
                     <div class="min-w-0 flex flex-col gap-0.75 leading-tight">
+                        <div class="flex items-center gap-1 min-w-0">
                         {#if let Some(open) = self.playing_link(PlayingLink::Track, &vm.details.year)}
                             <div class="text-[17px] font-bold tracking-[-0.01em] text-(--lc-tx) min-w-0 truncate text-left cursor-pointer hover:underline underline-offset-3"
                                  onclick={open} title={vm.details.title.as_str()}>{if vm.details.title.is_empty() {t("player.no_track_short")} else {vm.details.title.clone()}}</div>
@@ -35,12 +36,34 @@
                             <div class="text-[17px] font-bold tracking-[-0.01em] text-(--lc-tx) min-w-0 truncate text-left"
                                  title={vm.details.title.as_str()}>{if vm.details.title.is_empty() {t("player.no_track_short")} else {vm.details.title.clone()}}</div>
                         {/if}
+                        {#if self.player_needs_tags()}
+                            <button class="relative shrink-0 w-6.5 h-6.5 flex items-center justify-center rounded-md cursor-pointer transition-colors text-(--lc-mu) hover:text-(--lc-tx)"
+                                    title={t("fix.pen")} aria-label={t("fix.pen")} onclick={Msg::Fix(FixMsg::Open(vm.details.path.clone()))}>
+                                <Icon icon="material-symbols:edit-outline-rounded" width={16} />
+                                <div class="absolute top-1 right-0.5 w-1.5 h-1.5 rounded-full bg-(--rg-am)"></div>
+                            </button>
+                        {/if}
+                        </div>
                         <div class="flex items-center gap-1 min-w-0 text-sm font-medium text-(--lc-tx2) whitespace-nowrap">
-                            {#if let Some(open) = self.playing_link(PlayingLink::Artist, &vm.details.year)}
-                                <div class="text-(--lc-acc) shrink-0 max-w-[75%] min-w-0 truncate text-left cursor-pointer hover:underline underline-offset-3"
-                                     onclick={open} title={vm.details.artist_name.as_str()}>{vm.details.artist_name}</div>
+                            {#if self.playing_artists().is_empty()}
+                                {#if let Some(open) = self.playing_link(PlayingLink::Artist, &vm.details.year)}
+                                    <div class="text-(--lc-acc) shrink-0 max-w-[75%] min-w-0 truncate text-left cursor-pointer hover:underline underline-offset-3"
+                                         onclick={open} title={vm.details.artist_name.as_str()}>{vm.details.artist_name}</div>
+                                {:else}
+                                    <div class="text-(--lc-acc) shrink-0 max-w-[75%] min-w-0 truncate text-left" title={vm.details.artist_name.as_str()}>{vm.details.artist_name}</div>
+                                {/if}
                             {:else}
-                                <div class="text-(--lc-acc) shrink-0 max-w-[75%] min-w-0 truncate text-left" title={vm.details.artist_name.as_str()}>{vm.details.artist_name}</div>
+                                <div class="flex items-center gap-1 shrink-0 max-w-[75%] min-w-0 text-(--lc-acc)">
+                                    {#each self.playing_artists() as (i, artist) (i)}
+                                        {#if i > 0}<div class="shrink-0 -ml-1">,</div>{/if}
+                                        {#if let Some(open) = artist.1.clone()}
+                                            <div class="min-w-0 truncate text-left cursor-pointer hover:underline underline-offset-3"
+                                                 onclick={open} title={artist.0.as_str()}>{artist.0}</div>
+                                        {:else}
+                                            <div class="min-w-0 truncate text-left" title={artist.0.as_str()}>{artist.0}</div>
+                                        {/if}
+                                    {/each}
+                                </div>
                             {/if}
                             {#if !vm.details.artist_name.is_empty() && !vm.details.album.is_empty()}
                                 <div class="shrink-0 text-(--lc-mu)">·</div>
@@ -84,27 +107,29 @@
                 </div>
 
                 <div class="justify-self-center w-full max-w-155 flex flex-col items-center gap-1.5 min-w-0 max-lg:max-w-none max-lg:col-span-2 max-lg:row-start-2">
-                    <div class="flex items-center gap-1.5 justify-center">
-                        {#if self.is_shuffled()}
-                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)
-                                           text-(--lc-acc)! after:absolute after:bottom-0.75 after:left-1/2 after:-ml-[1.5px] after:w-0.75 after:h-0.75 after:rounded-full after:bg-current hover:text-(--lc-acc)!"
-                                    aria-pressed="true" onclick={Msg::Shuffle} title={t("player.shuffle")} aria-label={t("player.shuffle")}>
-                                <Icon icon="material-symbols-light:shuffle-rounded" width={22} />
+                    <div class="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 justify-end">
+                            {#if self.is_shuffled()}
+                                <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)
+                                               text-(--lc-acc)! after:absolute after:bottom-0.75 after:left-1/2 after:-ml-[1.5px] after:w-0.75 after:h-0.75 after:rounded-full after:bg-current hover:text-(--lc-acc)!"
+                                        aria-pressed="true" onclick={Msg::Shuffle} title={t("player.shuffle")} aria-label={t("player.shuffle")}>
+                                    <Icon icon="material-symbols-light:shuffle-rounded" width={22} />
+                                </button>
+                            {:else}
+                                <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                                        aria-pressed="false" onclick={Msg::Shuffle} title={t("player.shuffle")} aria-label={t("player.shuffle")}>
+                                    <Icon icon="material-symbols-light:shuffle-rounded" width={22} />
+                                </button>
+                            {/if}
+                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) max-[1250px]:hidden"
+                                    onclick={Msg::SeekBy(-10.)} title={t("player.back10")} aria-label={t("player.back10")}>
+                                <Icon icon="material-symbols-light:replay-10-rounded" width={22} />
                             </button>
-                        {:else}
-                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                                    aria-pressed="false" onclick={Msg::Shuffle} title={t("player.shuffle")} aria-label={t("player.shuffle")}>
-                                <Icon icon="material-symbols-light:shuffle-rounded" width={22} />
+                            <button class="w-11 h-11 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                                    onclick={Msg::Previous} title={t("player.prev")} aria-label={t("player.prev")}>
+                                <Icon icon="material-symbols-light:skip-previous-rounded" width={32} />
                             </button>
-                        {/if}
-                        <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) max-[1250px]:hidden"
-                                onclick={Msg::SeekBy(-10.)} title={t("player.back10")} aria-label={t("player.back10")}>
-                            <Icon icon="material-symbols-light:replay-10-rounded" width={22} />
-                        </button>
-                        <button class="w-11 h-11 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                                onclick={Msg::Previous} title={t("player.prev")} aria-label={t("player.prev")}>
-                            <Icon icon="material-symbols-light:skip-previous-rounded" width={32} />
-                        </button>
+                        </div>
                         <button class="lecteur-lecture relative w-12.5 h-12.5 mx-2 shrink-0 flex items-center justify-center rounded-full cursor-pointer
                                        bg-(--lc-play) text-(--lc-play-tx) transition-transform hover:scale-105 active:scale-95"
                                 onclick={Msg::TogglePlay}
@@ -112,34 +137,36 @@
                                 aria-label={if self.playing() {t("player.pause")} else {t("player.play")}}>
                             <Icon icon={if self.playing() {"material-symbols-light:pause-rounded"} else {"material-symbols-light:play-arrow-rounded"}} width={32} />
                         </button>
-                        <button class="w-11 h-11 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                                onclick={Msg::Next} title={t("player.next")} aria-label={t("player.next")}>
-                            <Icon icon="material-symbols-light:skip-next-rounded" width={32} />
-                        </button>
-                        <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) max-[1250px]:hidden"
-                                onclick={Msg::SeekBy(10.)} title={t("player.fwd10")} aria-label={t("player.fwd10")}>
-                            <Icon icon="material-symbols-light:forward-10-rounded" width={22} />
-                        </button>
-                        {#if self.repeat_on()}
-                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)
-                                           text-(--lc-acc)! after:absolute after:bottom-0.75 after:left-1/2 after:-ml-[1.5px] after:w-0.75 after:h-0.75 after:rounded-full after:bg-current hover:text-(--lc-acc)!"
-                                    onclick={Msg::Repeat} title={t("amp_remote.repeat")} aria-label={t("amp_remote.repeat")}>
-                                <Icon icon={self.repeat_icon()} width={22} />
+                        <div class="flex items-center gap-1.5">
+                            <button class="w-11 h-11 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                                    onclick={Msg::Next} title={t("player.next")} aria-label={t("player.next")}>
+                                <Icon icon="material-symbols-light:skip-next-rounded" width={32} />
                             </button>
-                        {:else}
-                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                                    onclick={Msg::Repeat} title={t("amp_remote.repeat")} aria-label={t("amp_remote.repeat")}>
-                                <Icon icon="material-symbols-light:repeat-rounded" width={22} />
+                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) max-[1250px]:hidden"
+                                    onclick={Msg::SeekBy(10.)} title={t("player.fwd10")} aria-label={t("player.fwd10")}>
+                                <Icon icon="material-symbols-light:forward-10-rounded" width={22} />
                             </button>
-                        {/if}
-                        <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) max-[1080px]:hidden disabled:opacity-40 disabled:cursor-default"
-                                onclick={Msg::Stop} title={t("player.stop")} aria-label={t("player.stop")}>
-                            <Icon icon="material-symbols-light:stop-outline-rounded" width={22} />
-                        </button>
+                            {#if self.repeat_on()}
+                                <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)
+                                               text-(--lc-acc)! after:absolute after:bottom-0.75 after:left-1/2 after:-ml-[1.5px] after:w-0.75 after:h-0.75 after:rounded-full after:bg-current hover:text-(--lc-acc)!"
+                                        onclick={Msg::Repeat} title={t("amp_remote.repeat")} aria-label={t("amp_remote.repeat")}>
+                                    <Icon icon={self.repeat_icon()} width={22} />
+                                </button>
+                            {:else}
+                                <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                                        onclick={Msg::Repeat} title={t("amp_remote.repeat")} aria-label={t("amp_remote.repeat")}>
+                                    <Icon icon="material-symbols-light:repeat-rounded" width={22} />
+                                </button>
+                            {/if}
+                            <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) max-[1080px]:hidden disabled:opacity-40 disabled:cursor-default"
+                                    onclick={Msg::Stop} title={t("player.stop")} aria-label={t("player.stop")}>
+                                <Icon icon="material-symbols-light:stop-outline-rounded" width={22} />
+                            </button>
+                        </div>
                     </div>
                     <div class="flex items-center gap-3 w-full font-(--font-mono) text-[11px] tabular-nums text-(--lc-mu)">
                         <div class="min-w-9 text-right">{vm.position_label}</div>
-                        <div class="flex-1 min-w-0">{@include "PlayerProgressBar.ui"}</div>
+                        <div class="flex-1 min-w-0">{@const progress_id = "player.progress"}{@include "PlayerProgressBar.ui"}</div>
                         <div class="min-w-9">{vm.duration_label}</div>
                     </div>
                 </div>
@@ -256,13 +283,15 @@
             {/if}
 
             <div class="min-w-0 ml-auto flex items-center gap-1.5">
-                <button class="shrink-0 h-5.5 px-2 flex items-center gap-1.5 rounded-full whitespace-nowrap text-[10.5px] font-semibold border
-                               bg-sky-500/12 border-sky-600/25 text-sky-800 dark:border-sky-400/25 dark:text-sky-300
-                               cursor-pointer transition-colors hover:border-current/50 max-w-44 max-[1250px]:hidden"
-                        onclick={Msg::Menu(Menu::Output)} title={t("player.output")}>
-                    <div class="flex shrink-0"><Icon icon="material-symbols-light:speaker-outline-rounded" width={14} /></div>
-                    <div class="truncate">{vm.output_label}</div>
-                </button>
+                {#if self.visible("show_player_output")}
+                    <button class="shrink-0 h-5.5 px-2 flex items-center gap-1.5 rounded-full whitespace-nowrap text-[10.5px] font-semibold border
+                                   bg-sky-500/12 border-sky-600/25 text-sky-800 dark:border-sky-400/25 dark:text-sky-300
+                                   cursor-pointer transition-colors hover:border-current/50 max-w-44 max-[1250px]:hidden"
+                            onclick={Msg::Menu(Menu::Output)} title={t("player.output")}>
+                        <div class="flex shrink-0"><Icon icon="material-symbols-light:speaker-outline-rounded" width={14} /></div>
+                        <div class="truncate">{vm.output_label}</div>
+                    </button>
+                {/if}
                 {@include "NetworkMenu.ui"}
                 {@include "StatusTasks.ui"}
                 {@include "StatusFetches.ui"}

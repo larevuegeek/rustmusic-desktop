@@ -13,7 +13,7 @@ use reqwest::StatusCode;
 use symphonia::core::io::MediaSource;
 use tokio::io::AsyncWriteExt;
 
-use super::fetch::client;
+use crate::core::remote::proxy::ProxyHeaders;
 
 /// Sans nouvel octet pendant ce temps, la lecture abandonne plutôt que de rester figée.
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -107,6 +107,8 @@ pub struct Download {
     url: Mutex<Option<String>>,
     /// En-têtes de chaque requête (session d'un serveur RustMusic) ; vide pour un podcast.
     headers: Vec<(String, String)>,
+    /// En-têtes privés du serveur (proxy inverse) : vides pour un podcast.
+    proxy: ProxyHeaders,
     /// Abandon demandé (podcast quitté) : le `.part` est effacé.
     cancelled: AtomicBool,
     /// Faux dès qu'un serveur ignore les requêtes partielles : on attend alors le téléchargement.
@@ -162,7 +164,7 @@ impl Download {
         let url = self.url.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let (Some(url), Some(total)) = (url, self.progress().1) else { return Ok(None) };
         let start = index * BLOCK;
-        let resp = match with_headers(client().get(&url), &self.headers)
+        let resp = match with_headers(self.proxy.get(&url), &self.headers)
             .header(RANGE, format!("bytes={start}-{}", (start + BLOCK).min(total) - 1))
             .timeout(Duration::from_secs(20))
             .send()
@@ -250,13 +252,14 @@ pub fn start(
     duration_hint: Option<f64>,
     on_done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
 ) -> Arc<Download> {
-    start_with(url, Vec::new(), path, duration_hint, on_done)
+    start_with(url, Vec::new(), ProxyHeaders::default(), path, duration_hint, on_done)
 }
 
 /// Comme [`start`], avec des en-têtes sur chaque requête (session, formats décodés).
 pub fn start_with(
     url: &str,
     headers: Vec<(String, String)>,
+    proxy: ProxyHeaders,
     path: PathBuf,
     duration_hint: Option<f64>,
     on_done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
@@ -272,6 +275,7 @@ pub fn start_with(
         part: PathBuf::from(part),
         url: Mutex::new(None),
         headers,
+        proxy,
         cancelled: AtomicBool::new(false),
         ranges: AtomicBool::new(true),
         blocks: Mutex::new(HashMap::new()),
@@ -306,7 +310,7 @@ async fn fetch_into(dl: &Arc<Download>, url: &str) -> Result<(), String> {
         tokio::fs::create_dir_all(dir).await.map_err(|e| e.to_string())?;
     }
     // Pas de délai global : un épisode de deux heures peut mettre longtemps à venir.
-    let mut resp = with_headers(client().get(url), &dl.headers)
+    let mut resp = with_headers(dl.proxy.get(url), &dl.headers)
         .timeout(Duration::from_secs(24 * 3600))
         .send()
         .await
@@ -507,6 +511,7 @@ mod tests {
             part: dir.join("1.mp3.part"),
             url: Mutex::new(None),
             headers: Vec::new(),
+            proxy: ProxyHeaders::default(),
             cancelled: AtomicBool::new(false),
             ranges: AtomicBool::new(false),
             blocks: Mutex::new(HashMap::new()),

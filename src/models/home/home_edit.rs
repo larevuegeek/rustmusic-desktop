@@ -9,6 +9,8 @@ pub struct HomeSnapshot {
     /// « Récemment joués » affiché (réglage d'Apparence).
     pub recent: bool,
     pub heights: Heights,
+    /// Blocs dont le sous-titre est masqué.
+    pub bare: Vec<String>,
 }
 
 /// Un redimensionnement en cours : bloc, colonnes et hauteur au départ.

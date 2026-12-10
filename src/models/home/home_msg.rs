@@ -7,6 +7,8 @@ pub enum HomeMsg {
     Customize(bool),
     /// Affiche ou masque un bloc.
     Show(&'static str, bool),
+    /// Affiche ou masque le sous-titre d'un bloc.
+    Subtitle(&'static str, bool),
     /// Monte (`true`) ou descend un bloc d'un rang.
     Move(&'static str, bool),
     /// Un bloc lâché sur un autre bloc ou sur une place libre.

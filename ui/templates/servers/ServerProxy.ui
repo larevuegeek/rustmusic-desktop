@@ -1,0 +1,96 @@
+{#if sf.proxy_allowed()}
+    {@const summary = sf.proxy_summary()}
+    <div class="flex flex-col rounded-[14px] border border-(--rg-bd) bg-(--rg-creux)">
+        <button class="flex items-center gap-3.5 px-4 py-3.5 rounded-[14px] text-left cursor-pointer transition-colors hover:bg-(--rg-hover)"
+                aria-expanded={sf.proxy_open} onclick={Msg::ServerForm(ServerFormMsg::ProxyToggle)}>
+            <div class="w-8.5 h-8.5 shrink-0 rounded-[10px] flex items-center justify-center border border-(--rg-bd) bg-(--rg-s2) text-(--rg-tx2)"><Icon icon="material-symbols:vpn-key-outline-rounded" width={18} /></div>
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                <div class="text-[13.5px] leading-[19px] font-semibold text-(--rg-tx)">{t("servers.proxy_title")}</div>
+                <div class="text-[12.5px] leading-[17px] text-(--rg-mu)">{t("servers.proxy_sub")}</div>
+            </div>
+            {#if !summary.is_empty()}
+                <div class="h-6.5 px-2.5 shrink-0 flex items-center rounded-full border border-(--rg-gbd) bg-(--rg-gbg) text-xs font-semibold text-(--rg-gtx)">{summary.clone()}</div>
+            {/if}
+            <div class="flex shrink-0 text-(--rg-mu)"><Icon icon={if sf.proxy_open { "material-symbols:expand-less-rounded" } else { "material-symbols:expand-more-rounded" }} width={20} /></div>
+        </button>
+
+        {#if sf.proxy_open}
+            <div class="flex flex-col gap-3 px-4 pb-4">
+                {#if sf.headers.is_empty()}
+                    <p class="m-0 text-[12.5px] leading-[18px] text-(--rg-mu)">{t("servers.proxy_empty")}</p>
+                {/if}
+                {#each sf.proxy_rows() as (k, r) (k)}
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-1 min-w-0 flex">
+                            {#if r.error}<div class="absolute inset-0 z-1 rounded-xl ring-2 ring-red-400 pointer-events-none"></div>{/if}
+                            {#if r.basic}
+                                <div class="absolute left-3 top-3 flex pointer-events-none text-(--rg-mu)"><Icon icon="material-symbols:person-outline-rounded" width={18} /></div>
+                                <input class="w-full h-11 rounded-xl text-[13px] outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g) pl-9.5 pr-3"
+                                       type="text" value={r.user.as_str()} placeholder={t("servers.proxy_user")} aria-label={t("servers.proxy_user")}
+                                       oninput={{ let i = r.i; move |v: String| Msg::ServerForm(ServerFormMsg::HeaderUser(i, v)) }} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                            {:else}
+                                <input class="w-full h-11 rounded-xl text-[13px] outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g) px-3 font-mono"
+                                       type="text" value={r.name.as_str()} placeholder="X-Access-Token" aria-label={t("servers.proxy_name")}
+                                       oninput={{ let i = r.i; move |v: String| Msg::ServerForm(ServerFormMsg::HeaderName(i, v)) }} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                            {/if}
+                        </div>
+                        <div class="relative flex-1 min-w-0 flex">
+                            {#if r.error}<div class="absolute inset-0 z-1 rounded-xl ring-2 ring-red-400 pointer-events-none"></div>{/if}
+                            <div class="absolute left-3 top-3 flex pointer-events-none text-(--rg-mu)"><Icon icon="material-symbols:lock-outline-rounded" width={18} /></div>
+                            {#if sf.headers_reveal}
+                                <input class="w-full h-11 rounded-xl text-[13px] outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g) pl-9.5 pr-3 font-mono"
+                                       type="text" value={r.value.as_str()}
+                                       placeholder={t(if r.basic { "servers.proxy_password" } else { "servers.proxy_value" })} aria-label={t(if r.basic { "servers.proxy_password" } else { "servers.proxy_value" })}
+                                       oninput={{ let i = r.i; move |v: String| Msg::ServerForm(ServerFormMsg::HeaderValue(i, v)) }} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                            {:else}
+                                <input class="w-full h-11 rounded-xl text-[13px] outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) placeholder:text-(--rg-ph) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g) pl-9.5 pr-3 font-mono"
+                                       type="password" value={r.value.as_str()}
+                                       placeholder={t(if r.basic { "servers.proxy_password" } else { "servers.proxy_value" })} aria-label={t(if r.basic { "servers.proxy_password" } else { "servers.proxy_value" })}
+                                       oninput={{ let i = r.i; move |v: String| Msg::ServerForm(ServerFormMsg::HeaderValue(i, v)) }} onkeydown={|k: Key| Msg::ServerForm(ServerFormMsg::KeyDown(k))}>
+                            {/if}
+                        </div>
+                        <button class="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center cursor-pointer transition-colors text-(--rg-mu) hover:text-red-400 hover:bg-(--rg-hover)"
+                                aria-label={t("servers.proxy_remove")} title={t("servers.proxy_remove")} onclick={Msg::ServerForm(ServerFormMsg::HeaderRemove(r.i))}>
+                            <Icon icon="material-symbols:close-rounded" width={18} />
+                        </button>
+                    </div>
+                {/each}
+                {#if sf.bad_header.is_some()}
+                    {#if let Some(e) = &sf.error}
+                        <div class="flex items-start gap-2 text-[12.5px] leading-[18px] text-red-400">
+                            <div class="flex shrink-0 mt-px"><Icon icon="material-symbols:error-outline-rounded" width={15} /></div><div class="min-w-0">{e}</div>
+                        </div>
+                    {/if}
+                {/if}
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button class="h-9 pl-2.5 pr-3.5 flex items-center gap-1.5 rounded-[10px] border border-(--rg-bd2) bg-(--rg-s2) text-[13px] font-semibold cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-hover)"
+                            onclick={Msg::ServerForm(ServerFormMsg::HeaderAdd(HeaderPreset::Custom))}>
+                        <div class="flex"><Icon icon="material-symbols:add-rounded" width={17} /></div><div>{t("servers.proxy_add")}</div>
+                    </button>
+                    {#if sf.basic_allowed()}
+                        <button class="h-9 pl-2.5 pr-3.5 flex items-center gap-1.5 rounded-[10px] border border-(--rg-bd2) bg-(--rg-s2) text-[13px] font-semibold cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-hover)"
+                                onclick={Msg::ServerForm(ServerFormMsg::HeaderAdd(HeaderPreset::Basic))}>
+                            <div class="flex"><Icon icon="material-symbols:add-rounded" width={17} /></div><div>{t("servers.proxy_add_basic")}</div>
+                        </button>
+                    {/if}
+                    <button class="h-9 pl-2.5 pr-3.5 flex items-center gap-1.5 rounded-[10px] border border-(--rg-bd2) bg-(--rg-s2) text-[13px] font-semibold cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-hover)"
+                            onclick={Msg::ServerForm(ServerFormMsg::HeaderAdd(HeaderPreset::Cloudflare))}>
+                        <div class="flex"><Icon icon="material-symbols:add-rounded" width={17} /></div><div>{t("servers.proxy_add_cloudflare")}</div>
+                    </button>
+                    {#if !sf.headers.is_empty()}
+                        <button class="ml-auto h-9 px-2.5 flex items-center gap-1.5 rounded-[10px] text-[13px] font-medium cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                                onclick={Msg::ServerForm(ServerFormMsg::HeadersReveal)}>
+                            <div class="flex"><Icon icon={if sf.headers_reveal { "material-symbols:visibility-off-outline-rounded" } else { "material-symbols:visibility-outline-rounded" }} width={17} /></div>
+                            <div>{t(if sf.headers_reveal { "servers.proxy_hide" } else { "servers.proxy_show" })}</div>
+                        </button>
+                    {/if}
+                </div>
+
+                <div class="flex items-start gap-2 text-[12.5px] leading-[18px] text-(--rg-mu)">
+                    <div class="flex shrink-0 mt-px"><Icon icon="lucide:shield-check" width={15} /></div><div class="min-w-0">{t("servers.proxy_note")}</div>
+                </div>
+            </div>
+        {/if}
+    </div>
+{/if}

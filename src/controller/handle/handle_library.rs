@@ -177,6 +177,8 @@ impl MusicApp {
                             },
                         );
                     }
+                    // Historique coupé : effacé.
+                    "search_recent" if !next => self.recent_clear_all(),
                     "network_players" => self.network_family_toggled("upnp", next),
                     "airplay" => self.network_family_toggled("airplay", next),
                     "dlna_enabled" => {

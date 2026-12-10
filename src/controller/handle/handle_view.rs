@@ -104,6 +104,7 @@ impl MusicApp {
                 return match field {
                     crate::models::app::Field::TracksSearch => self.tracks_search(value),
                     crate::models::app::Field::AlbumsSearch => self.albums_search(value),
+                    crate::models::app::Field::FilterGenres => self.filter_genre_search(value),
                     crate::models::app::Field::ArtistsSearch => self.artists_search(value),
                     crate::models::app::Field::GenresSearch => self.genres_search(value),
                     crate::models::app::Field::PlaylistsSearch => self.playlists_search(value),
@@ -208,6 +209,7 @@ impl MusicApp {
             Msg::Rename(m) => return self.rename_update(m),
             Msg::BatchEditor(m) => return self.batch_editor_update(m),
             Msg::Source(m) => return self.source_update(m),
+            Msg::Fix(m) => return self.fix_update(m),
             Msg::BatchDismiss => self.views.batch = None,
             Msg::CoverZoom(open) => return self.cover_zoom(open),
             Msg::ImageZoom(src, round) => return self.image_zoom(src, round),
@@ -230,6 +232,7 @@ impl MusicApp {
                 self.search = value;
                 self.do_search();
             }
+            Msg::SearchKey(key) if self.open(Menu::Search) && self.search.trim().is_empty() => return self.recent_key(key),
             Msg::SearchKey(key) if self.open(Menu::Search) => {
                 // Lignes affichées (bornées par section), pas tous les résultats reçus.
                 let n = crate::mapper::search::search_autocomplete::results(&self.data).len();
@@ -249,6 +252,7 @@ impl MusicApp {
                 self.suggestion = None;
                 let vm = ViewModel::build(&self.data, self.route(), self.source, Utc::now());
                 if let Some(r) = vm.results.get(i) {
+                    self.recent_record(r.genre.key(), r.id.clone(), r.cover_path.clone());
                     if let Some(route) = r.route.clone() {
                         self.history.push(route);
                     } else if let Some(path) = r.path.clone() {
@@ -256,6 +260,7 @@ impl MusicApp {
                     }
                 }
             }
+            Msg::Recent(m) => return self.recent_update(m),
             Msg::SearchAll => {
                 self.menu = None;
                 self.history.push(Route::Search(self.search.trim().to_string()));

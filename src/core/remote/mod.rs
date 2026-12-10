@@ -7,6 +7,7 @@ pub use crate::core::subsonic::lyrics::ServerLyrics;
 mod model;
 mod source;
 mod backend;
+pub mod proxy;
 #[cfg(test)]
 mod tests;
 

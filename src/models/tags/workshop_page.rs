@@ -15,6 +15,9 @@ pub struct WorkshopPage {
     pub only_issues: bool,
     pub editing: Option<(String, usize)>,
     pub draft: String,
+    /// Proposition surlignée sous la case, et liste fermée (Échap) pour cette case.
+    pub pick: Option<usize>,
+    pub suggest_off: bool,
     pub sort: Option<(usize, bool)>,
     pub menu: Option<String>,
     pub drafts: std::collections::HashMap<usize, String>,

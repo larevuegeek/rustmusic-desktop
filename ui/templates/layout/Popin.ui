@@ -29,6 +29,9 @@
         {#if let Some(cl) = &popin.clean()}
             <div class="min-h-0 flex flex-col">{@include "../tags/TagClean.ui"}</div>
         {/if}
+        {#if let Some(fx) = &popin.fix()}
+            <div class="min-h-0 flex flex-col">{@include "../tags/TagFix.ui"}</div>
+        {/if}
         {#if let Some(so) = &popin.source()}
             <div class="min-h-0 flex flex-col">{@include "../tags/TagSource.ui"}</div>
         {/if}

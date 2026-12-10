@@ -4,7 +4,7 @@ use crate::models::artists::*;
 use std::time::Duration;
 use crate::app::music_app::MusicApp;
 use crate::models::app::Msg;
-use crate::commands::library::composer_command;
+use crate::commands::library::{composer_command, library_command};
 use crate::models::shared::ListWindow;
 
 impl MusicApp {
@@ -19,7 +19,8 @@ impl MusicApp {
             search: String::new(),
             search_term: String::new(),
             search_gen: 0,
-            without_portrait: false,
+            filters: Default::default(),
+            album_links: Default::default(),
             window: ListWindow::default(),
             composers: Vec::new(),
         });
@@ -27,6 +28,17 @@ impl MusicApp {
         if remote {
             return;
         }
+        let app = self.backend.app.clone();
+        self.backend.call(
+            async move { library_command::get_artist_album_links(app.state(), library).await.unwrap_or_default() },
+            move |me, pairs| {
+                let Some(page) = me.views.artists.as_mut().filter(|p| p.library_id == library) else { return false };
+                for (artist, album) in pairs {
+                    page.album_links.entry(artist).or_default().push(album);
+                }
+                page.filters.on_albums()
+            },
+        );
         let app = self.backend.app.clone();
         self.backend.call(
             async move { composer_command::get_composers(app.state(), library).await.unwrap_or_default() },
@@ -57,7 +69,7 @@ impl MusicApp {
                 if let Some(page) = self.views.artists.as_mut() {
                     page.search.clear();
                     page.search_term.clear();
-                    page.without_portrait = false;
+                    page.filters = Default::default();
                     page.window.reset();
                 }
                 self.set_setting("artists_tab", mode);
@@ -79,11 +91,15 @@ impl MusicApp {
                 page.sort = k;
                 self.menu = None;
             }
-            ArtistsMsg::NoPortrait => page.without_portrait = !page.without_portrait,
+            ArtistsMsg::Filter(m) => {
+                if !page.filters.apply(m) {
+                    return true;
+                }
+            }
             ArtistsMsg::ClearFilters => {
                 page.search.clear();
                 page.search_term.clear();
-                page.without_portrait = false;
+                page.filters = Default::default();
             }
             ArtistsMsg::SearchSettled(n) => {
                 if n != page.search_gen {

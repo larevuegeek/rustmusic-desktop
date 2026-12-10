@@ -1366,7 +1366,7 @@ impl LibraryTrackRepository {
         .await
     }
 
-    /// Piste, bibliothèque, artiste et album de chaque chemin connu.
+    /// Piste, bibliothèque, artiste, album et artiste de l'album de chaque chemin connu.
     pub async fn find_locations<'e, E>(exec: E, paths: &[String]) -> Result<Vec<TrackLocation>, sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
@@ -1381,9 +1381,13 @@ impl LibraryTrackRepository {
                     t.library_id AS library_id,
                     t.id AS library_track_id,
                     t.artist_id AS artist_id,
-                    t.library_album_id AS library_album_id
+                    t.library_album_id AS library_album_id,
+                    al.artist_id AS album_artist_id,
+                    aa.name AS album_artist_name
              FROM library_tracks t
              JOIN library_files f ON f.id = t.file_id
+             LEFT JOIN library_albums al ON al.id = t.library_album_id
+             LEFT JOIN artists aa ON aa.id = al.artist_id
              WHERE f.path IN ({holes})"
         );
         let mut query = sqlx::query_as::<_, TrackLocation>(sqlx::AssertSqlSafe(sql));
@@ -1588,5 +1592,28 @@ mod tests {
         let tracks = LibraryTrackRepository::find_all_tracks_album_by_library_id(&pool, 1, "alb".into()).await.unwrap();
         let numbers: Vec<_> = tracks.iter().map(|t| t.track_number).collect();
         assert_eq!(numbers, vec![Some(1), Some(2), Some(3)]);
+    }
+
+    /// Le lieu d'un morceau donne aussi l'artiste de son album (option du lecteur).
+    #[tokio::test]
+    async fn a_location_carries_the_album_artist() {
+        use sqlx::sqlite::SqlitePoolOptions;
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.expect("base mémoire");
+        sqlx::migrate!("./SQL/").run(&pool).await.expect("migrations");
+        for sql in [
+            "INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')",
+            "INSERT OR IGNORE INTO library (id, profil_id, name) VALUES (1, 1, 'test')",
+            "INSERT INTO artists (id, name, name_normalized, sort_name) VALUES ('va', 'Various Artists', 'various artists', 'Various Artists'), ('aa', 'Ambrosia', 'ambrosia', 'Ambrosia')",
+            "INSERT INTO library_albums (id, library_id, artist_id, title, title_normalized) VALUES ('alb', 1, 'va', 'Arthur', 'arthur')",
+            "INSERT INTO library_files (id, library_id, path, filename, extension, size, status) VALUES ('f1', 1, '/a/1.flac', '1.flac', 'flac', 1, 'indexed')",
+            "INSERT INTO library_tracks (id, library_id, file_id, artist_id, library_album_id, title, title_normalized, track_number, disc_number) VALUES ('t1', 1, 'f1', 'aa', 'alb', 'Piste', 'piste', 1, 1)",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let places = LibraryTrackRepository::find_locations(&pool, &["/a/1.flac".into(), "/ailleurs.flac".into()]).await.unwrap();
+        assert_eq!(places.len(), 1);
+        assert_eq!(places[0].artist_id.as_deref(), Some("aa"));
+        assert_eq!(places[0].album_artist_id.as_deref(), Some("va"));
+        assert_eq!(places[0].album_artist_name.as_deref(), Some("Various Artists"));
     }
 }

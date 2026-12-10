@@ -64,7 +64,7 @@
 
         <div class="flex items-center gap-1.5 pl-3 pr-1.5 pb-3.5" data-no-drag>
             <div class="flex-1 min-w-0">
-                {@include "../PlayerProgressBar.ui"}
+                {@const progress_id = "player.progress"}{@include "../PlayerProgressBar.ui"}
             </div>
             {@const above = true}{@include "MiniVolume.ui"}
         </div>

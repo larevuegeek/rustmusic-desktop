@@ -1987,7 +1987,7 @@ dependencies = [
 
 [[package]]
 name = "karbon-ui"
-version = "0.3.45"
+version = "0.3.46"
 dependencies = [
  "block2",
  "karbon-ui-macros",
@@ -2010,11 +2010,11 @@ dependencies = [
 
 [[package]]
 name = "karbon-ui-macros"
-version = "0.3.45"
+version = "0.3.46"
 
 [[package]]
 name = "karbon-updater"
-version = "0.3.45"
+version = "0.3.46"
 dependencies = [
  "minisign-verify",
  "ureq",
@@ -3421,7 +3421,7 @@ dependencies = [
 
 [[package]]
 name = "rustmusic"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "alsa",
  "arboard",

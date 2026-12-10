@@ -159,10 +159,24 @@ pub enum ErrorCode {
     AccessDenied,
     /// La radio a coupé ou terminé sa diffusion.
     RadioStreamEnded,
+    /// Nom d'en-tête privé invalide.
+    ProxyHeaderName,
+    /// Valeur d'en-tête privé invalide.
+    ProxyHeaderValue,
+    /// En-tête géré par RustMusic lui-même.
+    ProxyHeaderReserved,
+    /// En-tête privé en double.
+    ProxyHeaderDuplicate,
+    /// Trop d'en-têtes privés.
+    ProxyHeadersTooMany,
+    /// En-têtes privés : HTTPS exigé hors réseau local.
+    ProxyHeadersNeedHttps,
+    /// Redirection vers une autre adresse refusée.
+    ProxyRedirectRefused,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 81] = [
+    pub const ALL: [ErrorCode; 88] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -244,6 +258,13 @@ impl ErrorCode {
         Self::AuthMethodRefused,
         Self::AccessDenied,
         Self::RadioStreamEnded,
+        Self::ProxyHeaderName,
+        Self::ProxyHeaderValue,
+        Self::ProxyHeaderReserved,
+        Self::ProxyHeaderDuplicate,
+        Self::ProxyHeadersTooMany,
+        Self::ProxyHeadersNeedHttps,
+        Self::ProxyRedirectRefused,
     ];
 
     /// Le code écrit par les services qui rendent encore une `String`, et le nom au journal.
@@ -330,6 +351,13 @@ impl ErrorCode {
             Self::AuthMethodRefused => "auth_method_refused",
             Self::AccessDenied => "access_denied",
             Self::RadioStreamEnded => "radio_stream_ended",
+            Self::ProxyHeaderName => "proxy_header_name",
+            Self::ProxyHeaderValue => "proxy_header_value",
+            Self::ProxyHeaderReserved => "proxy_header_reserved",
+            Self::ProxyHeaderDuplicate => "proxy_header_duplicate",
+            Self::ProxyHeadersTooMany => "proxy_headers_too_many",
+            Self::ProxyHeadersNeedHttps => "proxy_headers_need_https",
+            Self::ProxyRedirectRefused => "proxy_redirect_refused",
         }
     }
 

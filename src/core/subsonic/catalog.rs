@@ -6,7 +6,6 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::client::{id_of, Server};
-use crate::core::podcast::fetch::client;
 
 /// Morceaux demandés par page.
 const PAGE: usize = 500;
@@ -152,7 +151,7 @@ impl Server {
     /// Pochette `id` (≈ `size` px), en octets ; `None` si le serveur n'en a pas.
     pub async fn cover_art(&self, id: &str, size: u32) -> Option<Vec<u8>> {
         let url = self.url("getCoverArt", &[("id", id), ("size", &size.to_string())]).ok()?;
-        let resp = client().get(url).timeout(Duration::from_secs(20)).send().await.ok()?;
+        let resp = self.proxy.get(url.as_str()).timeout(Duration::from_secs(20)).send().await.ok()?;
         let is_image = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|c| c.starts_with("image/"));
         if !resp.status().is_success() || !is_image {
             return None;
@@ -198,7 +197,7 @@ mod tests {
     #[ignore = "réseau"]
     async fn real_demo_catalog() {
         use super::super::client::Auth;
-        let (server, _) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, _) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let folder = server.music_folders().await.unwrap().remove(0);
         let songs = server.all_songs(&folder.id, |n| println!("… {n}")).await.unwrap();
         println!("{} morceaux ; premier : {:?}", songs.len(), songs.first());

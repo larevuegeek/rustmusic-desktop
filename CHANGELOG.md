@@ -1,13 +1,62 @@
 # Changelog
 
-## [Non publié]
+## [0.5.5] - 2026-12-10
+
+La file et les paroles se réunissent dans un seul panneau, avec le lecteur en grand à
+gauche (#71, #81). Les paroles d'un fichier reçoivent le mot à mot de LRCLIB (#70),
+s'impriment et se téléchargent. Un serveur derrière un proxy (Cloudflare Access, Basic,
+en-têtes privés) se connecte (#79), la recherche garde ses ouvertures récentes, la
+couleur d'accent est libre (#73), et les pages Albums, Morceaux, Artistes et Genres ont
+un panneau Filtres. Les grandes bibliothèques défilent sans blocage ni trou (#74),
+l'enchaînement sans blanc des morceaux d'un serveur est fiabilisé (#78), et une option
+rend la carte son pendant une longue pause (#77).
 
 ### Nouveautés
+- **File et paroles réunies** (#71) : un seul panneau à droite, avec deux onglets File et
+  Paroles en tête. Un clic passe de l'un à l'autre sans fermer le panneau, et les boutons
+  File et Paroles du lecteur ouvrent directement le bon onglet. Les deux onglets ont la
+  même largeur et le même fond, la pochette floutée aux couleurs de l'album. Chacun a sa
+  ligne d'outils : la file affiche le nombre de morceaux et leur durée totale, avec le
+  bouton Vider ; les paroles affichent le titre et l'artiste, avec leurs outils habituels.
+  Le bouton lecture/pause en double de la file disparaît. Merci à @Neo-Hamilton pour
+  l'idée et les maquettes.
+- **Panneau « En cours »** (#81) : quand la file ou les paroles sont ouvertes, le lecteur
+  s'affiche en grand à gauche, sur le fond assombri : pochette (un clic l'agrandit),
+  titre, artistes, album et année cliquables, commandes de lecture, barre de
+  progression, volume et qualité du fichier (format, bits et fréquence, débit, état de
+  la chaîne audio comme « Bit-perfect »). Le fond se floute d'abord, puis les deux
+  panneaux glissent ensemble, l'un depuis la gauche, l'autre depuis la droite ; à la
+  fermeture, l'inverse. Le bouton « Masquer le lecteur à gauche » des outils de la file
+  et des paroles revient au fond flouté seul, avec la carte du morceau en cours dans la
+  file ; le choix est retenu et se règle aussi dans Réglages → Apparence. Sous 1024 px
+  de large, le lecteur à gauche reste masqué. Merci à @Neo-Hamilton pour l'idée et les
+  maquettes.
+- **Serveur derrière un proxy** (#79) : le formulaire d'ajout d'un serveur (Subsonic,
+  Jellyfin, Emby, RustMusic Server) a une section « Accès derrière un proxy » pour des
+  en-têtes privés : jeton de service Cloudflare Access, authentification Basic (Subsonic
+  et Emby), ou tout en-tête demandé par un proxy inverse. Ils accompagnent chaque
+  requête vers ce serveur (bibliothèque, pochettes, paroles, lecture, hors-ligne), et
+  seulement vers lui : une redirection vers une autre adresse est refusée, et hors
+  réseau local l'adresse doit être en HTTPS. Les valeurs, masquées à la saisie, ne sont
+  jamais réaffichées ni écrites dans le journal ; la fiche du serveur montre seulement
+  les noms des en-têtes. Merci à @wnka pour l'idée.
 - **Couleur d'accent libre** (#73) : dans Réglages → Apparence, la pastille « + » ouvre
   un sélecteur de couleur sous les pastilles (carré de saturation et de clarté, barre de
   teinte, aperçu, valeur hexadécimale à taper). La couleur s'applique au relâchement ou
   à la validation du code ; la pastille prend ensuite cette couleur et garde son « + »
   pour la modifier. Merci à @Neo-Hamilton pour l'idée du sélecteur.
+- **Mot à mot de LRCLIB pour vos paroles** (#70) : des paroles lues dans le fichier (tags
+  ou `.lrc`) sans instants par mot s'affichent tout de suite, puis le mot à mot est
+  cherché sur LRCLIB en arrière-plan, une seule fois par morceau. Seuls les mots de la
+  même chanson sont gardés : au moins 60 % des lignes du fichier doivent se retrouver
+  dans celles de LRCLIB. Le bouton Mots / Lignes apparaît alors ; le badge indique LRCLIB
+  pour les mots et le `.lrc` pour les lignes. Le bouton Enregistrer écrit seulement le
+  `.lyricsfile.yaml` à côté des paroles existantes, et l'enregistrement automatique le
+  fait seul si le format choisi garde les mots. « Rechercher à nouveau » relit le fichier
+  et interroge LRCLIB de nouveau.
+- **Seulement les paroles synchronisées** : nouveau réglage dans Réglages → Général →
+  Paroles. Un texte sans horodatage n'est alors ni affiché ni enregistré, et le volet des
+  paroles explique pourquoi ; le mini-lecteur suit le même réglage.
 - **Paroles à imprimer** : le volet des paroles a un bouton Imprimer. Une fenêtre règle
   la page avant l'impression : taille du texte (jusqu'à « Karaoké »), alignement à gauche
   ou centré, une ou deux colonnes, et ce qui figure en tête (titre, artiste, album et
@@ -31,8 +80,77 @@
   l'entrée existante prend ce nom. Les cartes et lignes d'artistes ont maintenant un
   menu au clic droit.
 - **Accueil** : dans le morceau en cours, l'artiste, l'album et l'année mènent à leur page.
+- **Artistes du lecteur cliquables** : quand un morceau a plusieurs artistes, chacun mène à
+  sa propre page, comme les genres juste en dessous. Une option dans Réglages → Apparence →
+  Lecteur n'affiche que l'artiste de l'album.
+- **Pastille de sortie masquable** : dans Réglages → Apparence → Boutons affichés, « Nom de
+  la sortie audio » masque la pastille du périphérique en bas à droite du lecteur ; le
+  bouton de sortie à côté du volume reste.
+- **Sous-titres de l'accueil masquables** : en mode Personnaliser, un bouton dans la pastille
+  de chaque section qui en a un (Pour vous, Vos mix, Au fil des décennies, Vos playlists)
+  masque ou rétablit son sous-titre ; Annuler et Rétablir le suivent.
+- **Page Genres : recherche en liste et panneau Filtres** : en tapant, une liste propose
+  les genres avec leurs pochettes et leur poids, et l'on en coche plusieurs ; la grille ne
+  montre plus qu'eux. Le bouton Filtres ouvre un panneau : un curseur « Masquer les petits
+  genres » (de 5 à 1 000 titres au moins, avec les genres gardés et masqués en direct),
+  les décennies, les niveaux de qualité en tuiles à sigle coloré et les formats, à choix
+  multiples et tirés de la bibliothèque. Chaque filtre actif reste en pastille à côté de la
+  recherche. Remplace
+  « Principaux » et « Sans genre ».
+  Décennies, niveaux et formats jouent ensemble sur un même album (« Hi-Res des années
+  2010 ») ; les cartes ne comptent plus que ces albums et leurs titres, avec leurs
+  pochettes, et le total s'affiche sous la recherche. Ouvrir un genre garde ces filtres,
+  en pastilles retirables sur sa fiche ; la lecture depuis une carte les suit aussi.
+- **Pages Albums, Morceaux et Artistes : panneau Filtres** : le même panneau que la page
+  Genres remplace les boutons (Compilations, Lossless, Favoris, Sans pochette, Sans portrait)
+  et les menus Genre, Année et Qualité. En tête, des bascules propres à chaque page (Albums :
+  « Sans pochette » et « Sans genre » ; Morceaux : « Favoris » et « Sans pochette » ;
+  Artistes : « Sans portrait ») ; puis un champ « Choisir parmi N genres » qui déroule la
+  liste à cocher et sa recherche, les décennies, le type (album, single, EP, compilation ;
+  pas pour les artistes), les niveaux de qualité et les formats, à choix multiples. Chaque
+  rubrique se recompte sur ce qui passe les autres (en albums, en titres ou en artistes),
+  et chaque filtre actif reste en pastille retirable à côté de la recherche. Un artiste
+  porte les genres, décennies, niveaux et formats de tous les albums où il figure. La
+  recherche raccourcit pour que les filtres tiennent sur la même ligne. Sur la page
+  Artistes, « Tous les artistes », « Artistes d'album » et « Compositeurs » deviennent des
+  onglets en grand titre, avec leur nombre en exposant.
+- **Compléter un morceau sans tags depuis le lecteur** : quand le morceau en cours n'a pas
+  de titre, d'artiste ou d'album, un petit crayon paraît à côté de son titre. Il ouvre
+  « Compléter ce morceau » : le chemin du fichier en couleurs (artiste, année, album,
+  numéro, titre), les champs déjà remplis d'après le nom du fichier, le dossier et le
+  dossier parent (« Artiste - Année - Album », « 02 - Titre », dossiers « CD 2 », faces de
+  vinyle, mots de format comme « FLAC » écartés, compilations « VA » ou « BO » sans artiste
+  inventé), chacun avec sa source. Un interrupteur complète aussi les autres morceaux du
+  dossier, à cocher un par un : artiste, album et année partagés, titre et numéro propres
+  à chaque fichier ; les tags déjà remplis restent. L'onglet « Chercher en ligne » prépare
+  la recherche depuis le dossier (MusicBrainz ou Deezer) ; l'album choisi est rapproché
+  des fichiers par numéro et par nom, et reprend la pochette. « Ouvrir dans l'atelier »
+  y verse ces fichiers.
+- **Atelier des tags : propositions tirées du chemin** : en éditant une case vide, une
+  liste propose des valeurs tirées du nom du fichier, du dossier et du dossier parent,
+  groupées par source. ↑ ↓ pour choisir, Entrée pour valider, Tab pour valider et passer
+  à la même case de la ligne suivante ; « Remplir toute la colonne de la même façon »
+  applique la même règle à toutes les cases vides de la colonne. Rien n'est écrit avant
+  « Écrire ».
+- **Recherches récentes** : un clic dans la recherche vide (ou Ctrl K) montre les derniers
+  morceaux, albums et artistes ouverts depuis la recherche, avec leur pochette ou leur
+  photo. Sous chaque nom, l'artiste, l'album et l'année mènent à leur page. Une croix
+  retire un élément (Suppr au clavier), « Tout effacer » vide la liste. Seul ce qui a
+  vraiment été ouvert est noté, par profil et par source. Réglages → Général →
+  Recherche : en liste ou en vignettes, 3, 5 ou 10 éléments, ou pas d'historique du tout.
 
 ### Corrections
+- Fermeture brutale au clic sur « … » d'un album dont le tag Album est vide (#84) : le menu
+  s'ouvre, nommé « Album inconnu », comme la carte. Même garde pour les menus des
+  playlists, radios, podcasts, filtres et éléments épinglés. Un tag Album vide ou fait
+  d'espaces compte désormais comme absent au scan. Merci à @DejayRezme.
+- Atelier des tags : « Écrire » restait éteint tant qu'on n'avait pas appuyé sur Entrée, et
+  la saisie se perdait au clic sur une autre case (#83). La valeur tapée compte maintenant
+  tout de suite et est validée avant tout autre geste (autre case, autre ligne, tri,
+  « Écrire »), dans le tableau comme dans le panneau. Merci à @miguelmonfortenicolas.
+- Lecteur : le bouton Lecture est exactement centré au-dessus de la barre de progression,
+  quels que soient la largeur et les boutons affichés de chaque côté ; son ombre est plus
+  douce.
 - Grandes bibliothèques en grille large (#74) : la grille des albums, artistes ou genres
   ne reste plus bloquée près du début sur un grand écran. Les longues listes (albums,
   artistes, genres, page d'un genre, dossiers, épisodes d'un podcast, atelier des tags,
@@ -68,6 +186,17 @@
   aussi le bon morceau au lieu du dernier de l'historique.
 - Si l'interface s'arrête sur une erreur, RustMusic le dit dans une fenêtre et l'écrit
   dans le journal ; avant, l'application disparaissait sans aucun message.
+- Pause prolongée (#77), option « Libérer la carte son en pause » (Réglages › Audio,
+  désactivée par défaut) : après 15 s de pause, la sortie audio partagée est rendue au
+  système. Le DAC peut se mettre en veille, la carte n'est plus bloquée pour les autres
+  logiciels sous Linux en ALSA direct, et macOS retrouve son format habituel. La reprise
+  rouvre la même sortie et repart exactement au même point ; une pause plus courte ne
+  change rien. Merci à @wnka pour l'idée.
+- Enchaînement sans blanc des morceaux d'un serveur (#78) : un morceau suivant dont le
+  téléchargement a été coupé n'est plus enchaîné tronqué ; il est relancé normalement à
+  son tour. Le morceau suivant annoncé n'est plus remplacé par une annonce plus ancienne
+  quand la file change vite, et son téléchargement n'est plus abandonné au lancement d'un
+  autre morceau. Merci à @wnka pour le diagnostic.
 
 ## [0.5.4] - 2026-12-08
 

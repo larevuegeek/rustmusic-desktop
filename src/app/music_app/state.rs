@@ -95,9 +95,9 @@ pub struct MusicApp {
     pub export_radio: Option<String>,
     /// Aperçu d'un épisode chargé en pause (`--episode <chemin>`).
     pub export_episode: Option<String>,
-    /// Paroles mot à mot de démonstration (`--open lyrics-words[:mini]`) : `Some(true)` dans
-    /// le mini-lecteur.
-    pub export_lyrics: Option<bool>,
+    /// Paroles de démonstration (`--open lyrics-words[:mini|:file]`, `lyrics-hidden[:mini]`) :
+    /// dans le mini-lecteur ou non, et le cas (`file` : mots LRCLIB sur un `.lrc`).
+    pub export_lyrics: Option<(bool, &'static str)>,
     /// Avis d'erreur de démonstration (`--open error-toast`) : réseau avec détail, code connu.
     pub export_toast: bool,
     /// Aperçu : l'écran de chargement gardé affiché (« --open boot »).

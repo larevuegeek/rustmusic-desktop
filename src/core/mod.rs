@@ -97,6 +97,12 @@ pub mod tag_clean {
     pub mod rules;
 }
 
+pub mod tag_guess {
+    pub mod guess;
+    #[cfg(test)]
+    mod tests;
+}
+
 pub mod tag_pattern {
     pub mod pattern;
     pub mod planner;

@@ -16,26 +16,11 @@
     {#each self.views.genres.iter() as page (page.library_id)}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-                <SearchField class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36" value={page.search.clone()}
-                             placeholder={gv.placeholder.clone()} clear_label={t("genres_view.clear_filters")} field={Field::GenresSearch} />
-
-                <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-                    <FilterChip icon="material-symbols:trending-up-rounded" pressed={page.main_items} title={t("genres_view.main")} onclick={Msg::Genres(GenresMsg::Main)}>
-                        <div class="w-auto @max-xl:hidden">{t("genres_view.main")}</div>
-                    </FilterChip>
-                    {#if gv.untagged > 0}
-                        <FilterChip icon="material-symbols:label-off-outline-rounded" pressed={page.without_genre} title={t("genres_view.untagged_hint")} onclick={Msg::Genres(GenresMsg::Untagged)}>
-                            <div class="w-auto @max-xl:hidden">{t("genres_view.untagged")}</div>
-                            <div class="w-auto text-[11px] font-medium text-(--rg-mu2)">{gv.untagged_n}</div>
-                        </FilterChip>
-                    {/if}
-                    {#if page.active_filters()}
-                        <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("genres_view.clear_filters")} onclick={Msg::Genres(GenresMsg::ClearFilters)} />
-                    {/if}
+            <div class="flex flex-wrap items-start gap-2.5">
+                <div class="order-1 flex-1 min-w-0 flex flex-wrap items-center gap-2.5">
+                    {@include "GenreSearch.ui"}
+                    {@include "GenreFiltersPanel.ui"}
                 </div>
-
-                <div class="order-3 flex-1 @max-6xl:hidden"></div>
 
                 <div class="order-3 flex items-center gap-2.5">
                     <MenuSelect anchor="genres.sort" open={self.popup("genres.sort")} label={gv.sort_label.clone()} icon={gv.sort_icon} options={gv.sorts.clone()} />

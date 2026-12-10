@@ -180,6 +180,15 @@ impl MusicApp {
                 .disabled(!dop_available),
                 "dsd dop",
             ),
+            self.keep(
+                OptionRow::new(
+                    "release_output_on_pause",
+                    t("settings.release_output_on_pause"),
+                    t("settings.release_output_on_pause_desc"),
+                    Control::Toggle(crate::mapper::settings::toggle_msg("release_output_on_pause"), self.data.flag("release_output_on_pause")),
+                ),
+                "pause dac",
+            ),
         ];
         if WINDOWS {
             mode.push(self.keep(OptionRow::block("dac_test", Control::Block("dac-test")), &format!("{} wasapi", t("settings.dac_test"))));

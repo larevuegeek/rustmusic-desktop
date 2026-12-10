@@ -119,8 +119,8 @@ pub(crate) async fn start_download(
         return Ok(dl);
     }
     let server = ServerRepository::server(pool, req.server_id).await?;
-    let (url, headers) = server.stream_request(&req.song_id, req.transcode.as_ref().map(|(f, k)| (f.as_str(), *k)), req.offline).await?;
-    let dl = download::start_with(url.as_str(), headers, file.to_path_buf(), req.duration, on_done);
+    let (url, headers, proxy) = server.stream_request(&req.song_id, req.transcode.as_ref().map(|(f, k)| (f.as_str(), *k)), req.offline).await?;
+    let dl = download::start_with(url.as_str(), headers, proxy, file.to_path_buf(), req.duration, on_done);
     if let Some(bytes) = req.size_hint {
         dl.set_size_hint(bytes);
     }
@@ -299,7 +299,7 @@ mod tests {
             let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
             sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-            let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+            let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
             let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &crate::core::remote::Backend::Subsonic(server.clone()), &info).await.unwrap();
             // `TRANSCODE=mp3-192` : même essai, transcodé par le serveur.
             if let Some(v) = std::env::var("TRANSCODE").ok().filter(|v| !v.is_empty()) {

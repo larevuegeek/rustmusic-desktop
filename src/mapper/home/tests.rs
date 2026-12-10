@@ -27,6 +27,15 @@ fn the_greeting_follows_the_time_of_day() {
 }
 
 #[test]
+fn a_subtitle_is_hidden_per_section_and_only_where_there_is_one() {
+    let mut data = crate::models::app::Data::default();
+    data.settings.insert("home_no_subtitle".into(), r#"["decades","genres"]"#.into());
+    assert_eq!(data.home_subtitle("for_you"), Some(true));
+    assert_eq!(data.home_subtitle("decades"), Some(false));
+    assert_eq!(data.home_subtitle("genres"), None);
+}
+
+#[test]
 fn a_hidden_section_stays_hidden_when_opened() {
     use crate::models::app::{Data, Route, Section};
     let mut data = Data::default();

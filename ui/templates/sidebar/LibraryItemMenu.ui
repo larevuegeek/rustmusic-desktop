@@ -1,5 +1,5 @@
 {#if let Some(m) = &self.views.sidebar.item_menu}
-    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset={m.at.offset()} aria-label={m.title.as_str()}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset={m.at.offset()} aria-label={or_untitled(&m.title)}
                onclose={Msg::Sidebar(SidebarMsg::Item(ItemMsg::Close))}
                class="w-58 py-1.5
                       bg-(--rg-carte) dark:bg-(--rg-s2)

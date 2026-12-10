@@ -1,0 +1,115 @@
+{@const ly = &self.views.lyrics}
+<div class="relative z-20 shrink-0 flex items-center justify-between gap-3 px-5 pt-3 pb-3.5 border-b border-white/8">
+    <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9.5 h-9.5 rounded-xl bg-white/12 flex items-center justify-center shrink-0"><Icon icon="lucide:mic-vocal" width={18} /></div>
+        <div class="min-w-0 flex flex-col gap-0.75">
+            <div class="flex items-center gap-2 min-w-0">
+                <h2 class="m-0 shrink-0 whitespace-nowrap text-[17px] font-semibold leading-tight">{t("player.lyrics")}</h2>
+                {#if ly.status == LyricsStatus::Ready}
+                    <div class="min-w-0 flex items-center gap-1.5 text-[10px] text-white/60">
+                        {#if self.lyrics_words()}<div class="shrink-0 whitespace-nowrap px-1.5 py-px rounded bg-accent-500/25 text-accent-300 font-medium">{t("lyrics.word_synced")}</div>{:else if !ly.lines.is_empty()}<div class="shrink-0 whitespace-nowrap px-1.5 py-px rounded bg-emerald-500/20 text-emerald-300 font-medium">{t("lyrics.synced")}</div>{/if}
+                        {#if let Some(origin) = self.lyrics_origin()}<div class="min-w-0 truncate" title={origin.clone()}>{origin}</div>{/if}
+                    </div>
+                {/if}
+            </div>
+            {#if !vm.details.title.is_empty()}
+                <div class="truncate text-[12px] text-white/60">{if vm.details.artist_name.is_empty() {vm.details.title.clone()} else {format!("{} · {}", vm.details.title, vm.details.artist_name)}}</div>
+            {/if}
+        </div>
+    </div>
+    <div class="flex items-center gap-1 shrink-0">
+        {@include "StageToggle.ui"}
+        {#if ly.status == LyricsStatus::Ready && !ly.words.is_empty()}
+            {@const words = self.lyrics_words()}
+            <div class="mr-1 flex items-center p-0.5 rounded-full bg-white/10 border border-white/10" role="radiogroup" aria-label={t("lyrics.follow")}>
+                {#if words}
+                    <div class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold bg-white text-neutral-900" role="radio" aria-checked="true">{t("lyrics.words")}</div>
+                    <button class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold cursor-pointer text-white/65 hover:text-white transition-colors"
+                            role="radio" aria-checked="false" onclick={Msg::LyricsWords(false)}><div>{t("lyrics.lines")}</div></button>
+                {:else}
+                    <button class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold cursor-pointer text-white/65 hover:text-white transition-colors"
+                            role="radio" aria-checked="false" onclick={Msg::LyricsWords(true)}><div>{t("lyrics.words")}</div></button>
+                    <div class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold bg-white text-neutral-900" role="radio" aria-checked="true">{t("lyrics.lines")}</div>
+                {/if}
+            </div>
+        {/if}
+        {#if ly.status == LyricsStatus::Ready && ly.savable}
+            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    aria-label={self.lyrics_save_title()} title={self.lyrics_save_title()} onclick={Msg::LyricsSave}>
+                {#if ly.saving}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={14} /></div>{:else}<Icon icon="lucide:save" width={14} />{/if}
+            </button>
+        {/if}
+        {#if ly.status == LyricsStatus::Ready}
+            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    aria-label={t("lyrics.download")} title={t("lyrics.download")} onclick={Msg::LyricsDownload}>
+                <Icon icon="lucide:download" width={14} />
+            </button>
+            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    aria-label={t("lyrics.print")} title={t("lyrics.print")} onclick={Msg::LyricsPrint(LyricsPrintMsg::Open)}>
+                <Icon icon="lucide:printer" width={14} />
+            </button>
+        {/if}
+        {#if ly.status == LyricsStatus::Ready || ly.status == LyricsStatus::Empty}
+            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    aria-label={t("lyrics.search_again")} title={t("lyrics.search_again")} onclick={Msg::LyricsRefresh}>
+                {#if ly.refreshing}<div class="flex animate-spin"><Icon icon="lucide:refresh-cw" width={14} /></div>{:else}<Icon icon="lucide:refresh-cw" width={14} />{/if}
+            </button>
+        {/if}
+    </div>
+</div>
+
+<div class="relative z-10 flex-1 min-h-0 overflow-hidden px-6">
+    {#if ly.path.is_none() || ly.status == LyricsStatus::Idle}
+        <div class="flex flex-col items-center justify-center h-full text-center">
+            <div class="flex text-white/30 mb-3"><Icon icon="lucide:music" width={36} /></div>
+            <p class="m-0 text-sm text-white/60">{t("lyrics.no_track")}</p>
+        </div>
+    {:else if ly.status == LyricsStatus::Loading}
+        <div class="flex flex-col items-center justify-center h-full text-center">
+            <div class="relative mb-4">
+                <div class="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center text-white"><div class="flex animate-spin"><Icon icon="lucide:loader-2" width={20} /></div></div>
+                <div class="absolute inset-0 rounded-full bg-emerald-500/30 blur-xl animate-pulse"></div>
+            </div>
+            <p class="m-0 text-sm text-white/80 font-medium mb-1">{t("lyrics.searching")}</p>
+            <p class="m-0 text-xs text-white/40">{t("lyrics.searching_desc")}</p>
+        </div>
+    {:else if ly.status == LyricsStatus::Error}
+        <div class="flex flex-col items-center justify-center h-full text-center px-4">
+            <div class="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center mb-3 text-red-300"><Icon icon="lucide:wifi-off" width={20} /></div>
+            <p class="m-0 text-sm font-medium text-white mb-1">{t("lyrics.offline")}</p>
+            <p class="m-0 text-xs text-white/50 mb-5">{ly.error_text()}</p>
+            <button class="text-xs px-4 py-2 rounded-full cursor-pointer bg-white/15 backdrop-blur-md text-white hover:bg-white/25 border border-white/15 transition-colors"
+                    onclick={Msg::LyricsRetry}><div>{t("common.retry")}</div></button>
+        </div>
+    {:else if ly.status == LyricsStatus::Empty}
+        <div class="flex flex-col items-center justify-center h-full text-center px-4">
+            <div class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center mb-3 text-white/60"><Icon icon="lucide:file-x" width={20} /></div>
+            <p class="m-0 text-sm font-medium text-white mb-1">{t("lyrics.empty")}</p>
+            <p class="m-0 text-xs text-white/50 mb-5 max-w-65">{self.lyrics_empty_desc()}</p>
+            <button class="text-xs px-4 py-2 rounded-full cursor-pointer bg-white/15 backdrop-blur-md text-white hover:bg-white/25 border border-white/15 transition-colors"
+                    onclick={Msg::LyricsRefresh}><div>{t("lyrics.search_again")}</div></button>
+        </div>
+    {:else if !self.lyrics_lines().is_empty()}
+        {@const active = self.lyrics_active()}
+        {@const words = self.lyrics_words()}
+        {@const ms = self.lyrics_ms()}
+        <div class="h-full -mx-6 px-6 overflow-y-auto [scrollbar-width:none]">
+            <div class="flex flex-col gap-1">
+                <div class="h-12 shrink-0"></div>
+                {#each self.lyrics_lines() as (i, line) (i)}
+                    <div class="rg-parole w-full px-2 py-3 rounded-lg cursor-pointer text-5xl leading-[1.1] font-black tracking-tight origin-left scroll-mt-[140px] transition-[color,transform,background-color] duration-500 ease-out hover:bg-white/5"
+                         class:rg-parole-active={active == Some(i)} class:rg-parole-passee={active.is_some_and(|a| i < a)}
+                         style:scroll_into_view={active == Some(i)}
+                         onclick={Msg::Seek(line.at / 1000.)}>{#if words && active == Some(i) && !line.words.is_empty()}<div>{#each line.words as (j, w) (j)}{#if w.end <= ms}<span class="text-white">{w.text}</span>{:else if w.at <= ms}<span class="text-accent-400">{w.text}</span>{:else}<span class="text-white/55">{w.text}</span>{/if}{/each}</div>{:else}<div>{if line.text.is_empty() { "♪".to_string() } else { line.text.clone() }}</div>{/if}{#each line.translation as (j, tr) (j)}<div class="mt-1.5 text-2xl leading-[1.2] font-semibold tracking-normal opacity-60">{tr}</div>{/each}</div>
+                {/each}
+                <div class="h-[55vh] shrink-0"></div>
+            </div>
+        </div>
+    {:else}
+        {#if let Some(text) = &ly.plain}
+            <div class="h-full overflow-y-auto scrollbar-app">
+                <p class="m-0 py-12 text-xl leading-relaxed font-semibold text-white/85 whitespace-pre-wrap tracking-tight">{text}</p>
+            </div>
+        {/if}
+    {/if}
+</div>

@@ -1,5 +1,5 @@
 <div class="relative w-full">
-    <div id="header.recherche"
+    <div id="header.recherche" onfocus={|on: bool| Msg::Recent(RecentMsg::Focus(on))}
          class="group relative flex items-center gap-2.5 h-9 pl-3 pr-1.5 rounded-[10px] border
                 transition-[background-color,border-color,box-shadow] duration-150
                 bg-white border-(--c-bord) hover:border-(--c-bord2)
@@ -35,6 +35,9 @@
                           border border-neutral-200/60 dark:border-white/10
                           rounded-xl shadow-2xl shadow-black/20
                           overflow-hidden">
+            {#if let Some(rv) = self.recent_view()}
+                {@include "SearchRecent.ui"}
+            {:else}
             <div class="recherche-liste flex flex-col max-h-[398px] overflow-y-auto">
                 {#each vm.results as (i, r) (i)}
                     {#if !r.section.is_empty()}
@@ -68,6 +71,7 @@
                     <div>{t("search.see_all")}</div>
                 </button>
             </div>
+            {/if}
         </k-popover>
     {/if}
 </div>

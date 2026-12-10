@@ -1,0 +1,52 @@
+<div class="flex flex-col">
+    <div class="flex items-center justify-between pl-4 pr-2 pt-2 pb-0.5">
+        <p class="m-0 text-[10.5px] uppercase tracking-wider font-semibold text-neutral-400 dark:text-neutral-500">{t("search.recent")}</p>
+        <button role="option" class="h-7 px-2 rounded-md text-xs font-semibold cursor-pointer transition-colors text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-white/5"
+                onclick={Msg::Recent(RecentMsg::Clear)}><div>{t("search.recent_clear")}</div></button>
+    </div>
+    {#if rv.tiles}
+        <div class="flex flex-wrap gap-1.5 px-3 pt-1.5 pb-3">
+            {#each rv.items as (i, it) (i)}
+                {#if it.on}
+                    <div class="group relative w-24 px-1.5 py-2 rounded-[10px] text-center cursor-pointer bg-green-500/10 dark:bg-green-500/15"
+                         role="option" aria-selected="true" onclick={Msg::Recent(RecentMsg::Open(it.n))}>
+                        {@include "SearchRecentTile.ui"}
+                    </div>
+                {:else}
+                    <div class="group relative w-24 px-1.5 py-2 rounded-[10px] text-center cursor-pointer transition-colors hover:bg-neutral-50 dark:hover:bg-white/5"
+                         role="option" aria-selected="false" onclick={Msg::Recent(RecentMsg::Open(it.n))}>
+                        {@include "SearchRecentTile.ui"}
+                    </div>
+                {/if}
+            {/each}
+        </div>
+    {:else}
+        {#each rv.items as (i, it) (i)}
+            {#if it.on}
+                <div class="group w-full flex items-center gap-3 pl-4 pr-2 py-2.5 cursor-pointer bg-green-500/10 dark:bg-green-500/15"
+                     role="option" aria-selected="true" onclick={Msg::Recent(RecentMsg::Open(it.n))}>
+                    {@include "SearchRecentRow.ui"}
+                </div>
+            {:else}
+                <div class="group w-full flex items-center gap-3 pl-4 pr-2 py-2.5 cursor-pointer transition-colors duration-100 hover:bg-neutral-50 dark:hover:bg-white/5"
+                     role="option" aria-selected="false" onclick={Msg::Recent(RecentMsg::Open(it.n))}>
+                    {@include "SearchRecentRow.ui"}
+                </div>
+            {/if}
+        {/each}
+    {/if}
+    <div class="flex items-center gap-4 px-4 py-2 border-t border-neutral-200/60 dark:border-white/5 text-[11px] text-neutral-400 dark:text-neutral-500">
+        <div class="flex items-center gap-1.5">
+            <div class="h-4.5 px-1 rounded border border-neutral-200 dark:border-white/10 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 flex items-center">{if rv.tiles { "← →" } else { "↑ ↓" }}</div>
+            <div>{t("search.key_browse")}</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <div class="h-4.5 px-1 rounded border border-neutral-200 dark:border-white/10 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 flex items-center">{t("search.key_enter")}</div>
+            <div>{t("search.key_open")}</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <div class="h-4.5 px-1 rounded border border-neutral-200 dark:border-white/10 font-mono text-[10px] text-neutral-500 dark:text-neutral-400 flex items-center">{t("search.key_delete")}</div>
+            <div>{t("search.key_remove")}</div>
+        </div>
+    </div>
+</div>

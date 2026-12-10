@@ -6,7 +6,6 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::client::Server;
-use crate::core::podcast::fetch::client;
 use crate::core::remote::RemotePlaylist;
 use crate::core::subsonic::catalog::RemoteSong;
 use crate::core::subsonic::lyrics::ServerLyrics;
@@ -158,7 +157,7 @@ impl Server {
     /// La pochette (`size` pixels de côté au plus) ; `None` si le serveur n'en a pas.
     pub async fn cover_art(&self, id: &str, size: u32) -> Option<Vec<u8>> {
         let url = self.url(&format!("/Items/{id}/Images/Primary"), &[("maxWidth", &size.to_string()), ("quality", "90")]).ok()?;
-        let resp = client().get(url).timeout(Duration::from_secs(20)).send().await.ok()?;
+        let resp = self.proxy.get(url.as_str()).timeout(Duration::from_secs(20)).send().await.ok()?;
         if !resp.status().is_success() {
             return None;
         }
@@ -321,7 +320,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "réseau"]
     async fn real_demo_catalog() {
-        let (server, _) = Server::connect(crate::core::jellyfin::client::Flavor::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None).await.unwrap();
+        let (server, _) = Server::connect(crate::core::jellyfin::client::Flavor::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None, &[]).await.unwrap();
         let folder = server.music_folders().await.unwrap().remove(0);
         let songs = server.all_songs(&folder.id, |_| {}).await.unwrap();
         let s = &songs[0];
@@ -331,7 +330,7 @@ mod tests {
             assert!(server.cover_art(id, 300).await.is_some_and(|b| b.len() > 100));
         }
         let url = server.stream_url(&s.id, None).unwrap();
-        let resp = client().get(url).header("Range", "bytes=0-1023").send().await.unwrap();
+        let resp = crate::core::podcast::fetch::client().get(url).header("Range", "bytes=0-1023").send().await.unwrap();
         println!("flux : HTTP {} {:?}", resp.status(), resp.headers().get("content-type"));
         assert!(resp.status().is_success());
     }

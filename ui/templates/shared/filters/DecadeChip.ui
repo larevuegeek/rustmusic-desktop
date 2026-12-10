@@ -1,0 +1,5 @@
+{#if x.on}
+    <button class="h-7.5 px-2.5 flex items-center gap-1.5 rounded-[9px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-gtx)" aria-pressed="true" title={x.detail.as_str()} onclick={x.msg.clone()}><div>{x.label}</div><div class="text-[11px] text-(--rg-mu)">{x.count}</div></button>
+{:else}
+    <button class="h-7.5 px-2.5 flex items-center gap-1.5 rounded-[9px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-s2) border-transparent text-(--rg-tx2) hover:text-(--rg-tx)" aria-pressed="false" title={x.detail.as_str()} onclick={x.msg.clone()}><div>{x.label}</div><div class="text-[11px] text-(--rg-mu)">{x.count}</div></button>
+{/if}

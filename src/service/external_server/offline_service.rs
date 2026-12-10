@@ -150,7 +150,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &crate::core::remote::Backend::Subsonic(server.clone()), &info).await.unwrap() + 9000;
         sqlx::query("UPDATE media_servers SET id = ?").bind(sid).execute(&pool).await.unwrap();
         let random = server.call("getRandomSongs", &[("size", "1")]).await.unwrap();

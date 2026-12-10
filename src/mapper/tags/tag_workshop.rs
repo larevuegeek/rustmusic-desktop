@@ -129,12 +129,31 @@ impl WorkshopPage {
         if self.only_issues { self.files.iter().filter(|f| !f.readable || has_issue(f)).collect() } else { self.files.iter().collect() }
     }
 
+    /// Les fichiers que la saisie pas encore validée (case, panneau) modifiera (#83).
+    pub fn typing(&self) -> HashSet<&str> {
+        let mut out = HashSet::new();
+        if let Some((path, f)) = &self.editing {
+            let draft = tidy(&self.draft);
+            out.extend(self.readable().filter(|x| x.path == *path && x.value(*f) != draft).map(|x| x.path.as_str()));
+        }
+        for (f, v) in &self.drafts {
+            let v = tidy(v);
+            out.extend(self.targets().into_iter().filter(|x| x.value(*f) != v).map(|x| x.path.as_str()));
+        }
+        out
+    }
+
     /// Les lignes bâties : la tranche de la fenêtre.
     pub fn window_lines(&self) -> Vec<&WorkshopFile> {
         let lines = self.lines();
         let range = self.window.range(lines.len());
         lines[range].to_vec()
     }
+}
+
+/// Une saisie : espaces en trop retirés.
+pub fn tidy(v: &str) -> String {
+    v.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Le libellé d'un point à vérifier (`essential`, `genre`…).
@@ -153,7 +172,8 @@ impl MusicApp {
     pub fn workshop_view(&self) -> Option<WorkshopView> {
         let p = self.views.tags.as_ref()?;
         let readable: Vec<&WorkshopFile> = p.readable().collect();
-        let pending: Vec<&&WorkshopFile> = readable.iter().filter(|f| f.dirty()).collect();
+        let typing = p.typing();
+        let pending: Vec<&&WorkshopFile> = readable.iter().filter(|f| f.dirty() || typing.contains(f.path.as_str())).collect();
         let changes: usize = pending.iter().map(|f| f.edits.iter().filter(|e| e.is_some()).count()).sum();
         let targets = p.targets();
         let common = |f: usize| {

@@ -54,6 +54,7 @@ impl MusicApp {
                 }
                 wasapi_command::set_wasapi_exclusive_preference(me.data.flag("wasapi_exclusive"));
                 wasapi_command::set_dop_preference(me.data.flag("dsd_dop"));
+                crate::core::audio_player::output::shared_engine::set_release_on_pause(me.data.flag("release_output_on_pause"));
                 podcast_command::set_podcasts_enabled(me.data.flag("podcasts"));
                 radio_command::set_radios_enabled(me.data.flag("radios"));
                 // Une question de mise à jour (genres combinés) passe avant la bibliothèque.

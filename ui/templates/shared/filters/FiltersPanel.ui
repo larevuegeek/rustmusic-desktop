@@ -1,0 +1,144 @@
+<div class="relative flex shrink-0">
+    {#if fv.badge > 0}
+        <button id={ElementId::named(fv.anchor)} class="h-8.5 pl-3 pr-2 rounded-full border flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-gtx)"
+                title={t("genres_view.filters")} aria-haspopup="dialog" aria-expanded={self.popup(fv.anchor)} onclick={Msg::Menu(Menu::Popup(fv.anchor))}>
+            <div class="flex shrink-0"><Icon icon="material-symbols:tune-rounded" width={17} /></div>
+            <div class="w-auto @max-xl:hidden">{t("genres_view.filters")}</div>
+            <div class="min-w-4.75 h-4.75 px-1 rounded-full flex items-center justify-center text-[11px] font-extrabold bg-(--rg-g) text-(--rg-on-g)">{fv.badge}</div>
+        </button>
+    {:else}
+        <button id={ElementId::named(fv.anchor)} class="h-8.5 px-3 rounded-full border flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx)"
+                title={t("genres_view.filters")} aria-haspopup="dialog" aria-expanded={self.popup(fv.anchor)} onclick={Msg::Menu(Menu::Popup(fv.anchor))}>
+            <div class="flex shrink-0"><Icon icon="material-symbols:tune-rounded" width={17} /></div>
+            <div class="w-auto @max-xl:hidden">{t("genres_view.filters")}</div>
+        </button>
+    {/if}
+
+    {#if self.popup(fv.anchor)}
+        <k-popover anchor={Anchor::Element(ElementId::named(fv.anchor))} placement="bottom-start" offset="8"
+                   aria-label={t("genres_view.filters")} onclose={Msg::CloseMenu} class="rg-menu rg-filtres p-0 w-115 overflow-hidden flex flex-col">
+            <div class="shrink-0 flex items-baseline justify-between gap-3 px-5 pt-4">
+                <div class="text-[14px] font-bold text-(--rg-tx)">{t("genres_view.filters")}</div>
+                <div class="text-[12px] text-(--rg-mu)">{fv.live}</div>
+            </div>
+            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pb-3.5" style:max_height={self.genres_popup_room()}>
+                <div class="px-5 pt-3 flex gap-1.5">
+                    {#each fv.toggles as (i, w) (i)}
+                        {@include "ToggleTile.ui"}
+                    {/each}
+                </div>
+                {#if fv.by_album}
+                    <div class="px-5 pt-4">
+                        <div class="mb-2 flex items-baseline justify-between gap-2.5">
+                            <div class="text-[12px] font-semibold text-(--rg-mu)">{t("albums_view.genres")}</div>
+                            {#if fv.genre_on}
+                                <div class="text-[12px] font-bold text-(--rg-gtx)">{fv.genre_sum}</div>
+                            {:else}
+                                <div class="text-[12px] font-bold text-(--rg-mu)">{fv.genre_sum}</div>
+                            {/if}
+                        </div>
+                        {#if fv.genre_open}
+                            <button class="w-full h-10.5 px-3 flex items-center gap-2.5 rounded-[10px] text-left cursor-pointer bg-(--rg-s2) text-(--rg-mu)" aria-expanded="true" onclick={fv.genre_msg.clone()}>
+                                <div class="flex shrink-0"><Icon icon="material-symbols:sell-outline-rounded" width={17} /></div>
+                                {#if fv.genre_on}
+                                    <div class="flex-1 min-w-0 truncate text-[13px] font-semibold text-(--rg-tx)">{fv.genre_field}</div>
+                                {:else}
+                                    <div class="flex-1 min-w-0 truncate text-[13px]">{fv.genre_field}</div>
+                                {/if}
+                                <div class="flex shrink-0"><Icon icon="material-symbols:expand-less-rounded" width={19} /></div>
+                            </button>
+                            <div class="mt-1.5 rounded-[10px] overflow-hidden border border-(--rg-bd) bg-(--rg-s2)">
+                                <div class="h-8.5 px-2.5 flex items-center gap-2 border-b border-(--rg-bd) text-(--rg-mu)">
+                                    <div class="flex shrink-0"><Icon icon="material-symbols:search-rounded" width={15} /></div>
+                                    <input class="flex-1 min-w-0 h-full p-0 bg-transparent border-0 outline-0 text-[12.5px] text-(--rg-tx) placeholder:text-(--rg-mu)"
+                                           type="text" autofocus={true} value={fv.genre_query.as_str()} oninput={|v: String| Msg::Input(Field::FilterGenres, v)}
+                                           placeholder={fv.genre_placeholder.as_str()} aria-label={fv.genre_placeholder.as_str()}>
+                                </div>
+                                <div class="h-41 overflow-y-auto scrollbar-app p-1 flex flex-col">
+                                    {#each fv.genres as (i, x) (i)}
+                                        {#if x.on}
+                                            <button class="shrink-0 w-full h-8 px-2 flex items-center gap-2.5 rounded-[7px] text-[13px] font-semibold text-left cursor-pointer text-(--rg-tx)" role="checkbox" aria-checked="true" onclick={x.msg.clone()}>
+                                                <div class="w-4 h-4 shrink-0 flex items-center justify-center rounded-[5px] bg-(--rg-g) text-(--rg-on-g)"><Icon icon="material-symbols:check-rounded" width={13} /></div>
+                                                <div class="flex-1 min-w-0 truncate">{x.label}</div>
+                                                <div class="text-[11px] font-medium tabular-nums text-(--rg-mu)">{x.count}</div>
+                                            </button>
+                                        {:else}
+                                            <button class="shrink-0 w-full h-8 px-2 flex items-center gap-2.5 rounded-[7px] text-[13px] font-semibold text-left cursor-pointer transition-colors text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-carte)" role="checkbox" aria-checked="false" onclick={x.msg.clone()}>
+                                                <div class="w-4 h-4 shrink-0 rounded-[5px] border-[1.5px] border-(--rg-bd2)"></div>
+                                                <div class="flex-1 min-w-0 truncate">{x.label}</div>
+                                                <div class="text-[11px] font-medium tabular-nums text-(--rg-mu)">{x.count}</div>
+                                            </button>
+                                        {/if}
+                                    {/each}
+                                    {#if !fv.genre_empty.is_empty()}
+                                        <div class="px-2 py-3.5 text-[12px] text-(--rg-mu)">{fv.genre_empty}</div>
+                                    {/if}
+                                </div>
+                            </div>
+                        {:else}
+                            <button class="w-full h-10.5 px-3 flex items-center gap-2.5 rounded-[10px] text-left cursor-pointer transition-colors bg-(--rg-s2) text-(--rg-mu) hover:text-(--rg-tx)" aria-expanded="false" onclick={fv.genre_msg.clone()}>
+                                <div class="flex shrink-0"><Icon icon="material-symbols:sell-outline-rounded" width={17} /></div>
+                                {#if fv.genre_on}
+                                    <div class="flex-1 min-w-0 truncate text-[13px] font-semibold text-(--rg-tx)">{fv.genre_field}</div>
+                                {:else}
+                                    <div class="flex-1 min-w-0 truncate text-[13px]">{fv.genre_field}</div>
+                                {/if}
+                                <div class="flex shrink-0"><Icon icon="material-symbols:expand-more-rounded" width={19} /></div>
+                            </button>
+                        {/if}
+                    </div>
+                {/if}
+                {#if !fv.decades.is_empty()}
+                    <div class="px-5 pt-4">
+                        <div class="mb-2 text-[12px] font-semibold text-(--rg-mu)">{t("genres_view.decades")}</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            {#each fv.decades as (i, x) (i)}
+                                {@include "DecadeChip.ui"}
+                            {/each}
+                        </div>
+                    </div>
+                {/if}
+                {#if !fv.types.is_empty()}
+                    <div class="px-5 pt-4">
+                        <div class="mb-2 text-[12px] font-semibold text-(--rg-mu)">{t("albums_view.type")}</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            {#each fv.types as (i, x) (i)}
+                                {@include "TypeTile.ui"}
+                            {/each}
+                        </div>
+                    </div>
+                {/if}
+                {#if !fv.tiers.is_empty()}
+                    <div class="px-5 pt-4">
+                        <div class="mb-2 text-[12px] font-semibold text-(--rg-mu)">{t("genres_view.quality")}</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            {#each fv.tiers as (i, x) (i)}
+                                {@include "TierTile.ui"}
+                            {/each}
+                        </div>
+                    </div>
+                {/if}
+                {#if !fv.formats.is_empty()}
+                    <div class="px-5 pt-4">
+                        <div class="mb-2 text-[12px] font-semibold text-(--rg-mu)">{t("genres_view.formats")}</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            {#each fv.formats as (i, x) (i)}
+                                {@include "FormatTile.ui"}
+                            {/each}
+                        </div>
+                    </div>
+                {/if}
+            </div>
+            <div class="shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-t border-(--rg-bd)">
+                <button class="text-[12.5px] font-semibold cursor-pointer text-(--rg-mu) hover:text-(--rg-tx)" onclick={fv.reset_msg.clone()}><div>{t("genres_view.reset")}</div></button>
+                <button class="h-8 pl-3.5 pr-3 flex items-center gap-1 rounded-full text-[12.5px] font-bold cursor-pointer bg-(--rg-g) text-(--rg-on-g)" onclick={Msg::CloseMenu}>
+                    <div>{fv.show}</div>
+                    <div>→</div>
+                </button>
+            </div>
+        </k-popover>
+    {/if}
+</div>
+{#each fv.pills as (i, p) (i)}
+    {@include "../chips/RemovablePill.ui"}
+{/each}

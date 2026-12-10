@@ -300,9 +300,9 @@ mod tests {
         use crate::core::rustmusic::client::{connect, identify, Connected, Credentials};
         let env = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} manquant"));
         let base = super::super::client::trim_base(&env("RUSTMUSIC_TEST_URL"));
-        let info = identify(&base).await.unwrap();
+        let info = identify(&base, &Default::default()).await.unwrap();
         println!("serveur {:?} ({:?})", info.name, info.device_id);
-        let Connected::Ready(mut server) = connect(&base, Credentials::Password { login: env("RUSTMUSIC_TEST_LOGIN"), password: env("RUSTMUSIC_TEST_PASSWORD") }).await.unwrap() else {
+        let Connected::Ready(mut server) = connect(&base, Credentials::Password { login: env("RUSTMUSIC_TEST_LOGIN"), password: env("RUSTMUSIC_TEST_PASSWORD") }, Default::default()).await.unwrap() else {
             panic!("double authentification inattendue")
         };
         let account = server.account().await.unwrap();
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn stream_addresses_declare_what_rustmusic_decodes() {
-        let s = Server::restore("http://nas:3000".into(), "r-catalog", Some(3));
+        let s = Server::restore("http://nas:3000".into(), "r-catalog", Some(3), Default::default());
         let play = s.stream_url("t1", None, false).unwrap();
         assert_eq!(play.path(), "/api/stream/t1");
         assert!(play.query().unwrap().contains("codecs=flac%2Calac"));

@@ -75,4 +75,7 @@ pub struct TrackLocation {
     pub library_track_id: String,
     pub artist_id: Option<String>,
     pub library_album_id: Option<String>,
+    /// L'artiste de l'album, et son nom.
+    pub album_artist_id: Option<String>,
+    pub album_artist_name: Option<String>,
 }

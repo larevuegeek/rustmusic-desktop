@@ -6,7 +6,8 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::core::podcast::fetch::client;
+use crate::core::remote::proxy::{send_error, HeaderEntry, ProxyHeaders};
+use crate::core::remote::Kind;
 
 const API_VERSION: &str = "1.16.1";
 const CLIENT_NAME: &str = "RustMusic";
@@ -40,6 +41,8 @@ impl Auth {
 pub struct Server {
     pub base: String,
     pub auth: Auth,
+    /// En-têtes privés (proxy inverse) ; vides le plus souvent.
+    pub proxy: ProxyHeaders,
 }
 
 /// Ce que le serveur dit de lui-même.
@@ -156,7 +159,7 @@ fn parse_folders(resp: &Value) -> Vec<MusicFolder> {
 
 impl Server {
     /// Joint le serveur à l'adresse saisie ; sans schéma, essaie https puis http (réseau local).
-    pub async fn connect(raw_url: &str, auth: Auth) -> Result<(Server, ServerInfo), String> {
+    pub async fn connect(raw_url: &str, auth: Auth, headers: &[HeaderEntry]) -> Result<(Server, ServerInfo), String> {
         let base = trim_base(raw_url);
         if base.is_empty() {
             return Err(ErrorCode::EmptyAddress.legacy().into());
@@ -168,7 +171,17 @@ impl Server {
                 last = ErrorCode::BadUrl.legacy().into();
                 continue;
             }
-            let server = Server { base, auth: auth.clone() };
+            // HTTP refusé aux en-têtes privés : l'erreur de l'essai en HTTPS reste la plus parlante.
+            let proxy = match ProxyHeaders::new(&base, headers, Kind::Subsonic) {
+                Ok(p) => p,
+                Err(code) => {
+                    if last.is_empty() {
+                        last = code.legacy().into();
+                    }
+                    continue;
+                }
+            };
+            let server = Server { base, auth: auth.clone(), proxy };
             match server.ping().await {
                 Ok(info) => return Ok((server, info)),
                 Err(e) => last = e,
@@ -186,12 +199,12 @@ impl Server {
 
     /// Appel d'une méthode de l'API ; rend le contenu de `subsonic-response`.
     pub async fn call(&self, endpoint: &str, params: &[(&str, &str)]) -> Result<Value, String> {
-        let resp = client()
-            .get(self.url(endpoint, params)?)
+        let resp = self.proxy
+            .get(self.url(endpoint, params)?.as_str())
             .timeout(Duration::from_secs(30))
             .send()
             .await
-            .map_err(|e| format!("{UNREACHABLE}: {e}"))?;
+            .map_err(|e| send_error(&e))?;
         let status = resp.status();
         let json: Value = resp.json().await.map_err(|_| {
             if status.is_success() { ErrorCode::NotAServer.legacy().to_string() } else { format!("server: HTTP {}", status.as_u16()) }
@@ -265,12 +278,12 @@ mod tests {
     #[tokio::test]
     #[ignore = "réseau"]
     async fn real_demo_server() {
-        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let folders = server.music_folders().await.unwrap();
         println!("{} : {info:?} ; {folders:?}", server.base);
         assert!(server.base.starts_with("https://"));
         assert!(!folders.is_empty());
-        let wrong = Server::connect("https://demo.navidrome.org", Auth::from_password("demo", "faux")).await;
+        let wrong = Server::connect("https://demo.navidrome.org", Auth::from_password("demo", "faux"), &[]).await;
         assert_eq!(wrong.unwrap_err(), "identifiant ou mot de passe incorrect");
     }
 }

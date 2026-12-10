@@ -77,6 +77,7 @@ pub enum Msg {
     /// Résultat choisi (index dans `Data::search`).
     SearchPick(usize),
     SearchAll,
+    Recent(crate::models::search::RecentMsg),
 
     // ─── Lecteur ───
     /// Lecture / pause du morceau chargé ; sans morceau, le premier de la file.
@@ -214,6 +215,7 @@ pub enum Msg {
     BatchEditor(crate::models::tags::BatchEditorMsg),
     /// Compléter en ligne (atelier).
     Source(crate::models::tags::SourceMsg),
+    Fix(crate::models::tags::FixMsg),
     /// Un morceau par son chemin, la file remplacée par `queue` (chemins) s'il y en a.
     PlayPath(String),
     /// Un morceau récent : la file devient l'historique.

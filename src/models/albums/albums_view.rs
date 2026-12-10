@@ -12,7 +12,6 @@ pub struct AlbumsView {
     pub sort_icon: &'static str,
     pub sorts: Vec<Choice>,
     pub views: Vec<Choice>,
-    pub facets: crate::models::shared::FacetsView,
     pub placeholder: String,
     pub empty: String,
     pub letters: Vec<(&'static str, bool)>,

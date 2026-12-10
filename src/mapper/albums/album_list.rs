@@ -10,8 +10,8 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::mapper::tracks::track_list::LETTERS;
 use crate::query::album::album_list_row::AlbumListRow;
-use crate::models::shared::{Facet, ListWindow, YearSpan};
-use crate::mapper::shared::facet_filters::FacetSpec;
+use crate::models::shared::ListWindow;
+use crate::mapper::albums::album_filters::search_hits;
 
 /// Albums affichés au plus : leurs pochettes décodées (448 px) tiennent dans le cache
 /// (`ImageLoader::budget` dans `assets.rs`) ; au-delà, le cache évince ce que la vue redemande aussitôt.
@@ -45,18 +45,14 @@ impl AlbumsPage {
             search: String::new(),
             search_term: String::new(),
             search_gen: 0,
-            compilations: false,
-            without_cover: false,
-            facets: Default::default(),
+            filters: Default::default(),
             window: ListWindow::default(),
         }
     }
 
     pub fn active_filters(&self) -> bool {
         !self.search.trim().is_empty()
-            || self.compilations
-            || self.without_cover
-            || self.facets.is_active()
+            || self.filters.is_active()
     }
 }
 
@@ -67,13 +63,7 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
     let mut list: Vec<(&AlbumListRow, String, &'static str)> = albums
         .iter()
         .map(|a| (a, sort_key(&a.title), sort_letter(&a.title)))
-        .filter(|(a, ..)| {
-            let text = format!("{} {} {}", a.title, a.artist, a.genre.clone().unwrap_or_default()).to_lowercase();
-            (q.is_empty() || text.contains(&q))
-                && (!page.compilations || a.album_type == "compilation")
-                && (!page.without_cover || a.cover_url.is_none())
-                && page.facets.album_passes(a, &delimiters, None)
-        })
+        .filter(|(a, ..)| search_hits(a, &q) && page.filters.album_passes(a, &delimiters))
         .collect();
     match page.sort.as_str() {
         "artist" => list.sort_by(|x, y| natural_cmp(&x.0.artist, &y.0.artist).then(natural_cmp(&x.1, &y.1))),
@@ -110,8 +100,6 @@ impl MusicApp {
                 AlbumItem { open, checked, ..item }
             })
             .collect();
-        let scope: Vec<&AlbumListRow> = self.data.albums.iter().collect();
-        let facets = self.facets_view(&page.facets, &scope, FacetSpec { shown: &[Facet::Genre, Facet::Year, Facet::Quality], tracks: false, untagged: true });
         let (sort_label, sort_icon) = SORTS
             .iter()
             .find(|(k, ..)| *k == page.sort)
@@ -128,17 +116,6 @@ impl MusicApp {
             })
             .collect();
         let views = self.view_choices();
-        // Seule l'année filtre : « Aucun album en 1994 ».
-        let year_only = page.facets.years.is_some()
-            && page.search.trim().is_empty()
-            && !page.compilations
-            && !page.without_cover
-            && page.facets.genre.is_none()
-            && page.facets.quality.is_none();
-        let empty = match page.facets.years {
-            Some(YearSpan::Year(y)) if year_only => t_with("library.year_none", &[("y", &y.to_string())]),
-            _ => t("albums_view.no_match"),
-        };
         let letters = LETTERS
             .iter()
             .map(|l| (*l, filtered.iter().any(|(_, x)| x == l)))
@@ -153,9 +130,8 @@ impl MusicApp {
             sort_icon,
             sorts,
             views,
-            facets,
             placeholder: t_with("albums_view.filter", &[("n", &intl::number(self.data.albums.len() as i64))]),
-            empty,
+            empty: t("albums_view.no_match"),
             letters,
         })
     }

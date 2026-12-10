@@ -1,6 +1,7 @@
 use crate::app::resources::assets::Assets;
 use crate::app::resources::css;
 use crate::component::{FilterChip, MenuItem};
+use crate::mapper::shared::label::or_untitled;
 use crate::models::app::Msg;
 use crate::models::shared::FacetMenu;
 use karbon_ui::ui::prelude::*;

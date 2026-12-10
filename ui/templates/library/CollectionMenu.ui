@@ -1,10 +1,10 @@
 {#if let Some(m) = &self.views.collection_menu}
-    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={m.title.as_str()}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={or_untitled(&m.title)}
                onclose={Msg::CollectionMenu(CollectionMenuMsg::Close)}
                class="w-60 py-1.5 bg-(--rg-s2) border border-(--rg-bd) dark:border-[#2a312d] rounded-xl shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)] overflow-hidden">
         <div class="flex flex-col max-h-full overflow-y-auto scrollbar-app">
             <div class="px-3.5 py-1.5 mb-1">
-                <p class="m-0 text-[10px] uppercase tracking-widest text-(--rg-mu) truncate">{m.title}</p>
+                <p class="m-0 text-[10px] uppercase tracking-widest text-(--rg-mu) truncate">{or_untitled(&m.title)}</p>
             </div>
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-green-500/15 hover:text-(--rg-gtx) transition-colors"
                     onclick={Msg::CollectionMenu(CollectionMenuMsg::PlayAll)}>

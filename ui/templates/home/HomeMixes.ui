@@ -3,7 +3,7 @@
     <div class="flex items-start justify-between gap-4">
         <h2 class="min-w-0 truncate text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{t("home.for_you")}</h2>
         <div class="shrink-0 flex items-center gap-4 mt-[9.5px]">
-            {#if w.tier() >= 2}
+            {#if w.tier() >= 2 && w.subtitle == Some(true)}
                 <span class="text-sm text-neutral-500 dark:text-[#9aa39e] whitespace-nowrap">{t("home.for_you_desc")}</span>
             {/if}
             <button class="flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400

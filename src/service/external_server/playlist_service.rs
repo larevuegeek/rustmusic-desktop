@@ -170,7 +170,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &crate::core::remote::Backend::Subsonic(server.clone()), &info).await.unwrap();
         sqlx::query("INSERT INTO library (id, profil_id, name, server_id) VALUES (5, 1, 'L', ?)").bind(sid).execute(&pool).await.unwrap();
 
@@ -213,7 +213,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Backend::connect(Kind::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None).await.unwrap();
+        let (server, info) = Backend::connect(Kind::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None, &[]).await.unwrap();
         let Backend::Jellyfin(j) = &server else { unreachable!() };
         let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &server, &info).await.unwrap();
         sqlx::query("INSERT INTO library (id, profil_id, name, server_id) VALUES (5, 1, 'L', ?)").bind(sid).execute(&pool).await.unwrap();
@@ -262,7 +262,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &crate::core::remote::Backend::Subsonic(server.clone()), &info).await.unwrap();
         let id = create_on_server(&pool, sid, "RustMusic création").await.unwrap();
         let got = server.call("getPlaylist", &[("id", &id)]).await.unwrap();

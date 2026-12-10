@@ -92,6 +92,13 @@ impl ErrorCode {
             Self::AuthMethodRefused => "errors.auth_method_refused",
             Self::AccessDenied => "errors.access_denied",
             Self::RadioStreamEnded => "errors.radio_stream_ended",
+            Self::ProxyHeaderName => "errors.proxy_header_name",
+            Self::ProxyHeaderValue => "errors.proxy_header_value",
+            Self::ProxyHeaderReserved => "errors.proxy_header_reserved",
+            Self::ProxyHeaderDuplicate => "errors.proxy_header_duplicate",
+            Self::ProxyHeadersTooMany => "errors.proxy_headers_too_many",
+            Self::ProxyHeadersNeedHttps => "errors.proxy_headers_need_https",
+            Self::ProxyRedirectRefused => "errors.proxy_redirect_refused",
         }
     }
 }

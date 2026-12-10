@@ -1,3 +1,5 @@
+use crate::models::servers::HeaderPreset;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerFormMsg {
     /// Subsonic, Jellyfin, Emby ou DLNA.
@@ -37,4 +39,13 @@ pub enum ServerFormMsg {
     RmFound(usize),
     /// Profil d'écoute choisi : ses bibliothèques.
     Profil(i64),
+    /// Section « Accès derrière un proxy » ouverte ou fermée.
+    ProxyToggle,
+    HeaderAdd(HeaderPreset),
+    HeaderName(usize, String),
+    HeaderValue(usize, String),
+    HeaderUser(usize, String),
+    HeaderRemove(usize),
+    /// Valeurs des en-têtes affichées ou masquées.
+    HeadersReveal,
 }

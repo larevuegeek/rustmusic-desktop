@@ -30,6 +30,14 @@ impl MusicApp {
                 self.views.home_edit.glow = on.then_some(key);
                 self.home_commit(next);
             }
+            HomeMsg::Subtitle(key, on) => {
+                let mut next = self.data.home_snapshot();
+                next.bare.retain(|k| k != key);
+                if !on {
+                    next.bare.push(key.to_string());
+                }
+                self.home_commit(next);
+            }
             HomeMsg::Move(key, up) => {
                 let mut next = self.data.home_snapshot();
                 let Some(i) = next.order.iter().position(|k| *k == key) else { return false };
@@ -70,7 +78,9 @@ impl MusicApp {
             }
             HomeMsg::Preset(key) => {
                 let Some(p) = preset(key) else { return false };
+                // Les sous-titres ne font pas partie des dispositions toutes faites.
                 let next = HomeSnapshot {
+                    bare: self.data.home_bare(),
                     order: p.order.to_vec(),
                     sizes: p.sizes(),
                     hidden: p.hidden.iter().filter(|k| **k != RECENT_KEY).map(|k| k.to_string()).collect(),
@@ -129,6 +139,9 @@ impl MusicApp {
         }
         if snap.heights != current.heights {
             self.set_setting("home_heights", heights_json(&snap.heights));
+        }
+        if snap.bare != current.bare {
+            self.set_setting("home_no_subtitle", serde_json::to_string(&snap.bare).unwrap_or_default());
         }
     }
 

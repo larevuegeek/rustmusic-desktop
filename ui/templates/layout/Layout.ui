@@ -61,8 +61,7 @@
     {#if self.player_collapsed && !full_page}
         {@include "../player/PlayerThumb.ui"}
     {/if}
-    {@include "../player/QueuePanel.ui"}
-    {@include "../player/LyricsPanel.ui"}
+    {@include "../player/SidePanel.ui"}
     {@include "../player/CoverZoom.ui"}
     {@include "../tracks/TrackMenu.ui"}
     {@include "../tracks/TrackColumnMenu.ui"}

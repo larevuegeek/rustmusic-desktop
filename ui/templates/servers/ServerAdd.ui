@@ -162,6 +162,7 @@
                             <p class="m-0 flex-1 min-w-0 text-[13px] leading-5 text-(--rg-mu)"><span class="font-semibold text-(--rg-tx)">{note.0}</span> {note.1}</p>
                         </div>
                     </div>
+                    {@include "ServerProxy.ui"}
                 {/if}
             {/if}
             {@include "ServerProbe.ui"}

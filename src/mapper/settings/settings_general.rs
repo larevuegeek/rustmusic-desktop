@@ -4,6 +4,8 @@ use crate::mapper::settings::matches;
 use crate::models::settings::Control;
 use crate::models::settings::OptionGroup;
 use crate::models::settings::OptionRow;
+use crate::models::settings::{Ghost, SettingsMsg};
+use crate::models::app::Msg;
 
 impl MusicApp {
     pub(crate) fn settings_general(&self) -> Vec<OptionGroup> {
@@ -43,6 +45,34 @@ impl MusicApp {
             txt("lyrics_save_format"),
             txt("lyrics_save_format_desc"),
             Control::Select("lyrics_save_format", self.setting_or_default("lyrics_save_format"), formats),
+        );
+        let recent_off = self.setting_or_default("search_recent") != "true";
+        let styles = ["list", "tiles"].map(|v| (v.to_string(), txt(&format!("search_recent_style_{v}")))).to_vec();
+        let style = OptionRow::new(
+            "search_recent_style",
+            txt("search_recent_style"),
+            txt("search_recent_style_desc"),
+            Control::Select("search_recent_style", self.setting_or_default("search_recent_style"), styles),
+        )
+        .disabled(recent_off);
+        let counts = ["3", "5", "10"].map(|v| (v.to_string(), v.to_string())).to_vec();
+        let count = OptionRow::new(
+            "search_recent_count",
+            txt("search_recent_count"),
+            txt("search_recent_count_desc"),
+            Control::Select("search_recent_count", self.setting_or_default("search_recent_count"), counts),
+        )
+        .disabled(recent_off);
+        let clear = OptionRow::new(
+            "search_recent_clear",
+            t("search.clear_history"),
+            t("search.clear_history_desc"),
+            Control::Buttons(vec![Ghost::new(
+                "material-symbols:history-off-rounded",
+                t("search.clear_history_short"),
+                Msg::Settings(SettingsMsg::ClearHistory("search", false)),
+            )
+            .danger()]),
         );
         let row = |key: &'static str, title: &str, desc: &str, words: &str| self.toggle_row(key, txt(title), txt(desc), words);
         vec![
@@ -101,6 +131,19 @@ impl MusicApp {
                     row("lyrics_word_sync", "lyrics_word_sync", "lyrics_word_sync_desc", "paroles lyrics karaoké mot word lyricsfile"),
                     row("lyrics_autosave", "lyrics_autosave", "lyrics_autosave_desc", "paroles lyrics lrclib lrc enregistrer save"),
                     matches(search, &save_format.title, &save_format.desc, "paroles lyrics lrc lyricsfile yaml format fichier").then_some(save_format),
+                    row("lyrics_synced_only", "lyrics_synced_only", "lyrics_synced_only_desc", "paroles lyrics synchronisées synced texte brut plain"),
+                ],
+            ),
+            self.option_group(
+                "search",
+                Some(txt("group_search")),
+                Some(txt("group_search_hint")),
+                Some("general-4"),
+                vec![
+                    row("search_recent", "search_recent", "search_recent_desc", "recherche récent historique search recent history"),
+                    self.keep(style, "recherche liste vignettes affichage search list tiles"),
+                    self.keep(count, "recherche nombre éléments search count"),
+                    self.keep(clear, "recherche historique effacer search history clear"),
                 ],
             ),
         ]

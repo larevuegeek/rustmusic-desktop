@@ -167,7 +167,7 @@ pub fn album_item(a: &AlbumListRow) -> AlbumItem {
     let n = a.total_tracks;
     AlbumItem {
         id: a.id.clone(),
-        title: a.title.clone(),
+        title: if a.title.trim().is_empty() { t("common.unknown_album") } else { a.title.clone() },
         artist: if a.artist.is_empty() { t("albums_view.unknown_artist") } else { a.artist.clone() },
         year: a.year.map(|y| y.to_string()).unwrap_or_default(),
         cover: a.cover_url.clone(),

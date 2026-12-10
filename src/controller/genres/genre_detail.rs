@@ -187,6 +187,16 @@ impl MusicApp {
                 page.sort_albums = k;
                 page.window.reset();
             }
+            GenreMsg::Uncarry(c) => {
+                let f = &mut page.carried;
+                match c {
+                    None => *f = Default::default(),
+                    Some(Carried::Decade(d)) => f.toggle_decade(d),
+                    Some(Carried::Tier(x)) => f.toggle_tier(x),
+                    Some(Carried::Format(x)) => f.toggle_format(x),
+                }
+                page.window.reset();
+            }
             _ => {}
         }
         true

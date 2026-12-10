@@ -64,18 +64,31 @@ impl MusicApp {
         let path_part = self.data.player.path.clone();
         let known = self.views.sidebar.place.as_ref().map(|(p, _)| p.clone());
         match path_part {
-            None => self.views.sidebar.place.take().is_some(),
+            None => {
+                self.views.sidebar.place_artists.clear();
+                self.views.sidebar.place.take().is_some()
+            }
             Some(p) if known.as_deref() == Some(p.as_str()) => false,
             Some(p) => {
                 self.views.sidebar.place = Some((p.clone(), None));
+                self.views.sidebar.place_artists.clear();
                 let app = self.backend.app.clone();
                 let paths = vec![p.clone()];
-                self.backend.call(async move { library_command::get_track_locations(app.state(), paths).await.unwrap_or_default() }, move |me, places| {
+                let task = async move {
+                    let place = library_command::get_track_locations(app.state(), paths).await.unwrap_or_default().into_iter().next();
+                    let artists = match &place {
+                        Some(l) => library_command::get_track_artists(app.state(), l.library_track_id.clone()).await.unwrap_or_default(),
+                        None => Vec::new(),
+                    };
+                    (place, artists)
+                };
+                self.backend.call(task, move |me, (found, artists)| {
                     let Some((current_item, place)) = me.views.sidebar.place.as_mut() else { return false };
                     if *current_item != p {
                         return false;
                     }
-                    *place = places.into_iter().next();
+                    *place = found;
+                    me.views.sidebar.place_artists = artists;
                     true
                 });
                 false

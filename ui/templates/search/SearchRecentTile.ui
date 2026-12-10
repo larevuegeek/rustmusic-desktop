@@ -1,0 +1,24 @@
+{#if cx.resources.has_cover(&it.cover)}
+    {#if it.round}
+        <img class="block w-18 h-18 mx-auto mb-1.5 rounded-full object-cover" src={cx.resources.cover_opt(&it.cover)} alt="">
+    {:else}
+        <img class="block w-18 h-18 mx-auto mb-1.5 rounded-[9px] object-cover" src={cx.resources.cover_opt(&it.cover)} alt="">
+    {/if}
+{:else}
+    <div class="w-18 h-18 mx-auto mb-1.5 rounded-[9px] flex items-center justify-center bg-neutral-100 dark:bg-neutral-800 text-neutral-400">
+        <Icon icon={it.icon} width={24} />
+    </div>
+{/if}
+<p class="m-0 text-[12.5px] font-semibold text-neutral-800 dark:text-neutral-200 truncate">{it.title}</p>
+<p class="m-0 text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{it.kind}</p>
+{#if it.on}
+    <button role="option" class="absolute top-0.5 right-0.5 w-5.5 h-5.5 rounded-full flex items-center justify-center cursor-pointer border border-neutral-200 dark:border-white/10 bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 shadow-sm"
+            title={t("search.recent_remove")} aria-label={t("search.recent_remove")} onclick={Msg::Recent(RecentMsg::Remove(it.n))}>
+        <Icon icon="material-symbols:close-rounded" width={13} />
+    </button>
+{:else}
+    <button role="option" class="absolute top-0.5 right-0.5 w-5.5 h-5.5 rounded-full flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 border border-neutral-200 dark:border-white/10 bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 shadow-sm"
+            title={t("search.recent_remove")} aria-label={t("search.recent_remove")} onclick={Msg::Recent(RecentMsg::Remove(it.n))}>
+        <Icon icon="material-symbols:close-rounded" width={13} />
+    </button>
+{/if}

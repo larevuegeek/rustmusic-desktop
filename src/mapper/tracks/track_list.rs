@@ -7,8 +7,9 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Choice;
 use crate::models::app::Msg;
-use crate::models::shared::Facet;
-use crate::mapper::shared::facet_filters::FacetSpec;
+use crate::helper::library::genre_split::delimiters;
+use crate::mapper::shared::list_filters::{filters_view, PanelSpec, Toggle, Traits};
+use crate::models::shared::FiltersView;
 
 /// Les tris proposés (`SORTS`) : clé, libellé, icône.
 pub const SORTS: [(&str, &str, &str); 6] = [
@@ -35,11 +36,8 @@ impl TracksPage {
             search: String::new(),
             sent: String::new(),
             search_gen: 0,
-            lossless: false,
-            favorites: false,
-            without_cover: false,
-            facets: Default::default(),
-            quality_albums: None,
+            filters: Default::default(),
+            album_ids: None,
             tracks: Vec::new(),
             a_venir: Vec::new(),
             upcoming_start: None,
@@ -55,11 +53,7 @@ impl TracksPage {
     }
 
     pub fn active_filters(&self) -> bool {
-        !self.search.trim().is_empty()
-            || self.lossless
-            || self.favorites
-            || self.without_cover
-            || self.facets.is_active()
+        !self.search.trim().is_empty() || self.filters.is_active()
     }
 
     pub(crate) fn params(&self) -> Params {
@@ -67,12 +61,12 @@ impl TracksPage {
             library: self.library_id,
             sort_dir: Some(if self.asc { "asc" } else { "desc" }.to_string()),
             filter: (!self.sent.is_empty()).then(|| self.sent.clone()),
-            missing_cover: Some(self.without_cover),
-            quality: self.lossless.then(|| "lossless".into()),
-            favorites: Some(self.favorites),
-            genre: self.facets.genre.clone(),
-            years: self.facets.years.map(|s| s.bounds()),
-            albums: self.quality_albums.clone(),
+            missing_cover: Some(false),
+            quality: None,
+            favorites: Some(self.filters.favorites),
+            genre: None,
+            years: None,
+            albums: self.album_ids.clone(),
             sort_by: Some(self.sort.clone()),
         }
     }
@@ -122,8 +116,6 @@ impl MusicApp {
                 icon_only: true,
             },
         ];
-        let scope: Vec<&crate::query::album::album_list_row::AlbumListRow> = self.data.albums.iter().collect();
-        let facets = self.facets_view(&page.facets, &scope, FacetSpec { shown: &[Facet::Genre, Facet::Year, Facet::Quality], tracks: true, untagged: false });
         let loaded = t_with(
             "tracks_view.loaded",
             &[
@@ -141,9 +133,33 @@ impl MusicApp {
             sort_icon,
             sorts,
             densities,
-            facets,
             loaded,
             letters,
         })
+    }
+}
+
+impl MusicApp {
+    /// Le panneau Filtres : ses rubriques se comptent en titres, sur les albums.
+    pub fn track_filters_view(&self, open: bool) -> Option<FiltersView> {
+        let page = self.views.tracks.as_ref()?;
+        let all = self.data.stats.as_ref().map(|s| s.total_tracks).unwrap_or_else(|| self.data.albums.iter().map(|a| a.total_tracks).sum());
+        let shown = page.total;
+        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let spec = PanelSpec {
+            anchor: "tracks.filters",
+            wrap: |m| Msg::Tracks(TracksMsg::Filter(m)),
+            unit: ("library_head.tracks_one", "library_head.tracks_n"),
+            toggles: vec![Toggle::Favorites("tracks_view.favorites_hint"), Toggle::NoCover("tracks_view.no_cover_hint")],
+            albums: true,
+            types: true,
+            live: nums("tracks_view.live_one", "tracks_view.live_n"),
+            show: nums("tracks_view.show_one", "tracks_view.show_n"),
+        };
+        let pool = || {
+            let delims = delimiters();
+            self.data.albums.iter().map(|a| Traits { weight: a.total_tracks, ..Traits::of_album(a, &delims) }).collect()
+        };
+        Some(filters_view(&page.filters, spec, self.data.genres.len(), open, &pool))
     }
 }

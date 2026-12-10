@@ -98,8 +98,9 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
         let _ = app_handle.emit("podcast-error", e.to_string());
         return;
     }
-    // Morceau d'un serveur : pris dans le cache ou téléchargé pendant l'écoute.
-    crate::core::subsonic::stream::play_only(&path_file);
+    // Morceau d'un serveur : pris dans le cache ou téléchargé pendant l'écoute ; le suivant continue d'arriver.
+    let next = crate::commands::audio::audio_command::wanted_next();
+    crate::core::subsonic::stream::play_only(&path_file, next.as_deref());
     let wait = if whole { track_service::Wait::Whole } else { track_service::Wait::Start };
     if let Err(e) = track_service::prepare(&pool, &path_file, wait).await {
         // Un autre morceau a été lancé entre-temps : son échec (souvent une annulation) ne compte plus.

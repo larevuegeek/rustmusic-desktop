@@ -26,6 +26,9 @@
                     {/if}
                 {/if}
                 <div class="truncate">{server_describe(s)}</div>
+                {#if let Some(names) = &s.server.header_names}
+                    <div class="shrink-0 flex text-(--rg-mu)" title={t("servers.proxy_saved").replace("{names}", names)} aria-label={t("servers.proxy_saved").replace("{names}", names)}><Icon icon="material-symbols:vpn-key-outline-rounded" width={14} /></div>
+                {/if}
             </div>
         </div>
         {#if s.server.enabled && s.server.kind != "dlna"}

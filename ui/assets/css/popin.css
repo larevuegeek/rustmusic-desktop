@@ -104,4 +104,9 @@
 }
 @media (prefers-color-scheme: light) and (prefers-contrast: more) {
     .emphasis-strong { color: #000000; }
-}
+}/* Panneau « En cours » (#81) : le fond se floute d'abord, puis la scène (depuis la gauche)
+   et le panneau (depuis la droite) glissent ensemble. */
+@keyframes stage-slide-in { from { transform: translateX(-100%); } }
+@keyframes stage-slide-out { to { transform: translateX(-100%); } }
+.stage-in { animation: stage-slide-in 380ms cubic-bezier(0.32, 0.72, 0, 1) 160ms both; }
+.panel-in-late { animation: panel-slide-in 380ms cubic-bezier(0.32, 0.72, 0, 1) 160ms both; }

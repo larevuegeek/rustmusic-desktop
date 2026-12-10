@@ -1,0 +1,11 @@
+{#if self.now_playing_stage()}
+    <button class="max-lg:hidden w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-accent-300 hover:text-accent-200 hover:bg-white/10 transition-colors"
+            aria-pressed="true" aria-label={t("queue_panel.stage_hide")} title={t("queue_panel.stage_hide")} onclick={self.stage_toggle()}>
+        <Icon icon="lucide:panel-left" width={17} />
+    </button>
+{:else}
+    <button class="max-lg:hidden w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+            aria-pressed="false" aria-label={t("queue_panel.stage_show")} title={t("queue_panel.stage_show")} onclick={self.stage_toggle()}>
+        <Icon icon="lucide:panel-left" width={17} />
+    </button>
+{/if}

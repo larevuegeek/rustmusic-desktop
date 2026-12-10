@@ -1,0 +1,52 @@
+<div class="flex items-center gap-2.5">
+    <div class="rg-field flex-1 min-w-0 h-10 flex items-center gap-2 pl-3 pr-1.5 rounded-[10px] border bg-(--rg-s2) border-(--rg-bd)">
+        <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:search-rounded" width={18} /></div>
+        <input class="flex-1 min-w-0 bg-transparent border-0 outline-0 text-[14px] text-(--rg-tx) placeholder:text-(--rg-ph)"
+               type="text" value={fx.query.as_str()} aria-label={t("fix.query")} placeholder={t("fix.query")}
+               oninput={|v: String| Msg::Fix(FixMsg::Query(v))} onchange={Msg::Fix(FixMsg::Search)}>
+    </div>
+    <div class="shrink-0 flex p-0.75 rounded-[10px] border border-(--rg-bd) bg-(--rg-creux)" role="radiogroup" aria-label={t("source.provider")}>
+        {#each [(true, "MusicBrainz", "simple-icons:musicbrainz"), (false, "Deezer", "simple-icons:deezer")] as (k, sr) (k)}
+            {#if fx.musicbrainz == sr.0}
+                <div role="radio" aria-checked="true" class="h-8 px-3 rounded-[7px] flex items-center gap-1.5 text-[12.5px] font-bold bg-(--rg-s2) text-(--rg-tx) shadow-sm"><div class="flex text-(--rg-g)"><Icon icon={sr.2} width={14} /></div><div>{sr.1}</div></div>
+            {:else}
+                <button role="radio" aria-checked="false" class="h-8 px-3 rounded-[7px] flex items-center gap-1.5 text-[12.5px] font-bold cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx)"
+                        onclick={Msg::Fix(FixMsg::Source(sr.0))}><Icon icon={sr.2} width={14} /><div>{sr.1}</div></button>
+            {/if}
+        {/each}
+    </div>
+</div>
+<p class="m-0 mt-2.5 text-[12.5px] text-(--rg-mu)">{t("fix.online_hint")}</p>
+
+{#if fx.searching}
+    <div class="flex justify-center py-14 text-(--rg-mu)"><Spinner width={22.} /></div>
+{:else if fx.searched && fv.hits.is_empty()}
+    <div class="py-12 text-center text-[13.5px] text-(--rg-mu)">{t("fix.no_hit")}</div>
+{:else}
+    <div class="mt-3.5 flex flex-col gap-1.5">
+        {#each fv.hits as (i, h) (i)}
+            <div class="flex items-center gap-3.5 p-2.5 pr-3 rounded-xl border border-(--rg-bd) cursor-pointer transition-colors hover:bg-(--rg-s2)" onclick={h.msg.clone()}>
+                <div class="w-13 h-13 shrink-0 rounded-lg overflow-hidden bg-(--rg-s2)">
+                    {#if let Some(th) = &h.thumb}<img class="w-full h-full object-cover" src={cx.resources.cover(th)} alt="">{/if}
+                </div>
+                <div class="flex-1 min-w-0 leading-tight">
+                    <div class="text-[14px] font-bold text-(--rg-tx) truncate">{h.title}</div>
+                    <div class="mt-1 text-[12.5px] text-(--rg-mu) truncate">{h.meta}</div>
+                </div>
+                <div class="shrink-0 flex flex-col items-end gap-1 leading-tight">
+                    <div class="text-[12.5px] font-semibold text-(--rg-tx2)">{h.count}</div>
+                    {#if h.ok}
+                        <div class="text-[11.5px] font-semibold text-(--rg-gtx)">{h.fits}</div>
+                    {:else}
+                        <div class="text-[11.5px] font-semibold text-(--rg-am)">{h.fits}</div>
+                    {/if}
+                </div>
+                {#if h.busy}
+                    <div class="w-20 shrink-0 flex justify-center text-(--rg-g)"><Spinner width={18.} /></div>
+                {:else}
+                    <div class="w-20 h-8.5 shrink-0 rounded-lg flex items-center justify-center text-[12.5px] font-bold bg-(--rg-gbg) text-(--rg-gtx) border border-(--rg-gbd)">{t("fix.choose")}</div>
+                {/if}
+            </div>
+        {/each}
+    </div>
+{/if}

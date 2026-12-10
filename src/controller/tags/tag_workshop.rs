@@ -14,6 +14,16 @@ pub fn tracks_label(n: usize) -> String {
     format!("{n} {}", t(if n > 1 { "workshop.track_many" } else { "workshop.track_one" }))
 }
 
+/// Les tags lus, dans l'ordre de `FIELDS`.
+pub(crate) fn tag_values(tags: &tag_command::EditableTags) -> [String; 12] {
+    let tags = serde_json::to_value(tags).unwrap_or_default();
+    FIELDS.map(|f| match &tags[f] {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(s) => s.clone(),
+        v => v.to_string(),
+    })
+}
+
 /// Majuscule en tête de chaque mot.
 pub(crate) fn title_case(v: &str) -> String {
     v.split(' ')
@@ -94,12 +104,7 @@ impl MusicApp {
                 p.files = read_count
                     .into_iter()
                     .map(|w| {
-                        let tags = serde_json::to_value(&w.tags).unwrap_or_default();
-                        let original = FIELDS.map(|f| match &tags[f] {
-                            serde_json::Value::Null => String::new(),
-                            serde_json::Value::String(s) => s.clone(),
-                            v => v.to_string(),
-                        });
+                        let original = tag_values(&w.tags);
                         WorkshopFile { path: w.path, original, edits: Default::default(), readable: w.readable && w.writable, cover: w.cover.map(Into::into), pending_cover: None }
                     })
                     .collect();
@@ -138,6 +143,80 @@ impl MusicApp {
     }
 
     /// `say` : l'avis s'efface après 2,6 s (4,5 s s'il propose « Annuler »).
+    /// Clavier de la case : ↑ ↓ parcourent les propositions, Entrée prend la surlignée,
+    /// Tab valide et passe à la ligne suivante, Échap abandonne.
+    fn tags_cell_key(&mut self, key: karbon_ui::ui::runtime::Key) -> bool {
+        use karbon_ui::ui::runtime::Key;
+        let hints = self.workshop_hints();
+        let pick = self.workshop_pick(hints.len());
+        let Some(p) = self.views.tags.as_mut() else { return false };
+        let Some((path, f)) = p.editing.clone() else { return false };
+        let n = hints.len();
+        match key {
+            Key::Down if n > 0 => p.pick = Some(pick.map_or(0, |i| (i + 1).min(n - 1))),
+            Key::Up if n > 0 => p.pick = pick.and_then(|i| i.checked_sub(1)),
+            // La valeur part avec `onchange`, qui suit.
+            Key::Enter => match pick.and_then(|i| hints.get(i)) {
+                Some(h) => p.draft = h.value.clone(),
+                None => return false,
+            },
+            Key::Tab => {
+                if let Some(h) = pick.and_then(|i| hints.get(i)) {
+                    p.draft = h.value.clone();
+                }
+                let lines = p.lines();
+                let next = lines
+                    .iter()
+                    .position(|x| x.path == path)
+                    .and_then(|i| lines[i + 1..].iter().find(|x| x.readable))
+                    .map(|x| x.path.clone());
+                self.tags_update(TagsMsg::Commit);
+                if let Some(next) = next {
+                    self.tags_update(TagsMsg::Edit(next, f));
+                }
+            }
+            Key::Escape => p.editing = None,
+            _ => return false,
+        }
+        true
+    }
+
+    /// La saisie pas encore validée (case, panneau) passe avant toute autre action :
+    /// sans Entrée, elle se perdait et « Écrire » restait éteint (#83).
+    fn tags_flush(&mut self) {
+        let Some(p) = self.views.tags.as_ref() else { return };
+        let cell = p.editing.is_some();
+        let fields: Vec<usize> = p.drafts.keys().copied().collect();
+        if cell {
+            self.tags_update(TagsMsg::Commit);
+        }
+        for f in fields {
+            self.tags_update(TagsMsg::InspectorApply(f));
+        }
+    }
+
+    /// Toute la colonne : chaque case vide prend la proposition de même source et de
+    /// même rang que celle surlignée.
+    fn tags_fill_column(&mut self) -> bool {
+        let pick = self.workshop_pick(self.workshop_hints().len()).unwrap_or(0);
+        let fills = self.workshop_column_fill(pick);
+        let Some(p) = self.views.tags.as_mut() else { return false };
+        let Some((_, f)) = p.editing.take() else { return false };
+        if fills.is_empty() {
+            return true;
+        }
+        p.snapshot();
+        for (path, value) in &fills {
+            if let Some(file) = p.files.iter_mut().find(|x| x.path == *path) {
+                file.apply(f, value.clone());
+            }
+        }
+        p.settle();
+        let text = format!("{} · {} · {}", t(&format!("tags.{}", FIELDS[f])), t("workshop.done_guess"), tracks_label(fills.len()));
+        self.tags_say(text, true);
+        true
+    }
+
     pub(crate) fn tags_say(&mut self, text: String, undoable: bool) {
         let Some(p) = self.views.tags.as_mut() else { return };
         p.next_notice += 1;
@@ -156,7 +235,11 @@ impl MusicApp {
                 self.tags_audit_run();
                 return true;
             }
-            _ => {}
+            TagsMsg::CellKey(key) => return self.tags_cell_key(key),
+            TagsMsg::FillColumn => return self.tags_fill_column(),
+            TagsMsg::Draft(_) | TagsMsg::Suggest(..) | TagsMsg::SuggestClose | TagsMsg::Commit | TagsMsg::InspectorDraft(..) | TagsMsg::InspectorApply(_) => {}
+            TagsMsg::Undo | TagsMsg::Range(_) | TagsMsg::NoticeEnd(_) | TagsMsg::Cleaned(_) | TagsMsg::Completed(..) => {}
+            _ => self.tags_flush(),
         }
         let export = self.export;
         let Some(p) = self.views.tags.as_mut() else { return false };
@@ -186,11 +269,25 @@ impl MusicApp {
                 let Some(file) = p.files.iter().find(|x| x.path == path && x.readable) else { return false };
                 p.draft = file.value(f).to_string();
                 p.editing = Some((path, f));
+                p.pick = None;
+                p.suggest_off = false;
             }
-            TagsMsg::Draft(v) => p.draft = v,
+            TagsMsg::Draft(v) => {
+                p.draft = v;
+                p.pick = None;
+            }
+            TagsMsg::Suggest(path, f, value) => {
+                p.snapshot();
+                if let Some(file) = p.files.iter_mut().find(|x| x.path == path) {
+                    file.apply(f, value);
+                }
+                p.editing = None;
+                p.settle();
+            }
+            TagsMsg::SuggestClose => p.suggest_off = true,
             TagsMsg::Commit => {
                 let Some((path, f)) = p.editing.take() else { return false };
-                let value = p.draft.split_whitespace().collect::<Vec<_>>().join(" ");
+                let value = tidy(&p.draft);
                 p.snapshot();
                 if let Some(file) = p.files.iter_mut().find(|x| x.path == path) {
                     file.apply(f, value);
@@ -276,7 +373,7 @@ impl MusicApp {
             }
             TagsMsg::InspectorApply(f) => {
                 let Some(raw) = p.drafts.remove(&f) else { return false };
-                let value = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+                let value = tidy(&raw);
                 return self.tags_set_on_selected(f, value);
             }
             TagsMsg::Genre(g) => return self.tags_set_on_selected(GENRE, g),
@@ -320,7 +417,7 @@ impl MusicApp {
                     None => Msg::Back,
                 });
             }
-            TagsMsg::AuditPick(_) | TagsMsg::AuditRefresh => {}
+            TagsMsg::AuditPick(_) | TagsMsg::AuditRefresh | TagsMsg::CellKey(_) | TagsMsg::FillColumn => {}
             TagsMsg::KeepEditing => p.confirm_leave = false,
             TagsMsg::Cleaned(n) => {
                 if n > 0 {

@@ -59,6 +59,8 @@ pub struct Data {
     pub search: Vec<SearchResult>,
     /// Texte qui a donné `search` (choix du meilleur résultat de la recherche rapide).
     pub search_query: String,
+    /// Recherches récentes du profil et de la source ouverte.
+    pub recent_searches: Vec<crate::entity::search::recent_search::RecentSearch>,
     /// Les dossiers de la bibliothèque choisie (en-tête, menu « Gérer »).
     pub library_dirs: Vec<crate::entity::library::library_dirs::LibraryDir>,
     /// La page ouverte hors accueil et ses données.

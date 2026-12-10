@@ -1,7 +1,7 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArtistsMsg {
     Sort(String),
-    NoPortrait,
+    Filter(crate::models::shared::FilterMsg),
     ClearFilters,
     /// « artists » ou « composers ».
     Mode(&'static str),

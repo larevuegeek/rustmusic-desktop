@@ -3,16 +3,12 @@ use crate::models::player::*;
 /// Ce qu'affiche le volet de la file d'attente (`queue/QueuePanel.ui`), textes déjà mis
 /// en forme.
 pub struct QueuePanelView {
-    /// La lecture est en cours (pastille animée, bouton pause, égaliseur).
+    /// La lecture est en cours (égaliseur de la carte En cours).
     pub playing: bool,
     /// En pause : icône pause sur la carte du morceau en cours.
     pub paused: bool,
-    /// Pastille d'état : « En lecture », « En pause »…
-    pub status: String,
     /// « 12 titres ».
     pub count: String,
-    /// Infobulle du bouton lecture / pause.
-    pub toggle_label: String,
     /// La file contient des titres (bouton « Vider »).
     pub has_tracks: bool,
     pub now_playing: Option<QueueNowPlayingView>,

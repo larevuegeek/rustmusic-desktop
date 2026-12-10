@@ -398,7 +398,7 @@ mod tests {
     async fn real_demo_round_trip() {
         use crate::core::subsonic::catalog::parse_song;
         use crate::core::subsonic::client::Auth;
-        let (server, _) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, _) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let random = server.call("getRandomSongs", &[("size", "1")]).await.unwrap();
         let id = parse_song(&random["randomSongs"]["song"][0]).unwrap().id;
         let state = |server: Server, id: String| async move {

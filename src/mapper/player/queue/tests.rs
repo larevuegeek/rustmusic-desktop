@@ -104,3 +104,15 @@ fn leaving_shuffle_restores_the_order_with_later_changes() {
     let back: Vec<_> = unshuffled(&original, &current).into_iter().map(|t| t.queue_id).collect();
     assert_eq!(back, ["q0", "q1", "q2", "q3", "q9"]);
 }
+
+#[test]
+fn the_subtitle_adds_the_total_length_when_durations_are_known() {
+    let q = queue(5, 0);
+    let view = panel(&q, q.tracks.first(), Status::Playing, &ListWindow::default());
+    // 5 × 222 s = 18,5 min, arrondi à la minute.
+    assert!(view.count.ends_with(&format!(" · {}", karbon_ui::intl::duration(1110.))), "{}", view.count);
+    let mut bare = queue(2, 0);
+    bare.tracks.iter_mut().for_each(|t| t.duration = None);
+    let view = panel(&bare, None, Status::Ready, &ListWindow::default());
+    assert!(!view.count.contains('·'), "{}", view.count);
+}

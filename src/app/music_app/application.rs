@@ -52,6 +52,7 @@ use crate::models::mixes::MixesMsg;
 use crate::models::playlists::PlaylistsMsg;
 use crate::models::playlists::PlaylistMsg;
 use crate::models::search::SearchMsg;
+use crate::models::search::RecentMsg;
 use crate::models::radios::RadiosMsg;
 use crate::models::podcasts::PodcastsMsg;
 use crate::models::podcasts::ShowMsg;
@@ -124,6 +125,7 @@ use crate::mapper::servers::found_detail as server_found_detail;
 use crate::mapper::servers::rm_found_detail as server_rm_found_detail;
 use crate::mapper::servers::kinds as server_kinds;
 use crate::models::servers::ServerFormMsg;
+use crate::models::servers::HeaderPreset;
 use crate::mapper::podcasts::day_month as podcast_day_month;
 use crate::models::podcasts::PodcastPreviewMsg;
 use crate::mapper::podcasts::episode_date;
@@ -156,6 +158,8 @@ use crate::mapper::artists::artist_check::{pile_more, pile_shown};
 use crate::models::artists::ArtistCheckMsg;
 use crate::models::artists::RuleView as ArtistRule;
 use crate::models::tags::CleanMsg;
+use crate::models::tags::FixMsg;
+use crate::mapper::shared::label::or_untitled;
 use crate::models::tags::HistoryMsg;
 use crate::mapper::tags::workshop_action;
 use crate::mapper::tags::first_preset as rename_presets_first;
@@ -269,6 +273,9 @@ impl Application for MusicApp {
         self.start();
         if self.export {
             self.settle(std::time::Duration::from_secs(30));
+            // Lieu du morceau en cours (liens du lecteur) : la boucle du lecteur ne tourne pas ici.
+            self.sidebar_sync();
+            self.settle(std::time::Duration::from_secs(10));
             if let Some(route) = self.export_route.take() {
                 self.history.push(route);
                 self.load_page();
@@ -295,8 +302,8 @@ impl Application for MusicApp {
                 self.episode_preview(path);
                 self.settle(std::time::Duration::from_secs(20));
             }
-            if let Some(mini) = self.export_lyrics.take() {
-                self.lyrics_preview(mini);
+            if let Some((mini, case)) = self.export_lyrics.take() {
+                self.lyrics_preview(mini, case);
                 self.settle(std::time::Duration::from_secs(10));
             }
             if let Some(query) = self.export_search.take() {

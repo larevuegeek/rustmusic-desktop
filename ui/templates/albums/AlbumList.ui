@@ -25,23 +25,16 @@
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
             <div class="flex flex-wrap items-center gap-2.5">
-                <SearchField class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36" value={page.search.clone()}
-                             placeholder={av.placeholder.clone()} clear_label={t("albums_view.clear_filters")} field={Field::AlbumsSearch} />
+                <div class="order-1 flex-auto min-w-0 flex items-center gap-2.5">
+                    <SearchField class="w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink" value={page.search.clone()}
+                                 placeholder={av.placeholder.clone()} clear_label={t("albums_view.clear_filters")} field={Field::AlbumsSearch} />
 
-                <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-                    <FilterChip icon="material-symbols:library-music-outline-rounded" pressed={page.compilations} title={t("albums_view.compilations")} onclick={Msg::Albums(AlbumsMsg::Compilations)}>
-                        <div class="w-auto @max-xl:hidden">{t("albums_view.compilations")}</div>
-                    </FilterChip>
-                    <FilterChip icon="material-symbols:hide-image-outline-rounded" pressed={page.without_cover} title={t("albums_view.no_cover")} onclick={Msg::Albums(AlbumsMsg::NoCover)}>
-                        <div class="w-auto @max-xl:hidden">{t("albums_view.no_cover")}</div>
-                    </FilterChip>
-                    <FacetFilters menus={av.facets.menus.clone()} />
-                    {#if page.active_filters()}
-                        <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("albums_view.clear_filters")} onclick={Msg::Albums(AlbumsMsg::ClearFilters)} />
-                    {/if}
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        {#if let Some(fv) = self.album_filters_view(self.popup("albums.filters"))}
+                            {@include "../shared/filters/FiltersPanel.ui"}
+                        {/if}
+                    </div>
                 </div>
-
-                <div class="order-3 flex-1 @max-6xl:hidden"></div>
 
                 <div class="order-3 flex items-center gap-2.5">
                     <MenuSelect anchor="albums.sort" open={self.popup("albums.sort")} label={av.sort_label.clone()} icon={av.sort_icon} options={av.sorts.clone()} />

@@ -21,6 +21,9 @@ pub const WIDGETS: [(&str, &str); 8] = [
     (RECENT_KEY, "home.recently_played"),
 ];
 
+/// Les blocs qui ont un sous-titre.
+pub const WITH_SUBTITLE: [&str; 4] = ["for_you", "custom_mixes", "decades", "playlists"];
+
 /// L'ordre enregistré (`["genres", …]`), complété des blocs qu'il ne cite pas (nouveaux
 /// blocs) à leur place par défaut ; les clés inconnues sont ignorées.
 pub(crate) fn widget_order(saved: Option<&str>) -> Vec<&'static str> {
@@ -60,6 +63,16 @@ impl Data {
         hidden
     }
 
+    /// Les blocs dont le sous-titre est masqué.
+    pub(crate) fn home_bare(&self) -> Vec<String> {
+        self.setting("home_no_subtitle").and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
+    }
+
+    /// Sous-titre du bloc : `None` s'il n'en a pas.
+    pub(crate) fn home_subtitle(&self, key: &str) -> Option<bool> {
+        WITH_SUBTITLE.contains(&key).then(|| !self.home_bare().iter().any(|k| k == key))
+    }
+
     pub(crate) fn home_sizes(&self) -> Sizes {
         parse_sizes(self.setting("home_sizes"))
     }
@@ -84,6 +97,7 @@ impl Data {
             hidden: self.home_hidden().into_iter().filter(|k| k != RECENT_KEY).collect(),
             recent: self.flag_default_on("show_recent_in_home"),
             heights: self.home_heights(),
+            bare: self.home_bare(),
         }
     }
 }
@@ -161,6 +175,7 @@ impl MusicApp {
                         height: heights.get(c.key).copied(),
                         alone,
                         index: widget_index(c.key),
+                        subtitle: self.data.home_subtitle(c.key),
                     })
                 }
                 Slot::Free { span, after } => HomeCell::Free { span, after, index: FREE_KEYS + widget_index(after) },
@@ -181,6 +196,7 @@ impl MusicApp {
             height: None,
             alone: true,
             index: widget_index(key),
+            subtitle: self.data.home_subtitle(key),
         }
     }
 

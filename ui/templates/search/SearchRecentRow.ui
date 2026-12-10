@@ -1,0 +1,36 @@
+{#if cx.resources.has_cover(&it.cover)}
+    {#if it.round}
+        <img class="w-10 h-10 rounded-full object-cover shrink-0" src={cx.resources.cover_opt(&it.cover)} alt="">
+    {:else}
+        <img class="w-10 h-10 rounded-lg object-cover shrink-0" src={cx.resources.cover_opt(&it.cover)} alt="">
+    {/if}
+{:else}
+    <div class="w-10 h-10 rounded-lg shrink-0 flex items-center justify-center bg-neutral-100 dark:bg-neutral-800 text-neutral-400">
+        <Icon icon={it.icon} width={16} />
+    </div>
+{/if}
+<div class="flex-1 min-w-0">
+    <p class="text-sm font-medium text-neutral-800 dark:text-neutral-200 truncate m-0">{it.title}</p>
+    <div class="flex items-center min-w-0 overflow-hidden whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+        {#each it.links as (j, l) (j)}
+            {#if j > 0}<div class="shrink-0 px-1">·</div>{/if}
+            {#if let Some(m) = &l.1}
+                <button role="option" class="min-w-0 truncate cursor-pointer hover:underline underline-offset-2 hover:text-neutral-800 dark:hover:text-neutral-100"
+                        onclick={m.clone()}><div class="truncate">{l.0}</div></button>
+            {:else}
+                <div class="shrink-0">{l.0}</div>
+            {/if}
+        {/each}
+    </div>
+</div>
+{#if it.on}
+    <button role="option" class="w-7 h-7 shrink-0 rounded-md flex items-center justify-center cursor-pointer text-neutral-500 dark:text-neutral-400 bg-black/5 dark:bg-white/8 hover:text-neutral-800 dark:hover:text-neutral-100"
+            title={t("search.recent_remove")} aria-label={t("search.recent_remove")} onclick={Msg::Recent(RecentMsg::Remove(it.n))}>
+        <Icon icon="material-symbols:close-rounded" width={16} />
+    </button>
+{:else}
+    <button role="option" class="w-7 h-7 shrink-0 rounded-md flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100 text-neutral-500 dark:text-neutral-400 hover:bg-black/5 dark:hover:bg-white/8 hover:text-neutral-800 dark:hover:text-neutral-100"
+            title={t("search.recent_remove")} aria-label={t("search.recent_remove")} onclick={Msg::Recent(RecentMsg::Remove(it.n))}>
+        <Icon icon="material-symbols:close-rounded" width={16} />
+    </button>
+{/if}

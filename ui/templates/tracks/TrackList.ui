@@ -6,26 +6,16 @@
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
             <div class="flex flex-wrap items-center gap-2.5">
-                <SearchField class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36" value={page.search.clone()}
-                             placeholder={t("tracks_view.search")} clear_label={t("tracks_view.clear_filters")} field={Field::TracksSearch} />
+                <div class="order-1 flex-auto min-w-0 flex items-center gap-2.5">
+                    <SearchField class="w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink" value={page.search.clone()}
+                                 placeholder={t("tracks_view.search")} clear_label={t("tracks_view.clear_filters")} field={Field::TracksSearch} />
 
-                <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-                    <FilterChip icon="material-symbols:graphic-eq-rounded" pressed={page.lossless} title={t("tracks_view.lossless")} onclick={Msg::Tracks(TracksMsg::Lossless)}>
-                        <div class="w-auto @max-xl:hidden">{t("tracks_view.lossless")}</div>
-                    </FilterChip>
-                    <FilterChip icon="material-symbols:favorite-outline-rounded" pressed={page.favorites} title={t("tracks_view.favorites")} onclick={Msg::Tracks(TracksMsg::Favorites)}>
-                        <div class="w-auto @max-xl:hidden">{t("tracks_view.favorites")}</div>
-                    </FilterChip>
-                    <FilterChip icon="material-symbols:hide-image-outline-rounded" pressed={page.without_cover} title={t("tracks_view.no_cover")} onclick={Msg::Tracks(TracksMsg::NoCover)}>
-                        <div class="w-auto @max-xl:hidden">{t("tracks_view.no_cover")}</div>
-                    </FilterChip>
-                    <FacetFilters menus={tv.facets.menus.clone()} />
-                    {#if page.active_filters()}
-                        <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={t("tracks_view.clear_filters")} onclick={Msg::Tracks(TracksMsg::ClearFilters)} />
-                    {/if}
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        {#if let Some(fv) = self.track_filters_view(self.popup("tracks.filters"))}
+                            {@include "../shared/filters/FiltersPanel.ui"}
+                        {/if}
+                    </div>
                 </div>
-
-                <div class="order-3 flex-1 @max-6xl:hidden"></div>
 
                 <div class="order-3 flex items-center gap-2.5">
                     <MenuSelect anchor="tracks.sort" open={self.popup("tracks.sort")} label={tv.sort_label.clone()} icon={tv.sort_icon}

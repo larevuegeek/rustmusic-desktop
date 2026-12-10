@@ -1,0 +1,19 @@
+<div class="w-10 h-10 shrink-0 rounded-[9px] overflow-hidden grid grid-cols-2 grid-rows-2 gap-px bg-(--rg-bg) shadow-[0_2px_6px_rgba(0,0,0,0.25)]">
+    {#each h.covers.iter().zip(h.tiles.iter()) as (k, pair) (k)}
+        {#if pair.0.is_some()}
+            <img class="w-full h-full object-cover" src={cx.resources.cover_small(pair.0)} alt="">
+        {:else}
+            <div class="w-full h-full" style:background_layers={pair.1.clone()}></div>
+        {/if}
+    {/each}
+</div>
+<div class="flex-1 min-w-0 flex flex-col">
+    <div class="flex min-w-0 whitespace-pre text-[14px] font-semibold text-(--rg-tx)">
+        <div class="shrink-0">{h.before}</div>
+        {#if !h.hit.is_empty()}<div class="shrink-0 rounded-[3px] bg-(--rg-gbg) text-(--rg-gtx)">{h.hit}</div>{/if}
+        <div class="min-w-0 truncate">{h.after}</div>
+    </div>
+    <div class="text-[12px] text-(--rg-mu)">{h.summary}</div>
+</div>
+{@const on = h.on}
+{@include "../shared/inputs/Checkbox.ui"}

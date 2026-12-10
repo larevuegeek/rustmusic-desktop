@@ -1,0 +1,14 @@
+<div class="group/vol relative w-full h-5 flex items-center"
+     style:--volume={volume} title={vm.volume_label.as_str()}>
+    <div class="relative w-full h-1.25 group-hover/vol:h-1.5 rounded-full bg-(--lc-rail) transition-[height] duration-150">
+        {#if muted}
+            <div class="absolute inset-y-0 left-0 rounded-full bg-red-500/60 w-[calc((100%-12px)*var(--volume,0.8)+6px)]"></div>
+        {:else}
+            <div class="absolute inset-y-0 left-0 rounded-full bg-(--lc-acc) w-[calc((100%-12px)*var(--volume,0.8)+6px)]"></div>
+        {/if}
+    </div>
+    <div class="absolute top-1/2 w-3 h-3 -mt-1.5 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.45)] pointer-events-none
+                transition-transform group-hover/vol:scale-115 left-[calc((100%-12px)*var(--volume,0.8))]"></div>
+    <input id={volume_id} class="absolute inset-0 w-full h-full cursor-pointer opacity-0" type="range" min="0" max="100" step="1"
+           value={self.volume_value()} oninput={Msg::Volume} aria-label={t("common.volume")}>
+</div>

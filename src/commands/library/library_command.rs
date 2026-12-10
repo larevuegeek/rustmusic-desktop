@@ -1026,6 +1026,11 @@ pub async fn get_artists(
         .map_err(AppError::from)
 }
 
+/// Les albums où figure chaque artiste (panneau Filtres de la liste).
+pub async fn get_artist_album_links(state: State<'_, AppState>, library_id: i64) -> Result<Vec<(String, String)>, AppError> {
+    LibraryArtistRepository::find_album_links(&state.pool, library_id).await.map_err(AppError::from)
+}
+
 pub async fn get_similar_artists(
     state: State<'_, AppState>,
     library_id: i64,

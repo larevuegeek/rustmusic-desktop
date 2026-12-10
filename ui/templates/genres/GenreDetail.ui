@@ -162,6 +162,9 @@
                 <SegmentedControl label={t("period_view.explore")} options={gv.tabs.clone()} />
             {/if}
             <FacetFilters menus={gv.facets.menus.clone()} />
+            {#each gv.carried as (i, p) (i)}
+                {@include "../shared/chips/RemovablePill.ui"}
+            {/each}
             <div class="flex-1"></div>
             {#if gv.view == "albums" && !gv.composer}
                 <SegmentedControl subtle label={t("common.sort")} options={gv.album_sorts.clone()} />

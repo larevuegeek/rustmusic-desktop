@@ -90,7 +90,7 @@ mod tests {
     async fn real_demo_lyrics() {
         use super::super::catalog::parse_song;
         use super::super::client::Auth;
-        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let structured = info.extensions.iter().any(|e| e == "songLyrics");
         let random = server.call("getRandomSongs", &[("size", "40")]).await.unwrap();
         let mut found = 0;

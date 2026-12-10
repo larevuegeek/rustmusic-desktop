@@ -79,6 +79,10 @@ impl MusicApp {
             ));
             return true;
         }
+        if kind == "search" {
+            self.recent_clear_all();
+            return true;
+        }
         let Some(profile) = self.data.profile.as_ref().map(|p| p.id) else { return false };
         let app = self.backend.app.clone();
         self.backend.call(

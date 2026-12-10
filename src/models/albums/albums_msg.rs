@@ -1,10 +1,10 @@
 use crate::models::albums::*;
+use crate::models::shared::FilterMsg;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AlbumsMsg {
     Sort(String),
-    Compilations,
-    NoCover,
+    Filter(FilterMsg),
     ClearFilters,
     View(ViewMode),
     Letter(String),

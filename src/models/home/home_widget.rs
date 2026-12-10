@@ -18,6 +18,8 @@ pub struct HomeWidget {
     pub alone: bool,
     /// Rang dans `WIDGETS` : clé de glisser-déposer.
     pub index: u64,
+    /// Sous-titre affiché ; `None` : le bloc n'en a pas.
+    pub subtitle: Option<bool>,
 }
 
 impl HomeWidget {

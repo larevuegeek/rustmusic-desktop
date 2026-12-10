@@ -7,6 +7,8 @@ use crate::repository::audio_lyrics::lyrics_repository::LyricsRepository;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::app::platform::app_state::AppState;
 use crate::helper::error::app_error::{AppError, ErrorCode};
+use crate::helper::lyricsfile::parse_lyricsfile;
+use crate::query::track::track_list_row::TrackListRow;
 
 /// Récupère le `library_files.id` d'un chemin sans décoder l'entité LibraryFile
 /// complète (qui a un champ `modified_at` parfois stocké en INTEGER mais déclaré
@@ -34,22 +36,119 @@ async fn find_file_id_by_path(
 /// 6. Morceau d'un serveur : ses paroles
 /// 7. LRCLIB en ligne
 /// 8. Sinon → marque `source=none` pour ne pas re-spammer
+///
+/// Des paroles du fichier sans mots prennent ceux déjà trouvés sur LRCLIB (`lookup_words`),
+/// sinon le signalent.
 pub async fn get_lyrics(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<Option<Lyrics>, AppError> {
+    Ok(load_lyrics(&state, &path).await?.map(with_words))
+}
 
-    // 1. Lookup file_id via path (requête scalaire)
-    let file_id = find_file_id_by_path(&state.pool, &path)
+/// Paroles du fichier sans mots : ceux de LRCLIB déjà trouvés, sinon la recherche à faire.
+fn with_words(mut lyrics: Lyrics) -> Lyrics {
+    if from_files(&lyrics) && !lyrics.words().is_some_and(has_words) {
+        match lyrics.online_words.as_deref().is_some_and(has_words) {
+            true => lyrics.words_online = true,
+            false => lyrics.words_lookup = lyrics.online_words_checked_at.is_none(),
+        }
+    }
+    lyrics
+}
+
+/// Paroles lues dans les fichiers du morceau : tags, `.lrc`, `.lyricsfile.yaml`.
+fn from_files(lyrics: &Lyrics) -> bool {
+    matches!(lyrics.source, LyricsSource::Sidecar | LyricsSource::Embedded)
+}
+
+/// Le Lyricsfile chante au moins une ligne mot à mot.
+fn has_words(yaml: &str) -> bool {
+    parse_lyricsfile(yaml).is_some_and(|f| f.has_words())
+}
+
+/// Mot à mot de LRCLIB pour des paroles du fichier qui n'en ont pas (#70) : le texte et les
+/// lignes restent ceux du fichier. Cherché une fois par morceau, trouvé ou non ; LRCLIB
+/// injoignable, rien n'est noté. Les mots d'une autre version du morceau sont écartés.
+pub async fn lookup_words(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<Option<Lyrics>, AppError> {
+    let Some(lyrics) = load_lyrics(&state, &path).await?.map(with_words) else {
+        return Ok(None);
+    };
+    if !lyrics.words_lookup {
+        return Ok(Some(lyrics));
+    }
+
+    let track = track_of(&state, &path).await?;
+    let artist = track.artist.unwrap_or_default();
+    let found = if artist.is_empty() || track.title.is_empty() {
+        None
+    } else {
+        let duration = track.duration.unwrap_or(0.0).round() as u32;
+        match lrclib_client::fetch_lyrics(&artist, &track.title, track.album.as_deref(), duration).await {
+            Ok(resp) => resp.map(|r| r.word_lyricsfile()).filter(|yaml| has_words(yaml) && same_song(&lyrics, yaml)),
+            Err(e) => {
+                log::warn!("LRCLIB (mots) injoignable pour {path} : {e}");
+                return Ok(Some(Lyrics { words_lookup: false, ..lyrics }));
+            }
+        }
+    };
+
+    LyricsRepository::set_online_words(&state.pool, &lyrics.track_id, found.as_deref()).await.map_err(AppError::from)?;
+    let checked = Some(chrono::Utc::now().timestamp());
+    Ok(Some(with_words(Lyrics { online_words: found, online_words_checked_at: checked, words_lookup: false, ..lyrics })))
+}
+
+/// Les mots de LRCLIB vont avec les lignes du fichier : au moins 60 % de ces lignes se
+/// retrouvent dans celles de LRCLIB, à la casse, la ponctuation et aux espaces près.
+fn same_song(lyrics: &Lyrics, yaml: &str) -> bool {
+    let Some(file) = parse_lyricsfile(yaml) else {
+        return false;
+    };
+    let online: std::collections::HashSet<String> = file.lines.iter().map(|l| comparable(&l.text)).filter(|t| !t.is_empty()).collect();
+    let local: Vec<String> = lyrics
+        .synced
+        .as_deref()
+        .or(lyrics.plain.as_deref())
+        .unwrap_or_default()
+        .lines()
+        .map(|l| comparable(without_tags(l)))
+        .filter(|t| !t.is_empty())
+        .collect();
+    let hits = local.iter().filter(|l| online.contains(*l)).count();
+    !local.is_empty() && hits * 10 >= local.len() * 6
+}
+
+/// Ligne LRC sans ses balises de tête (`[00:12.34]`, `[ar:…]`).
+fn without_tags(line: &str) -> &str {
+    let mut rest = line.trim_start();
+    while let (true, Some(end)) = (rest.starts_with('['), rest.find(']')) {
+        rest = rest[end + 1..].trim_start();
+    }
+    rest
+}
+
+fn comparable(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// Piste d'un chemin : `library_files` puis `library_tracks`.
+async fn track_of(state: &AppState, path: &str) -> Result<TrackListRow, AppError> {
+    let file_id = find_file_id_by_path(&state.pool, path)
         .await
         .map_err(AppError::from)?
         .ok_or(ErrorCode::NotInLibrary)?;
-
-    // 2. Lookup track via file_id
-    let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
+    Ok(LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
         .await
         .map_err(AppError::from)?
-        .ok_or(ErrorCode::NotInLibrary)?;
+        .ok_or(ErrorCode::NotInLibrary)?)
+}
+
+async fn load_lyrics(state: &AppState, path: &str) -> Result<Option<Lyrics>, AppError> {
+    // 1-2. Fichier puis piste
+    let track = track_of(state, path).await?;
 
     let track_id = track.id.clone();
 
@@ -105,7 +204,7 @@ pub async fn get_lyrics(
     let title = track.title.clone();
 
     // 6. Morceau d'un serveur : ses paroles (intégrées aux fichiers ou .lrc posés à côté, là-bas).
-    if let Some(found) = crate::service::external_server::track_service::server_lyrics(&state.pool, &path, &artist, &title).await {
+    if let Some(found) = crate::service::external_server::track_service::server_lyrics(&state.pool, path, &artist, &title).await {
         let saved = LyricsRepository::upsert(
             &state.pool,
             LyricsUpsert { track_id: track_id.clone(), plain: found.plain, synced: found.synced, source: LyricsSource::Server, lrclib_id: None, lyricsfile: Some(String::new()) },
@@ -156,29 +255,28 @@ pub async fn get_lyrics(
 
 /// Écrit à côté du morceau les paroles trouvées sur LRCLIB (`format` : `.lrc`, Lyricsfile ou
 /// les deux), sans remplacer un fichier déjà là. Rend les noms des fichiers écrits ; les
-/// paroles passent alors pour celles du fichier.
+/// paroles passent alors pour celles du fichier. Pour des paroles du fichier, seuls les
+/// mots de LRCLIB s'écrivent (`.lyricsfile.yaml`).
 pub async fn save_lyrics(
     state: State<'_, AppState>,
     path: String,
     format: sidecar::SaveFormat,
 ) -> Result<Vec<String>, AppError> {
-    let file_id = find_file_id_by_path(&state.pool, &path)
-        .await
-        .map_err(AppError::from)?
-        .ok_or(ErrorCode::NotInLibrary)?;
-    let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
-        .await
-        .map_err(AppError::from)?
-        .ok_or(ErrorCode::NotInLibrary)?;
+    let track = track_of(&state, &path).await?;
     let lyrics = LyricsRepository::find_by_track_id(&state.pool, &track.id)
         .await
         .map_err(AppError::from)?
-        .filter(|l| l.source == LyricsSource::Lrclib)
+        .filter(|l| l.source == LyricsSource::Lrclib || (from_files(l) && l.online_words.is_some()))
         .ok_or(ErrorCode::NoLyricsToSave)?;
 
     let audio = std::path::PathBuf::from(&track.path);
-    let lrc = lyrics.synced.as_deref().filter(|s| !s.trim().is_empty()).or(lyrics.plain.as_deref());
-    let files = sidecar::sidecar_files(&audio, format, lrc, lyrics.words());
+    let files = match lyrics.source {
+        LyricsSource::Lrclib => {
+            let lrc = lyrics.synced.as_deref().filter(|s| !s.trim().is_empty()).or(lyrics.plain.as_deref());
+            sidecar::sidecar_files(&audio, format, lrc, lyrics.words())
+        }
+        _ => online_words_to_save(&audio, &lyrics, format),
+    };
     let written = tokio::task::spawn_blocking(move || {
         if !audio.is_file() {
             return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
@@ -189,7 +287,10 @@ pub async fn save_lyrics(
     .map_err(AppError::from)?
     .map_err(AppError::from)?;
 
-    if !written.is_empty() {
+    // Mots posés à côté de paroles du fichier : relues avec eux au prochain affichage.
+    if lyrics.source != LyricsSource::Lrclib && !written.is_empty() {
+        LyricsRepository::delete_by_track_id(&state.pool, &track.id).await.map_err(AppError::from)?;
+    } else if !written.is_empty() {
         LyricsRepository::upsert(
             &state.pool,
             LyricsUpsert { track_id: track.id, plain: lyrics.plain, synced: lyrics.synced, source: LyricsSource::Sidecar, lrclib_id: lyrics.lrclib_id, lyricsfile: lyrics.lyricsfile },
@@ -200,21 +301,22 @@ pub async fn save_lyrics(
     Ok(written.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).collect())
 }
 
+/// Mots de LRCLIB à côté de paroles du fichier : seulement le `.lyricsfile.yaml`, les lignes
+/// sont déjà dans le fichier. Le format « .lrc seul » n'en veut pas.
+fn online_words_to_save(audio: &std::path::Path, lyrics: &Lyrics, format: sidecar::SaveFormat) -> Vec<(std::path::PathBuf, String)> {
+    match format {
+        sidecar::SaveFormat::Lrc => Vec::new(),
+        _ => lyrics.online_words.clone().filter(|y| has_words(y)).map(|y| (sidecar::lyricsfile_path(audio), y)).into_iter().collect(),
+    }
+}
+
 /// Force un re-fetch en supprimant le cache puis en relançant `get_lyrics`.
 pub async fn refresh_lyrics(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<Option<Lyrics>, AppError> {
     // On a besoin du track_id pour delete : même lookup que get_lyrics
-    let file_id = find_file_id_by_path(&state.pool, &path)
-        .await
-        .map_err(AppError::from)?
-        .ok_or(ErrorCode::NotInLibrary)?;
-
-    let track = LibraryTrackRepository::find_track_view_by_file_id(&state.pool, &file_id)
-        .await
-        .map_err(AppError::from)?
-        .ok_or(ErrorCode::NotInLibrary)?;
+    let track = track_of(&state, &path).await?;
 
     LyricsRepository::delete_by_track_id(&state.pool, &track.id)
         .await
@@ -222,3 +324,6 @@ pub async fn refresh_lyrics(
 
     get_lyrics(state, path).await
 }
+
+#[cfg(test)]
+mod tests;

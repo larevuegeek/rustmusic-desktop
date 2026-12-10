@@ -3,7 +3,7 @@
 <section class="flex flex-col gap-4">
     <div class="flex items-start justify-between gap-4">
         <h2 class="min-w-0 truncate text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{c.title.clone()}</h2>
-        {#if w.tier() >= 2}
+        {#if w.tier() >= 2 && w.subtitle == Some(true)}
             <span class="flex-1 min-w-0 truncate text-sm text-neutral-500 dark:text-[#9aa39e] mt-[9.5px]">{c.subtitle.clone()}</span>
         {/if}
         <button class="shrink-0 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer mt-[9.5px]"

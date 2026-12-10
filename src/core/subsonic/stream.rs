@@ -18,20 +18,24 @@ pub fn is_remote(path: &Path) -> bool {
     path.to_str().is_some_and(|p| p.starts_with(crate::core::remote::SCHEME))
 }
 
-/// Dossier du cache des morceaux distants.
-pub fn cache_dir() -> PathBuf {
+/// Dossier des données des serveurs ; un dossier temporaire pendant les tests.
+fn root() -> PathBuf {
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("rustmusic-tests-{}", std::process::id()));
+    }
     let mut dir = crate::app::platform::paths::data_root().unwrap_or_default();
     dir.push("com.larevuegeek.rustmusic");
-    dir.push("servers-cache");
     dir
+}
+
+/// Dossier du cache des morceaux distants.
+pub fn cache_dir() -> PathBuf {
+    root().join("servers-cache")
 }
 
 /// Dossier des morceaux gardés hors ligne : jamais vidé par la limite du cache.
 pub fn offline_dir() -> PathBuf {
-    let mut dir = crate::app::platform::paths::data_root().unwrap_or_default();
-    dir.push("com.larevuegeek.rustmusic");
-    dir.push("servers-offline");
-    dir
+    root().join("servers-offline")
 }
 
 /// Chemin distant → fichier du cache, rempli par la préparation.
@@ -56,11 +60,12 @@ pub fn register(path: &Path, file: PathBuf) {
     prepared().lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_path_buf(), file);
 }
 
-/// Morceau lancé par l'utilisateur : les autres téléchargements du cache s'arrêtent et libèrent le débit.
-pub fn play_only(path: &Path) {
+/// Morceau lancé par l'utilisateur : les autres téléchargements du cache s'arrêtent et libèrent le débit,
+/// sauf celui du suivant (`next`), attendu par l'enchaînement.
+pub fn play_only(path: &Path, next: Option<&Path>) {
     let cache = cache_dir();
     for (logical, f) in prepared().lock().unwrap_or_else(|e| e.into_inner()).iter() {
-        if logical != path && f.starts_with(&cache) && download::get(f).is_some() {
+        if logical != path && Some(logical.as_path()) != next && f.starts_with(&cache) && download::get(f).is_some() {
             log::debug!("☁️  Téléchargement abandonné : {}", f.display());
             download::cancel(f);
         }
@@ -70,6 +75,16 @@ pub fn play_only(path: &Path) {
 /// Le fichier du cache derrière un chemin distant déjà préparé.
 pub fn cached(path: &Path) -> Option<PathBuf> {
     prepared().lock().unwrap_or_else(|e| e.into_inner()).get(path).cloned()
+}
+
+/// Fichier d'un morceau distant reçu en entier ? `None` : encore en route après `wait`.
+pub fn complete(path: &Path, wait: std::time::Duration) -> Option<bool> {
+    let Some(file) = cached(path) else { return Some(false) };
+    match download::get(&file) {
+        // Un échec n'est tranché qu'une fois le téléchargement retiré (fichier absent).
+        Some(dl) => dl.wait_for(u64::MAX, wait).is_ok().then_some(true),
+        None => Some(file.is_file()),
+    }
 }
 
 /// Source pour le décodeur et extension de son fichier.
@@ -200,6 +215,86 @@ mod tests {
         forget_server(987654);
         assert!(!dir.exists());
         assert!(cached(Path::new("remote://987654/al/s1")).is_none());
+    }
+
+    /// Serveur HTTP local qui envoie quelques octets à intervalle régulier, sans fin.
+    async fn trickle() -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let head = "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nTransfer-Encoding: chunked\r\n\r\n";
+                    if sock.write_all(head.as_bytes()).await.is_err() {
+                        return;
+                    }
+                    for _ in 0..200 {
+                        if sock.write_all(b"4\r\nabcd\r\n").await.is_err() {
+                            return;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+                    }
+                });
+            }
+        });
+        port
+    }
+
+    /// Le téléchargement vers `file` s'est-il arrêté (deux secondes au plus) ?
+    async fn ended(file: &Path) -> bool {
+        for _ in 0..100 {
+            if download::get(file).is_none() {
+                return true;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        false
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn play_only_spares_the_next_track() {
+        assert!(cache_dir().starts_with(std::env::temp_dir()));
+        let port = trickle().await;
+        let dir = cache_dir().join("990201");
+        let [current, next, other] = ["current", "next", "other"].map(|n| (PathBuf::from(format!("remote://990201/al/{n}")), dir.join(format!("{n}.mp3"))));
+        for (logical, file) in [&current, &next, &other] {
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            let dl = download::start(&format!("http://127.0.0.1:{port}/{name}"), file.clone(), None, |_| {});
+            register(logical, file.clone());
+            tokio::task::spawn_blocking(move || dl.wait_for(4, std::time::Duration::from_secs(5))).await.unwrap().unwrap();
+        }
+
+        // Lancement d'un morceau : les autres s'arrêtent, le suivant annoncé continue.
+        play_only(&current.0, Some(&next.0));
+        assert!(ended(&other.1).await, "un autre téléchargement continue");
+        assert!(download::get(&current.1).is_some());
+        assert!(download::get(&next.1).is_some(), "le suivant a été coupé");
+
+        // Sans suivant, comme avant : seul le morceau lancé continue.
+        play_only(&current.0, None);
+        assert!(ended(&next.1).await);
+        assert!(download::get(&current.1).is_some());
+
+        download::cancel(&current.1);
+        assert!(ended(&current.1).await);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_in_place_is_complete() {
+        let dir = cache_dir().join("990202");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("s1.mp3");
+        std::fs::write(&file, b"x").unwrap();
+        register(Path::new("remote://990202/al/s1"), file);
+        register(Path::new("remote://990202/al/gone"), dir.join("gone.mp3"));
+        assert_eq!(complete(Path::new("remote://990202/al/s1"), std::time::Duration::ZERO), Some(true));
+        assert_eq!(complete(Path::new("remote://990202/al/gone"), std::time::Duration::ZERO), Some(false));
+        assert_eq!(complete(Path::new("remote://990202/al/unknown"), std::time::Duration::ZERO), Some(false));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

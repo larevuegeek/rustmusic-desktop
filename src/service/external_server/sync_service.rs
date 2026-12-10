@@ -342,7 +342,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo")).await.unwrap();
+        let (server, info) = Server::connect("demo.navidrome.org", Auth::from_password("demo", "demo"), &[]).await.unwrap();
         let folder = server.music_folders().await.unwrap().remove(0);
         let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &crate::core::remote::Backend::Subsonic(server.clone()), &info).await.unwrap();
         let lib = LibraryRepository::insert_library(&pool, &LibraryCreate { profile_id: 1, name: "Démo".into(), description: None }).await.unwrap();
@@ -383,8 +383,8 @@ mod tests {
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
 
         let base = trim_base(url);
-        let info = identify(&base).await.unwrap();
-        let Connected::Ready(mut rm) = connect(&base, Credentials::Password { login: login.into(), password: password.into() }).await.unwrap() else {
+        let info = identify(&base, &Default::default()).await.unwrap();
+        let Connected::Ready(mut rm) = connect(&base, Credentials::Password { login: login.into(), password: password.into() }, Default::default()).await.unwrap() else {
             panic!("double authentification inattendue")
         };
         rm.profil = rm.account().await.unwrap().profils.first().map(|p| p.id);
@@ -452,7 +452,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Backend::connect(Kind::Emby, url, user, Some(password), None).await.unwrap();
+        let (server, info) = Backend::connect(Kind::Emby, url, user, Some(password), None, &[]).await.unwrap();
         assert_eq!(info.kind.as_deref(), Some("emby"));
         let folder = server.music_folders().await.unwrap().remove(0);
         let sid = ServerRepository::upsert(&pool, 1, "Emby", user, &server, &info).await.unwrap();
@@ -522,7 +522,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Backend::connect(Kind::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None).await.unwrap();
+        let (server, info) = Backend::connect(Kind::Jellyfin, "demo.jellyfin.org/stable", "demo", Some(""), None, &[]).await.unwrap();
         let folder = server.music_folders().await.unwrap().remove(0);
         let sid = ServerRepository::upsert(&pool, 1, "Démo", "demo", &server, &info).await.unwrap();
         assert!(matches!(ServerRepository::server(&pool, sid).await.unwrap(), Backend::Jellyfin(_)));
@@ -568,7 +568,7 @@ mod tests {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
         sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
-        let (server, info) = Backend::connect(Kind::Dlna, "localhost:8201", "", None, None).await.unwrap();
+        let (server, info) = Backend::connect(Kind::Dlna, "localhost:8201", "", None, None, &[]).await.unwrap();
         let Backend::Dlna(dlna) = &server else { unreachable!() };
         let folder = dlna.folders("64").await.unwrap().remove(0);
         let sid = ServerRepository::upsert(&pool, 1, "MiniDLNA", "", &server, &info).await.unwrap();

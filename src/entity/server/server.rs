@@ -24,6 +24,8 @@ pub struct ServerView {
     pub device_id: Option<String>,
     pub last_sync_at: Option<String>,
     pub created_at: String,
+    /// Noms des en-têtes privés, séparés par des virgules (jamais leurs valeurs).
+    pub header_names: Option<String>,
 }
 
 /// Une bibliothèque distante d'un serveur.
@@ -44,7 +46,7 @@ pub struct ServerEntry {
 }
 
 /// Identifiants et adresse : de quoi joindre le serveur.
-#[derive(Debug, Clone, FromRow)]
+#[derive(Clone, FromRow)]
 pub struct ServerAccess {
     pub kind: String,
     pub url: String,
@@ -53,6 +55,15 @@ pub struct ServerAccess {
     pub salt: Option<String>,
     pub api_key: Option<String>,
     pub user_id: Option<String>,
+    /// En-têtes privés, en JSON.
+    pub custom_headers: Option<String>,
+}
+
+/// Les secrets restent hors des journaux.
+impl std::fmt::Debug for ServerAccess {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ServerAccess").field("kind", &self.kind).field("url", &self.url).field("username", &self.username).finish_non_exhaustive()
+    }
 }
 
 /// Un morceau gardé hors ligne.

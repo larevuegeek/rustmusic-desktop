@@ -108,11 +108,17 @@ impl MusicApp {
         // Réglages lus par le moteur : appliqués tout de suite, pas au prochain lancement.
         match key {
             "gapless" => crate::commands::audio::audio_command::set_gapless(value == "true"),
+            "release_output_on_pause" => crate::core::audio_player::output::shared_engine::set_release_on_pause(value == "true"),
             "system_media_controls" => {
                 self.data.player.media_unavailable = false;
                 self.media_controls_sync();
             }
             "global_hotkeys" | "global_shortcuts" => self.global_hotkeys_sync(),
+            // Paroles rechargées pour suivre le réglage.
+            "lyrics_synced_only" => {
+                self.views.lyrics.path = None;
+                self.lyrics_sync();
+            }
             _ => {}
         }
         let app = self.backend.app.clone();

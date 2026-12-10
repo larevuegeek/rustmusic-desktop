@@ -126,7 +126,7 @@
                 </div>
             {:else}
                 <div class="flex-1 min-w-0 flex flex-col gap-0.5">
-                    {@include "../PlayerProgressBar.ui"}
+                    {@const progress_id = "player.progress"}{@include "../PlayerProgressBar.ui"}
                     <div class="flex justify-between font-(--font-mono) text-[10px] tabular-nums text-(--lc-mu)">
                         <div>{vm.position_label}</div><div>{vm.duration_label}</div>
                     </div>

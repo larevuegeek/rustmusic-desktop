@@ -7,6 +7,9 @@ use crate::models::layout::Popin;
 use crate::models::layout::PopinBody;
 use crate::core::dlna_client::client::Found;
 use crate::controller::servers::server_form::KINDS;
+use crate::core::remote::proxy::{self, HeaderEntry};
+use crate::core::remote::Kind;
+use crate::helper::error::app_error::ErrorCode;
 
 /// Les types des autres serveurs (RustMusic Server a sa propre fenêtre) : indice dans
 /// `KINDS`, titre, description, icône.
@@ -43,6 +46,11 @@ pub fn found_detail(s: &Found) -> String {
 /// Adresse d'un serveur RustMusic trouvé (sans le schéma).
 pub fn rm_found_detail(s: &crate::core::rustmusic::discovery::Found) -> String {
     s.url.split("://").nth(1).unwrap_or(&s.url).to_string()
+}
+
+/// Ligne laissée vide : ignorée.
+fn blank(h: &HeaderDraft) -> bool {
+    h.name.trim().is_empty() && h.value.trim().is_empty() && h.user.trim().is_empty()
 }
 
 impl AddServer {
@@ -86,6 +94,56 @@ impl AddServer {
 
     pub fn emby(&self) -> bool {
         self.kind_name() == "emby"
+    }
+
+    /// DLNA : réseau local sans proxy, pas d'en-têtes privés.
+    pub fn proxy_allowed(&self) -> bool {
+        !self.is_dlna()
+    }
+
+    /// Authorization est libre (Subsonic, Emby) : Jellyfin et RustMusic y mettent leur jeton.
+    pub fn basic_allowed(&self) -> bool {
+        matches!(self.kind_name(), "subsonic" | "emby")
+    }
+
+    /// Les lignes de la section ; `error` : celle refusée.
+    pub fn proxy_rows(&self) -> Vec<ProxyRow> {
+        self.headers
+            .iter()
+            .enumerate()
+            .map(|(i, h)| ProxyRow { i, basic: h.basic, name: h.name.clone(), value: h.value.clone(), user: h.user.clone(), error: self.bad_header == Some(i) })
+            .collect()
+    }
+
+    /// « 2 en-têtes », section fermée ; vide sans en-tête.
+    pub fn proxy_summary(&self) -> String {
+        match self.headers.iter().filter(|h| !blank(h)).count() {
+            0 => String::new(),
+            1 => t("servers.proxy_count_one"),
+            n => t("servers.proxy_count").replace("{n}", &n.to_string()),
+        }
+    }
+
+    /// Les en-têtes à envoyer, vérifiés ; l'erreur désigne la ligne. Lignes vides ignorées.
+    pub fn header_check(&self) -> Result<Vec<HeaderEntry>, (usize, ErrorCode)> {
+        if !self.proxy_allowed() {
+            return Ok(Vec::new());
+        }
+        let mut rows = Vec::new();
+        let mut entries = Vec::new();
+        for (i, h) in self.headers.iter().enumerate().filter(|(_, h)| !blank(h)) {
+            if h.basic {
+                if h.user.trim().is_empty() || h.user.contains(':') {
+                    return Err((i, ErrorCode::ProxyHeaderValue));
+                }
+                entries.push(HeaderEntry::basic(&h.user, &h.value));
+            } else {
+                entries.push(HeaderEntry::new(&h.name, &h.value));
+            }
+            rows.push(i);
+        }
+        proxy::validate(&entries, Kind::parse(self.kind_name())).map_err(|(i, code)| (rows.get(i).copied().unwrap_or(i), code))?;
+        Ok(entries)
     }
 
     /// RustMusic Server : le champ d'adresse (aucun serveur trouvé, autre adresse demandée, ou
@@ -236,6 +294,37 @@ impl Popin {
 #[cfg(test)]
 mod tests {
     use super::split_note;
+    use crate::controller::servers::server_form::new_form;
+    use crate::helper::error::app_error::ErrorCode;
+    use crate::models::servers::HeaderDraft;
+
+    fn row(name: &str, value: &str) -> HeaderDraft {
+        HeaderDraft { name: name.into(), value: value.into(), ..Default::default() }
+    }
+
+    #[test]
+    fn private_headers_are_checked_row_by_row() {
+        // Subsonic : lignes vides ignorées, Basic changé en Authorization.
+        let mut f = new_form(1, false);
+        f.headers = vec![row("", ""), row("X-Token", "abc"), HeaderDraft { basic: true, user: "david".into(), value: "pw".into(), ..Default::default() }];
+        let sent = f.header_check().unwrap();
+        assert_eq!(sent.iter().map(|h| h.name.as_str()).collect::<Vec<_>>(), ["X-Token", "Authorization"]);
+        assert_eq!(f.proxy_summary(), karbon_ui::intl::t("servers.proxy_count").replace("{n}", "2"));
+        // La ligne fautive est celle du formulaire, vides comprises.
+        f.headers.push(row("Host", "evil"));
+        assert_eq!(f.header_check().unwrap_err(), (3, ErrorCode::ProxyHeaderReserved));
+        f.headers = vec![row("", ""), HeaderDraft { basic: true, user: "a:b".into(), ..Default::default() }];
+        assert_eq!(f.header_check().unwrap_err(), (1, ErrorCode::ProxyHeaderValue));
+        // Jellyfin et RustMusic Server : Authorization porte déjà leur jeton.
+        let mut j = new_form(2, false);
+        j.headers = vec![HeaderDraft { basic: true, user: "u".into(), value: "p".into(), ..Default::default() }];
+        assert!(!j.basic_allowed());
+        assert_eq!(j.header_check().unwrap_err().1, ErrorCode::ProxyHeaderReserved);
+        // DLNA : section absente, rien d'envoyé.
+        let mut d = new_form(3, false);
+        d.headers = vec![row("X-Token", "abc")];
+        assert!(!d.proxy_allowed() && d.header_check().unwrap().is_empty());
+    }
 
     #[test]
     fn a_note_puts_its_first_sentence_forward() {

@@ -6,9 +6,11 @@
     </div>
 {:else if cell.editing}
     <div class="h-full min-w-0 shrink-0 flex items-center px-1" style:width={cell.width} style:flex_grow={cell.grow}>
-        <input class="rg-tt-editeur w-full h-9 px-2 rounded-lg outline-none text-[14px]" class:text-right={cell.numeric}
-               type="text" value={wv.draft.as_str()} aria-label={t("workshop.title")}
-               oninput={|v: String| Msg::Tags(TagsMsg::Draft(v))} onchange={Msg::Tags(TagsMsg::Commit)}>
+        <input id="workshop.cell" class="rg-tt-editeur w-full h-9 px-2 rounded-lg outline-none text-[14px]" class:text-right={cell.numeric}
+               type="text" autofocus={true} value={wv.draft.as_str()} aria-label={t("workshop.title")}
+               oninput={|v: String| Msg::Tags(TagsMsg::Draft(v))} onchange={Msg::Tags(TagsMsg::Commit)}
+               onkeydown={|k: Key| Msg::Tags(TagsMsg::CellKey(k))}>
+        {#if let Some(sg) = self.workshop_suggest_view()}{@include "TagWorkshopSuggest.ui"}{/if}
     </div>
 {:else}
     <div class="rg-tt-cellule h-full min-w-0 shrink-0 flex items-center px-3 text-[14px]" class:justify-end={cell.numeric} class:rg-tt-modifiee={cell.dirty}

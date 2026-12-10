@@ -1,5 +1,7 @@
 use crate::app::State;
 use crate::entity::search::search_result::SearchResult;
+use crate::entity::search::recent_search::RecentSearch;
+use crate::repository::recent::search_recent_repository::SearchRecentRepository;
 use crate::repository::artist::artist_repository::ArtistRepository;
 use crate::repository::library::library_album_repository::LibraryAlbumRepository;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
@@ -45,4 +47,34 @@ pub async fn search(
     results.extend(composers);
 
     Ok(results)
+}
+
+/// La source d'un historique : `None` (toutes) devient -1.
+fn source_key(source: Option<i64>) -> i64 {
+    source.unwrap_or(-1)
+}
+
+pub async fn recent_searches(state: State<'_, AppState>, profile_id: i64, source_id: Option<i64>) -> Result<Vec<RecentSearch>, AppError> {
+    SearchRecentRepository::list(&state.pool, profile_id, source_key(source_id)).await.map_err(AppError::from)
+}
+
+pub async fn recent_search_add(
+    state: State<'_, AppState>,
+    profile_id: i64,
+    source_id: Option<i64>,
+    kind: String,
+    item: String,
+    cover: Option<String>,
+) -> Result<(), AppError> {
+    SearchRecentRepository::add(&state.pool, profile_id, source_key(source_id), &kind, &item, cover.as_deref()).await.map_err(AppError::from)
+}
+
+pub async fn recent_search_remove(state: State<'_, AppState>, profile_id: i64, source_id: Option<i64>, kind: String, item: String) -> Result<(), AppError> {
+    SearchRecentRepository::remove(&state.pool, profile_id, source_key(source_id), &kind, &item).await.map_err(AppError::from)
+}
+
+/// `all` : toutes les sources du profil (réglages), sinon la source ouverte.
+pub async fn recent_search_clear(state: State<'_, AppState>, profile_id: i64, source_id: Option<i64>, all: bool) -> Result<(), AppError> {
+    let source = (!all).then(|| source_key(source_id));
+    SearchRecentRepository::clear(&state.pool, profile_id, source).await.map_err(AppError::from)
 }

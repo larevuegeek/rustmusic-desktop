@@ -697,7 +697,7 @@ pub(crate) async fn save_analysed_to_db(
     // ─── Album ───
     let year: Option<i32> = audio_tags.year.as_deref().and_then(|s| s.parse::<i32>().ok());
     let genre: Option<String> = audio_tags.genre.clone();
-    let album_title = audio_tags.album.as_deref().unwrap_or("Unknown").to_string();
+    let album_title = audio_tags.album.as_deref().filter(|a| !a.trim().is_empty()).unwrap_or("Unknown").to_string();
     let album_title_normalized = normalize_name(&album_title);
     let mut library_album_id: Option<String> = None;
     let mut library_album: Option<LibraryAlbum> = None;
@@ -956,7 +956,7 @@ pub async fn save_track_to_library_tx(
         // --- Album ---
         let year: Option<i32> = audio_tags.year.as_deref().and_then(|s| s.parse::<i32>().ok());
         let genre: Option<String> = audio_tags.genre.clone();
-        let album_title: String = audio_tags.album.as_deref().unwrap_or("Unknown").to_string();
+        let album_title: String = audio_tags.album.as_deref().filter(|a| !a.trim().is_empty()).unwrap_or("Unknown").to_string();
         let album_title_normalized = normalize_name(&album_title);
         let mut library_album_id: Option<String> = None;
         let mut library_album: Option<LibraryAlbum> = None;
