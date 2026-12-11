@@ -1765,7 +1765,7 @@
   },
   "import_page": {
     "kicker_new": "Primera biblioteca",
-    "kicker_empty": "Biblioteca vacía",
+    "kicker_existing": "Biblioteca existente",
     "title": "Trae tu música.",
     "subtitle": "Elige una carpeta: RustMusic lee las etiquetas, encuentra las portadas y lo ordena todo por álbumes, artistas y géneros.",
     "name_label": "Nombre de la biblioteca",

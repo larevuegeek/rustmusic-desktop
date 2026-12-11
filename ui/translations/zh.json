@@ -1765,7 +1765,7 @@
     },
     "import_page": {
         "kicker_new": "第一个音乐库",
-        "kicker_empty": "空音乐库",
+        "kicker_existing": "已有音乐库",
         "title": "导入你的音乐。",
         "subtitle": "选择一个文件夹：RustMusic 会读取标签、查找封面，并按专辑、艺人和流派整理好一切。",
         "name_label": "音乐库名称",

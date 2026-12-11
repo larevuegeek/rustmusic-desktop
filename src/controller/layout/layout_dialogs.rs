@@ -266,7 +266,7 @@ impl MusicApp {
     /// `ImportWelcome.importer` : la bibliothèque choisie, sinon une nouvelle au nom saisi
     /// (créée après le choix : annuler ne crée rien), puis l'import et la bibliothèque.
     pub(crate) fn import_new(&mut self, paths: Vec<String>, folder: bool) {
-        if let Some(id) = self.local_library_id() {
+        if let Some(id) = self.import_library_id() {
             self.importer(id, true, paths, folder);
             return;
         }

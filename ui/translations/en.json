@@ -1765,7 +1765,7 @@
   },
   "import_page": {
     "kicker_new": "First library",
-    "kicker_empty": "Empty library",
+    "kicker_existing": "Existing library",
     "title": "Bring your music in.",
     "subtitle": "Pick a folder: RustMusic reads the tags, finds the covers and sorts everything by album, artist and genre.",
     "name_label": "Library name",

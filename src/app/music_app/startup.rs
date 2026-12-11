@@ -374,11 +374,20 @@ impl MusicApp {
         self.data.libraries.iter().find(|l| l.id == id && l.server_id.is_none()).map(|l| l.id)
     }
 
-    /// La bibliothèque où importer, s'il y en a une. Un dossier de cet ordinateur ne
-    /// va pas dans la bibliothèque d'un serveur : la question ne se pose que pour une
-    /// bibliothèque locale.
+    /// La bibliothèque de cet ordinateur où importer : celle ouverte si elle est
+    /// locale, sinon celle par défaut, sinon la première locale. Une bibliothèque
+    /// d'un serveur n'en est jamais une : ses morceaux vivent sur le serveur.
+    pub fn import_library_id(&self) -> Option<i64> {
+        if let Some(id) = self.local_library_id() {
+            return Some(id);
+        }
+        let locales = || self.data.libraries.iter().filter(|l| l.server_id.is_none());
+        locales().find(|l| l.is_default).or_else(|| locales().next()).map(|l| l.id)
+    }
+
+    /// La bibliothèque où importer, s'il y en a une.
     pub fn import_library_name(&self) -> Option<String> {
-        let id = self.local_library_id()?;
+        let id = self.import_library_id()?;
         self.data.libraries.iter().find(|l| l.id == id).map(|l| l.name.clone())
     }
 

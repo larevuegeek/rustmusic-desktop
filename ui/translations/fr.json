@@ -1765,7 +1765,7 @@
   },
   "import_page": {
     "kicker_new": "Première bibliothèque",
-    "kicker_empty": "Bibliothèque vide",
+    "kicker_existing": "Bibliothèque existante",
     "title": "Faites entrer votre musique.",
     "subtitle": "Choisissez un dossier : RustMusic lit les tags, retrouve les pochettes et range tout par albums, artistes et genres.",
     "name_label": "Nom de la bibliothèque",

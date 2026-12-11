@@ -1765,7 +1765,7 @@
   },
   "import_page": {
     "kicker_new": "Erste Bibliothek",
-    "kicker_empty": "Leere Bibliothek",
+    "kicker_existing": "Vorhandene Bibliothek",
     "title": "Holen Sie Ihre Musik herein.",
     "subtitle": "Wählen Sie einen Ordner: RustMusic liest die Tags, findet die Cover und ordnet alles nach Alben, Künstlern und Genres.",
     "name_label": "Name der Bibliothek",

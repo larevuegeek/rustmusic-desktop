@@ -1765,7 +1765,7 @@
   },
   "import_page": {
     "kicker_new": "Prima libreria",
-    "kicker_empty": "Libreria vuota",
+    "kicker_existing": "Libreria esistente",
     "title": "Porta dentro la tua musica.",
     "subtitle": "Scegli una cartella: RustMusic legge i tag, trova le copertine e ordina tutto per album, artisti e generi.",
     "name_label": "Nome della libreria",
