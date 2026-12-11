@@ -66,10 +66,15 @@ impl MusicApp {
             let ago = intl::relative_time_short(elapsed_seconds(&d.to_rfc3339(), Utc::now()).unwrap_or(0));
             t_with("library_head.scan_ago", &[("t", ago.as_str())])
         });
+        // Le sélecteur ne propose que les bibliothèques de la source choisie : celles
+        // du serveur pour un serveur, celles de cet ordinateur pour « cet ordinateur »,
+        // toutes pour « toutes les sources ».
+        let source = crate::mapper::home::sources(&self.data).get(self.source).and_then(|s| s.id);
         let libraries: Vec<_> = self
             .data
             .libraries
             .iter()
+            .filter(|l| crate::mapper::home::in_source(l.server_id, source))
             .map(|l| (l.id, l.name.clone(), intl::number(l.total_tracks), l.id == library.id))
             .collect();
         let (primary_icon, primary_label) = match (self.route(), page_head.as_ref().and_then(|(_, a)| *a)) {
