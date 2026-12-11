@@ -3583,6 +3583,7 @@
     "admin_profile": "The administrator profile can't be deleted.",
     "no_folder": "This library has no folder yet.",
     "folder_not_in_library": "This folder isn't part of the library.",
+    "server_library_local_files": "Files from this computer don't belong in a server's library.",
     "empty_name": "The name can't be empty.",
     "image_not_found": "The image can't be found.",
     "cleanup_aborted": "No image is referenced: the cleanup was cancelled to be safe.",

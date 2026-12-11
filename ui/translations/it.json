@@ -3583,6 +3583,7 @@
     "admin_profile": "Il profilo amministratore non può essere eliminato.",
     "no_folder": "Questa libreria non ha ancora nessuna cartella.",
     "folder_not_in_library": "Questa cartella non fa parte della libreria.",
+    "server_library_local_files": "I file di questo computer non vanno nella libreria di un server.",
     "empty_name": "Il nome non può essere vuoto.",
     "image_not_found": "Immagine non trovata.",
     "cleanup_aborted": "Nessuna immagine è referenziata: la pulizia è stata annullata per prudenza.",

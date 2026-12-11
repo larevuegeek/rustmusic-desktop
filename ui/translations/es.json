@@ -3583,6 +3583,7 @@
     "admin_profile": "El perfil de administrador no se puede eliminar.",
     "no_folder": "Esta biblioteca aún no tiene ninguna carpeta.",
     "folder_not_in_library": "Esta carpeta no forma parte de la biblioteca.",
+    "server_library_local_files": "Los archivos de este ordenador no van en la biblioteca de un servidor.",
     "empty_name": "El nombre no puede estar vacío.",
     "image_not_found": "No se encuentra la imagen.",
     "cleanup_aborted": "No hay ninguna imagen referenciada: la limpieza se canceló por precaución.",

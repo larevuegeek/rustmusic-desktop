@@ -367,9 +367,19 @@ impl MusicApp {
         );
     }
 
-    /// La bibliothèque où importer, s'il y en a une.
+    /// La bibliothèque de cet ordinateur ouverte, s'il y en a une. Une bibliothèque
+    /// d'un serveur n'en est pas une : ses morceaux vivent sur le serveur, pas ici.
+    pub fn local_library_id(&self) -> Option<i64> {
+        let id = self.data.library_id?;
+        self.data.libraries.iter().find(|l| l.id == id && l.server_id.is_none()).map(|l| l.id)
+    }
+
+    /// La bibliothèque où importer, s'il y en a une. Un dossier de cet ordinateur ne
+    /// va pas dans la bibliothèque d'un serveur : la question ne se pose que pour une
+    /// bibliothèque locale.
     pub fn import_library_name(&self) -> Option<String> {
-        self.data.libraries.iter().find(|l| Some(l.id) == self.data.library_id).map(|l| l.name.clone())
+        let id = self.local_library_id()?;
+        self.data.libraries.iter().find(|l| l.id == id).map(|l| l.name.clone())
     }
 
     /// `None` toutes, `Some(0)` cet ordinateur, sinon le serveur.

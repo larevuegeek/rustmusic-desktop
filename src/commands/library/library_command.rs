@@ -41,6 +41,18 @@ use crate::service::external_server::feedback_service::{self, Feedback};
 use crate::query::track::track_list_row::TrackListRow;
 use crate::helper::error::app_error::{AppError, ErrorCode};
 
+/// Un fichier ou un dossier de cet ordinateur ne va pas dans la bibliothèque d'un
+/// serveur : ses morceaux vivent sur le serveur, et son rescan le synchronise au lieu
+/// de relire le disque. L'interface passe par la page d'import dans ces cas ; cette
+/// garde couvre les appels directs.
+async fn ensure_local_library(pool: &sqlx::SqlitePool, library_id: i64) -> Result<(), AppError> {
+    let library = LibraryRepository::find_library_by_id(pool, library_id).await?;
+    if library.server_id.is_some() {
+        return Err(ErrorCode::ServerLibraryLocalFiles.into());
+    }
+    Ok(())
+}
+
 pub async fn add_files(
     app: crate::app::AppHandle,
     state: State<'_, AppState>, 
@@ -48,6 +60,7 @@ pub async fn add_files(
     files: Vec<String>
 ) -> Result<Vec<TrackListRow>, AppError> {
     
+    ensure_local_library(&state.pool, library_id).await?;
     let mut tracks: Vec<TrackListRow> = Vec::new();
 
     let ctx: LibrarySaveContext = create_context(app, &state.pool);
@@ -74,6 +87,7 @@ pub async fn add_directory(
     directory: String
 ) -> Result<Vec<TrackListRow>, AppError> {
     
+    ensure_local_library(&state.pool, library_id).await?;
     let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
     let tracks: Vec<TrackListRow> = save_dir_to_library(app, &state.pool, library_id, directory, &token).await?;
 

@@ -85,7 +85,7 @@ impl MusicApp {
             Msg::OpenFile => self.ask(crate::models::layout::Choice::PlayFile),
             Msg::Ask(choice) => self.ask(choice),
             Msg::OpenFolder => self.ask(crate::models::layout::Choice::PlayFolder),
-            Msg::AddMusic => match self.data.library_id {
+            Msg::AddMusic => match self.local_library_id() {
                 Some(library) => self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: true }),
                 None => {
                     self.history.push(Route::Import);

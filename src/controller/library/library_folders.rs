@@ -1,18 +1,38 @@
 use crate::models::library::*;
 use crate::app::music_app::MusicApp;
+use crate::models::app::Route;
 use karbon_ui::intl::t;
 use crate::commands::library::library_command;
 
 impl MusicApp {
+    /// Vrai pour une bibliothèque d'un serveur : ses morceaux vivent sur le serveur.
+    fn library_is_remote(&self, id: i64) -> bool {
+        self.data.libraries.iter().any(|l| l.id == id && l.server_id.is_some())
+    }
+
     pub(crate) fn library_folders_update(&mut self, msg: LibraryFoldersMsg) -> bool {
         match msg {
             LibraryFoldersMsg::Open => {
                 let Some(id) = self.data.library_id else { return false };
+                // Un dossier de cet ordinateur ne s'ajoute pas à la bibliothèque d'un
+                // serveur : la page d'import créera une bibliothèque locale.
+                if self.library_is_remote(id) {
+                    self.menu = None;
+                    self.history.push(Route::Import);
+                    self.load_page();
+                    return true;
+                }
                 self.open_library_folders(id);
             }
             LibraryFoldersMsg::Close => self.views.library_folders = None,
             LibraryFoldersMsg::Add => {
                 let Some(library) = self.views.library_folders.as_ref().map(|f| f.library_id) else { return false };
+                if self.library_is_remote(library) {
+                    self.views.library_folders = None;
+                    self.history.push(Route::Import);
+                    self.load_page();
+                    return true;
+                }
                 self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: false });
             }
             LibraryFoldersMsg::Rescan(dir) => {

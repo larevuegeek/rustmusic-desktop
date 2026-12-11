@@ -125,8 +125,15 @@ impl MusicApp {
             LibraryMsg::Rename(id) => return self.rename_library(id),
             LibraryMsg::Delete(id) => return self.ask_delete_library(id),
             LibraryMsg::AddFiles(library) => {
-                if !self.data.libraries.iter().any(|l| l.id == library) {
+                let Some(target) = self.data.libraries.iter().find(|l| l.id == library) else {
                     return false;
+                };
+                // Les fichiers de cet ordinateur ne vont pas dans la bibliothèque d'un
+                // serveur : la page d'import créera une bibliothèque locale.
+                if target.server_id.is_some() {
+                    self.history.push(Route::Import);
+                    self.load_page();
+                    return true;
                 }
                 self.ask(crate::models::layout::Choice::ImportFiles { library, redirect: false });
             }

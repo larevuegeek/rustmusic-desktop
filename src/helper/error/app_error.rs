@@ -29,6 +29,8 @@ pub enum ErrorCode {
     NoFolder,
     /// Ce dossier n'est pas dans la bibliothèque.
     FolderNotInLibrary,
+    /// Un fichier ou un dossier de cet ordinateur ne va pas dans la bibliothèque d'un serveur.
+    ServerLibraryLocalFiles,
     /// Le nom est vide.
     EmptyName,
     /// L'image est introuvable.
@@ -176,7 +178,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 88] = [
+    pub const ALL: [ErrorCode; 89] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -193,6 +195,7 @@ impl ErrorCode {
         Self::AdminProfile,
         Self::NoFolder,
         Self::FolderNotInLibrary,
+        Self::ServerLibraryLocalFiles,
         Self::EmptyName,
         Self::ImageNotFound,
         Self::CleanupAborted,
@@ -286,6 +289,7 @@ impl ErrorCode {
             Self::AdminProfile => "admin_profile",
             Self::NoFolder => "no_folder",
             Self::FolderNotInLibrary => "folder_not_in_library",
+            Self::ServerLibraryLocalFiles => "server_library_local_files",
             Self::EmptyName => "empty_name",
             Self::ImageNotFound => "image_not_found",
             Self::CleanupAborted => "cleanup_aborted",

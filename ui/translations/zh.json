@@ -3583,6 +3583,7 @@
         "admin_profile": "无法删除管理员配置文件。",
         "no_folder": "此音乐库还没有文件夹。",
         "folder_not_in_library": "此文件夹不属于音乐库。",
+        "server_library_local_files": "本机文件不能添加到服务器的音乐库。",
         "empty_name": "名称不能为空。",
         "image_not_found": "找不到图片。",
         "cleanup_aborted": "没有被引用的图片：为安全起见已取消清理。",

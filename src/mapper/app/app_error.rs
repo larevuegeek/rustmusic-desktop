@@ -27,6 +27,7 @@ impl ErrorCode {
             Self::AdminProfile => "errors.admin_profile",
             Self::NoFolder => "errors.no_folder",
             Self::FolderNotInLibrary => "errors.folder_not_in_library",
+            Self::ServerLibraryLocalFiles => "errors.server_library_local_files",
             Self::EmptyName => "errors.empty_name",
             Self::ImageNotFound => "errors.image_not_found",
             Self::CleanupAborted => "errors.cleanup_aborted",

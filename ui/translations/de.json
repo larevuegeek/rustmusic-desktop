@@ -3583,6 +3583,7 @@
     "admin_profile": "Das Administratorprofil kann nicht gelöscht werden.",
     "no_folder": "Diese Bibliothek hat noch keinen Ordner.",
     "folder_not_in_library": "Dieser Ordner gehört nicht zur Bibliothek.",
+    "server_library_local_files": "Dateien dieses Computers gehören nicht in die Bibliothek eines Servers.",
     "empty_name": "Der Name darf nicht leer sein.",
     "image_not_found": "Das Bild wurde nicht gefunden.",
     "cleanup_aborted": "Kein Bild ist referenziert: Die Bereinigung wurde vorsichtshalber abgebrochen.",
