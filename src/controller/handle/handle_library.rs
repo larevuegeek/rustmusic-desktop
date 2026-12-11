@@ -25,15 +25,14 @@ impl MusicApp {
                     .data
                     .libraries
                     .iter()
-                    .find(|l| match source {
-                        None => true,
-                        Some(0) => l.server_id.is_none(),
-                        Some(id) => l.server_id == Some(id),
-                    })
+                    .find(|l| crate::mapper::home::home_sources::in_source(l.server_id, source))
                     .map(|l| l.id);
-                if first.is_some() && first != self.data.library_id {
+                // Une source sans bibliothèque ne garde pas celle d'avant ouverte :
+                // sinon ses pages (dossiers, albums…) montrent encore l'autre source.
+                if first != self.data.library_id {
                     self.data.library_id = first;
                     self.load_library_data();
+                    self.load_page();
                 }
                 self.load_playlists();
                 self.load_recent();

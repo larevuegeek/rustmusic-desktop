@@ -57,14 +57,20 @@ pub(crate) fn sources(data: &Data) -> Vec<Source> {
     sources
 }
 
+/// Vrai si la bibliothèque (`server_id`) appartient à la source : `None` toutes,
+/// `Some(0)` cet ordinateur, sinon ce serveur.
+pub(crate) fn in_source(server_id: Option<i64>, source: Option<i64>) -> bool {
+    match source {
+        None => true,
+        Some(0) => server_id.is_none(),
+        Some(id) => server_id == Some(id),
+    }
+}
+
 pub(crate) fn libraries(data: &Data, source: Option<i64>) -> Vec<Library> {
     data.libraries
         .iter()
-        .filter(|l| match source {
-            None => true,
-            Some(0) => l.server_id.is_none(),
-            Some(id) => l.server_id == Some(id),
-        })
+        .filter(|l| in_source(l.server_id, source))
         .map(|l| {
             let tracks_count = t_count(l.total_tracks, "home.track_one", "home.tracks_n");
             let albums = if l.total_albums == 1 {
@@ -82,4 +88,23 @@ pub(crate) fn libraries(data: &Data, source: Option<i64>) -> Vec<Library> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_source;
+
+    #[test]
+    fn a_source_only_holds_its_own_libraries() {
+        // « Cet ordinateur » : les bibliothèques locales seulement.
+        assert!(in_source(None, Some(0)));
+        assert!(!in_source(Some(2), Some(0)));
+        // Un serveur : les siennes, pas celles d'un autre ni les locales.
+        assert!(in_source(Some(2), Some(2)));
+        assert!(!in_source(Some(3), Some(2)));
+        assert!(!in_source(None, Some(2)));
+        // « Toutes les sources » les contient toutes.
+        assert!(in_source(None, None));
+        assert!(in_source(Some(2), None));
+    }
 }
