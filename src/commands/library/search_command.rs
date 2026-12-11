@@ -18,7 +18,7 @@ pub async fn search(
     source_id: Option<i64>,
 ) -> Result<Vec<SearchResult>, AppError> {
     let limit = limit.unwrap_or(10);
-    let search_term = format!("%{}%", query.to_lowercase());
+    let search_term = crate::helper::string::string::search_like(&query);
 
     let track_limit = (limit + 1) / 2;
     let album_limit = (limit * 3 / 10).max(1);

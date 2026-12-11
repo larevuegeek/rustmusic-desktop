@@ -19,6 +19,7 @@ impl ErrorCode {
             Self::NotDoubtful => "errors.not_doubtful",
             Self::FolderNotFound => "errors.folder_not_found",
             Self::ServerPlaylistForeignTrack => "servers.playlist_foreign",
+            Self::ServerLibraryLocalFiles => "servers.library_local_files",
             Self::LastfmExpired => "lastfm.error_expired",
             Self::LastfmNoKey => "lastfm.error_no_key",
             Self::LastfmBadKey => "lastfm.error_bad_key",

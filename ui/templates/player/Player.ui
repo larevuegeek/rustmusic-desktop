@@ -109,6 +109,18 @@
                 <div class="justify-self-center w-full max-w-155 flex flex-col items-center gap-1.5 min-w-0 max-lg:max-w-none max-lg:col-span-2 max-lg:row-start-2">
                     <div class="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
                         <div class="flex items-center gap-1.5 justify-end">
+                            {#if self.views.episode.path.is_some() || !self.visible("show_player_like")}
+                            {:else if vm.liked}
+                                <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--lc-survol) text-(--lc-acc)"
+                                        aria-pressed="true" onclick={Msg::Like(vm.details.path.clone())} title={t("player.like")} aria-label={t("player.like")}>
+                                    <Icon icon="material-symbols-light:favorite-rounded" width={22} />
+                                </button>
+                            {:else}
+                                <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                                        aria-pressed="false" onclick={Msg::Like(vm.details.path.clone())} title={t("player.like")} aria-label={t("player.like")}>
+                                    <Icon icon="material-symbols-light:favorite-outline-rounded" width={22} />
+                                </button>
+                            {/if}
                             {#if self.is_shuffled()}
                                 <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)
                                                text-(--lc-acc)! after:absolute after:bottom-0.75 after:left-1/2 after:-ml-[1.5px] after:w-0.75 after:h-0.75 after:rounded-full after:bg-current hover:text-(--lc-acc)!"
@@ -183,19 +195,6 @@
                                 onclick={Msg::PlayerAddToPlaylist(vm.details.path.clone())}
                                 title={t("menu.add_to_playlist")} aria-label={t("menu.add_to_playlist")} aria-haspopup="menu" aria-expanded={self.player_add_open()}>
                             <Icon icon="material-symbols-light:playlist-add-rounded" width={22} />
-                        </button>
-                    {/if}
-                    {#if self.views.episode.path.is_some() || !self.visible("show_player_like")}
-                    {:else if vm.liked}
-                        <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)
-                                       text-[#e2566a]! dark:text-[#ff7a88]! hover:text-[#ff7a88]!"
-                                aria-pressed="true" onclick={Msg::Like(vm.details.path.clone())} title={t("player.like")} aria-label={t("player.like")}>
-                            <Icon icon="material-symbols-light:favorite-rounded" width={22} />
-                        </button>
-                    {:else}
-                        <button class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                                aria-pressed="false" onclick={Msg::Like(vm.details.path.clone())} title={t("player.like")} aria-label={t("player.like")}>
-                            <Icon icon="material-symbols-light:favorite-outline-rounded" width={22} />
                         </button>
                     {/if}
                     {#if self.visible("show_player_queue")}

@@ -62,14 +62,9 @@ pub const MAX_HEIGHT: f32 = 2000.;
 const HEIGHT_STEP: f32 = 20.;
 const SNAP: f32 = 28.;
 
-/// Taille d'un bloc dans la disposition « Équilibrée ».
-pub fn default_size(key: &str) -> Size {
-    match key {
-        "custom_mixes" | "decades" => Size::M,
-        "playlists" => Size::L,
-        "genres" => Size::S,
-        _ => Size::Xl,
-    }
+/// Taille d'un bloc dans la disposition par défaut, « En bandes » : toute la ligne (#87).
+pub fn default_size(_key: &str) -> Size {
+    Size::Xl
 }
 
 fn widget_key(key: &str) -> Option<&'static str> {
@@ -255,7 +250,14 @@ pub struct Preset {
     pub hidden: &'static [&'static str],
 }
 
-pub const PRESETS: [Preset; 3] = [
+pub const PRESETS: [Preset; 4] = [
+    Preset {
+        key: "rows",
+        label: "home.layout_rows",
+        order: ["resume", "for_you", "custom_mixes", "decades", "playlists", "genres", "recently_added", "recently_played"],
+        sizes: [Size::Xl; 8],
+        hidden: &[],
+    },
     Preset {
         key: "balanced",
         label: "home.layout_balanced",

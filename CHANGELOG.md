@@ -1,5 +1,82 @@
 # Changelog
 
+## [0.5.6] - 2026-12-11
+
+Une version façonnée par vos retours : la barre de recherche du haut se centre, l'accueil
+part d'une disposition « En bandes » plus nette, le bouton J'aime rejoint les commandes du
+lecteur avec la couleur du morceau, et les pages de la bibliothèque s'alignent sur la même
+grille. Le panneau des paroles range ses actions dans un menu « ⋯ », le bouton de la barre
+latérale peut se masquer partout, et les Réglages se replient d'un clic. Côté corrections,
+des fichiers de l'ordinateur ne peuvent plus atterrir dans une bibliothèque de serveur
+(#97), et l'en-tête de la file compte ce qui reste à écouter (#96).
+
+### Nouveautés
+- **Réglages : tout replier d'un clic** : à droite de « Rétablir », un bouton replie toutes les
+  sections de la page, puis les déplie de nouveau. Il apparaît dès qu'une page a au moins
+  deux sections repliables.
+- **Barre de recherche du haut** (#88) : centrée par défaut, les flèches à gauche et les
+  boutons à droite gardant chacun leur place ; en fenêtre étroite, c'est elle qui rétrécit
+  d'abord. Réglages → Apparence → Boutons affichés, « Barre de recherche » : Centrée ou
+  À gauche, comme avant. Merci à @Neo-Hamilton.
+- **Accueil par défaut** (#87) : nouvelle disposition « En bandes », un bloc par ligne, tous
+  sur toute la largeur ; c'est désormais celle de départ et celle du bouton « Par défaut ».
+  « Équilibrée » reste au choix dans Personnaliser, et une disposition déjà enregistrée ne
+  change pas. Merci à @Neo-Hamilton.
+- **Bouton J'aime du lecteur** (#90) : il rejoint les commandes centrales, à gauche
+  d'Aléatoire, ce qui équilibre les deux côtés du bouton Lecture. Un titre aimé prend la
+  couleur du morceau, comme dans les listes, au lieu du rose fixe ; le mini-lecteur aussi.
+  Merci à @Neo-Hamilton.
+- **Pages de la bibliothèque** (#86) : Genres, Années et Qualité prennent la grille
+  d'Albums, avec autant de colonnes à largeur égale ; la recherche de Genres a la même
+  largeur que celle des autres pages. Le « Filtrer N… » du champ compte ce qui reste une
+  fois les filtres appliqués. Albums et Artistes proposent « Mix aléatoire » en en-tête ;
+  « Ajouter un dossier » reste dans Gérer → Dossiers. Merci à @Neo-Hamilton.
+- **Bouton de la barre latérale** (#89) : « Replier / déplier la barre latérale » se masque
+  aussi quand la barre est repliée. Masqué en haut, il passe dans la barre latérale : entrée
+  « Replier la barre latérale » du menu « ⋯ » (à côté de Fichier / Dossier, ou du choix de
+  bibliothèque) une fois dépliée, bouton en tête de la colonne une fois repliée. Sans menu
+  « ⋯ » disponible, il revient dans la barre du haut. Merci à @Neo-Hamilton.
+- **Panneau des paroles** (#91) : les badges disent ce qui est synchronisé, « Ligne par
+  ligne » ou « Mot à mot ». Le choix Mot à mot / Ligne par ligne et les actions
+  (Enregistrer, Télécharger en texte, Imprimer, Rechercher à nouveau) passent dans un menu
+  « ⋯ », ce qui laisse la place au titre et à la source. Sans paroles, le grand bouton
+  « Rechercher à nouveau » reste au centre. Merci à @Neo-Hamilton.
+- **Lecteur en grand** (#93, #94) : le lecteur à gauche et le panneau de la file et des
+  paroles partagent un seul fond, d'un seul tenant : l'interface floutée par défaut, ou la
+  pochette floutée. Les deux volets glissent l'un vers l'autre sans jointure ; l'ombre
+  n'apparaît que sur le panneau seul, lecteur masqué. Une animation en fondu est aussi
+  proposée. Le fond et l'animation se règlent depuis le panneau (icône à côté de « Masquer
+  le lecteur ») ou dans Paramètres → Apparence → Lecteur. Le halo de la pochette ne se
+  rétrécit plus à la fin de l'ouverture. Sur une fenêtre étroite, la taille du fichier
+  s'efface de la ligne audio pour que le badge de sortie reste à côté du format.
+  Merci à @Neo-Hamilton.
+
+### Corrections
+- **Import local et serveurs** (#97) : un dossier ou des fichiers de l'ordinateur ajoutés
+  alors qu'une bibliothèque de serveur (Emby, Jellyfin, Subsonic…) était ouverte partaient
+  dans cette bibliothèque : « Cet ordinateur » restait à 0 titre et le rescan ne relisait
+  jamais ces fichiers. Ils vont désormais toujours dans une bibliothèque de l'ordinateur
+  (l'ouverte, sinon celle par défaut, sinon la première, sinon une nouvelle). Choisir une
+  source sans bibliothèque ferme celle qui était ouverte, sans laisser ses dossiers à
+  l'écran, et le sélecteur de l'en-tête ne montre que les bibliothèques de la source
+  choisie. La page d'import n'annonce « Première bibliothèque » que s'il n'en existe aucune
+  sur l'ordinateur. Les titres déjà rangés dans un serveur n'y sont pas déplacés : il suffit
+  de réimporter le dossier. Merci à @backtracker pour l'enquête.
+- **En-tête de la file** (#96) : le nombre de morceaux et la durée comptent ce qui reste à
+  écouter, morceau en cours compris, et baissent au fil de la lecture. La durée déduit la
+  partie déjà écoutée du morceau en cours. Merci à @Neo-Hamilton.
+- **Recherche et apostrophes** (#95) : « D'Angelo » tapé au clavier trouve aussi
+  « D’Angelo » écrit avec l'apostrophe typographique, et inversement : recherche globale,
+  pages Artistes et Albums, onglet Morceaux et compositeurs. Les noms restent tels que les
+  tags les donnent. Merci à @Neo-Hamilton.
+- **Accès aux réglages** (#92) : « Profil et menu » ne se masque plus dans la barre du haut,
+  son menu menant aux réglages ; il était possible de ne plus trouver les réglages une fois
+  la barre latérale repliée. Nouveau raccourci Ctrl+, (⌘+, sous macOS) pour les ouvrir,
+  modifiable dans Réglages → Raccourcis, où les touches de ponctuation s'affichent telles
+  qu'elles sont gravées (« , », « = », « - »). Merci à @Neo-Hamilton.
+- **Page Mix** : le bouton « Créer un mix » de l'en-tête ouvrait l'ajout d'un dossier ; il
+  ouvre maintenant la création d'un mix, comme la carte de la page.
+
 ## [0.5.5] - 2026-12-10
 
 La file et les paroles se réunissent dans un seul panneau, avec le lecteur en grand à

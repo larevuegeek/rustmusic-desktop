@@ -26,7 +26,7 @@ const LOSSLESS_FORMATS: &str = "'FLAC','ALAC','WAV','AIFF','AIF','APE','WV','WAV
 /// Clauses WHERE de l'onglet Morceaux : recherche (3 `?`), couverture, qualité, favoris, genre (1 `?`).
 /// Les liaisons suivent cet ordre : motif ×3 si recherche, puis genre.
 fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilters<'_>) -> (&'static str, String, Option<String>) {
-    let like_pattern = filter.map(|f| format!("%{}%", f.to_lowercase()));
+    let like_pattern = filter.map(crate::helper::string::string::search_like);
     let filter_clause = if like_pattern.is_some() {
         "AND (LOWER(lt.title) LIKE ? OR LOWER(a.name) LIKE ? OR LOWER(la.title) LIKE ?)"
     } else {
@@ -1026,7 +1026,7 @@ impl LibraryTrackRepository {
             -- Titre exact, puis qui commence par la recherche, puis un mot qui commence
             -- par elle, puis qui la contient ; enfin les morceaux trouvés par l'artiste.
             ORDER BY CASE
-                    WHEN LOWER(lt.title) = ?5 THEN 0
+                    WHEN LOWER(lt.title) LIKE ?5 THEN 0
                     WHEN LOWER(lt.title) LIKE ?6 THEN 1
                     WHEN LOWER(lt.title) LIKE ?7 THEN 2
                     WHEN LOWER(lt.title) LIKE ?1 THEN 3

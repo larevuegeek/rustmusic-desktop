@@ -53,10 +53,10 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("pins_hint_dismissed", "false"), ("show_pinned_albums", "true"), ("show_pinned_artists", "true"),
     ("show_help_bubbles", "true"), ("auto_download_artist_images", "true"), ("podcast_speed", "1"),
     ("podcast_refresh", "6h"), ("podcast_cleanup", "24h"), ("network_players", "false"), ("airplay", "false"),
-    ("artist_check_auto", "false"), ("accent_color", ""), ("mini_volume_layout", "vertical"), ("now_playing_pane", "stage"),
+    ("artist_check_auto", "false"), ("accent_color", ""), ("mini_volume_layout", "vertical"), ("now_playing_pane", "stage"), ("now_playing_backdrop", "interface"), ("now_playing_motion", "shutters"),
     ("blurred_backgrounds", "precomputed"), ("visual_effects", "auto"), ("shortcuts", ""), ("global_hotkeys", "false"), ("global_shortcuts", ""),
     ("show_sidebar_playlists", "true"), ("home_hidden", "[]"), ("home_order", "[]"), ("home_sizes", "{}"), ("home_heights", "{}"),
-    ("show_home_customize", "true"), ("show_home_add_music", "true"), ("show_top_sidebar_toggle", "true"), ("show_top_history", "true"), ("show_top_search", "true"), ("show_top_mini", "true"), ("show_top_profile", "true"),
+    ("show_home_customize", "true"), ("show_home_add_music", "true"), ("show_top_sidebar_toggle", "true"), ("show_top_history", "true"), ("show_top_search", "true"), ("top_search_align", "center"), ("show_top_mini", "true"), ("show_top_profile", "true"),
     ("show_expanded_library", "true"), ("show_expanded_folders", "true"), ("show_expanded_rescan", "true"), ("show_expanded_settings", "true"),
     ("show_collapsed_library", "true"), ("show_collapsed_rescan", "true"), ("show_collapsed_profile", "true"),
     ("show_collapsed_folders", "true"), ("show_player_like", "true"), ("show_player_queue", "true"), ("show_player_lyrics", "true"), ("show_player_add", "true"), ("show_player_output", "true"), ("player_artists", "track"),
@@ -76,8 +76,8 @@ pub const SECTIONS: &[(SettingsPage, &str, &str, &str, &str, &str, &[&str], Opti
      &["theme", "contrast", "show_help_bubbles", "show_open_buttons", "show_pinned_albums", "show_pinned_artists", "show_liked_in_playlists",
        "show_recent_in_playlists", "show_recent_in_home", "show_favorites", "library_tabs_position", "library_tabs", "sidebar_order",
        "sidebar_playlists_order", "pins_hint_dismissed", "window_controls_style", "window_controls_position", "home_hidden", "home_order", "home_sizes", "home_heights",
-       "show_home_customize", "show_home_add_music", "show_top_sidebar_toggle", "show_top_history", "show_top_search", "show_sleep_timer", "show_whats_new_button", "show_theme_toggle", "show_top_mini", "show_top_profile",
-       "show_expanded_library", "show_expanded_folders", "show_expanded_rescan", "show_expanded_settings", "show_collapsed_library", "show_collapsed_folders", "show_collapsed_rescan", "show_collapsed_profile", "show_player_like", "show_player_queue", "show_player_lyrics", "show_player_add", "show_player_output", "player_artists", "now_playing_pane"], None),
+       "show_home_customize", "show_home_add_music", "show_top_sidebar_toggle", "show_top_history", "show_top_search", "top_search_align", "show_sleep_timer", "show_whats_new_button", "show_theme_toggle", "show_top_mini", "show_top_profile",
+       "show_expanded_library", "show_expanded_folders", "show_expanded_rescan", "show_expanded_settings", "show_collapsed_library", "show_collapsed_folders", "show_collapsed_rescan", "show_collapsed_profile", "show_player_like", "show_player_queue", "show_player_lyrics", "show_player_add", "show_player_output", "player_artists", "now_playing_pane", "now_playing_backdrop", "now_playing_motion"], None),
     (SettingsPage::Audio, "audio", "material-symbols:speaker-outline-rounded", "settings.audio", "settings.audio_hint", "settings.audio_desc", &["wasapi_exclusive", "dsd_dop", "release_output_on_pause"], None),
     (SettingsPage::Network, "network", "material-symbols:cast-rounded", "settings.network", "settings.network_hint", "settings.network_desc", &[], None),
     (SettingsPage::Servers, "servers", "material-symbols:dns-outline-rounded", "settings.servers", "settings.servers_hint", "settings.servers_desc", &[], None),
@@ -366,6 +366,8 @@ impl MusicApp {
             SettingsPage::About => self.settings_about(),
         };
         let search = self.views.settings.search.clone();
+        let folds: Vec<&OptionGroup> = groups.iter().filter(|g| g.fold.is_some() && !g.rows.is_empty()).collect();
+        let fold_all = (folds.len() >= 2 && search.trim().is_empty()).then(|| folds.iter().any(|g| !g.closed));
         let none_found = (!search.trim().is_empty() && groups.iter().all(|g| g.rows.is_empty()))
             .then(|| t_with("settings.search_empty", &[("query", search.trim())]));
         SettingsView {
@@ -373,6 +375,7 @@ impl MusicApp {
             title: t(section.3),
             desc: t(section.5),
             modified_items: (!modified_items.is_empty()).then(|| (modified_items.len(), t(if modified_items.len() > 1 { "settings.modified_many" } else { "settings.modified_one" }))),
+            fold_all,
             groups: groups.into_iter().filter(|g| !g.rows.is_empty() || g.title.is_none()).collect(),
             search,
             none_found,

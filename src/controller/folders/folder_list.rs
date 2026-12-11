@@ -6,7 +6,11 @@ use crate::commands::library::library_command;
 
 impl MusicApp {
     pub(crate) fn folders_open(&mut self) {
-        let Some(library) = self.data.library_id else { return };
+        // Sans bibliothèque, rien de l'ancienne ne reste affiché.
+        let Some(library) = self.data.library_id else {
+            self.views.folders = None;
+            return;
+        };
         if !self.views.folders.as_ref().is_some_and(|p| p.library_id == library) {
             self.views.folders = Some(FoldersPage { library_id: library, sort: "name", ..Default::default() });
         }

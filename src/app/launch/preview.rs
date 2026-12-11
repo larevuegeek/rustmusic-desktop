@@ -51,6 +51,10 @@ pub fn export(
             true
         });
     }
+    // Source choisie après l'ouverture (« --source 1 ») : cet ordinateur 0, puis les serveurs.
+    if let Some(i) = value("--source").and_then(|v| v.parse().ok()) {
+        music.export_msgs.push(crate::models::app::Msg::ChooseSource(i));
+    }
     // Sélecteur de l'accent personnalisé ouvert (« --open accent-picker »).
     if value("--open").as_deref() == Some("accent-picker") {
         music.export_msgs.push(crate::models::app::Msg::Settings(crate::models::settings::SettingsMsg::AccentPicker));
@@ -175,11 +179,21 @@ pub fn export(
         music.export_msgs.push(crate::models::app::Msg::Tags(crate::models::tags::TagsMsg::AuditPick(n)));
     }
     // File ou paroles avec le panneau « En cours » ou le fond flouté (« --open queue:stage »,
-    // « queue:blur », « lyrics:stage », « lyrics:blur »).
-    if let Some((panel, pane)) = value("--open").as_deref().and_then(|o| o.split_once(':')).filter(|(p, m)| matches!(*p, "queue" | "lyrics") && matches!(*m, "stage" | "blur")) {
+    // « queue:blur », « lyrics:stage », « lyrics:blur »), « :display » : menu Affichage ouvert,
+    // « :more » : menu « ⋯ » des paroles ouvert.
+    let open = value("--open").unwrap_or_default();
+    let (open, more) = open.strip_suffix(":more").map_or((open.as_str(), false), |o| (o, true));
+    let (open, display) = open.strip_suffix(":display").map_or((open, false), |o| (o, true));
+    if let Some((panel, pane)) = open.split_once(':').filter(|(p, m)| matches!(*p, "queue" | "lyrics") && matches!(*m, "stage" | "blur")) {
         use crate::models::app::{Menu, Msg};
         music.export_msgs.push(Msg::Settings(crate::models::settings::SettingsMsg::Set("now_playing_pane", pane.into())));
         music.export_msgs.push(Msg::Menu(if panel == "queue" { Menu::File } else { Menu::Lyrics }));
+        if display {
+            music.export_msgs.push(Msg::StageDisplay(true));
+        }
+        if more {
+            music.export_msgs.push(Msg::LyricsMenu(true));
+        }
     }
     // Paroles : ouvertes par un message, qui lance aussi leur chargement.
     if value("--open").as_deref() == Some("lyrics") {

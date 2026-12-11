@@ -367,9 +367,22 @@ impl MusicApp {
         );
     }
 
-    /// La bibliothèque où importer, s'il y en a une.
+    /// La bibliothèque locale où importer, jamais celle d'un serveur (#97).
+    pub fn import_library_id(&self) -> Option<i64> {
+        crate::mapper::library::library_scope::import_target(&self.data.libraries, self.data.library_id)
+    }
+
+    /// Son nom ; aucun : la page d'import en crée une.
     pub fn import_library_name(&self) -> Option<String> {
-        self.data.libraries.iter().find(|l| Some(l.id) == self.data.library_id).map(|l| l.name.clone())
+        let id = self.import_library_id()?;
+        self.data.libraries.iter().find(|l| l.id == id).map(|l| l.name.clone())
+    }
+
+    /// « Bibliothèque vide », ou « Importer dans » quand elle a déjà des titres.
+    pub fn import_kicker(&self) -> String {
+        let id = self.import_library_id();
+        let filled = self.data.libraries.iter().any(|l| Some(l.id) == id && l.total_tracks > 0);
+        karbon_ui::intl::t(if filled { "import_page.kicker_into" } else { "import_page.kicker_empty" })
     }
 
     /// `None` toutes, `Some(0)` cet ordinateur, sinon le serveur.

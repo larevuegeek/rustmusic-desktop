@@ -75,7 +75,7 @@
             </div>
             {#if self.has_track() && !self.mini_episode() && self.data.player.radio.is_none()}
                 {#if self.mini_liked()}
-                    <button class="self-start w-8 h-8 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--lc-survol) text-[#ff7a88]"
+                    <button class="self-start w-8 h-8 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--lc-survol) text-(--lc-acc)"
                             title={t("player.like")} aria-label={t("player.like")} aria-pressed="true" onclick={Msg::Like(vm.details.path.clone())}>
                         <Icon icon="material-symbols:favorite-rounded" width={20} />
                     </button>

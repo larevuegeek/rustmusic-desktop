@@ -19,41 +19,41 @@
     </div>
     <div class="flex items-center gap-1 shrink-0">
         {@include "StageToggle.ui"}
-        {#if ly.status == LyricsStatus::Ready && !ly.words.is_empty()}
-            {@const words = self.lyrics_words()}
-            <div class="mr-1 flex items-center p-0.5 rounded-full bg-white/10 border border-white/10" role="radiogroup" aria-label={t("lyrics.follow")}>
-                {#if words}
-                    <div class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold bg-white text-neutral-900" role="radio" aria-checked="true">{t("lyrics.words")}</div>
-                    <button class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold cursor-pointer text-white/65 hover:text-white transition-colors"
-                            role="radio" aria-checked="false" onclick={Msg::LyricsWords(false)}><div>{t("lyrics.lines")}</div></button>
-                {:else}
-                    <button class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold cursor-pointer text-white/65 hover:text-white transition-colors"
-                            role="radio" aria-checked="false" onclick={Msg::LyricsWords(true)}><div>{t("lyrics.words")}</div></button>
-                    <div class="h-6 px-2.5 flex items-center rounded-full text-[11px] font-semibold bg-white text-neutral-900" role="radio" aria-checked="true">{t("lyrics.lines")}</div>
-                {/if}
-            </div>
-        {/if}
-        {#if ly.status == LyricsStatus::Ready && ly.savable}
-            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                    aria-label={self.lyrics_save_title()} title={self.lyrics_save_title()} onclick={Msg::LyricsSave}>
-                {#if ly.saving}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={14} /></div>{:else}<Icon icon="lucide:save" width={14} />{/if}
-            </button>
-        {/if}
         {#if ly.status == LyricsStatus::Ready}
-            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                    aria-label={t("lyrics.download")} title={t("lyrics.download")} onclick={Msg::LyricsDownload}>
-                <Icon icon="lucide:download" width={14} />
+            <button id="lyrics.more" class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    class:rg-panel-tool-on={self.views.lyrics_menu} aria-label={t("lyrics.more")} title={t("lyrics.more")}
+                    aria-haspopup="menu" aria-expanded={self.views.lyrics_menu} onclick={Msg::LyricsMenu(!self.views.lyrics_menu)}>
+                {#if ly.saving || ly.refreshing}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={16} /></div>{:else}<Icon icon="material-symbols:more-horiz" width={18} />{/if}
             </button>
-            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                    aria-label={t("lyrics.print")} title={t("lyrics.print")} onclick={Msg::LyricsPrint(LyricsPrintMsg::Open)}>
-                <Icon icon="lucide:printer" width={14} />
-            </button>
-        {/if}
-        {#if ly.status == LyricsStatus::Ready || ly.status == LyricsStatus::Empty}
-            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                    aria-label={t("lyrics.search_again")} title={t("lyrics.search_again")} onclick={Msg::LyricsRefresh}>
-                {#if ly.refreshing}<div class="flex animate-spin"><Icon icon="lucide:refresh-cw" width={14} /></div>{:else}<Icon icon="lucide:refresh-cw" width={14} />{/if}
-            </button>
+            {#if self.views.lyrics_menu}
+                <k-popover anchor="lyrics.more" placement="bottom-end" offset="6" aria-label={t("lyrics.more")} onclose={Msg::LyricsMenu(false)} class="rg-menu w-64">
+                    {#if !ly.words.is_empty()}
+                        {@const words = self.lyrics_words()}
+                        <div class="px-1.5 pt-1.5 pb-2 flex flex-col gap-2">
+                            <div class="text-[12px] font-semibold text-(--rg-mu)">{t("lyrics.follow")}</div>
+                            <div class="grid grid-cols-2 gap-1 p-0.75 rounded-[10px] bg-(--rg-s2) dark:bg-white/6" role="radiogroup" aria-label={t("lyrics.follow")}>
+                                {#if words}
+                                    <div class="h-7.5 px-2 flex items-center justify-center rounded-lg text-[12.5px] font-semibold whitespace-nowrap bg-(--rg-carte) text-(--rg-tx) dark:bg-white dark:text-neutral-900" role="radio" aria-checked="true">{t("lyrics.word_synced")}</div>
+                                    <button class="h-7.5 px-2 flex items-center justify-center rounded-lg text-[12.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) dark:text-white/72 dark:hover:text-white transition-colors"
+                                            role="radio" aria-checked="false" onclick={Msg::LyricsWords(false)}><div>{t("lyrics.synced")}</div></button>
+                                {:else}
+                                    <button class="h-7.5 px-2 flex items-center justify-center rounded-lg text-[12.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) dark:text-white/72 dark:hover:text-white transition-colors"
+                                            role="radio" aria-checked="false" onclick={Msg::LyricsWords(true)}><div>{t("lyrics.word_synced")}</div></button>
+                                    <div class="h-7.5 px-2 flex items-center justify-center rounded-lg text-[12.5px] font-semibold whitespace-nowrap bg-(--rg-carte) text-(--rg-tx) dark:bg-white dark:text-neutral-900" role="radio" aria-checked="true">{t("lyrics.synced")}</div>
+                                {/if}
+                            </div>
+                        </div>
+                        <div class="h-px mx-2 mb-1 bg-(--rg-bd) dark:bg-white/8"></div>
+                    {/if}
+                    {#if ly.savable}
+                        <MenuItem icon="lucide:save" onclick={Msg::LyricsSave}>{t("lyrics.save")}</MenuItem>
+                    {/if}
+                    <MenuItem icon="lucide:download" onclick={Msg::LyricsDownload}>{t("lyrics.download")}</MenuItem>
+                    <MenuItem icon="lucide:printer" onclick={Msg::LyricsPrint(LyricsPrintMsg::Open)}>{t("lyrics.print")}</MenuItem>
+                    <div class="h-px mx-2 my-1 bg-(--rg-bd) dark:bg-white/8"></div>
+                    <MenuItem icon="lucide:refresh-cw" onclick={Msg::LyricsRefresh}>{t("lyrics.search_again")}</MenuItem>
+                </k-popover>
+            {/if}
         {/if}
     </div>
 </div>

@@ -66,15 +66,20 @@ impl MusicApp {
             let ago = intl::relative_time_short(elapsed_seconds(&d.to_rfc3339(), Utc::now()).unwrap_or(0));
             t_with("library_head.scan_ago", &[("t", ago.as_str())])
         });
+        // Le sélecteur ne montre que la source choisie ; « Toutes » les montre toutes (#97).
+        let sources = crate::mapper::home::sources(&self.data);
+        let source = sources.get(self.source).or(sources.first()).and_then(|s| s.id);
         let libraries: Vec<_> = self
             .data
             .libraries
             .iter()
+            .filter(|l| crate::mapper::library::library_scope::in_source(l.server_id, source) || l.id == library.id)
             .map(|l| (l.id, l.name.clone(), intl::number(l.total_tracks), l.id == library.id))
             .collect();
         let (primary_icon, primary_label) = match (self.route(), page_head.as_ref().and_then(|(_, a)| *a)) {
             (_, Some((icon, key))) => (icon, t(key)),
             (Route::Library(Section::Tracks), _) => ("material-symbols:play-arrow-rounded", t("library_head.play_all")),
+            (Route::Library(Section::Albums | Section::Artists), _) => ("material-symbols:shuffle-rounded", t("genres_view.random_mix")),
             _ => ("material-symbols:add-rounded", t("library_head.add_folder")),
         };
         let state = if self.data.scan.is_some() || dirs.iter().any(|d| d.scan_status == "scanning") {

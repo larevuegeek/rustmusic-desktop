@@ -8,7 +8,7 @@
                 <div class="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-(--rg-gtx)">
                     <Icon icon="material-symbols:library-music-outline-rounded" width={18} />
                     {#if let Some(name) = &self.import_library_name()}
-                        <div>{t("import_page.kicker_empty")}</div>
+                        <div>{self.import_kicker()}</div>
                         <div class="normal-case tracking-normal font-medium text-(--rg-tx2)">· {name}</div>
                     {/if}
                     {#if self.import_library_name().is_none()}<div>{t("import_page.kicker_new")}</div>{/if}

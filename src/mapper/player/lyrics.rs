@@ -90,15 +90,6 @@ impl MusicApp {
         })
     }
 
-    /// Bulle du bouton enregistrer : les mots trouvés sur LRCLIB vont dans un `.lyricsfile.yaml`.
-    pub fn lyrics_save_title(&self) -> String {
-        use karbon_ui::intl::t;
-        match self.views.lyrics.words_online {
-            true => format!("{} · {} (.lyricsfile.yaml)", t("lyrics.words_found"), t("lyrics.save")),
-            false => t("lyrics.save"),
-        }
-    }
-
     /// Sous « Pas de paroles » : rien de trouvé, ou du texte brut masqué par les réglages.
     pub fn lyrics_empty_desc(&self) -> String {
         karbon_ui::intl::t(if self.views.lyrics.plain_hidden { "lyrics.plain_hidden_desc" } else { "lyrics.empty_desc" })

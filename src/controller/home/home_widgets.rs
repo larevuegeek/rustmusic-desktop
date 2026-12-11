@@ -89,7 +89,7 @@ impl MusicApp {
                 };
                 self.home_commit(next);
             }
-            HomeMsg::Reset => return self.home_update(HomeMsg::Preset("balanced")),
+            HomeMsg::Reset => return self.home_update(HomeMsg::Preset("rows")),
             HomeMsg::Undo | HomeMsg::Redo => {
                 let undo = msg == HomeMsg::Undo;
                 let edit = &mut self.views.home_edit;

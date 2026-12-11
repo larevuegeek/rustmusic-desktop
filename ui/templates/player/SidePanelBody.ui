@@ -1,0 +1,26 @@
+    {@const backdrop_left = false}{@include "PanelBackdrop.ui"}
+    {#if stage}<div class="absolute inset-0 bg-black/20 max-lg:hidden"></div>{/if}
+
+    <div class="relative z-20 shrink-0 flex justify-center px-5 pt-4 pb-1.5">
+        <div class="flex items-center p-1 gap-0.5 rounded-full bg-black/25 border border-white/10" role="tablist" aria-label={t("queue_panel.content")}>
+            {#if lyrics_tab}
+                <button class="h-8 px-4 flex items-center gap-1.75 rounded-full text-[13px] font-semibold cursor-pointer text-white/75 hover:text-white transition-colors"
+                        role="tab" aria-selected="false" onclick={Msg::Menu(Menu::File)}><Icon icon="lucide:list-music" width={15} /><div>{t("queue_panel.tab")}</div></button>
+                <div class="h-8 px-4 flex items-center gap-1.75 rounded-full text-[13px] font-semibold bg-white text-neutral-900" role="tab" aria-selected="true"><Icon icon="lucide:mic-vocal" width={15} /><div>{t("player.lyrics")}</div></div>
+            {:else}
+                <div class="h-8 px-4 flex items-center gap-1.75 rounded-full text-[13px] font-semibold bg-white text-neutral-900" role="tab" aria-selected="true"><Icon icon="lucide:list-music" width={15} /><div>{t("queue_panel.tab")}</div></div>
+                <button class="h-8 px-4 flex items-center gap-1.75 rounded-full text-[13px] font-semibold cursor-pointer text-white/75 hover:text-white transition-colors"
+                        role="tab" aria-selected="false" onclick={Msg::Menu(Menu::Lyrics)}><Icon icon="lucide:mic-vocal" width={15} /><div>{t("player.lyrics")}</div></button>
+            {/if}
+        </div>
+        <button class="absolute right-4 top-4 w-8.5 h-8.5 rounded-[10px] flex items-center justify-center cursor-pointer bg-white/8 text-white/80 hover:text-white hover:bg-white/15 transition-colors"
+                aria-label={t("common.close")} title={t("common.close")} onclick={Msg::CloseMenu}>
+            <Icon icon="lucide:x" width={16} />
+        </button>
+    </div>
+
+    {#if lyrics_tab}
+        {@include "LyricsTab.ui"}
+    {:else if let Some(q) = self.queue_panel()}
+        {@include "QueueTab.ui"}
+    {/if}

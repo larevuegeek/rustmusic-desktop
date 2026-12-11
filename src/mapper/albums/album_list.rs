@@ -58,7 +58,7 @@ impl AlbumsPage {
 
 /// Les albums que montrent les filtres de la page, dans l'ordre choisi, avec leur lettre.
 pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -> Vec<(&'a AlbumListRow, &'static str)> {
-    let q = page.search_term.trim().to_lowercase();
+    let q = crate::helper::string::string::search_fold(page.search_term.trim());
     let delimiters = delimiters();
     let mut list: Vec<(&AlbumListRow, String, &'static str)> = albums
         .iter()
@@ -72,6 +72,15 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
         _ => list.sort_by(|x, y| natural_cmp(&x.1, &y.1)),
     }
     list.into_iter().map(|(a, _, l)| (a, l)).collect()
+}
+
+/// Albums retenus par les filtres, recherche non comprise : le nombre du champ.
+pub(crate) fn albums_filterable(page: &AlbumsPage, albums: &[AlbumListRow]) -> usize {
+    if !page.filters.is_active() {
+        return albums.len();
+    }
+    let delimiters = delimiters();
+    albums.iter().filter(|a| page.filters.album_passes(a, &delimiters)).count()
 }
 
 /// Ce que coche la sélection sur une carte d'album.
@@ -130,7 +139,7 @@ impl MusicApp {
             sort_icon,
             sorts,
             views,
-            placeholder: t_with("albums_view.filter", &[("n", &intl::number(self.data.albums.len() as i64))]),
+            placeholder: t_with("albums_view.filter", &[("n", &intl::number(albums_filterable(page, &self.data.albums) as i64))]),
             empty: t("albums_view.no_match"),
             letters,
         })

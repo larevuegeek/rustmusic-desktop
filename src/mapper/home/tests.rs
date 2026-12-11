@@ -69,8 +69,13 @@ mod layout {
 
     const ORDER: [&str; 8] = ["resume", "for_you", "custom_mixes", "decades", "playlists", "genres", "recently_added", "recently_played"];
 
+    /// Les tailles de la disposition « Équilibrée », qui mêle les largeurs.
+    fn balanced() -> Sizes {
+        preset("balanced").unwrap().sizes()
+    }
+
     fn sizes(pairs: &[(&'static str, Size)]) -> Sizes {
-        let mut sizes = parse_sizes(None);
+        let mut sizes = balanced();
         sizes.extend(pairs.iter().copied());
         sizes
     }
@@ -96,7 +101,7 @@ mod layout {
 
     #[test]
     fn blocks_are_placed_row_by_row_in_order() {
-        let s = parse_sizes(None);
+        let s = balanced();
         let four = spans(&place(&ORDER, &s, 4, true));
         assert_eq!(&four[4..6], [("playlists", 3), ("genres", 1)]);
         // À 3 colonnes, « genres » est seul sur sa ligne : comblé, ou suivi d'un espace libre.
@@ -118,7 +123,7 @@ mod layout {
     #[test]
     fn dropped_beside_a_full_row_the_widest_block_gives_a_column() {
         // Ligne « custom_mixes M + decades M » pleine à 4 colonnes.
-        let (order, s) = drop(&ORDER, &parse_sizes(None), &[], "genres", DropAt::Beside { target: "decades", before: false }, 4);
+        let (order, s) = drop(&ORDER, &balanced(), &[], "genres", DropAt::Beside { target: "decades", before: false }, 4);
         assert_eq!(&order[2..5], ["custom_mixes", "decades", "genres"]);
         assert_eq!((s["custom_mixes"], s["decades"], s["genres"]), (Size::S, Size::M, Size::S));
         // Ligne « S S S S » : rien ne cède, le bloc garde sa taille.
@@ -130,14 +135,14 @@ mod layout {
 
     #[test]
     fn dropped_between_two_rows_a_block_takes_the_whole_row() {
-        let (order, s) = drop(&ORDER, &parse_sizes(None), &[], "genres", DropAt::Between { target: "resume", before: false }, 4);
+        let (order, s) = drop(&ORDER, &balanced(), &[], "genres", DropAt::Between { target: "resume", before: false }, 4);
         assert_eq!(&order[..2], ["resume", "genres"]);
         assert_eq!(s["genres"], Size::Xl);
     }
 
     #[test]
     fn only_the_last_target_counts_since_sizes_come_from_the_start() {
-        let start = parse_sizes(None);
+        let start = balanced();
         let (_, first) = drop(&ORDER, &start, &[], "genres", DropAt::Between { target: "resume", before: false }, 4);
         let _ = first;
         let (order, s) = drop(&ORDER, &start, &[], "genres", DropAt::Beside { target: "decades", before: false }, 4);
@@ -156,16 +161,31 @@ mod layout {
     fn corrupted_settings_give_the_default_layout() {
         assert_eq!(parse_sizes(Some("x")), parse_sizes(None));
         assert_eq!(parse_sizes(Some(r#"{"genres":"XXL","inconnu":"S","for_you":"S"}"#))["for_you"], Size::S);
-        assert_eq!(parse_sizes(Some(r#"{"genres":"XXL"}"#))["genres"], Size::S);
+        assert_eq!(parse_sizes(Some(r#"{"genres":"XXL"}"#))["genres"], Size::Xl);
         assert!(parse_heights(Some("x")).is_empty());
         assert_eq!(parse_heights(Some(r#"{"resume":5,"genres":9000,"inconnu":300}"#)).into_iter().collect::<Vec<_>>(), [("genres", 2000), ("resume", 140)]);
     }
 
     #[test]
-    fn the_default_layout_is_the_balanced_preset() {
-        let balanced = preset("balanced").unwrap();
-        assert!(balanced.matches(&ORDER, &parse_sizes(None), &[]));
+    fn the_default_layout_is_the_full_rows_preset() {
+        assert_eq!(PRESETS[0].key, "rows");
+        assert!(preset("rows").unwrap().matches(&ORDER, &parse_sizes(None), &[]));
+        assert!(!preset("balanced").unwrap().matches(&ORDER, &parse_sizes(None), &[]));
         assert!(!preset("clean").unwrap().matches(&ORDER, &parse_sizes(None), &[]));
+    }
+
+    #[test]
+    fn full_rows_put_one_block_per_row_and_hide_nothing() {
+        let rows_preset = preset("rows").unwrap();
+        assert!(rows_preset.hidden.is_empty());
+        assert_eq!(rows_preset.order, preset("balanced").unwrap().order);
+        assert!(rows(&ORDER, &rows_preset.sizes(), 4).iter().all(|r| r.len() == 1 && r[0].span == 4));
+    }
+
+    #[test]
+    fn a_saved_layout_keeps_its_sizes() {
+        let saved = sizes_json(&balanced());
+        assert_eq!(parse_sizes(Some(&saved)), balanced());
     }
 }
 

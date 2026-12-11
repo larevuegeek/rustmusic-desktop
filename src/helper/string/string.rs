@@ -217,9 +217,26 @@ pub fn initial(text: &str) -> String {
     text.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
 }
 
+/// Texte comparé par les recherches : minuscules, apostrophes courbes ramenées à « ' » (#95).
+pub fn search_fold(text: &str) -> String {
+    text.to_lowercase().replace(['’', '‘', 'ʼ', '`', '´'], "'")
+}
+
+/// Motif LIKE `%texte%` : l'apostrophe y devient `_` (un caractère), pour trouver « ' » comme « ’ ».
+pub fn search_like(text: &str) -> String {
+    format!("%{}%", search_fold(text.trim()).replace('\'', "_"))
+}
+
 #[cfg(test)]
 mod display_tests {
     use super::*;
+
+    #[test]
+    fn searches_ignore_the_kind_of_apostrophe() {
+        assert_eq!(search_fold("D’Angelo"), search_fold("d'angelo"));
+        assert_eq!(search_like(" D'Angelo "), "%d_angelo%");
+        assert_eq!(search_like("Nirvana"), "%nirvana%");
+    }
 
     #[test]
     fn titles_and_hues_follow_the_frontend_helpers() {

@@ -69,7 +69,7 @@ impl MusicApp {
             Msg::ToggleSidebar => {
                 self.sidebar_collapsed = !self.sidebar_collapsed;
                 self.set_setting("sidebar_collapsed", if self.sidebar_collapsed { "true" } else { "false" });
-                if matches!(self.menu, Some(Menu::Open | Menu::Display)) {
+                if matches!(self.menu, Some(Menu::Open | Menu::Display | Menu::Popup("sidebar.library.options"))) {
                     self.menu = None;
                 }
                 // Repliée, la barre quitte le mode « Organiser ».
@@ -98,6 +98,16 @@ impl MusicApp {
             Msg::CloseMenu => {
                 self.menu = None;
                 self.views.library_manage_nested = false;
+                self.views.stage_display = false;
+                self.views.lyrics_menu = false;
+            }
+            Msg::StageDisplay(open) => {
+                self.views.stage_display = open;
+                self.views.lyrics_menu = false;
+            }
+            Msg::LyricsMenu(open) => {
+                self.views.lyrics_menu = open;
+                self.views.stage_display = false;
             }
 
             Msg::Input(field, value) => {
@@ -167,6 +177,7 @@ impl MusicApp {
             Msg::PlaylistMenu(m) => return self.playlist_menu_update(m),
             Msg::Sidebar(m) => return self.sidebar_update(m),
             Msg::LyricsRefresh => {
+                self.views.lyrics_menu = false;
                 let Some(path) = self.views.lyrics.path.clone() else { return false };
                 self.lyrics_fetch(path, true);
             }
@@ -175,11 +186,18 @@ impl MusicApp {
                 self.lyrics_fetch(path, false);
             }
             Msg::LyricsSave => {
+                self.views.lyrics_menu = false;
                 let Some(path) = self.views.lyrics.path.clone() else { return false };
                 self.lyrics_save(path, false);
             }
-            Msg::LyricsDownload => return self.lyrics_download(),
-            Msg::LyricsPrint(m) => return self.lyrics_print_update(m),
+            Msg::LyricsDownload => {
+                self.views.lyrics_menu = false;
+                return self.lyrics_download();
+            }
+            Msg::LyricsPrint(m) => {
+                self.views.lyrics_menu = false;
+                return self.lyrics_print_update(m);
+            }
             Msg::LyricsWords(on) => self.set_setting("lyrics_word_sync", if on { "true" } else { "false" }),
             Msg::BatchCancel => return self.batch_cancel(),
             Msg::PlaylistForm(m) => return self.playlist_form_update(m),

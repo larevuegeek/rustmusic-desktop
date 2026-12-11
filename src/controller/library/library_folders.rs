@@ -13,7 +13,7 @@ impl MusicApp {
             LibraryFoldersMsg::Close => self.views.library_folders = None,
             LibraryFoldersMsg::Add => {
                 let Some(library) = self.views.library_folders.as_ref().map(|f| f.library_id) else { return false };
-                self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: false });
+                self.ask_import(Some(library), true, false);
             }
             LibraryFoldersMsg::Rescan(dir) => {
                 let Some(f) = self.views.library_folders.as_mut() else { return false };

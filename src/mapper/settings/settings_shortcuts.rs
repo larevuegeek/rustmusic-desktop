@@ -8,7 +8,7 @@ use crate::models::settings::OptionRow;
 use crate::models::settings::SettingsMsg;
 
 /// Action, libellé, groupe.
-pub const ACTIONS: [(&str, &str, &str); 13] = [
+pub const ACTIONS: [(&str, &str, &str); 14] = [
     ("playPause", "settings.shortcut_play_pause", "playback"),
     ("seekForward", "settings.shortcut_forward", "playback"),
     ("seekBackward", "settings.shortcut_backward", "playback"),
@@ -18,6 +18,7 @@ pub const ACTIONS: [(&str, &str, &str); 13] = [
     ("volumeDown", "settings.shortcut_volume_down", "volume"),
     ("mute", "settings.shortcut_mute", "volume"),
     ("search", "settings.shortcut_search", "navigation"),
+    ("openSettings", "settings.shortcut_open_settings", "navigation"),
     ("toggleMini", "settings.shortcut_toggle_mini", "navigation"),
     ("zoomIn", "settings.shortcut_zoom_in", "navigation"),
     ("zoomOut", "settings.shortcut_zoom_out", "navigation"),
@@ -35,6 +36,8 @@ pub(crate) fn defaults(action: &str) -> &'static [&'static str] {
         "volumeDown" => &["ArrowDown"],
         "mute" => &["M"],
         "search" => &["Mod+K", "Mod+F"],
+        // Toujours un chemin vers les réglages (#92).
+        "openSettings" => &["Mod+Comma"],
         "zoomIn" => &["Mod+Equal", "Mod+Shift+Equal", "Mod+NumpadAdd"],
         "zoomOut" => &["Mod+Minus", "Mod+NumpadSubtract"],
         "zoomReset" => &["Mod+0", "Mod+Numpad0"],
@@ -95,6 +98,11 @@ pub(crate) fn key_caps(binding: &str) -> Vec<KeyCap> {
                 "Shift" if mac => "⇧".into(),
                 "Shift" => t("settings.key_shift"),
                 "Space" => t("settings.key_space"),
+                // La touche telle qu'elle est gravée, pas son nom.
+                "Comma" => ",".into(),
+                "Period" => ".".into(),
+                "Equal" => "=".into(),
+                "Minus" => "-".into(),
                 p => p.to_string(),
             };
             KeyCap { label, arrow }

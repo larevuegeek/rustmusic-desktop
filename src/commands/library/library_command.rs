@@ -47,7 +47,7 @@ pub async fn add_files(
     library_id: i64,
     files: Vec<String>
 ) -> Result<Vec<TrackListRow>, AppError> {
-    
+    refuse_server_library(&state, library_id).await?;
     let mut tracks: Vec<TrackListRow> = Vec::new();
 
     let ctx: LibrarySaveContext = create_context(app, &state.pool);
@@ -73,11 +73,20 @@ pub async fn add_directory(
     library_id: i64,
     directory: String
 ) -> Result<Vec<TrackListRow>, AppError> {
-    
+    refuse_server_library(&state, library_id).await?;
     let Some(token) = IMPORT.start() else { return Err(ErrorCode::ImportBusy.into()) };
     let tracks: Vec<TrackListRow> = save_dir_to_library(app, &state.pool, library_id, directory, &token).await?;
 
     Ok(tracks)
+}
+
+/// Des fichiers locaux ne vont jamais dans une bibliothèque d'un serveur (#97).
+async fn refuse_server_library(state: &AppState, library_id: i64) -> Result<(), AppError> {
+    let remote = LibraryRepository::find_remote_ids(&state.pool).await.map_err(AppError::from)?;
+    if remote.contains(&library_id) {
+        return Err(ErrorCode::ServerLibraryLocalFiles.into());
+    }
+    Ok(())
 }
 
 /// Rejoue les liaisons piste ↔ artiste. Voir `artist_link_repair`.

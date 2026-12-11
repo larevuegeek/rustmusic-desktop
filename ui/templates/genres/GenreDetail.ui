@@ -196,7 +196,7 @@
                 <p class="m-0 py-10 text-center text-sm text-(--rg-mu)">{gv.empty}</p>
             {:else}
                 {#if self.views.view_mode == ViewMode::Grid}
-                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5">
                         {#each gv.albums as album (album.id.as_str())}<div class="min-w-0">{@include "../albums/AlbumCard.ui"}</div>{/each}
                     </k-virtual-grid>
                 {:else}
@@ -208,7 +208,7 @@
         {:else if gv.view == "artistes"}
             <p class="m-0 -mt-2 mb-4 text-[13px] text-(--rg-mu)">{gv.artists_desc}</p>
             {#if self.views.view_mode == ViewMode::Grid}
-                <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6">
+                <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7">
                     {#each gv.artists as artist (artist.id.as_str())}<div class="min-w-0">{@include "../artists/ArtistCard.ui"}</div>{/each}
                 </k-virtual-grid>
             {:else}

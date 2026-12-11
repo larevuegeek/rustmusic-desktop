@@ -75,13 +75,22 @@
                     <h1 class="m-0 text-[34px] leading-[1.2] font-extrabold tracking-[-0.02em] text-(--rg-tx)">{sv.title}</h1>
                     <p class="m-0 mt-1.5 text-base leading-[1.25] text-(--rg-sous)">{sv.desc}</p>
                 </div>
-                {#if let Some(m) = &sv.modified_items}
+                {#if sv.modified_items.is_some() || sv.fold_all.is_some()}
                     <div class="shrink-0 flex items-center gap-2.5 text-[13px] leading-[1.2] text-(--rg-sous)">
-                        <div class="flex gap-1"><div class="font-bold text-(--rg-gtx)">{m.0}</div><div>{m.1}</div></div>
-                        <button class="flex items-center justify-center h-7.5 px-3 rounded-lg border border-(--rg-off) hover:border-(--rg-bd2) cursor-pointer text-[13px] font-semibold text-(--rg-tx2) hover:text-(--rg-tx) transition-colors"
-                                title={t("settings.restore_defaults_hint")} onclick={Msg::Settings(SettingsMsg::Restore)}>
-                            <div>{t("settings.restore_defaults")}</div>
-                        </button>
+                        {#if let Some(m) = &sv.modified_items}
+                            <div class="flex gap-1"><div class="font-bold text-(--rg-gtx)">{m.0}</div><div>{m.1}</div></div>
+                            <button class="flex items-center justify-center h-7.5 px-3 rounded-lg border border-(--rg-off) hover:border-(--rg-bd2) cursor-pointer text-[13px] font-semibold text-(--rg-tx2) hover:text-(--rg-tx) transition-colors"
+                                    title={t("settings.restore_defaults_hint")} onclick={Msg::Settings(SettingsMsg::Restore)}>
+                                <div>{t("settings.restore_defaults")}</div>
+                            </button>
+                        {/if}
+                        {#if let Some(fold) = sv.fold_all}
+                            <button class="flex items-center justify-center gap-1.5 h-7.5 pl-2 pr-3 rounded-lg border border-(--rg-off) hover:border-(--rg-bd2) cursor-pointer text-[13px] font-semibold text-(--rg-tx2) hover:text-(--rg-tx) transition-colors"
+                                    onclick={Msg::Settings(SettingsMsg::FoldAll(fold))}>
+                                <Icon icon={if fold {"material-symbols:unfold-less-rounded"} else {"material-symbols:unfold-more-rounded"}} width={17} />
+                                <div>{if fold {t("settings.fold_all")} else {t("settings.unfold_all")}}</div>
+                            </button>
+                        {/if}
                     </div>
                 {/if}
             </div>

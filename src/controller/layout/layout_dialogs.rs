@@ -217,6 +217,19 @@ impl MusicApp {
         });
     }
 
+    /// Import local vers `library` ; une bibliothèque serveur, ou aucune, renvoie à la page
+    /// d'import, qui vise une bibliothèque de l'ordinateur (#97).
+    pub(crate) fn ask_import(&mut self, library: Option<i64>, folder: bool, redirect: bool) {
+        match library.filter(|id| self.data.libraries.iter().any(|l| l.id == *id && l.server_id.is_none())) {
+            Some(library) if folder => self.ask(Choice::ImportFolder { library, redirect }),
+            Some(library) => self.ask(Choice::ImportFiles { library, redirect }),
+            None => {
+                self.history.push(Route::Import);
+                self.load_page();
+            }
+        }
+    }
+
     /// Import, bibliothèque rechargée, bilan.
     pub(crate) fn importer(&mut self, library: i64, redirect: bool, paths: Vec<String>, folder: bool) {
         if redirect {
@@ -241,8 +254,12 @@ impl MusicApp {
                         me.toast(ToastKind::Success, t("notify.files_added"), Some(t(key).replace("{n}", &intl::number(n as i64))));
                     }
                     Err(e) => {
-                        let busy = crate::helper::error::app_error::AppError::from(e) == crate::helper::error::app_error::ErrorCode::ImportBusy.into();
-                        let key = if !folder {
+                        use crate::helper::error::app_error::{AppError, ErrorCode};
+                        let error = AppError::from(e);
+                        let busy = error == ErrorCode::ImportBusy.into();
+                        let key = if error == ErrorCode::ServerLibraryLocalFiles.into() {
+                            ErrorCode::ServerLibraryLocalFiles.key()
+                        } else if !folder {
                             "notify.add_files_failed"
                         } else if busy {
                             "notify.import_busy"
@@ -266,7 +283,7 @@ impl MusicApp {
     /// `ImportWelcome.importer` : la bibliothèque choisie, sinon une nouvelle au nom saisi
     /// (créée après le choix : annuler ne crée rien), puis l'import et la bibliothèque.
     pub(crate) fn import_new(&mut self, paths: Vec<String>, folder: bool) {
-        if let Some(id) = self.data.library_id.filter(|_| self.import_library_name().is_some()) {
+        if let Some(id) = self.import_library_id() {
             self.importer(id, true, paths, folder);
             return;
         }
@@ -300,6 +317,7 @@ impl MusicApp {
         if self.data.library_id != Some(library) {
             self.data.library_id = Some(library);
             self.load_library_data();
+            self.follow_library_source();
         }
         if let Some(section) = self.data.library_tabs().first().copied() {
             self.history.push(Route::Library(section));

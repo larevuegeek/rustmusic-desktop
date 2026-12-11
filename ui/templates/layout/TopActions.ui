@@ -1,0 +1,10 @@
+{#if self.show_sleep_timer()}
+    {@include "../player/SleepTimerButton.ui"}
+{/if}
+{#if self.show_whats_new()}
+    {@include "../updates/WhatsNewButton.ui"}
+{/if}
+{#if self.show_theme_toggle()}
+    {@include "ThemeSwitch.ui"}
+{/if}
+{@include "../profiles/ProfileSelector.ui"}

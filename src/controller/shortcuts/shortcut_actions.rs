@@ -1,7 +1,7 @@
 //! Ce que fait chaque raccourci (table `ACTIONS`), qu'il vienne de la fenêtre ou du système.
 
 use crate::app::music_app::MusicApp;
-use crate::models::app::Msg;
+use crate::models::app::{Msg, Route, SettingsPage};
 use crate::models::player::MiniMsg;
 
 impl MusicApp {
@@ -20,6 +20,7 @@ impl MusicApp {
                 self.search_focus = self.search_focus.wrapping_add(1).max(1);
                 return true;
             }
+            "openSettings" => Msg::Go(Route::Settings(SettingsPage::General)),
             "toggleMini" => Msg::Mini(MiniMsg::Toggle),
             "zoomIn" => return self.zoom_step(1),
             "zoomOut" => return self.zoom_step(-1),

@@ -193,7 +193,7 @@ impl MusicApp {
             sort_icon,
             sorts,
             views,
-            placeholder: t_with("genres_view.filter", &[("n", &intl::number(genres.len() as i64))]),
+            placeholder: t_with("genres_view.filter", &[("n", &intl::number(self.genres_filterable(page) as i64))]),
             letters,
         })
     }

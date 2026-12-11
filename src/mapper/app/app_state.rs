@@ -161,15 +161,10 @@ impl MusicApp {
         self.data.flag_default_on("show_theme_toggle")
     }
 
-    /// Le profil de la barre du haut (et son menu, qui mène aux réglages) ; reste visible
-    /// si la roue de la barre latérale est masquée elle aussi.
-    pub fn show_top_profile(&self) -> bool {
-        self.visible("show_top_profile") || !self.visible("show_expanded_settings")
-    }
-
-    /// La roue des réglages de la barre latérale dépliée ; même règle que le profil.
+    /// La roue des réglages de la barre latérale dépliée. Le profil du haut, lui, est
+    /// toujours affiché : son menu mène aux réglages (#92).
     pub fn show_sidebar_settings(&self) -> bool {
-        self.visible("show_expanded_settings") || !self.visible("show_top_profile")
+        self.visible("show_expanded_settings")
     }
 
     pub fn show_favorites(&self) -> bool {
@@ -211,6 +206,16 @@ impl MusicApp {
     /// File et paroles accompagnées du panneau « En cours » à gauche (sinon fond flouté seul).
     pub fn now_playing_stage(&self) -> bool {
         self.data.setting("now_playing_pane") != Some("blur")
+    }
+
+    /// Derrière le panneau « En cours » : la pochette floutée (#93), sinon l'interface en transparence.
+    pub fn stage_on_cover(&self) -> bool {
+        self.data.setting("now_playing_backdrop") == Some("cover")
+    }
+
+    /// Lecteur en grand : les volets apparaissent en fondu au lieu de glisser.
+    pub fn stage_fade(&self) -> bool {
+        self.data.setting("now_playing_motion") == Some("fade")
     }
 
     /// Les onglets de bibliothèque sont dans la barre latérale (seuls ou avec ceux du haut).

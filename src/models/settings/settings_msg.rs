@@ -2,6 +2,8 @@
 pub enum SettingsMsg {
     Search(String),
     Fold(&'static str),
+    /// Replie (`true`) ou déplie toutes les sections de la page.
+    FoldAll(bool),
     Restore,
     Toggle(&'static str),
     Set(&'static str, String),

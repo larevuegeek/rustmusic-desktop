@@ -31,6 +31,10 @@ pub enum Msg {
     Menu(Menu),
     /// `onclose` du popover ouvert.
     CloseMenu,
+    /// Menu « Affichage du lecteur » du panneau, ouvert par-dessus la file ou les paroles.
+    StageDisplay(bool),
+    /// Menu « ⋯ » des paroles, ouvert ou fermé.
+    LyricsMenu(bool),
     /// Ouvre un dialogue de fichiers ; son choix sera traité selon ce qu'il demande.
     Ask(crate::models::layout::Choice),
 

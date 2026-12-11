@@ -71,6 +71,10 @@ pub struct Views {
     /// Ce menu « Gérer » est ouvert par-dessus la liste déroulante des bibliothèques (son
     /// bouton « … »), qui reste ouverte.
     pub library_manage_nested: bool,
+    /// Menu « Affichage du lecteur » ouvert dans le panneau (sans fermer la file).
+    pub stage_display: bool,
+    /// Menu « ⋯ » des paroles ouvert (mode de suivi et actions).
+    pub lyrics_menu: bool,
     /// Les dossiers d'une bibliothèque.
     pub library_folders: Option<crate::models::library::LibraryFolders>,
     /// La vérification des artistes, en cours ou terminée.

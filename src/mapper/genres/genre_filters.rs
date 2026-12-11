@@ -51,6 +51,8 @@ pub(crate) enum Skip {
     None,
     /// Tout le panneau : la recherche seule.
     Panel,
+    /// La recherche (texte ou genres cochés) : le nombre que propose le champ.
+    Search,
     Size,
     Decade,
     Tier,
@@ -198,7 +200,9 @@ impl MusicApp {
             .genres
             .iter()
             .filter(|g| {
-                if page.picked.is_empty() {
+                if skip == Skip::Search {
+                    true
+                } else if page.picked.is_empty() {
                     q.is_empty() || format!("{} {}", g.name, g.top_artists.join(", ")).to_lowercase().contains(&q)
                 } else {
                     page.picked.iter().any(|p| p.eq_ignore_ascii_case(&g.name))
@@ -207,6 +211,15 @@ impl MusicApp {
             .filter(|g| g.total_tracks >= min)
             .filter(|g| facts.is_none_or(|m| page.filters.passes(m.get(&g.name.to_lowercase()), skip)))
             .collect()
+    }
+
+    /// Genres retenus par les filtres, recherche non comprise : le nombre du champ.
+    pub(crate) fn genres_filterable(&self, page: &GenresPage) -> usize {
+        if page.filters.count() == 0 {
+            return self.data.genres.len();
+        }
+        let facts = self.facts_for(page, false);
+        self.genres_matching(page, facts.as_ref(), Skip::Search).len()
     }
 
     /// Les genres filtrés et triés (sans la carte « Sans genre ») ; avec décennies, niveaux

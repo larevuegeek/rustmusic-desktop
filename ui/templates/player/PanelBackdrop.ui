@@ -1,0 +1,15 @@
+<div class="absolute top-0 bottom-0 w-[100vw] overflow-hidden pointer-events-none" class:left-0={backdrop_left} class:right-0={!backdrop_left} aria-hidden="true">
+    {#if self.stage_on_cover()}
+        {#if let Some(background) = self.current_cover()}
+            <img class="absolute -inset-10 object-cover blur-[60px] saturate-[1.5] scale-110 opacity-90" src={cx.resources.cover_opt(&Some(background.clone()))} alt="">
+        {:else}
+            <div class="absolute inset-0" style:background_layers={lyrics_fallback(self.views.lyrics.path.as_deref())}></div>
+            <div class="absolute -top-20 -left-20 w-96 h-96 rounded-full bg-white/10 blur-3xl"></div>
+            <div class="absolute -bottom-20 -right-20 w-96 h-96 rounded-full bg-black/30 blur-3xl"></div>
+        {/if}
+        <div class="absolute inset-0 bg-black/55"></div>
+        <div class="absolute inset-0 bg-linear-to-b from-black/30 via-transparent to-black/40"></div>
+    {:else}
+        <div class="absolute inset-0 bg-[rgba(6,8,7,0.72)]"></div>
+    {/if}
+</div>

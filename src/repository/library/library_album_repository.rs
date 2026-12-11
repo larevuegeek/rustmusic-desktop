@@ -381,7 +381,7 @@ impl LibraryAlbumRepository {
             -- Nom exact, puis qui commence par la recherche, puis un mot qui commence
             -- par elle, puis qui la contient.
             ORDER BY CASE
-                    WHEN LOWER(la.title) = ?5 THEN 0
+                    WHEN LOWER(la.title) LIKE ?5 THEN 0
                     WHEN LOWER(la.title) LIKE ?6 THEN 1
                     WHEN LOWER(la.title) LIKE ?7 THEN 2
                     ELSE 3

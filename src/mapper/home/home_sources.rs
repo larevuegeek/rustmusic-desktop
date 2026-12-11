@@ -60,11 +60,7 @@ pub(crate) fn sources(data: &Data) -> Vec<Source> {
 pub(crate) fn libraries(data: &Data, source: Option<i64>) -> Vec<Library> {
     data.libraries
         .iter()
-        .filter(|l| match source {
-            None => true,
-            Some(0) => l.server_id.is_none(),
-            Some(id) => l.server_id == Some(id),
-        })
+        .filter(|l| crate::mapper::library::library_scope::in_source(l.server_id, source))
         .map(|l| {
             let tracks_count = t_count(l.total_tracks, "home.track_one", "home.tracks_n");
             let albums = if l.total_albums == 1 {

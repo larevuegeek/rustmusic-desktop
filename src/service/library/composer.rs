@@ -144,11 +144,11 @@ pub fn photo_file(name: &str) -> String {
 
 /// Recherche globale : les compositeurs dont le nom contient `query`, chacun une fois (sa première bibliothèque).
 pub async fn search(pool: &SqlitePool, query: &str, limit: usize, profile_id: i64, source: Option<i64>) -> Result<Vec<SearchResult>, sqlx::Error> {
-    let q = query.trim().to_lowercase();
+    let q = crate::helper::string::string::search_fold(query.trim());
     if q.is_empty() {
         return Ok(vec![]);
     }
-    let rows = ComposerRepository::search_raw(pool, &format!("%{q}%"), profile_id, source).await?;
+    let rows = ComposerRepository::search_raw(pool, &crate::helper::string::string::search_like(&q), profile_id, source).await?;
     let rules = artist_split::rules();
     let photos = photos(pool).await;
     let mut seen = HashSet::new();
@@ -156,7 +156,7 @@ pub async fn search(pool: &SqlitePool, query: &str, limit: usize, profile_id: i6
     for (library_id, raw) in rows {
         for name in split(&raw, &rules) {
             let k = normalize_name(&name);
-            if name.to_lowercase().contains(&q) && seen.insert(k.clone()) {
+            if crate::helper::string::string::search_fold(&name).contains(&q) && seen.insert(k.clone()) {
                 out.push(SearchResult {
                     id: name.clone(),
                     result_type: "composer".into(),

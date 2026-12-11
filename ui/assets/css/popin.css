@@ -110,3 +110,9 @@
 @keyframes stage-slide-out { to { transform: translateX(-100%); } }
 .stage-in { animation: stage-slide-in 380ms cubic-bezier(0.32, 0.72, 0, 1) 160ms both; }
 .panel-in-late { animation: panel-slide-in 380ms cubic-bezier(0.32, 0.72, 0, 1) 160ms both; }
+/* Variante « Fondu » (#94) : les volets apparaissent sans glisser. */
+.pane-fade-in { animation: popin-fade-in 280ms ease-out 120ms both; }
+/* Panneau seul (lecteur masqué) : son bord gauche porte une ombre. */
+.panel-shadow { box-shadow: -12px 0 60px rgba(0, 0, 0, 0.5); }
+/* Outil du panneau dont le menu est ouvert. */
+.rg-panel-tool-on { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }

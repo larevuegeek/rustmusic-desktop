@@ -38,7 +38,7 @@
                                  onclear={if page.active_filters() {Some(Msg::Genres(GenresMsg::ClearFilters))} else {None}} />
                 {:else if self.views.view_mode == ViewMode::Grid}
                     <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genres(GenresMsg::Range(r))}
-                                    class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-3">
+                                    class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
                         {#each gv.items as genre (genre.name.as_str())}
                             <div class="relative min-w-0" memo={(genre, gv.target.as_deref() == Some(genre.name.as_str()), genre.covers.iter().map(|c| cx.resources.cover_small_id(c)).collect::<Vec<_>>())} style:scroll_initial_target={gv.target.as_deref() == Some(genre.name.as_str())}>{@include "GenreCard.ui"}</div>
                         {/each}

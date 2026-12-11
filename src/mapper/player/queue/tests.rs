@@ -29,7 +29,7 @@ fn queue(len: usize, current: i32) -> QueueStateRow {
 #[test]
 fn rows_follow_the_current_track_and_are_numbered_from_one() {
     let q = queue(5, 1);
-    let view = panel(&q, q.tracks.get(1), Status::Playing, &ListWindow::default());
+    let view = panel(&q, q.tracks.get(1), Status::Playing, 0., &ListWindow::default());
     assert!(view.playing && !view.paused && view.has_tracks);
     assert_eq!(view.now_playing.as_ref().map(|n| n.title.as_str()), Some("Titre 1"));
     let rows: Vec<_> = view.upcoming.iter().map(|r| (r.index, r.rank, r.queue_id.as_str())).collect();
@@ -41,18 +41,18 @@ fn rows_follow_the_current_track_and_are_numbered_from_one() {
 #[test]
 fn an_empty_queue_has_nothing_to_play_and_long_queues_are_windowed() {
     let empty = queue(0, -1);
-    let view = panel(&empty, None, Status::Ready, &ListWindow::default());
+    let view = panel(&empty, None, Status::Ready, 0., &ListWindow::default());
     assert!(!view.has_tracks && view.now_playing.is_none() && view.upcoming_count.is_none());
 
     let long = queue(1000, -1);
     let mut window = ListWindow::default();
-    let view = panel(&long, None, Status::Paused, &window);
+    let view = panel(&long, None, Status::Paused, 0., &window);
     assert!(view.paused);
     assert_eq!(view.upcoming.len(), CARDS);
 
     // Plus bas dans la file : les rangs restent ceux de la file entière.
     window.jump(500);
-    let view = panel(&long, None, Status::Paused, &window);
+    let view = panel(&long, None, Status::Paused, 0., &window);
     let first = &view.upcoming[0];
     assert_eq!((first.index, first.rank), (window.start, window.start + 1));
 }
@@ -61,7 +61,7 @@ fn an_empty_queue_has_nothing_to_play_and_long_queues_are_windowed() {
 fn a_shorter_queue_under_a_scrolled_window_still_shows_its_end() {
     let mut window = ListWindow::default();
     window.jump(800);
-    let view = panel(&queue(30, -1), None, Status::Paused, &window);
+    let view = panel(&queue(30, -1), None, Status::Paused, 0., &window);
     assert_eq!(view.upcoming.len(), 30);
 }
 
@@ -108,11 +108,24 @@ fn leaving_shuffle_restores_the_order_with_later_changes() {
 #[test]
 fn the_subtitle_adds_the_total_length_when_durations_are_known() {
     let q = queue(5, 0);
-    let view = panel(&q, q.tracks.first(), Status::Playing, &ListWindow::default());
+    let view = panel(&q, q.tracks.first(), Status::Playing, 0., &ListWindow::default());
     // 5 × 222 s = 18,5 min, arrondi à la minute.
     assert!(view.count.ends_with(&format!(" · {}", karbon_ui::intl::duration(1110.))), "{}", view.count);
     let mut bare = queue(2, 0);
     bare.tracks.iter_mut().for_each(|t| t.duration = None);
-    let view = panel(&bare, None, Status::Ready, &ListWindow::default());
+    let view = panel(&bare, None, Status::Ready, 0., &ListWindow::default());
     assert!(!view.count.contains('·'), "{}", view.count);
+}
+
+#[test]
+fn the_subtitle_counts_down_as_the_queue_plays() {
+    // #96 : 5 titres, le 3e en cours depuis 100 s → 3 titres, 3 × 222 − 100 = 566 s.
+    let q = queue(5, 2);
+    let view = panel(&q, q.tracks.get(2), Status::Playing, 100., &ListWindow::default());
+    let expected = karbon_ui::intl::t_count(3, "queue_panel.tracks_one", "queue_panel.tracks_n");
+    assert_eq!(view.count, format!("{expected} · {}", karbon_ui::intl::duration(566.)));
+    // Rien en cours : toute la file, sans rien déduire.
+    let idle = queue(4, -1);
+    let view = panel(&idle, None, Status::Ready, 50., &ListWindow::default());
+    assert_eq!(view.count, format!("{} · {}", karbon_ui::intl::t_count(4, "queue_panel.tracks_one", "queue_panel.tracks_n"), karbon_ui::intl::duration(888.)));
 }

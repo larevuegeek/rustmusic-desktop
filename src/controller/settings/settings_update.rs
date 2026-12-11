@@ -31,6 +31,17 @@ impl MusicApp {
                     self.views.settings.replies.insert(k);
                 }
             }
+            SettingsMsg::FoldAll(fold) => {
+                let Route::Settings(page) = self.route().clone() else { return false };
+                let keys: Vec<&'static str> = self.settings_view(page).groups.iter().filter_map(|g| g.fold).collect();
+                for k in keys {
+                    if fold {
+                        self.views.settings.replies.insert(k);
+                    } else {
+                        self.views.settings.replies.remove(k);
+                    }
+                }
+            }
             SettingsMsg::Restore => {
                 let Route::Settings(page) = self.route().clone() else { return false };
                 let Some(section) = SECTIONS.iter().find(|s| s.0 == page) else { return false };

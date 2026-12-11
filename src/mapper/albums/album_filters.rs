@@ -28,7 +28,7 @@ impl MusicApp {
         };
         // Les albums de la recherche, chacun décrit une fois.
         let pool = || {
-            let q = page.search_term.trim().to_lowercase();
+            let q = crate::helper::string::string::search_fold(page.search_term.trim());
             let delims = delimiters();
             self.data.albums.iter().filter(|a| search_hits(a, &q)).map(|a| Traits::of_album(a, &delims)).collect()
         };
@@ -36,7 +36,7 @@ impl MusicApp {
     }
 }
 
-/// Le titre, l'artiste ou le genre contient le texte cherché (déjà en minuscules).
+/// Le titre, l'artiste ou le genre contient le texte cherché (déjà passé par `search_fold`).
 pub(crate) fn search_hits(a: &AlbumListRow, q: &str) -> bool {
-    q.is_empty() || format!("{} {} {}", a.title, a.artist, a.genre.as_deref().unwrap_or_default()).to_lowercase().contains(q)
+    q.is_empty() || crate::helper::string::string::search_fold(&format!("{} {} {}", a.title, a.artist, a.genre.as_deref().unwrap_or_default())).contains(q)
 }

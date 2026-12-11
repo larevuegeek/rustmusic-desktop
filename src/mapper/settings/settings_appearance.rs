@@ -16,6 +16,7 @@ use crate::models::settings::Preview;
 use crate::models::settings::Swatch;
 use crate::models::app::Msg;
 use crate::models::settings::SettingsMsg;
+use crate::models::home::ViewModel;
 
 /// Couleur et libellé ; la première est celle d'origine.
 pub const ACCENTS: [(&str, &str); 10] = [
@@ -179,6 +180,17 @@ impl MusicApp {
         self.data.setting(key) != Some("false")
     }
 
+    /// Barre de recherche du haut centrée (défaut) plutôt qu'à gauche (#88).
+    pub(crate) fn search_centered(&self) -> bool {
+        self.data.setting("top_search_align") != Some("left")
+    }
+
+    /// Barre dépliée : un menu « ⋯ » peut accueillir « Replier la barre ».
+    pub(crate) fn sidebar_menu_shown(&self, vm: &ViewModel) -> bool {
+        let local = !vm.current_source.id.is_some_and(|i| i > 0);
+        local && (vm.open_buttons || (!vm.current_library.is_empty() && self.visible("show_expanded_library")))
+    }
+
     /// Les clés retenues, dans l'ordre choisi ; abîmé ou vide, le défaut.
     pub(crate) fn library_tab_keys(&self) -> Vec<&'static str> {
         self.data.tab_keys()
@@ -319,7 +331,7 @@ impl MusicApp {
         let tab_words = LIBRARY_TABS.iter().map(|(_, k)| t(k)).collect::<Vec<_>>().join(" ");
 
         // ─── Boutons affichés ───
-        let button_rows: Vec<Option<OptionRow>> = SHOWN_BUTTONS
+        let mut button_rows: Vec<Option<OptionRow>> = SHOWN_BUTTONS
             .iter()
             .enumerate()
             .map(|(i, (row, title, buttons))| {
@@ -328,12 +340,8 @@ impl MusicApp {
                     .map(|(k, label, icons)| {
                         // J'aime suit le réglage des favoris.
                         let unliked = *k == "show_player_like" && !favorites;
-                        // Les réglages restent accessibles : le profil du haut ou la roue de la barre.
-                        let kept = match *k {
-                            "show_top_profile" => !self.visible("show_expanded_settings"),
-                            "show_expanded_settings" => !self.visible("show_top_profile"),
-                            _ => false,
-                        };
+                        // Le profil du haut reste : son menu mène aux réglages (#92).
+                        let kept = *k == "show_top_profile";
                         ShownButton {
                             label: t(label),
                             icons,
@@ -353,6 +361,9 @@ impl MusicApp {
                 let current = (*row == "buttons_expanded" && !self.sidebar_collapsed) || (*row == "buttons_collapsed" && self.sidebar_collapsed);
                 let desc = if i == 0 {
                     t("settings.buttons_note")
+                } else if *row == "buttons_top" && !self.visible("show_top_sidebar_toggle") {
+                    // Masqué, il passe dans la barre latérale (#89).
+                    t("settings.buttons_sidebar_toggle_moved")
                 } else if current {
                     t("settings.buttons_current")
                 } else {
@@ -362,6 +373,23 @@ impl MusicApp {
                 self.keep(OptionRow::new(row, t(title), desc, Control::Shown(shown)), &format!("{words} boutons buttons"))
             })
             .collect();
+        // Alignement de la recherche, juste sous la barre du haut (#88).
+        let align = if self.search_centered() { "center" } else { "left" };
+        let align_row = OptionRow::new(
+            "top_search_align",
+            t("settings.top_search_align"),
+            t("settings.top_search_align_desc"),
+            Control::Segmented(
+                segments("top_search_align", align, &[("center", t("settings.top_search_center")), ("left", t("settings.top_search_left"))])
+                    .into_iter()
+                    .zip(["lucide:align-center", "lucide:align-left"])
+                    .map(|(choice, icon)| crate::models::app::Choice { icon: icon.into(), ..choice })
+                    .collect(),
+                false,
+            ),
+        );
+        let top = SHOWN_BUTTONS.iter().position(|(row, ..)| *row == "buttons_top").map_or(button_rows.len(), |i| i + 1);
+        button_rows.insert(top, self.keep(align_row, "recherche search centrer center gauche left aligner align"));
 
         // ─── Fenêtre : « Auto » montre le style du système détecté ───
         let (system, name) = if cfg!(target_os = "macos") {
@@ -415,6 +443,28 @@ impl MusicApp {
             t("settings.now_playing_pane"),
             t("settings.now_playing_pane_desc"),
             Control::Segmented(segments("now_playing_pane", pane, &[("stage", t("settings.now_playing_pane_stage")), ("blur", t("settings.now_playing_pane_blur"))]), false),
+        );
+
+        let backdrop = if s("now_playing_backdrop") == "cover" { "cover" } else { "interface" };
+        let backdrop_row = OptionRow::new(
+            "now_playing_backdrop",
+            t("settings.now_playing_backdrop"),
+            t("settings.now_playing_backdrop_desc"),
+            Control::Segmented(
+                segments("now_playing_backdrop", backdrop, &[("interface", t("settings.now_playing_backdrop_interface")), ("cover", t("settings.now_playing_backdrop_cover"))]),
+                false,
+            ),
+        );
+
+        let motion = if s("now_playing_motion") == "fade" { "fade" } else { "shutters" };
+        let motion_row = OptionRow::new(
+            "now_playing_motion",
+            t("settings.now_playing_motion"),
+            t("settings.now_playing_motion_desc"),
+            Control::Segmented(
+                segments("now_playing_motion", motion, &[("shutters", t("settings.now_playing_motion_shutters")), ("fade", t("settings.now_playing_motion_fade"))]),
+                false,
+            ),
         );
 
         // ─── Mini-lecteur ───
@@ -540,7 +590,7 @@ impl MusicApp {
                 Some(t("settings.player_group")),
                 Some(t("settings.player_group_hint")),
                 Some("settings.player_group"),
-                vec![self.keep(artists_row, "artistes artists album"), self.keep(pane_row, "en cours now playing file queue paroles lyrics flou blur")],
+                vec![self.keep(artists_row, "artistes artists album"), self.keep(pane_row, "en cours now playing file queue paroles lyrics flou blur"), self.keep(backdrop_row, "en cours now playing fond pochette cover flou blur transparence"), self.keep(motion_row, "en cours now playing animation volets fondu fade motion")],
             ),
             self.option_group("mini", Some(t("settings.mini_group")), Some(t("settings.mini_group_hint")), Some("settings.mini_group"), vec![self.keep(mini_row, "mini volume")]),
             self.option_group(

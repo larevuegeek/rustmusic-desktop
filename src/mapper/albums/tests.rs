@@ -1,5 +1,5 @@
 use super::album_detail::{disc_order, sort_tracks};
-use super::album_list::filter_albums;
+use super::album_list::{albums_filterable, filter_albums};
 use super::album_sort::{natural_cmp, sort_key, sort_letter};
 use crate::models::albums::AlbumsPage;
 use crate::models::shared::ListFilters;
@@ -68,6 +68,21 @@ fn search_and_genre_filters_combine() {
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Nevermind"]);
     page.filters = ListFilters { without_genre: true, ..Default::default() };
     assert_eq!(titles(&filter_albums(&page, &albums)), ["Bleach"]);
+}
+
+#[test]
+fn the_field_count_follows_filters_but_not_the_search() {
+    let albums = [
+        album("Nevermind", "Nirvana", Some(1991), Some("Rock")),
+        album("Blue Train", "John Coltrane", Some(1957), Some("Jazz")),
+        album("In Utero", "Nirvana", Some(1993), Some("Rock")),
+    ];
+    let mut page = AlbumsPage::new(1);
+    assert_eq!(albums_filterable(&page, &albums), 3);
+    page.filters.genres = vec!["rock".into()];
+    assert_eq!(albums_filterable(&page, &albums), 2);
+    page.search_term = "utero".into();
+    assert_eq!(albums_filterable(&page, &albums), 2);
 }
 
 #[test]

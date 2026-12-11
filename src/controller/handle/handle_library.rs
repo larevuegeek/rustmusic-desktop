@@ -21,19 +21,15 @@ impl MusicApp {
                 self.menu = None;
                 let vm = ViewModel::build(&self.data, self.route(), self.source, Utc::now());
                 let source = vm.sources.get(i).and_then(|s| s.id);
-                let first = self
-                    .data
-                    .libraries
-                    .iter()
-                    .find(|l| match source {
-                        None => true,
-                        Some(0) => l.server_id.is_none(),
-                        Some(id) => l.server_id == Some(id),
-                    })
-                    .map(|l| l.id);
-                if first.is_some() && first != self.data.library_id {
-                    self.data.library_id = first;
+                // Source sans bibliothèque : l'ancienne se ferme, ses pages avec (#97).
+                let target = crate::mapper::library::library_scope::library_in_source(&self.data.libraries, self.data.library_id, source);
+                if target != self.data.library_id {
+                    self.data.library_id = target;
                     self.load_library_data();
+                    if target.is_none() && self.route().section().is_some() {
+                        self.history.push(Route::Home);
+                    }
+                    self.load_page();
                 }
                 self.load_playlists();
                 self.load_recent();
@@ -85,13 +81,7 @@ impl MusicApp {
             Msg::OpenFile => self.ask(crate::models::layout::Choice::PlayFile),
             Msg::Ask(choice) => self.ask(choice),
             Msg::OpenFolder => self.ask(crate::models::layout::Choice::PlayFolder),
-            Msg::AddMusic => match self.data.library_id {
-                Some(library) => self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: true }),
-                None => {
-                    self.history.push(Route::Import);
-                    self.load_page();
-                }
-            },
+            Msg::AddMusic => self.ask_import(self.import_library_id(), true, true),
 
             Msg::ChooseOutput(i) => {
                 self.menu = None;

@@ -18,6 +18,8 @@ pub enum ErrorCode {
     FolderNotFound,
     /// Un morceau local ne va pas dans une playlist d'un serveur.
     ServerPlaylistForeignTrack,
+    /// Des fichiers locaux ne vont pas dans une bibliothèque d'un serveur.
+    ServerLibraryLocalFiles,
     LastfmExpired,
     LastfmNoKey,
     LastfmBadKey,
@@ -176,7 +178,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 88] = [
+    pub const ALL: [ErrorCode; 89] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -185,6 +187,7 @@ impl ErrorCode {
         Self::NotDoubtful,
         Self::FolderNotFound,
         Self::ServerPlaylistForeignTrack,
+        Self::ServerLibraryLocalFiles,
         Self::LastfmExpired,
         Self::LastfmNoKey,
         Self::LastfmBadKey,
@@ -278,6 +281,7 @@ impl ErrorCode {
             Self::NotDoubtful => "not_doubtful",
             Self::FolderNotFound => "nouveau_dossier_introuvable",
             Self::ServerPlaylistForeignTrack => "server_playlist_foreign_track",
+            Self::ServerLibraryLocalFiles => "server_library_local_files",
             Self::LastfmExpired => "expired",
             Self::LastfmNoKey => "no_key",
             Self::LastfmBadKey => "bad_key",

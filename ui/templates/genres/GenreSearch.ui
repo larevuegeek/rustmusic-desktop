@@ -1,5 +1,5 @@
 {#if let Some(sv) = self.genre_search_view()}
-<div class="relative shrink min-w-44 w-80 @max-4xl:w-60">
+<div class="relative w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink">
     <div id="genres.search" class="rg-field h-9.5 flex items-center gap-1.5 pl-3 pr-2 rounded-[10px] border bg-(--rg-carte) border-(--rg-bd) hover:border-(--rg-bd2) cursor-text">
         <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:search-rounded" width={18} /></div>
         {#each sv.picks as (i, p) (i)}

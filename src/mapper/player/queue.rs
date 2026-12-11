@@ -74,22 +74,27 @@ pub fn now_playing(track: &QueueTrack) -> QueueNowPlayingView {
     }
 }
 
-/// « 8 morceaux · 29 min » : titres de la file et leur durée totale.
-fn count_label(queue: &QueueStateRow) -> String {
-    let count = t_count(queue.tracks.len() as i64, "queue_panel.tracks_one", "queue_panel.tracks_n");
-    let seconds: f64 = queue.tracks.iter().filter_map(|t| t.duration).sum();
+/// « 8 morceaux · 29 min » : ce qui reste à écouter, morceau en cours compris (#96).
+fn count_label(queue: &QueueStateRow, position: f64) -> String {
+    let from = usize::try_from(queue.current_index).ok().filter(|i| *i < queue.tracks.len());
+    let left = &queue.tracks[from.unwrap_or(0)..];
+    let count = t_count(left.len() as i64, "queue_panel.tracks_one", "queue_panel.tracks_n");
+    let total: f64 = left.iter().filter_map(|t| t.duration).sum();
+    let heard = if from.is_some() { position.clamp(0., left[0].duration.unwrap_or(0.)) } else { 0. };
+    let seconds = total - heard;
     if seconds > 0. { format!("{count} · {}", intl::duration(seconds)) } else { count }
 }
 
-/// Le volet de la file : `current` est le morceau en cours, `window` les titres à venir bâtis.
-pub fn panel(queue: &QueueStateRow, current: Option<&QueueTrack>, status: Status, window: &ListWindow) -> QueuePanelView {
+/// Le volet de la file : `current` est le morceau en cours, `position` l'endroit où il en est,
+/// `window` les titres à venir bâtis.
+pub fn panel(queue: &QueueStateRow, current: Option<&QueueTrack>, status: Status, position: f64, window: &ListWindow) -> QueuePanelView {
     let playing = status == Status::Playing;
     let next = next_index(queue);
     let total = upcoming_total(queue);
     QueuePanelView {
         playing,
         paused: status == Status::Paused,
-        count: count_label(queue),
+        count: count_label(queue, position),
         has_tracks: !queue.tracks.is_empty(),
         now_playing: current.map(now_playing),
         upcoming_count: (total > 0)
@@ -115,7 +120,8 @@ impl MusicApp {
     /// Le volet de la file, quand il est ouvert.
     pub fn queue_panel(&self) -> Option<QueuePanelView> {
         self.open(Menu::File).then(|| {
-            panel(&self.data.queue, self.data.current_track(), self.data.player.status, &self.views.queue_window)
+            let player = &self.data.player;
+            panel(&self.data.queue, self.data.current_track(), player.status, player.position, &self.views.queue_window)
         })
     }
 

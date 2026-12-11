@@ -4,6 +4,14 @@
        class:w-19={self.sidebar_collapsed} class:items-center={self.sidebar_collapsed} class:pt-3={self.sidebar_collapsed}
        class:w-72={!self.sidebar_collapsed} class:px-4={!self.sidebar_collapsed} class:pt-4={!self.sidebar_collapsed}>
     <div class="shrink-0 flex flex-col gap-3 animate-[sidebar-in_320ms_cubic-bezier(0.32,0.72,0,1)]" data-replay={self.sidebar_collapsed} class:items-center={self.sidebar_collapsed}>
+        {#if self.sidebar_collapsed && !self.visible("show_top_sidebar_toggle")}
+            <button class="flex items-center justify-center rounded-xl border cursor-pointer transition-colors w-12 h-12
+                           bg-(--sb-s1) border-(--sb-bd) text-(--sb-tx2) hover:border-(--sb-bd2) hover:text-(--sb-tx)"
+                    onclick={Msg::ToggleSidebar} title={t("sidebar.expand")} aria-label={t("sidebar.expand")}>
+                <Icon icon="material-symbols:left-panel-open-outline-rounded" width={22} />
+            </button>
+            <div class="h-px w-8 bg-(--sb-sep)" aria-hidden="true"></div>
+        {/if}
         {#if vm.many_sources}
             {@include "SourceSwitcher.ui"}
         {/if}

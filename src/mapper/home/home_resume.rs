@@ -99,20 +99,17 @@ pub(crate) fn statut(data: &Data) -> Statut {
         .filter(|rate| *rate as u32 != audio.sample_rate && *rate > 0)
         .map(|rate| format!("→ {}", khz(rate as u32)))
         .unwrap_or_default();
-    let bitrate = [
-        (audio.bitrate > 0).then(|| bitrate(audio.bitrate)),
-        (audio.file_size > 0).then(|| karbon_ui::intl::bytes(audio.file_size as u64)),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ");
+    let rate = if audio.bitrate > 0 { bitrate(audio.bitrate) } else { String::new() };
+    let size = if audio.file_size > 0 { karbon_ui::intl::bytes(audio.file_size as u64) } else { String::new() };
+    let bitrate = [&rate, &size].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
     let (folder, file) = split_path(&audio.path);
     Statut {
         format,
         quality,
         output,
         bitrate,
+        rate,
+        size,
         folder,
         file,
     }

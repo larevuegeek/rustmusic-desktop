@@ -53,7 +53,7 @@ impl MusicApp {
                     item: ArtistItem::from_composer(c),
                     key: sort_key(&c.name),
                     letter: sort_letter(&c.name),
-                    name: c.name.to_lowercase(),
+                    name: crate::helper::string::string::search_fold(&c.name),
                     albums: c.total_albums as i64,
                     tracks: c.total_tracks as i64,
                     duration: c.total_duration,
@@ -71,7 +71,7 @@ impl MusicApp {
                     item: ArtistItem::from_view(a),
                     key: sort_key(&a.name),
                     letter: sort_letter(&a.name),
-                    name: a.name.to_lowercase(),
+                    name: crate::helper::string::string::search_fold(&a.name),
                     albums: a.total_albums,
                     tracks: a.total_tracks,
                     duration: a.total_duration,
@@ -104,7 +104,22 @@ impl MusicApp {
 
     pub(crate) fn artists_filtered(&self) -> Vec<Entry> {
         let Some(page) = self.views.artists.as_ref() else { return Vec::new() };
+        self.artists_counted(page).1
+    }
+
+    /// Le nombre retenu par les filtres (celui du champ), puis la liste cherchée et triée.
+    fn artists_counted(&self, page: &ArtistsPage) -> (usize, Vec<Entry>) {
         let mut list = self.artist_entries(page);
+        let f = &page.filters;
+        list.retain(|e| !f.without_portrait || !e.portrait);
+        if f.on_albums() && !self.by_composer() {
+            let traits = self.artist_traits(page);
+            let none = Traits::default();
+            list.retain(|e| f.passes(traits.get(&e.item.id).unwrap_or(&none), Group::Image));
+        }
+        let passing = list.len();
+        let q = crate::helper::string::string::search_fold(page.search_term.trim());
+        list.retain(|e| q.is_empty() || e.name.contains(&q));
         let by_name = |x: &Entry, y: &Entry| natural_cmp(&x.key, &y.key);
         match page.sort.as_str() {
             "albums" => list.sort_by(|x, y| y.albums.cmp(&x.albums).then(by_name(x, y))),
@@ -112,15 +127,7 @@ impl MusicApp {
             "duration" => list.sort_by(|x, y| y.duration.partial_cmp(&x.duration).unwrap_or(std::cmp::Ordering::Equal).then(by_name(x, y))),
             _ => list.sort_by(by_name),
         }
-        let q = page.search_term.trim().to_lowercase();
-        let f = &page.filters;
-        list.retain(|e| (q.is_empty() || e.name.contains(&q)) && (!f.without_portrait || !e.portrait));
-        if f.on_albums() && !self.by_composer() {
-            let traits = self.artist_traits(page);
-            let none = Traits::default();
-            list.retain(|e| f.passes(traits.get(&e.item.id).unwrap_or(&none), Group::Image));
-        }
-        list
+        (passing, list)
     }
 
     /// Le panneau Filtres : rubriques tirées des albums où figure chaque artiste.
@@ -143,7 +150,7 @@ impl MusicApp {
         };
         // Les artistes de la recherche, chacun décrit une fois.
         let pool = || {
-            let q = page.search_term.trim().to_lowercase();
+            let q = crate::helper::string::string::search_fold(page.search_term.trim());
             let traits = if open && !by_composer { self.artist_traits(page) } else { HashMap::new() };
             entries
                 .iter()
@@ -157,7 +164,7 @@ impl MusicApp {
     pub fn artists_view(&self) -> Option<ArtistsView> {
         let page = self.views.artists.as_ref()?;
         let by_composer = self.by_composer();
-        let filtered = self.artists_filtered();
+        let (passing, filtered) = self.artists_counted(page);
         let total = filtered.len();
         let letters = LETTERS.iter().map(|l| (*l, filtered.iter().any(|e| e.letter == *l))).collect();
         let range = page.window.range(total);
@@ -196,8 +203,7 @@ impl MusicApp {
         if !page.composers.is_empty() {
             modes.push(("composers", "composers_view.mode_composers", page.composers.len()));
         }
-        let n = modes.iter().find(|m| m.0 == mode).map(|m| m.2).unwrap_or(0);
-        let placeholder = t_with(if by_composer { "composers_view.filter" } else { "artists_view.filter" }, &[("n", &intl::number(n as i64))]);
+        let placeholder = t_with(if by_composer { "composers_view.filter" } else { "artists_view.filter" }, &[("n", &intl::number(passing as i64))]);
         let modes = modes
             .into_iter()
             .map(|(key, label, count)| ArtistMode { key, label: t(label), count: intl::number(count as i64), active: key == mode })

@@ -64,11 +64,12 @@ impl MusicApp {
             }
             LibraryMsg::Primary => match self.route() {
                 Route::Library(Section::Tracks) => self.tracks_play_all(),
-                Route::Library(Section::Genres) | Route::Library(Section::Years) | Route::Library(Section::Quality) => self.random_mix(),
-                _ => {
-                    let Some(library) = self.data.library_id else { return false };
-                    self.ask(crate::models::layout::Choice::ImportFolder { library, redirect: false });
+                Route::Library(Section::Albums | Section::Artists | Section::Genres | Section::Years | Section::Quality) => self.random_mix(),
+                // « Créer un mix », comme la carte de la page.
+                Route::Library(Section::Mixes) => {
+                    return self.smart_update(crate::models::playlists::SmartMsg::Open(None, true));
                 }
+                _ =>self.ask_import(self.data.library_id, true, false),
             },
             LibraryMsg::Manage(id) => return self.library_manage(id),
             LibraryMsg::CloseManage => {
@@ -124,12 +125,7 @@ impl MusicApp {
             }
             LibraryMsg::Rename(id) => return self.rename_library(id),
             LibraryMsg::Delete(id) => return self.ask_delete_library(id),
-            LibraryMsg::AddFiles(library) => {
-                if !self.data.libraries.iter().any(|l| l.id == library) {
-                    return false;
-                }
-                self.ask(crate::models::layout::Choice::ImportFiles { library, redirect: false });
-            }
+            LibraryMsg::AddFiles(library) => self.ask_import(Some(library), false, false),
         }
         true
     }
