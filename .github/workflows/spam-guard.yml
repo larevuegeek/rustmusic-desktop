@@ -1,0 +1,36 @@
+# Garde anti-spam : un commentaire qui pousse à lancer un script (PowerShell, .exe, archive à
+# mot de passe) est masqué comme spam ; une issue ou une PR est étiquetée, avertie et fermée.
+#
+# Sûreté : seul le texte de l'événement est lu, par le script de la branche par défaut.
+# Aucun code d'une PR n'est récupéré, et le texte n'est jamais inséré dans une commande.
+# Ne se déclenche que depuis la branche par défaut (main).
+name: Spam guard
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts/spam_guard.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Analyse
+        run: python3 .github/scripts/spam_guard.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OFFICIAL_SOURCES: winget

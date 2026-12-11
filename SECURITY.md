@@ -12,6 +12,18 @@ Deux canaux privés :
    « Report a vulnerability ». La discussion reste privée jusqu'à publication.
 2. **Courriel** — contact@rustmusic.dev, avec `[SECURITY]` en objet.
 
+## Messages frauduleux dans les issues
+
+Des comptes automatisés répondent parfois aux issues avec un message plausible
+qui se termine par une commande PowerShell, un script ou une archive à
+télécharger. **N'exécute jamais rien de tel** : l'équipe de RustMusic ne
+demande jamais de lancer une commande ni de télécharger un correctif ailleurs
+que dans les Releases du dépôt, sur rustmusic.dev ou via winget.
+
+Une action du dépôt masque automatiquement les messages de ce type ; si l'un
+d'eux passe au travers, signale-le à GitHub (menu « … » → *Report*) et à
+contact@rustmusic.dev.
+
 ## Ce qui aide à traiter vite
 
 - La version de RustMusic et le système d'exploitation

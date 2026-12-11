@@ -5,6 +5,19 @@ body:
   - type: markdown
     attributes:
       value: |
+        > [!CAUTION]
+        > **Sécurité** : personne de l'équipe de RustMusic ne te demandera d'exécuter une
+        > commande, un script PowerShell ou de télécharger un « correctif » ailleurs que
+        > dans les [Releases](https://github.com/larevuegeek/rustmusic-desktop/releases),
+        > sur [rustmusic.dev](https://rustmusic.dev) ou via winget. Si une réponse le
+        > propose, ne la suis pas et signale-la (menu « … » → *Report*).
+        >
+        > *RustMusic maintainers will never ask you to run a command or script, or to
+        > download a "fix" from anywhere else. Don't run it, and report the comment.*
+
+  - type: markdown
+    attributes:
+      value: |
         Merci de prendre le temps de signaler ce problème.
 
         **Avant tout : le fichier de log** est ce qui permet de diagnostiquer le
