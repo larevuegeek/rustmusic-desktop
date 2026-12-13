@@ -11,6 +11,7 @@ pub(crate) mod cover_hit;
 pub(crate) mod cover_msg;
 pub(crate) mod cover_search;
 pub(crate) mod disc;
+pub(crate) mod row_density;
 pub(crate) mod sort_choice;
 pub(crate) mod view_mode;
 
@@ -27,5 +28,6 @@ pub(crate) use cover_hit::*;
 pub(crate) use cover_msg::*;
 pub(crate) use cover_search::*;
 pub(crate) use disc::*;
+pub(crate) use row_density::*;
 pub(crate) use sort_choice::*;
 pub(crate) use view_mode::*;

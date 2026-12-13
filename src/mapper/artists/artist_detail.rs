@@ -14,9 +14,11 @@ use crate::mapper::albums::album_detail::best_quality;
 use crate::mapper::albums::album_detail::disc_order;
 use crate::mapper::albums::album_detail::sort_tracks;
 use crate::models::albums::AlbumTrack;
+use crate::models::albums::RowDensity;
 use crate::models::albums::SortChoice;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
+use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumItem;
 use crate::models::albums::ViewMode;
 use crate::models::artists::ArtistItem;
@@ -160,6 +162,7 @@ impl MusicApp {
         });
 
         let playing = self.data.player.path.as_deref();
+        let density = self.row_density();
         let line = |i: usize, x: &TrackListRow, number: String, invite: Option<String>| AlbumTrack {
             i,
             numbered: true,
@@ -174,15 +177,13 @@ impl MusicApp {
             unreachable: self.track_unreachable(&x.path),
             artwork: self.views.artist_artwork,
             mark: false,
+            density,
         };
         let invite_of = |x: &TrackListRow| x.artist.clone().filter(|a| *a != artist.name);
-        let halves = |mut l: Vec<AlbumTrack>| {
-            let right = l.split_off(l.len().div_ceil(2));
-            (l, right)
-        };
+        let cols = self.row_columns();
 
         let mut groups = Vec::new();
-        let (mut flat_left, mut flat_right, mut table, mut head) = (Vec::new(), Vec::new(), None, None);
+        let (mut flat, mut table, mut head) = (Vec::new(), None, None);
         if group {
             let mut offset = 0;
             let mut previous_open = None;
@@ -194,7 +195,7 @@ impl MusicApp {
                     .enumerate()
                     .map(|(k, x)| line(offset + k, x, x.track_number.map(|n| n.to_string()).unwrap_or_else(|| (k + 1).to_string()), invite_of(x)))
                     .collect();
-                let (left, right) = halves(rows);
+                let columns = split_columns(rows, cols);
                 let group_table = (!grid && open).then(|| {
                     let mut tb = self.track_table(&g.tracks_list, false, None, true, true);
                     for r in tb.rows.iter_mut() {
@@ -213,13 +214,16 @@ impl MusicApp {
                     cover: g.cover,
                     album_route: g.album.map(Route::Album),
                     open,
-                    space: match previous_open {
-                        None => 2,
-                        Some(true) => 7,
-                        Some(false) => 1,
+                    // Écart avant le groupe, selon la densité des lignes.
+                    space: match (previous_open, density) {
+                        (None, _) => 2,
+                        (Some(true), RowDensity::Compact) => 4,
+                        (Some(true), RowDensity::Airy) => 10,
+                        (Some(true), _) => 7,
+                        (Some(false), RowDensity::Airy) => 2,
+                        (Some(false), _) => 1,
                     },
-                    left,
-                    right,
+                    columns,
                     table: group_table,
                     key: g.key,
                 });
@@ -240,7 +244,7 @@ impl MusicApp {
                         line(i, x, (i + 1).to_string(), Some(subline).filter(|s| !s.is_empty()))
                     })
                     .collect();
-                (flat_left, flat_right) = halves(rows);
+                flat = split_columns(rows, cols);
             } else {
                 table = Some(self.track_table(&order, false, Some(&page.sort), page.asc, false));
             }
@@ -304,8 +308,7 @@ impl MusicApp {
             all_open,
             loading: page.loading_tracks,
             groups,
-            flat_left,
-            flat_right,
+            flat,
             table,
             head,
             participations,
@@ -325,13 +328,13 @@ impl MusicApp {
         for g in &v.groups {
             paths.extend(g.cover.clone());
             if g.open {
-                paths.extend(g.left.iter().chain(&g.right).filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
+                paths.extend(g.columns.iter().flatten().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
                 if let Some(tb) = &g.table {
                     paths.extend(tb.rows.iter().filter_map(|r| r.cover.as_deref().map(crate::app::resources::assets::small_key)));
                 }
             }
         }
-        paths.extend(v.flat_left.iter().chain(&v.flat_right).filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
+        paths.extend(v.flat.iter().flatten().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
         if let Some(tb) = &v.table {
             paths.extend(tb.rows.iter().filter_map(|r| r.cover.as_deref().map(crate::app::resources::assets::small_key)));
         }

@@ -12,6 +12,7 @@ use crate::models::app::Route;
 use crate::mapper::albums::hires_label;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
+use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumItem;
 use crate::models::artists::ArtistItem;
 use crate::mapper::tracks::format_bitrate;
@@ -194,6 +195,25 @@ impl crate::models::albums::AlbumTrack {
     pub fn more_id(&self) -> String {
         format!("album.more.{}", self.i)
     }
+
+    pub fn compact(&self) -> bool {
+        self.density == crate::models::albums::RowDensity::Compact
+    }
+
+    pub fn standard(&self) -> bool {
+        self.density == crate::models::albums::RowDensity::Standard
+    }
+
+    pub fn airy(&self) -> bool {
+        self.density == crate::models::albums::RowDensity::Airy
+    }
+}
+
+impl MusicApp {
+    /// Hauteur des lignes de titres choisie dans le menu « ⋯ ».
+    pub fn row_density(&self) -> crate::models::albums::RowDensity {
+        crate::models::albums::RowDensity::parse(&self.setting_or_default("track_density"))
+    }
 }
 
 impl MusicApp {
@@ -252,6 +272,7 @@ impl MusicApp {
         genres.truncate(4);
 
         let playing = self.data.player.path.as_deref();
+        let density = self.row_density();
         let item = |i: usize, x: &TrackListRow, position: Option<usize>| AlbumTrack {
             i,
             number: x
@@ -270,15 +291,16 @@ impl MusicApp {
             unreachable: self.track_unreachable(&x.path),
             artwork: !self.views.without_artwork,
             mark: false,
+            density,
         };
-        // Disque par disque dans l'ordre du disque ; deux colonnes lues de haut en bas.
+        // Disque par disque dans l'ordre du disque ; colonnes lues de haut en bas.
         let by_disc = page.sort.is_none();
+        let cols = self.row_columns();
         let discs = disc_groups(&sorted, by_disc)
             .into_iter()
             .map(|(n, indices)| {
-                let mut l: Vec<AlbumTrack> = indices.into_iter().map(|i| item(i, &sorted[i], by_disc.then_some(i + 1))).collect();
-                let right = l.split_off(l.len().div_ceil(2));
-                Disc { n, label: t_with("album_view.disc", &[("n", &n.to_string())]), left: l, right }
+                let rows: Vec<AlbumTrack> = indices.into_iter().map(|i| item(i, &sorted[i], by_disc.then_some(i + 1))).collect();
+                Disc { n, label: t_with("album_view.disc", &[("n", &n.to_string())]), columns: split_columns(rows, cols) }
             })
             .collect();
         let arrow = |k: &str| {
@@ -397,7 +419,7 @@ impl MusicApp {
         let Some(v) = self.album_view() else { return Vec::new() };
         let mut paths: Vec<String> = v.cover.into_iter().chain(v.artist_portrait).collect();
         for d in &v.discs {
-            paths.extend(d.left.iter().chain(&d.right).filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
+            paths.extend(d.columns.iter().flatten().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
         }
         if let Some(table) = &v.table {
             paths.extend(table.rows.iter().filter_map(|r| r.cover.as_deref().map(crate::app::resources::assets::small_key)));

@@ -7,6 +7,7 @@ use karbon_ui::intl;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::mapper::albums::album_detail::sort_tracks;
+use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumTrack;
 use crate::models::albums::SortChoice;
 use crate::models::albums::ViewMode;
@@ -46,10 +47,10 @@ impl MusicApp {
             .into_iter()
             .map(|(k, l)| SortChoice { key: k, label: t(l), active: page.sort == k, arrow: arrow(k) })
             .collect();
-        let (mut left, mut right, mut table) = (Vec::new(), Vec::new(), None);
+        let (mut columns, mut table) = (Vec::new(), None);
         if self.views.view_mode == ViewMode::Grid {
             let playing = self.data.player.path.as_deref();
-            let mut rows: Vec<AlbumTrack> = sorted
+            let rows: Vec<AlbumTrack> = sorted
                 .iter()
                 .enumerate()
                 .map(|(i, x)| AlbumTrack {
@@ -66,10 +67,10 @@ impl MusicApp {
                     unreachable: self.track_unreachable(&x.path),
                     artwork: true,
                     mark: false,
+                    density: self.row_density(),
                 })
                 .collect();
-            right = rows.split_off(rows.len().div_ceil(2));
-            left = rows;
+            columns = split_columns(rows, self.row_columns());
         } else {
             table = Some(self.track_table(&sorted, false, (page.sort != "order").then_some(page.sort.as_str()), page.asc, page.sort == "order"));
         }
@@ -105,8 +106,7 @@ impl MusicApp {
             count: (intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })),
             duration: if duration > 0. { intl::duration(duration) } else { String::new() },
             sorts,
-            left,
-            right,
+            columns,
             table,
             empty,
             remove,
@@ -122,7 +122,7 @@ impl MusicApp {
         let Some(v) = self.playlist_view() else { return Vec::new() };
         let small = crate::app::resources::assets::small_key;
         let mut paths: Vec<String> = if v.covers.len() >= 4 { v.covers.iter().map(|c| small(c)).collect() } else { v.covers.iter().take(1).cloned().collect() };
-        paths.extend(v.left.iter().chain(&v.right).filter_map(|x| x.cover.as_deref().map(small)));
+        paths.extend(v.columns.iter().flatten().filter_map(|x| x.cover.as_deref().map(small)));
         if let Some(tb) = &v.table {
             paths.extend(tb.rows.iter().filter_map(|r| r.cover.as_deref().map(small)));
         }

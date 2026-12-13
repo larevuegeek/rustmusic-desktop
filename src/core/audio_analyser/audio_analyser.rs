@@ -279,6 +279,8 @@ impl AudioAnalyser {
                         let delimiters = crate::helper::library::genre_split::delimiters();
                         tags.genre = Some(crate::helper::library::genre_split::add_genre_value(tags.genre.take(), &v.to_string(), &delimiters));
                     }
+                    // TDAT (ID3v2.3) est un jour-mois « JJMM », jamais une année (#99).
+                    StandardTag::RecordingDate(_) if tag.raw.key.eq_ignore_ascii_case("TDAT") => {}
                     // 0.5 "Date" → 0.6 décliné en ReleaseDate/RecordingDate/…
                     StandardTag::ReleaseDate(v) | StandardTag::RecordingDate(v) => {
                         if tags.year.is_none() {
@@ -633,3 +635,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod year_tests;

@@ -363,6 +363,7 @@ impl MusicApp {
                         unreachable: self.track_unreachable(&x.path),
                         artwork: true,
                         mark: false,
+                        density: self.row_density(),
                     })
                     .collect();
             } else {

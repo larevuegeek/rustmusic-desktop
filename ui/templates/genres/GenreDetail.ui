@@ -23,7 +23,7 @@
 <div class="relative h-full overflow-y-auto scrollbar-app">
     <div class="album-lueur absolute inset-x-0 top-0 h-115 pointer-events-none" style:--h={gv.tint.0} style:--s={gv.tint.1}></div>
 
-    <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
+    <div class="@container relative px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-4 md:-mx-8 px-4 md:px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
                     onclick={Msg::Go(gv.back_route.clone())}>
@@ -75,11 +75,11 @@
                     <div>{gv.kicker}</div>
                 </div>
                 {#if gv.period.is_some()}
-                    <h1 class="m-0 font-extrabold leading-none tracking-[-0.03em] text-(--rg-tx) text-[72px]">{gv.name}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-none tracking-[-0.03em] text-(--rg-tx) text-[72px]">{gv.name}</h1>
                 {:else if gv.name_long}
-                    <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[56px]" title={gv.name.as_str()}>{gv.name}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[56px]" title={gv.name.as_str()}>{gv.name}</h1>
                 {:else}
-                    <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[72px]" title={gv.name.as_str()}>{gv.name}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[72px]" title={gv.name.as_str()}>{gv.name}</h1>
                 {/if}
                 {#if let Some(s) = &gv.subtitle}
                     <p class="m-0 text-[15px] text-(--rg-tx2)">{s}</p>
@@ -223,7 +223,7 @@
                 {:else if !gv.has_tracks}
                     <p class="m-0 py-10 text-center text-sm text-(--rg-mu)">{gv.empty}</p>
                 {:else if self.views.view_mode == ViewMode::Grid}
-                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-2 gap-x-7 gap-y-0.5 @max-[900px]:grid-cols-1">
+                    <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genre(GenreMsg::Range(r))} class="grid grid-cols-2 gap-x-7 gap-y-0.5 @max-[900px]:grid-cols-1 @min-[1700px]:grid-cols-3">
                         {#each gv.tracks as track (track.i)}<div class="min-w-0">{@include "../albums/AlbumTrackRow.ui"}</div>{/each}
                     </k-virtual-grid>
                 {:else}

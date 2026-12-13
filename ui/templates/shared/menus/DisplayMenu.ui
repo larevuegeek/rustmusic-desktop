@@ -1,0 +1,66 @@
+<div class="relative flex shrink-0">
+    {#if self.open}
+        <button id={id} class="shrink-0 flex items-center justify-center rounded-[10px] border cursor-pointer transition-colors w-8.5 h-8.5 bg-(--rg-s2) border-(--rg-bd2) text-(--rg-tx)"
+                title={t("display_menu.more")} aria-label={t("display_menu.more")} aria-haspopup="menu" aria-expanded="true"
+                onclick={Msg::Menu(Menu::Popup(id))}>
+            <Icon icon="material-symbols:more-horiz" width={20} />
+        </button>
+    {:else}
+        <button id={id} class="shrink-0 flex items-center justify-center rounded-[10px] border cursor-pointer transition-colors w-8.5 h-8.5 bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx)"
+                title={t("display_menu.more")} aria-label={t("display_menu.more")} aria-haspopup="menu" aria-expanded="false"
+                onclick={Msg::Menu(Menu::Popup(id))}>
+            <Icon icon="material-symbols:more-horiz" width={20} />
+        </button>
+    {/if}
+    {#if self.open}
+        <k-popover anchor={Anchor::Element(ElementId::named(id))} placement="bottom-end" offset="8"
+                   aria-label={t("display_menu.more")} onclose={Msg::CloseMenu} class="rg-menu rg-display w-88">
+            <div class="px-2 pt-1.5 pb-3">
+                <div class="text-[14px] font-semibold leading-[1.3] text-(--rg-tx)">{t("display_menu.display")}</div>
+                <div class="mt-0.5 text-[12px] leading-[1.35] text-(--rg-mu)">{t("display_menu.density")}</div>
+            </div>
+            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("display_menu.density")}>
+                {#each densities as o (o.density.as_str())}
+                    {#if o.active}
+                        <div class="flex flex-col gap-1.5 p-1.25 rounded-[10px] border border-(--rg-g) bg-(--rg-creux-on) shadow-[0_6px_16px_rgba(0,0,0,0.16)]"
+                             role="radio" aria-checked="true">
+                            <div class="h-19 px-2 flex flex-col justify-center rounded-[5px] border border-(--rg-gbd) bg-(--rg-carte) text-(--rg-g)">
+                                {@include "DensityPreview.ui"}
+                            </div>
+                            <div class="pb-0.5 flex items-center justify-center gap-1 text-[12.5px] font-semibold whitespace-nowrap text-(--rg-gtx)">
+                                <Icon icon="material-symbols:check-rounded" width={15} />
+                                <div>{o.label}</div>
+                            </div>
+                        </div>
+                    {:else}
+                        <button class="flex flex-col gap-1.5 p-1.25 rounded-[10px] border cursor-pointer transition-colors border-(--rg-bd) bg-(--rg-creux) hover:border-(--rg-bd2) hover:bg-(--rg-hover)"
+                                role="radio" aria-checked="false" onclick={o.msg.clone()}>
+                            <div class="h-19 px-2 flex flex-col justify-center rounded-[5px] border border-(--rg-bd) bg-(--rg-carte) text-(--rg-mu2)">
+                                {@include "DensityPreview.ui"}
+                            </div>
+                            <div class="pb-0.5 text-center text-[12.5px] font-semibold whitespace-nowrap text-(--rg-tx2)">{o.label}</div>
+                        </button>
+                    {/if}
+                {/each}
+            </div>
+            {#if let Some(on) = self.covers}
+                <div class="h-px mx-1 mt-3 mb-1.5 bg-(--rg-bd)"></div>
+                <button class="w-full flex items-center gap-3 px-2 py-2 rounded-[10px] text-left cursor-pointer transition-colors hover:bg-(--rg-hover)"
+                        role="menuitemcheckbox" aria-checked={on} onclick={on_covers.clone()}>
+                    <div class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg bg-(--rg-s2) text-(--rg-tx2)">
+                        <Icon icon="material-symbols:image-outline-rounded" width={18} />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[13.5px] font-semibold leading-[1.3] text-(--rg-tx)">{t("album_view.covers")}</div>
+                        <div class="text-[12px] leading-[1.35] text-(--rg-mu) truncate">{t("display_menu.covers_hint")}</div>
+                    </div>
+                    <div class="relative w-10 h-6 shrink-0 rounded-full overflow-hidden bg-(--rg-off) shadow-[inset_0_0_0_1px_var(--rg-bd2)]">
+                        <div class="absolute inset-0 bg-(--rg-g) transition-transform duration-200 motion-reduce:transition-none" style:transform={fill}></div>
+                        <div class="absolute top-0.75 left-0.75 w-4.5 h-4.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-200 motion-reduce:transition-none"
+                             style:transform={thumb}></div>
+                    </div>
+                </button>
+            {/if}
+        </k-popover>
+    {/if}
+</div>

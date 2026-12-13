@@ -497,7 +497,9 @@
     "render_mode_gpu": "Accélération GPU",
     "render_mode_software": "Rendu logiciel",
     "render_mode_vm_detected": "Machine virtuelle détectée ({kind}) — le mode Automatique force le rendu logiciel pour la stabilité.",
-    "render_mode_gpu_crashed": "Le rendu GPU a planté lors d'un démarrage précédent : le mode automatique dessine au processeur. Choisissez GPU pour réessayer.",
+    "render_mode_gpu_crashed": "Le rendu GPU a planté lors d'une session précédente : le mode automatique dessine au processeur. Choisissez GPU pour réessayer.",
+    "render_mode_gpu_fallback_title": "Affichage au processeur",
+    "render_mode_gpu_fallback": "RustMusic s'est arrêté à cause du pilote graphique. Il dessine désormais avec le processeur ; pour réessayer la carte graphique : Réglages › Apparence › Options expert.",
     "render_mode_restart_required": "Redémarrer RustMusic pour appliquer ce changement.",
     "restart_now_title": "Changement en attente",
     "restart_now": "Relancer maintenant",
@@ -2186,6 +2188,15 @@
     "loading": "Chargement de l'album…",
     "error": "Impossible de charger l'album",
     "no_number": "Numéro absent des tags : rang dans l'ordre des fichiers"
+  },
+  "display_menu": {
+    "more": "Options d'affichage",
+    "display": "Affichage",
+    "density": "Densité de la liste",
+    "compact": "Compacte",
+    "standard": "Standard",
+    "airy": "Aérée",
+    "covers_hint": "Pochette à côté de chaque titre"
   },
   "artist_view": {
     "back": "Artistes",

@@ -121,16 +121,9 @@ const EDIT_PADDING: f32 = 28.;
 impl MusicApp {
     /// Largeur de la zone de contenu de l'accueil : fenêtre moins barre latérale et marges.
     pub(crate) fn home_content_width(&self) -> f32 {
-        let (width, _) = self.viewport.get();
-        let sidebar = if self.route().is_full_page() {
-            0.
-        } else if self.sidebar_collapsed {
-            77.
-        } else {
-            289.
-        };
+        let width = self.main_width();
         let padding = if width >= 768. { 80. } else { 32. };
-        (width - sidebar - padding).max(200.)
+        (width - padding).max(200.)
     }
 
     /// Tailles et hauteurs affichées : celles du geste en cours, sinon les réglages.

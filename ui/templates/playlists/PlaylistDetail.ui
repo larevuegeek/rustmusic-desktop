@@ -11,7 +11,7 @@
 <div class="relative h-full overflow-y-auto scrollbar-app">
     <div class="album-lueur absolute inset-x-0 top-0 h-115 pointer-events-none" style:--h={pv.tint.0} style:--s={pv.tint.1}></div>
 
-    <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
+    <div class="@container relative px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-4 md:-mx-8 px-4 md:px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
                     onclick={Msg::Go(Route::Playlists)}>
@@ -44,9 +44,9 @@
                     <div>{pv.kicker}</div>
                 </div>
                 {#if pv.title_long}
-                    <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[56px]" title={pv.title.as_str()}>{pv.title}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[56px]" title={pv.title.as_str()}>{pv.title}</h1>
                 {:else}
-                    <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[72px]" title={pv.title.as_str()}>{pv.title}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[72px]" title={pv.title.as_str()}>{pv.title}</h1>
                 {/if}
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-(--rg-mu)">
                     <div class="flex gap-1"><div class="font-bold text-(--rg-tx)">{pv.count.0}</div><div>{pv.count.1}</div></div>
@@ -113,13 +113,12 @@
                     <p class="m-0 mt-1.5 max-w-sm text-sm leading-relaxed text-(--rg-mu)">{pv.empty.1}</p>
                 </div>
             {:else if self.views.view_mode == ViewMode::Grid}
-                <div class="grid grid-cols-2 gap-x-7 @max-[900px]:grid-cols-1">
-                    <div class="flex flex-col gap-y-0.5 min-w-0">
-                        {#each pv.left as track (track.i)}{@include "../albums/AlbumTrackRow.ui"}{/each}
-                    </div>
-                    <div class="flex flex-col gap-y-0.5 min-w-0">
-                        {#each pv.right as track (track.i)}{@include "../albums/AlbumTrackRow.ui"}{/each}
-                    </div>
+                <div class="flex gap-x-7 @max-[900px]:flex-col">
+                    {#each pv.columns as (ci, column) (ci)}
+                        <div class="flex-1 @max-[900px]:flex-none flex flex-col gap-y-0.5 min-w-0">
+                            {#each column as track (track.i)}{@include "../albums/AlbumTrackRow.ui"}{/each}
+                        </div>
+                    {/each}
                 </div>
             {:else}
                 {#if let Some(table) = &pv.table}

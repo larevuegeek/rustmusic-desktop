@@ -33,7 +33,7 @@ pub struct TrackView {
     pub file: String,
     pub scanned: Option<String>,
     /// Le reste de l'album : sous-titre, colonnes, page de l'album.
-    pub same: Option<(String, Vec<AlbumTrack>, Vec<AlbumTrack>, Route)>,
+    pub same: Option<(String, Vec<Vec<AlbumTrack>>, Route)>,
     pub prev: Option<Route>,
     pub next: Option<Route>,
 }

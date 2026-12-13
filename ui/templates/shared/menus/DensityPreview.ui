@@ -1,0 +1,31 @@
+{#if o.density == RowDensity::Compact}
+    <div class="flex flex-col gap-0.75">
+        {#each rows as r (r.0)}
+            <div class="h-2.25 flex items-center gap-1.25">
+                {#if covers}<div class="w-2.25 h-2.25 shrink-0 rounded-[2px] bg-current opacity-60"></div>{/if}
+                <div class="flex-1 min-w-0"><div class="h-1 rounded-full bg-current opacity-50" style:width={Length::Percent(r.1)}></div></div>
+                <div class="w-2.5 h-1 shrink-0 rounded-full bg-current opacity-30"></div>
+            </div>
+        {/each}
+    </div>
+{:else if o.density == RowDensity::Standard}
+    <div class="flex flex-col gap-1.5">
+        {#each rows as r (r.0)}
+            <div class="h-3.25 flex items-center gap-1.5">
+                {#if covers}<div class="w-3.25 h-3.25 shrink-0 rounded-[3px] bg-current opacity-60"></div>{/if}
+                <div class="flex-1 min-w-0"><div class="h-1.25 rounded-full bg-current opacity-50" style:width={Length::Percent(r.1)}></div></div>
+                <div class="w-2.5 h-1.25 shrink-0 rounded-full bg-current opacity-30"></div>
+            </div>
+        {/each}
+    </div>
+{:else}
+    <div class="flex flex-col gap-2.5">
+        {#each rows as r (r.0)}
+            <div class="h-4 flex items-center gap-1.75">
+                {#if covers}<div class="w-4 h-4 shrink-0 rounded-[3px] bg-current opacity-60"></div>{/if}
+                <div class="flex-1 min-w-0"><div class="h-1.5 rounded-full bg-current opacity-50" style:width={Length::Percent(r.1)}></div></div>
+                <div class="w-2.5 h-1.5 shrink-0 rounded-full bg-current opacity-30"></div>
+            </div>
+        {/each}
+    </div>
+{/if}

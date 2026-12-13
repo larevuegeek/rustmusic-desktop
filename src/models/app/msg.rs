@@ -161,6 +161,8 @@ pub enum Msg {
     /// Paroles : texte brut dans le dossier Téléchargements, fenêtre d'impression.
     LyricsDownload,
     LyricsPrint(crate::models::player::LyricsPrintMsg),
+    /// Hauteur des lignes de titres des pages album et artiste.
+    Density(crate::models::albums::RowDensity),
     /// Panneau des lots : annuler, fermer.
     BatchCancel,
     BatchDismiss,

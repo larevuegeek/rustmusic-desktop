@@ -82,6 +82,7 @@ impl MusicApp {
                 self.set_setting("theme", if self.dark.get() { "light" } else { "dark" });
             }
             Msg::ToggleFooter => self.footer_collapsed = !self.footer_collapsed,
+            Msg::Density(d) => self.set_setting("track_density", d.as_str()),
             Msg::TogglePlayer => {
                 self.player_collapsed = !self.player_collapsed;
                 self.player_motion = true;

@@ -16,7 +16,6 @@ pub struct GroupView {
     pub open: bool,
     /// Marge au-dessus : `mt-2` (premier), `mt-7` (après un groupe ouvert), `mt-1`.
     pub space: u8,
-    pub left: Vec<AlbumTrack>,
-    pub right: Vec<AlbumTrack>,
+    pub columns: Vec<Vec<AlbumTrack>>,
     pub table: Option<Table>,
 }

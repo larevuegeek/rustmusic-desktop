@@ -63,6 +63,15 @@ impl MusicApp {
                 me.amp_remote_refresh();
                 me.amp_remote_cover();
                 system_command::notify_ui_ready(me.backend.app.state());
+                // Rendu GPU tombé à la session précédente : passé au processeur, dit une fois.
+                if crate::core::system::gpu_sentinel::take_just_failed() && crate::core::system::render_mode::software_active() {
+                    me.toast_for(
+                        crate::models::layout::ToastKind::Warning,
+                        karbon_ui::intl::t("settings.render_mode_gpu_fallback_title"),
+                        Some(karbon_ui::intl::t("settings.render_mode_gpu_fallback")),
+                        10_000,
+                    );
+                }
                 me.media_controls_sync();
                 true
             },

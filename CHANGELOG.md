@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.5.7] - 2026-12-13
+
+### Nouveautés
+- **Options d'affichage des listes de titres** : sur les pages album et artiste, un bouton
+  « ⋯ » remplace « Jaquettes » et ouvre un menu avec la densité de la liste (Compacte,
+  Standard ou Aérée), chacune illustrée d'une miniature, et l'interrupteur des jaquettes. La
+  densité change la hauteur des lignes et, sur la page artiste, l'écart entre les albums ;
+  elle est retenue et vaut pour toutes les listes de titres groupées par album (pages album,
+  artiste, morceau, genre et playlist).
+- **Pages de détail sur toute la largeur** (#25) : les pages album, artiste, morceau, genre,
+  playlist et podcast ne s'arrêtent plus à 1 400 px sur les grands écrans ; les boutons et les
+  flèches d'en-tête se calent au bord droit. En très grand écran, les listes de titres passent
+  à trois colonnes et la page morceau range Audio, Tags et Album, Artiste, Fichier côte à côte ;
+  les grands titres gardent une largeur lisible. Merci à @miguelmonfortenicolas.
+
+### Corrections
+- **Année lue comme 2802** (#99) : une date complète taguée par Picard en ID3v2.3
+  (« 1983-02-28 ») donnait l'année 2802, le jour-mois du cadre TDAT étant pris pour une
+  année. Seule l'année (TYER) compte désormais, et une année plus loin que l'an prochain est
+  écartée. Un simple « Rescanner » corrige les morceaux et albums déjà importés. Merci à
+  @DejayRezme.
+- **Plantage du pilote graphique en cours d'écoute** (#98, Linux) : sous Linux et macOS,
+  un plantage du pilote graphique n'était retenu que dans les 30 premières secondes. Il
+  l'est désormais à tout moment de la session : au lancement suivant, le mode de rendu
+  automatique dessine avec le processeur, un avis le dit, et choisir « GPU » dans Réglages →
+  Apparence → Options expert permet de réessayer la carte graphique. Merci à @AJPoulter.
+
 ## [0.5.6] - 2026-12-11
 
 Une version façonnée par vos retours : la barre de recherche du haut se centre, l'accueil

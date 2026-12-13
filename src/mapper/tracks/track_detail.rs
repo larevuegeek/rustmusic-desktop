@@ -9,6 +9,7 @@ use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::helper::library::genre_split::split_genres;
 use crate::mapper::albums::album_detail::best_quality;
+use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumTrack;
 use crate::helper::audio::dsd_label;
 use crate::mapper::tracks::tier;
@@ -234,16 +235,14 @@ impl MusicApp {
                 unreachable: self.track_unreachable(&x.path),
                 artwork: false,
                 mark: x.id == track.id,
+                density: self.row_density(),
             })
             .collect();
-        let half = lines.len().div_ceil(2);
+        let cols = self.row_columns();
         let same = (lines.len() > 1).then(|| {
-            let mut left = lines;
-            let right = left.split_off(half);
             (
                 format!("{} · {} {}", track.album.clone().unwrap_or_default(), intl::number(page.album.len() as i64), t("library_head.tracks_n")),
-                left,
-                right,
+                split_columns(lines, cols),
                 Route::Album(track.album_id.clone().unwrap_or_default()),
             )
         });

@@ -497,7 +497,9 @@
     "render_mode_gpu": "GPU-Beschleunigung",
     "render_mode_software": "Software-Rendering",
     "render_mode_vm_detected": "Virtuelle Maschine erkannt ({kind}) — der Automatik-Modus erzwingt Software-Rendering für Stabilität.",
-    "render_mode_gpu_crashed": "Das GPU-Rendering ist bei einem früheren Start abgestürzt: Der Automatik-Modus zeichnet jetzt mit dem Prozessor. Wähle GPU, um es erneut zu versuchen.",
+    "render_mode_gpu_crashed": "Das GPU-Rendering ist in einer früheren Sitzung abgestürzt: Der Automatik-Modus zeichnet jetzt mit dem Prozessor. Wähle GPU, um es erneut zu versuchen.",
+    "render_mode_gpu_fallback_title": "Zeichnen mit dem Prozessor",
+    "render_mode_gpu_fallback": "RustMusic wurde wegen des Grafiktreibers beendet. Es zeichnet jetzt mit dem Prozessor; um die Grafikkarte erneut zu testen: Einstellungen › Aussehen › Expertenoptionen.",
     "render_mode_restart_required": "RustMusic neu starten, um diese Änderung zu übernehmen.",
     "restart_now_title": "Änderung ausstehend",
     "restart_now": "Jetzt neu starten",
@@ -2186,6 +2188,15 @@
     "loading": "Album wird geladen…",
     "error": "Album konnte nicht geladen werden",
     "no_number": "Keine Titelnummer in den Tags: Position nach Dateireihenfolge"
+  },
+  "display_menu": {
+    "more": "Anzeigeoptionen",
+    "display": "Anzeige",
+    "density": "Listendichte",
+    "compact": "Kompakt",
+    "standard": "Standard",
+    "airy": "Luftig",
+    "covers_hint": "Cover neben jedem Titel"
   },
   "artist_view": {
     "back": "Künstler",

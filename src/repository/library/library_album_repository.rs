@@ -44,6 +44,7 @@ impl LibraryAlbumRepository {
 
         let id: String = Uuid::new_v4().to_string();
 
+        // Une année impossible (jour-mois lu comme année, #99) cède la place à celle relue.
         let placed = sqlx::query_as::<_, LibraryAlbum>(
             r#"
             INSERT INTO library_albums (
@@ -64,7 +65,9 @@ impl LibraryAlbumRepository {
 
             ON CONFLICT(library_id, title_normalized, album_dir)
             DO UPDATE SET
-                id = library_albums.id
+                id = library_albums.id,
+                year = CASE WHEN library_albums.year > CAST(strftime('%Y', 'now') AS INTEGER) + 1
+                            THEN excluded.year ELSE library_albums.year END
 
             RETURNING *
             "#

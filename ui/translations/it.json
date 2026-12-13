@@ -497,7 +497,9 @@
     "render_mode_gpu": "Accelerazione GPU",
     "render_mode_software": "Rendering software",
     "render_mode_vm_detected": "Macchina virtuale rilevata ({kind}) — la modalità Automatica forza il rendering software per la stabilità.",
-    "render_mode_gpu_crashed": "Il rendering GPU si è bloccato durante un avvio precedente: la modalità automatica ora disegna con il processore. Scegli GPU per riprovare.",
+    "render_mode_gpu_crashed": "Il rendering GPU si è bloccato durante una sessione precedente: la modalità automatica ora disegna con il processore. Scegli GPU per riprovare.",
+    "render_mode_gpu_fallback_title": "Disegno con il processore",
+    "render_mode_gpu_fallback": "RustMusic si è chiuso a causa del driver grafico. Ora disegna con il processore; per riprovare la scheda grafica: Impostazioni › Aspetto › Opzioni avanzate.",
     "render_mode_restart_required": "Riavvia RustMusic per applicare questa modifica.",
     "restart_now_title": "Modifica in sospeso",
     "restart_now": "Riavvia ora",
@@ -2186,6 +2188,15 @@
     "loading": "Caricamento dell'album…",
     "error": "Impossibile caricare l'album",
     "no_number": "Nessun numero nei tag: posizione nell'ordine dei file"
+  },
+  "display_menu": {
+    "more": "Opzioni di visualizzazione",
+    "display": "Visualizzazione",
+    "density": "Densità dell'elenco",
+    "compact": "Compatta",
+    "standard": "Standard",
+    "airy": "Ariosa",
+    "covers_hint": "Copertina accanto a ogni brano"
   },
   "artist_view": {
     "back": "Artisti",

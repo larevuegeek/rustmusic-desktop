@@ -62,6 +62,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("show_collapsed_folders", "true"), ("show_player_like", "true"), ("show_player_queue", "true"), ("show_player_lyrics", "true"), ("show_player_add", "true"), ("show_player_output", "true"), ("player_artists", "track"),
     ("lyrics_word_sync", "true"), ("lyrics_autosave", "false"), ("lyrics_save_format", "lrc"), ("lyrics_synced_only", "false"),
     ("lyrics_print", ""), ("search_recent", "true"), ("search_recent_style", "list"), ("search_recent_count", "5"),
+    ("track_density", "standard"),
 ];
 
 /// Page, adresse, icône, libellé, sous-titre, phrase d'en-tête, réglages

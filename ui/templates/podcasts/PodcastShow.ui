@@ -10,7 +10,7 @@
 {:else}
 {#if let Some(sv) = self.show_view()}
 <div class="relative h-full overflow-y-auto scrollbar-app">
-    <div class="@container relative max-w-350 px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
+    <div class="@container relative px-4 md:px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-4 md:-mx-8 px-4 md:px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
                     onclick={Msg::Go(Route::Podcasts)}>
@@ -35,9 +35,9 @@
                 <p class="m-0 text-xs font-bold tracking-widest uppercase text-(--rg-tx2)">{t("podcasts.kicker_podcast")}</p>
                 <div>
                     {#if sv.title_long}
-                        <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[38px]" title={sv.title.as_str()}>{sv.title}</h1>
+                        <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[38px]" title={sv.title.as_str()}>{sv.title}</h1>
                     {:else}
-                        <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[48px]" title={sv.title.as_str()}>{sv.title}</h1>
+                        <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-2 text-(--rg-tx) text-[48px]" title={sv.title.as_str()}>{sv.title}</h1>
                     {/if}
                     {#if let Some(a) = &sv.author}<p class="m-0 mt-1.5 text-[16px] font-semibold text-(--rg-tx2)">{a}</p>{/if}
                 </div>

@@ -27,14 +27,14 @@
         </div>
         <button class="mt-1 block w-full text-left cursor-pointer" onclick={Msg::Show(ShowMsg::Expand(e.id))}>
             {#if e.playback.is_some()}
-                <div class="text-[16px] font-bold leading-snug line-clamp-2 text-violet-600 dark:text-violet-300">{e.title}</div>
+                <div class="max-w-190 text-[16px] font-bold leading-snug line-clamp-2 text-violet-600 dark:text-violet-300">{e.title}</div>
             {:else if e.played}
-                <div class="text-[16px] font-bold leading-snug line-clamp-2 text-(--rg-mu)">{e.title}</div>
+                <div class="max-w-190 text-[16px] font-bold leading-snug line-clamp-2 text-(--rg-mu)">{e.title}</div>
             {:else}
-                <div class="text-[16px] font-bold leading-snug line-clamp-2 text-(--rg-tx)">{e.title}</div>
+                <div class="max-w-190 text-[16px] font-bold leading-snug line-clamp-2 text-(--rg-tx)">{e.title}</div>
             {/if}
             {#if e.open.is_none()}
-                {#if let Some(s) = &e.summary}<div class="mt-1 text-[13.5px] leading-relaxed text-(--rg-mu) line-clamp-2">{s}</div>{/if}
+                {#if let Some(s) = &e.summary}<div class="mt-1 max-w-190 text-[13.5px] leading-relaxed text-(--rg-mu) line-clamp-2">{s}</div>{/if}
             {/if}
         </button>
         {#if let Some(d) = &e.open}

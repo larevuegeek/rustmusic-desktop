@@ -497,7 +497,9 @@
         "render_mode_gpu": "GPU 加速",
         "render_mode_software": "软件渲染",
         "render_mode_vm_detected": "检测到虚拟机（{kind}）——为保证稳定，“自动”模式将强制使用软件渲染。",
-        "render_mode_gpu_crashed": "GPU 渲染在之前的一次启动中崩溃：自动模式现改用处理器绘制。选择 GPU 可再次尝试。",
+        "render_mode_gpu_crashed": "GPU 渲染在之前的一次会话中崩溃：自动模式现改用处理器绘制。选择 GPU 可再次尝试。",
+        "render_mode_gpu_fallback_title": "改用处理器绘制",
+        "render_mode_gpu_fallback": "RustMusic 因显卡驱动而退出，现改用处理器绘制；如需重新尝试显卡：设置 › 外观 › 高级选项。",
         "render_mode_restart_required": "重启 RustMusic 以应用此更改。",
         "restart_now_title": "有待生效的更改",
         "restart_now": "立即重启",
@@ -2186,6 +2188,15 @@
         "loading": "正在加载专辑…",
         "error": "无法加载专辑",
         "no_number": "标签中没有音轨编号：按文件顺序排列"
+    },
+    "display_menu": {
+        "more": "显示选项",
+        "display": "显示",
+        "density": "列表密度",
+        "compact": "紧凑",
+        "standard": "标准",
+        "airy": "宽松",
+        "covers_hint": "在每首曲目旁显示封面"
     },
     "artist_view": {
         "back": "艺人",

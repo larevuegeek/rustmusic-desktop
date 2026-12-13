@@ -10,6 +10,9 @@
 //!    au processeur. Choisir « GPU » dans les réglages force un nouvel essai ; une
 //!    session GPU qui tient efface le souvenir de l'échec.
 //!
+//! Plus tard dans la session, un plantage dont la trace (`crash_report`) passe par un
+//! pilote graphique a le même effet : le témoin, lui, ne couvre que le démarrage.
+//!
 //! Le témoin porte le numéro du processus : celui d'une instance encore en vie (seconde
 //! instance, redémarrage) n'est pas un plantage. Unix seulement ; sous Windows, Direct2D
 //! ne pose pas ce problème.
@@ -29,6 +32,14 @@ const STABLE_AFTER: Duration = Duration::from_secs(30);
 /// La session en cours dessine-t-elle au GPU ?
 static BOOTED_GPU: AtomicBool = AtomicBool::new(false);
 
+/// Échec constaté à ce démarrage : l'interface le signale une fois.
+static JUST_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Bibliothèques de pilotes graphiques reconnues dans une trace de plantage.
+const DRIVER_LIBS: [&str; 11] = [
+    "libvulkan", "libnvidia", "libGLX", "libEGL", "libGL.so", "_dri.so", "libdrm", "libgallium", "libamdgpu", "AGXMetal", "IOGPU",
+];
+
 fn sentinel_path() -> PathBuf {
     crate::app::platform::paths::app_data_dir().join("gpu_boot_attempt")
 }
@@ -39,15 +50,45 @@ pub fn gpu_failed_before(pool: &sqlx::SqlitePool) -> bool {
     use crate::app::platform::runtime::block_on;
     // Témoin d'un processus disparu (ou illisible) : la session s'est arrêtée net.
     let owner = std::fs::read_to_string(sentinel_path()).ok().map(|s| s.trim().parse::<u32>().ok());
-    if owner.is_some_and(|pid| !pid.is_some_and(is_alive)) {
-        log::warn!("🖥  La session précédente, dessinée au GPU, s'est arrêtée net : le mode automatique passe au rendu logiciel");
+    let boot_crash = owner.is_some_and(|pid| !pid.is_some_and(is_alive));
+    let driver_crash = driver_crashed_before();
+    if boot_crash || driver_crash {
+        if driver_crash {
+            log::warn!("🖥  La session précédente a planté dans le pilote graphique : le mode automatique passe au rendu logiciel");
+        } else {
+            log::warn!("🖥  La session précédente, dessinée au GPU, s'est arrêtée net : le mode automatique passe au rendu logiciel");
+        }
+        JUST_FAILED.store(true, Ordering::Relaxed);
         if let Err(e) = block_on(SettingsRepository::set(pool, GPU_BOOT_FAILED_KEY, "1")) {
             log::warn!("🖥  Échec GPU non retenu : {e}");
         }
-        let _ = std::fs::remove_file(sentinel_path());
+        if boot_crash {
+            let _ = std::fs::remove_file(sentinel_path());
+        }
         return true;
     }
     block_on(SettingsRepository::get(pool, GPU_BOOT_FAILED_KEY)).ok().flatten().as_deref() == Some("1")
+}
+
+/// Trace du dernier plantage passée par un pilote graphique ; elle n'est lue qu'une fois.
+fn driver_crashed_before() -> bool {
+    if !cfg!(unix) {
+        return false;
+    }
+    let path = crate::core::system::crash_report::last_crash_path();
+    let Ok(trace) = std::fs::read(&path) else { return false };
+    let _ = std::fs::remove_file(&path);
+    in_graphics_driver(&String::from_utf8_lossy(&trace))
+}
+
+/// Une ligne de la trace vient-elle d'un pilote graphique ?
+pub(crate) fn in_graphics_driver(trace: &str) -> bool {
+    trace.lines().any(|line| DRIVER_LIBS.iter().any(|lib| line.contains(lib)))
+}
+
+/// Un échec vient-il d'être constaté à ce démarrage ? Vrai une seule fois.
+pub fn take_just_failed() -> bool {
+    JUST_FAILED.swap(false, Ordering::Relaxed)
 }
 
 /// Le processus `pid` tourne-t-il encore ?
@@ -108,3 +149,6 @@ pub fn confirm_when_stable(pool: sqlx::SqlitePool) {
         }
     });
 }
+
+#[cfg(test)]
+mod tests;

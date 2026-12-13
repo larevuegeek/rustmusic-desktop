@@ -19,7 +19,7 @@ use crate::entity::library::library_track_artist::LibraryTrackArtistCreate;
 use crate::helper::files::reader::read_dir_deep_with_progress;
 use crate::helper::task::{Task, TaskToken};
 use crate::helper::library::thumbnail_helper::{migrate_old_thumbnails, thumbnail_saver};
-use crate::helper::string::string::{normalize_name, normalize_sort_name, split_artists};
+use crate::helper::string::string::{normalize_name, normalize_sort_name, plausible_year, split_artists};
 use crate::mapper::tracks::track_row::to_track_list_row;
 use crate::repository::artist::artist_repository::ArtistRepository;
 use crate::repository::library::library_album_artist_repository::LibraryAlbumArtistRepository;
@@ -609,7 +609,10 @@ pub(crate) async fn save_analysed_to_db(
         if let Ok(Some(existing_view)) = LibraryTrackRepository::find_track_view_by_file_id(
             &mut *conn, &library_file.id
         ).await {
-            return Ok((existing_view, false));
+            // Une année impossible (jour-mois lu comme année, #99) fait relire le fichier.
+            if existing_view.year.as_deref().is_none_or(plausible_year) {
+                return Ok((existing_view, false));
+            }
         }
     }
 
@@ -863,7 +866,9 @@ pub async fn save_track_to_library_tx(
             if let Ok(Some(existing_view)) = LibraryTrackRepository::find_track_view_by_file_id(
                 &mut *conn, &library_file.id
             ).await {
-                return Ok(existing_view);
+                if existing_view.year.as_deref().is_none_or(plausible_year) {
+                    return Ok(existing_view);
+                }
             }
             // Si on ne trouve pas le track (données incohérentes), on continue l'import normal
         }

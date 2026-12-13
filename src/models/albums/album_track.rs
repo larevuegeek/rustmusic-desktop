@@ -17,4 +17,6 @@ pub struct AlbumTrack {
     pub artwork: bool,
     /// Le morceau de la fiche ouverte (`mark`).
     pub mark: bool,
+    /// Hauteur de la ligne (menu « ⋯ » des pages album et artiste).
+    pub density: super::RowDensity,
 }

@@ -13,7 +13,7 @@
 <div class="relative h-full overflow-y-auto scrollbar-app">
     <div class="album-lueur absolute inset-x-0 top-0 h-115 pointer-events-none" style:--h={tv.tint.0} style:--s={tv.tint.1}></div>
 
-    <div class="relative max-w-350 px-8 pb-24" style:margin_top={-self.export_offset}>
+    <div class="@container relative px-8 pb-24" style:margin_top={-self.export_offset}>
         <div class="z-20 h-15 -mx-8 px-8 flex items-center gap-3 border-b border-transparent">
             <button class="h-8.5 pl-2 pr-3 shrink-0 flex items-center gap-1.5 rounded-[9px] text-sm font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-s2) hover:text-(--rg-tx)"
                     onclick={Msg::Go(Route::Library(Section::Tracks))}>
@@ -51,9 +51,9 @@
                     {#if let Some(q) = &tv.quality}<QualityBadge tier={q.0} text={q.1.clone()} />{/if}
                 </div>
                 {#if tv.title_long}
-                    <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-3 text-(--rg-tx) text-[44px]" title={tv.title.as_str()}>{tv.title}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-3 text-(--rg-tx) text-[44px]" title={tv.title.as_str()}>{tv.title}</h1>
                 {:else}
-                    <h1 class="m-0 font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-3 text-(--rg-tx) text-[56px]" title={tv.title.as_str()}>{tv.title}</h1>
+                    <h1 class="m-0 max-w-[1100px] font-extrabold leading-[1.12] tracking-[-0.03em] line-clamp-3 text-(--rg-tx) text-[56px]" title={tv.title.as_str()}>{tv.title}</h1>
                 {/if}
 
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-(--rg-mu)">

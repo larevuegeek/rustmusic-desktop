@@ -8,9 +8,18 @@
 //! - un plantage par signal (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) écrit le signal,
 //!   le fil d'exécution et la pile d'appels dans ce fichier et dans le journal, puis
 //!   laisse le gestionnaire précédent finir (celui de Rust signale un débordement de pile).
+//!   La trace va aussi dans `logs/last_crash.log`, relu au lancement suivant (`gpu_sentinel`).
 
 use std::fs::File;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// Nom du fichier de la dernière trace, dans le dossier des journaux.
+const LAST_CRASH: &str = "last_crash.log";
+
+/// Trace du dernier plantage, laissée pour le lancement suivant.
+pub fn last_crash_path() -> PathBuf {
+    crate::app::platform::paths::app_data_dir().join("logs").join(LAST_CRASH)
+}
 
 /// Redirige la sortie d'erreur et installe les gestionnaires de plantage. `log` est le
 /// journal ouvert, où la trace est recopiée.
@@ -23,11 +32,12 @@ pub fn install(log_dir: &Path, log: &File) {
 
 #[cfg(unix)]
 mod unix {
-    use std::ffi::{c_int, c_void};
+    use std::ffi::{CString, c_int, c_void};
     use std::fs::File;
     use std::io::Write;
     use std::os::fd::AsRawFd;
     use std::path::Path;
+    use std::sync::OnceLock;
     use std::sync::atomic::{AtomicI32, Ordering};
 
     unsafe extern "C" {
@@ -43,6 +53,9 @@ mod unix {
     /// Copie du journal propre au gestionnaire (descripteur dupliqué, jamais refermé).
     static LOG_FD: AtomicI32 = AtomicI32::new(-1);
 
+    /// Chemin de `last_crash.log`, prêt pour `open` dans le gestionnaire.
+    static LAST_CRASH_PATH: OnceLock<CString> = OnceLock::new();
+
     /// Gestionnaires en place avant les nôtres, rendus au signal après la trace.
     static mut PREVIOUS: [std::mem::MaybeUninit<libc::sigaction>; 5] = [const { std::mem::MaybeUninit::uninit() }; 5];
 
@@ -50,6 +63,9 @@ mod unix {
         capture_stderr(log_dir);
         let fd = unsafe { libc::dup(log.as_raw_fd()) };
         LOG_FD.store(fd, Ordering::Relaxed);
+        if let Some(path) = log_dir.join(super::LAST_CRASH).to_str().and_then(|p| CString::new(p).ok()) {
+            let _ = LAST_CRASH_PATH.set(path);
+        }
         // Premier appel hors plantage : glibc y charge `libgcc_s`, ce qu'un gestionnaire de signal ne peut pas faire.
         let mut frames = [std::ptr::null_mut(); 4];
         unsafe { backtrace(frames.as_mut_ptr(), frames.len() as c_int) };
@@ -107,7 +123,7 @@ mod unix {
         }
     }
 
-    /// Trace du plantage, en appels sûrs dans un gestionnaire de signal (`write`,
+    /// Trace du plantage, en appels sûrs dans un gestionnaire de signal (`open`, `write`,
     /// `backtrace_symbols_fd`). Une faute rend la main au gestionnaire précédent, qui la
     /// voit à nouveau quand l'instruction fautive se rejoue.
     extern "C" fn on_crash(sig: c_int, info: *mut libc::siginfo_t, _context: *mut c_void) {
@@ -116,7 +132,10 @@ mod unix {
         let thread_len = if named { thread.iter().position(|&b| b == 0).unwrap_or(0) } else { 0 };
         let mut frames = [std::ptr::null_mut(); 64];
         let count = unsafe { backtrace(frames.as_mut_ptr(), frames.len() as c_int) };
-        for fd in [libc::STDERR_FILENO, LOG_FD.load(Ordering::Relaxed)] {
+        let last = LAST_CRASH_PATH.get().map_or(-1, |p| unsafe {
+            libc::open(p.as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC | libc::O_CLOEXEC, 0o644 as libc::c_uint)
+        });
+        for fd in [libc::STDERR_FILENO, LOG_FD.load(Ordering::Relaxed), last] {
             write_all(fd, b"\n[PLANTAGE] RustMusic ");
             write_all(fd, env!("CARGO_PKG_VERSION").as_bytes());
             write_all(fd, b" : signal ");
@@ -128,6 +147,9 @@ mod unix {
                 unsafe { backtrace_symbols_fd(frames.as_ptr(), count, fd) };
             }
             write_all(fd, b"[PLANTAGE] fin de la trace\n");
+        }
+        if last >= 0 {
+            unsafe { libc::close(last) };
         }
         // Signal envoyé (`kill`, `abort`) : rien ne le rejouera, il est relancé tel quel.
         let sent = info.is_null() || unsafe { (*info).si_code } <= 0;

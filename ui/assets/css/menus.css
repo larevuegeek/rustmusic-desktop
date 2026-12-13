@@ -57,6 +57,11 @@
 @media (prefers-color-scheme: light) {
     .rg-menu.rg-filtres { box-shadow: 0px 24px 60px rgba(40, 30, 10, 0.18); }
 }
+/* Options d'affichage (menus/DisplayMenu.ui) : rayon 18 = cartes 10 + marge 8. */
+.rg-menu.rg-display { padding: 8px; background: var(--rg-carte); border-color: var(--rg-bd2); border-radius: 18px; box-shadow: 0px 24px 56px rgba(0, 0, 0, 0.5); }
+@media (prefers-color-scheme: light) {
+    .rg-menu.rg-display { box-shadow: 0px 20px 48px rgba(40, 30, 10, 0.16); }
+}
 @media (prefers-contrast: no-preference) {
     .rg-field:focus-within {
         border-color: color-mix(in oklab, var(--rg-g) 75%, transparent);

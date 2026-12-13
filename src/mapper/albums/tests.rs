@@ -121,3 +121,14 @@ fn album_filters_take_several_choices_per_group_and_join_the_groups() {
     page.filters.without_cover = true;
     assert!(filter_albums(&page, &albums).is_empty());
 }
+
+#[test]
+fn rows_split_into_balanced_columns_read_top_to_bottom() {
+    use super::split_columns;
+    let lens = |n: usize, cols: usize| split_columns((0..n).collect::<Vec<_>>(), cols).iter().map(Vec::len).collect::<Vec<_>>();
+    assert_eq!(lens(22, 3), [8, 7, 7]);
+    assert_eq!(lens(5, 2), [3, 2]);
+    assert_eq!(lens(4, 3), [2, 1, 1]);
+    assert_eq!(lens(1, 3), [1, 0, 0]);
+    assert_eq!(split_columns(vec![1, 2, 3, 4, 5], 2), [vec![1, 2, 3], vec![4, 5]]);
+}

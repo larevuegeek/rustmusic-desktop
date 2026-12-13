@@ -497,7 +497,9 @@
     "render_mode_gpu": "Aceleración GPU",
     "render_mode_software": "Renderizado por software",
     "render_mode_vm_detected": "Máquina virtual detectada ({kind}) — el modo Automático fuerza el renderizado por software para estabilidad.",
-    "render_mode_gpu_crashed": "El renderizado por GPU falló en un inicio anterior: el modo automático dibuja ahora con el procesador. Elige GPU para volver a intentarlo.",
+    "render_mode_gpu_crashed": "El renderizado por GPU falló en una sesión anterior: el modo automático dibuja ahora con el procesador. Elige GPU para volver a intentarlo.",
+    "render_mode_gpu_fallback_title": "Dibujo con el procesador",
+    "render_mode_gpu_fallback": "RustMusic se cerró por culpa del controlador gráfico. Ahora dibuja con el procesador; para volver a probar la tarjeta gráfica: Ajustes › Apariencia › Opciones avanzadas.",
     "render_mode_restart_required": "Reinicia RustMusic para aplicar este cambio.",
     "restart_now_title": "Cambio pendiente",
     "restart_now": "Reiniciar ahora",
@@ -2186,6 +2188,15 @@
     "loading": "Cargando el álbum…",
     "error": "No se pudo cargar el álbum",
     "no_number": "Sin número en las etiquetas: posición según los archivos"
+  },
+  "display_menu": {
+    "more": "Opciones de visualización",
+    "display": "Visualización",
+    "density": "Densidad de la lista",
+    "compact": "Compacta",
+    "standard": "Estándar",
+    "airy": "Amplia",
+    "covers_hint": "Portada junto a cada canción"
   },
   "artist_view": {
     "back": "Artistas",

@@ -28,9 +28,8 @@ pub struct ArtistView {
     pub all_open: Option<bool>,
     pub loading: bool,
     pub groups: Vec<GroupView>,
-    /// À plat : deux colonnes, ou la table.
-    pub flat_left: Vec<AlbumTrack>,
-    pub flat_right: Vec<AlbumTrack>,
+    /// À plat : deux ou trois colonnes, ou la table.
+    pub flat: Vec<Vec<AlbumTrack>>,
     pub table: Option<Table>,
     pub head: Option<Table>,
     pub participations: Option<Carousel<AlbumItem>>,

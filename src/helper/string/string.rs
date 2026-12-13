@@ -181,13 +181,19 @@ pub fn split_artists(raw: &str) -> Vec<String> {
 pub fn normalize_year(date: Option<String>) -> Option<String> {
     date.and_then(|d| {
         let year: String = d.chars().take(4).collect();
-        if year.len() == 4 && year.chars().all(|c| c.is_ascii_digit()) {
+        if year.len() == 4 && year.chars().all(|c| c.is_ascii_digit()) && plausible_year(&year) {
             Some(year)
         } else {
             None
         }
     })
 }
+/// Année lisible et pas plus loin que l'an prochain (un jour-mois « 2802 » n'en est pas une, #99).
+pub fn plausible_year(year: &str) -> bool {
+    use chrono::Datelike;
+    year.trim().parse::<i32>().is_ok_and(|y| y <= chrono::Local::now().year() + 1)
+}
+
 /// Le titre, sinon le nom du fichier sans extension, sinon le repli.
 pub fn display_title(title: Option<&str>, path: &str, fallback: &str) -> String {
     if let Some(t) = title.filter(|t| !t.trim().is_empty()) {
