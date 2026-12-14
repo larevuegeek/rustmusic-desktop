@@ -19,6 +19,7 @@ use crate::mapper::albums::album_detail::album_item;
 use crate::mapper::albums::album_detail::sort_tracks;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
+use crate::mapper::albums::year_cmp;
 use crate::models::albums::ViewMode;
 use crate::query::album::album_list_row::AlbumListRow;
 use crate::query::artist::artist_list_row::ArtistListRow;
@@ -125,9 +126,9 @@ fn sort_page_albums(page: &GenrePage, l: &mut [&AlbumListRow]) {
     let period = page.period.is_some();
     match page.sort_albums {
         "title" => l.sort_by(|x, y| by_title(&x.title, &y.title)),
-        "artist" => l.sort_by(|x, y| by_title(&x.artist, &y.artist).then(y.year.unwrap_or(0).cmp(&x.year.unwrap_or(0)))),
-        _ if period => l.sort_by(|x, y| y.year.unwrap_or(0).cmp(&x.year.unwrap_or(0)).then(by_title(&x.artist, &y.artist)).then(by_title(&x.title, &y.title))),
-        _ => l.sort_by(|x, y| y.year.unwrap_or(0).cmp(&x.year.unwrap_or(0)).then(by_title(&x.title, &y.title))),
+        "artist" => l.sort_by(|x, y| by_title(&x.artist, &y.artist).then(year_cmp(x.year, y.year, false))),
+        _ if period => l.sort_by(|x, y| year_cmp(x.year, y.year, false).then(by_title(&x.artist, &y.artist)).then(by_title(&x.title, &y.title))),
+        _ => l.sort_by(|x, y| year_cmp(x.year, y.year, false).then(by_title(&x.title, &y.title))),
     }
 }
 

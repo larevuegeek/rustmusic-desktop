@@ -16,6 +16,7 @@ use crate::helper::task::TaskToken;
 use crate::repository::library::library_album_repository::LibraryAlbumRepository;
 use crate::repository::library::library_files_repository::LibraryFilesRepository;
 use crate::repository::library::library_repository::LibraryRepository;
+use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::repository::server::server_repository::ServerRepository;
 use crate::service::external_server::{feedback_service, playlist_service};
 use crate::service::library::library_service::{create_context, save_analysed_to_db, FileAnalysisResult, ImportComplete, ImportListing, ImportProgress, ImportStart};
@@ -239,6 +240,11 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
         }
     }
     if !cancelled {
+        match apply_added_dates(pool, server_id, library_id, &songs).await {
+            Ok(n) if n > 0 => log::info!("☁️  {n} date(s) d'ajout du serveur appliquée(s)"),
+            Ok(_) => {}
+            Err(e) => log::warn!("☁️  Dates d'ajout du serveur non appliquées : {e}"),
+        }
         if complete {
             match feedback_service::apply_server_state(pool, server_id, &songs, server.has_ratings()).await {
                 Ok((likes, ratings)) if likes + ratings > 0 => log::info!("☁️  Depuis le serveur : {likes} favori(s), {ratings} note(s)"),
@@ -267,6 +273,31 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
     Ok((total, cancelled))
 }
 
+/// Dates d'ajout du serveur sur les pistes, puis chaque album prend celle de sa piste la plus
+/// récente. Seuls les écarts sont écrits : rien n'est réenregistré ni retéléchargé.
+async fn apply_added_dates(pool: &SqlitePool, server_id: i64, library_id: i64, songs: &[RemoteSong]) -> Result<usize, sqlx::Error> {
+    // Serveur sans dates (DLNA, RustMusic Server) : rien ne change.
+    if songs.iter().all(|s| s.added_at.is_none()) {
+        return Ok(0);
+    }
+    let known = LibraryTrackRepository::added_dates(pool, library_id).await?;
+    let changes: Vec<(String, &str)> = songs
+        .iter()
+        .filter_map(|s| {
+            let date = s.added_at.as_deref()?;
+            let path = song_path(server_id, s);
+            known.get(&path).is_some_and(|d| d != date).then_some((path, date))
+        })
+        .collect();
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    for (path, date) in &changes {
+        LibraryTrackRepository::set_added_date(&mut *tx, library_id, path, date).await?;
+    }
+    LibraryAlbumRepository::follow_newest_track(&mut *tx, library_id).await?;
+    tx.commit().await?;
+    Ok(changes.len())
+}
+
 async fn fetch_cover(server: &crate::core::remote::Backend, id: &str, covers_dir: &Path) -> Option<String> {
     let bytes = server.cover_art(id, 600).await?;
     let dir = covers_dir.to_path_buf();
@@ -288,6 +319,9 @@ async fn remove_missing(pool: &SqlitePool, library_id: i64, seen: &HashSet<Strin
     tx.commit().await?;
     Ok(gone.len() as u64)
 }
+
+#[cfg(test)]
+mod added_tests;
 
 #[cfg(test)]
 mod tests {

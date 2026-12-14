@@ -18,6 +18,7 @@ use crate::models::albums::RowDensity;
 use crate::models::albums::SortChoice;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
+use crate::mapper::albums::year_cmp;
 use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumItem;
 use crate::models::albums::ViewMode;
@@ -57,10 +58,7 @@ pub(crate) fn album_groups(tracks: &[TrackListRow], albums: &[AlbumListRow], sor
         .collect();
     let by_title = |x: &Group, y: &Group| natural_cmp(&sort_key(&x.title), &sort_key(&y.title));
     if sort == "year" {
-        list.sort_by(|x, y| {
-            let o = x.year.unwrap_or(0).cmp(&y.year.unwrap_or(0));
-            (if asc { o } else { o.reverse() }).then(by_title(x, y))
-        });
+        list.sort_by(|x, y| year_cmp(x.year, y.year, asc).then(by_title(x, y)));
     } else {
         list.sort_by(|x, y| {
             let o = by_title(x, y);
@@ -146,7 +144,7 @@ impl MusicApp {
         if page.sort == "album" || page.sort == "title" {
             disco.sort_by(by_title);
         } else {
-            disco.sort_by(|x, y| y.year.unwrap_or(0).cmp(&x.year.unwrap_or(0)).then(by_title(x, y)));
+            disco.sort_by(|x, y| year_cmp(x.year, y.year, page.sort == "year" && page.asc).then(by_title(x, y)));
         }
         let discography = (!disco.is_empty()).then(|| {
             let items = disco

@@ -156,3 +156,14 @@ fn the_small_genres_slider_keeps_nothing_hidden_at_rest_and_stops_at_its_last_st
     assert_eq!(min_tracks(4), 50);
     assert_eq!(min_tracks(99), 1000);
 }
+
+#[test]
+fn a_composer_sorts_its_albums_by_title_or_year_undated_last() {
+    let albums = [album("1", "Goldberg Variations", None, None), album("2", "Cello Suites", Some(2001), None), album("3", "Art of Fugue", Some(1983), None), album("4", "Brandenburg Concertos", Some(0), None)];
+    let mut page = GenrePage::new("Bach".into(), None);
+    page.composer = true;
+    page.tracks = ["1", "2", "3", "4"].map(|id| TrackListRow { album_id: Some(id.into()), ..Default::default() }).to_vec();
+    assert_eq!(titles(&genre_albums(&page, &albums)), ["Cello Suites", "Art of Fugue", "Brandenburg Concertos", "Goldberg Variations"]);
+    page.sort_albums = "title";
+    assert_eq!(titles(&genre_albums(&page, &albums)), ["Art of Fugue", "Brandenburg Concertos", "Cello Suites", "Goldberg Variations"]);
+}

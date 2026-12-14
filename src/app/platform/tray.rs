@@ -77,10 +77,7 @@ impl MusicApp {
             TrayEvent::Activated { anchor: Some(anchor) } if !PLAYER_MENU && !self.export => {
                 self.tray_toggle(anchor);
             }
-            TrayEvent::Activated { .. } | TrayEvent::MenuItem(SHOW) => {
-                // Montrée, restaurée si réduite et passée au premier plan.
-                self.window_commands.push(WindowCommand::Change(WindowId::MAIN, WindowChange::Focus));
-            }
+            TrayEvent::Activated { .. } | TrayEvent::MenuItem(SHOW) => self.show_main_window(),
             TrayEvent::MenuItem(QUIT) => self.window_commands.push(WindowCommand::Exit),
             TrayEvent::MenuItem(PLAY_PAUSE) => return self.handle(Msg::TogglePlay),
             TrayEvent::MenuItem(PREVIOUS) => return self.handle(Msg::Previous),
@@ -90,8 +87,14 @@ impl MusicApp {
         false
     }
 
+    /// Montrée, restaurée si réduite et passée au premier plan (menu de l'icône, relance).
+    pub(crate) fn show_main_window(&mut self) {
+        self.window_commands.push(WindowCommand::Change(WindowId::MAIN, WindowChange::Focus));
+    }
+
     /// « Réduire dans la barre système » (activé par défaut) : fermer la fenêtre la masque.
+    /// Sans icône affichable (GNOME sans AppIndicator), fermer quitte vraiment (#101).
     pub(crate) fn closes_to_tray(&self) -> bool {
-        self.data.flag_default_on("minimize_to_tray")
+        self.data.flag_default_on("minimize_to_tray") && karbon_ui::window::tray_available() != Some(false)
     }
 }

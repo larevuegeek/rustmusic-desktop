@@ -4,6 +4,9 @@ use crate::models::genres::*;
 use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
 
+const COMPOSER_ALBUM_SORT: &str = "composer_album_sort";
+const ALBUM_SORTS: [&str; 3] = ["year", "title", "artist"];
+
 impl MusicApp {
     pub(crate) fn genre_open(&mut self, name: String) {
         if self.views.genre.as_ref().is_some_and(|p| p.name == name && p.period.is_none() && p.mix.is_none() && p.quality.is_none()) {
@@ -21,6 +24,10 @@ impl MusicApp {
         let mut page = GenrePage::new(name.clone(), None);
         page.composer = true;
         page.sort = "album".into();
+        // Le dernier tri des albums choisi sur une fiche de compositeur (#104).
+        if let Some(k) = self.data.setting(COMPOSER_ALBUM_SORT).and_then(|v| ALBUM_SORTS.into_iter().find(|k| *k == v)) {
+            page.sort_albums = k;
+        }
         self.views.genre = Some(page);
         self.collection_load();
         // Sa photo de compositeur, si l'artiste du même nom n'en a pas.
@@ -186,6 +193,9 @@ impl MusicApp {
             GenreMsg::SortAlbums(k) => {
                 page.sort_albums = k;
                 page.window.reset();
+                if page.composer {
+                    self.set_setting(COMPOSER_ALBUM_SORT, k);
+                }
             }
             GenreMsg::Uncarry(c) => {
                 let f = &mut page.carried;

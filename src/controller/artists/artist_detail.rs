@@ -4,6 +4,9 @@ use crate::models::artists::*;
 use std::collections::HashSet;
 use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
+use crate::mapper::albums::{read_sort_setting, sort_setting};
+
+const SORT_SETTING: &str = "artist_sort";
 
 /// « Various Artists » n'est pas un artiste voisin.
 pub(crate) fn compilation(name: &str) -> bool {
@@ -17,6 +20,8 @@ impl MusicApp {
     pub(crate) fn artist_open(&mut self, id: String) {
         let Some(library) = self.data.library_id else { return };
         if self.views.artist.as_ref().is_none_or(|p| p.id != id) {
+            // Le dernier tri choisi sur une fiche d'artiste (#104).
+            let (sort, asc) = self.data.setting(SORT_SETTING).and_then(read_sort_setting).unwrap_or_else(|| ("year".into(), false));
             self.views.artist = Some(ArtistPage {
                 id: id.clone(),
                 artist: None,
@@ -27,8 +32,8 @@ impl MusicApp {
                 loading_tracks: false,
                 loading_albums: false,
                 error: false,
-                sort: "year".into(),
-                asc: false,
+                sort,
+                asc,
                 open_items: HashSet::new(),
             });
         }
@@ -82,6 +87,8 @@ impl MusicApp {
             page.asc = from_table || key != "year";
             page.sort = key;
         }
+        let value = sort_setting(&page.sort, page.asc);
+        self.set_setting(SORT_SETTING, value);
         self.artist_open_first();
         true
     }

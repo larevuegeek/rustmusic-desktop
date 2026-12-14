@@ -15,8 +15,9 @@ impl MusicApp {
     pub(crate) fn on_engine(&mut self, event: Event) -> bool {
         match event {
             Event::Emit { name, payload } => self.on_emit(&name, payload),
+            // Seconde instance : comme « Afficher » du menu de l'icône.
             Event::Window(WindowRequest::Show) => {
-                log::info!("Demande d'affichage de la fenêtre");
+                self.show_main_window();
                 false
             }
             Event::Window(WindowRequest::CompactSize(..)) => false,
@@ -28,6 +29,8 @@ impl MusicApp {
             Event::Restart => {
                 // Avant de lancer la nouvelle instance : elle prendrait le témoin pour un plantage.
                 crate::core::system::gpu_sentinel::disarm();
+                // Sinon la nouvelle instance passerait la main à celle-ci, qui se ferme.
+                crate::app::platform::single_instance::release();
                 if let Ok(exe) = std::env::current_exe() {
                     let _ = std::process::Command::new(exe).spawn();
                 }

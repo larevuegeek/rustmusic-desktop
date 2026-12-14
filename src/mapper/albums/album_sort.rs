@@ -49,3 +49,30 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
         }
     }
 }
+
+/// Par année dans le sens choisi ; les albums sans date restent en fin de liste.
+pub fn year_cmp(a: Option<i32>, b: Option<i32>, asc: bool) -> std::cmp::Ordering {
+    match (a.filter(|y| *y > 0), b.filter(|y| *y > 0)) {
+        (Some(x), Some(y)) if asc => x.cmp(&y),
+        (Some(x), Some(y)) => y.cmp(&x),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    }
+}
+
+/// Un tri retenu dans les réglages : « asc:clé » ou « desc:clé ».
+pub fn sort_setting(key: &str, asc: bool) -> String {
+    format!("{}:{key}", if asc { "asc" } else { "desc" })
+}
+
+/// Le tri retenu (clé, sens croissant), s'il est lisible.
+pub fn read_sort_setting(value: &str) -> Option<(String, bool)> {
+    let (dir, key) = value.split_once(':')?;
+    let asc = match dir {
+        "asc" => true,
+        "desc" => false,
+        _ => return None,
+    };
+    (!key.is_empty()).then(|| (key.to_string(), asc))
+}

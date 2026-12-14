@@ -136,6 +136,7 @@ pub(crate) fn parse_item(tag: &str, inner: &str, folder: &str, parent: &str) -> 
         suffix,
         title,
         id: encode_id(&id),
+        added_at: None,
     })
 }
 

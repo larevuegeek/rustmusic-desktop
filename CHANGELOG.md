@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.8] - 2026-12-14
+
+### Nouveautés
+- **Tri des albums retenu sur les pages artiste et compositeur** (#104) : le tri choisi sur
+  une page d'artiste (Année, Album, Titre, et son sens) devient celui des pages d'artiste
+  suivantes, et le tri de l'onglet Albums d'un compositeur (Année, Titre, Artiste) celui des
+  autres compositeurs, même après un redémarrage. Les deux sont retenus à part : l'année pour
+  la pop, le titre pour le classique. Les albums sans date restent en fin de liste dans les
+  deux sens. Merci à @miguelmonfortenicolas.
+
+### Corrections
+- **« Ajoutés récemment » avec un serveur Jellyfin, Emby ou Subsonic** (#103) : les albums
+  d'une bibliothèque de serveur étaient datés de leur dernière synchronisation, si bien que
+  l'accueil montrait toujours les derniers écrits, pas ceux vraiment ajoutés sur le serveur.
+  La date d'ajout du serveur est désormais lue pour chaque morceau, et un album prend celle de
+  son morceau le plus récent. Les bibliothèques déjà synchronisées sont corrigées à la
+  synchronisation suivante, sans réécrire les morceaux ni retélécharger les pochettes ; DLNA et
+  RustMusic Server, qui ne donnent pas de date, ne changent pas. Merci à @backtracker.
+- **Fenêtre réduite dans la barre système sous Wayland** (#101, Linux) : la fenêtre masquée
+  restait déclarée au compositeur, et GNOME montrait une application « Unknown » dans le dock ;
+  relancer RustMusic ouvrait un second processus avec une seconde icône. Masquer retire
+  désormais vraiment la fenêtre, et une relance ramène la fenêtre déjà ouverte (une instance par
+  dossier de données, sous Windows, Linux et macOS). Les commandes comme `/next` passent à
+  l'instance ouverte sans montrer la fenêtre. Sans zone de notification (GNOME sans
+  l'extension AppIndicator), fermer la fenêtre quitte l'application. Merci à @AJPoulter.
+
 ## [0.5.7] - 2026-12-13
 
 ### Nouveautés

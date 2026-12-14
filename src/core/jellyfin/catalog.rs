@@ -7,12 +7,12 @@ use serde_json::{json, Value};
 
 use super::client::Server;
 use crate::core::remote::RemotePlaylist;
-use crate::core::subsonic::catalog::RemoteSong;
+use crate::core::subsonic::catalog::{added_date, RemoteSong};
 use crate::core::subsonic::lyrics::ServerLyrics;
 use crate::core::jellyfin::client::Flavor;
 
 const PAGE: usize = 500;
-const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,IndexNumber,UserData,AlbumArtists,Artists";
+const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,IndexNumber,UserData,AlbumArtists,Artists,DateCreated";
 /// Les durées Jellyfin sont en « ticks » de 100 ns.
 const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
@@ -61,6 +61,7 @@ pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
         user_rating: None,
         starred: s.pointer("/UserData/IsFavorite").and_then(Value::as_bool).unwrap_or(false),
         server_path: text("Path"),
+        added_at: text("DateCreated").and_then(|d| added_date(&d)),
         id,
     })
 }
@@ -265,6 +266,9 @@ impl Server {
         self.send(reqwest::Method::POST, &format!("/Sessions/Playing{event}"), &[], Some(body)).await.map(|_| ())
     }
 }
+
+#[cfg(test)]
+mod added_tests;
 
 #[cfg(test)]
 mod tests {

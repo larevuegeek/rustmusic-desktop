@@ -200,11 +200,25 @@ fn register_dev_desktop_entry() {
 /// services de fond sont lancés sur le runtime, puis la boucle de fenêtres prend le
 /// thread.
 pub fn run() -> karbon_ui::Result<()> {
-    use crate::app::platform::runtime;
+    use crate::app::platform::{runtime, single_instance};
     use crate::app::AppHandle;
+
+    // La poignée partagée par les commandes et les services de fond ; ses événements
+    // sont lus par l'interface.
+    let (app, events) = AppHandle::new();
+
+    // Instance unique par dossier de données, avant le journal et la base : une relance
+    // passe la main à la fenêtre ouverte. Pas pour `--export`.
+    let single = if export_args().is_none() { single_instance::claim(&app) } else { Ok(true) };
+    if matches!(single, Ok(false)) {
+        return Ok(());
+    }
 
     // ─── INITIALISATION DU LOGGER ────────────────────────────────
     init_logger();
+    if let Err(error) = single {
+        log::warn!("Instance unique indisponible : {error}");
+    }
     // `RustMusic /play` : gardé jusqu'à ce que l'interface soit prête.
     crate::core::system::launch_args::remember_startup();
 
@@ -252,9 +266,6 @@ pub fn run() -> karbon_ui::Result<()> {
     // les valeurs par défaut (High) au lieu du choix utilisateur.
     runtime::block_on(crate::commands::audio::audio_command::init_from_settings(&app_state));
 
-    // La poignée partagée par les commandes et les services de fond ; ses événements
-    // sont lus par l'interface.
-    let (app, events) = AppHandle::new();
     app.manage(app_state.clone());
 
     // Veille : pause avant la mise en veille (Linux), blocage pendant la lecture.
@@ -332,6 +343,8 @@ pub fn run() -> karbon_ui::Result<()> {
         }
     };
 
+    // Fenêtre fermée : une relance pendant la fin ouvre une nouvelle instance.
+    single_instance::release();
     crate::core::system::window_geometry::on_exit();
     // Quitter pendant une lecture exclusive, ou dans les 5 s qui suivent :
     // la carte mise hors service (profil « off ») revient à PipeWire.

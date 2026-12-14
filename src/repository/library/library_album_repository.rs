@@ -560,6 +560,24 @@ impl LibraryAlbumRepository {
         .map(|_| ())
     }
 
+    /// Date d'ajout de chaque album = celle de sa piste la plus récente ; rend les albums changés.
+    pub async fn follow_newest_track<'e, E>(exec: E, library_id: i64) -> Result<u64, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query(
+            "UPDATE library_albums SET created_at = n.newest
+             FROM (SELECT library_album_id AS id, MAX(created_at) AS newest FROM library_tracks
+                   WHERE library_id = ?1 AND library_album_id IS NOT NULL GROUP BY library_album_id) AS n
+             WHERE library_albums.id = n.id AND library_albums.library_id = ?1
+               AND library_albums.created_at IS NOT n.newest",
+        )
+        .bind(library_id)
+        .execute(exec)
+        .await
+        .map(|r| r.rows_affected())
+    }
+
     /// Artiste propriétaire et type (`album` ou `compilation`), en une seule écriture.
     pub async fn set_owner<'e, E>(exec: E, album_id: &str, artist_id: &str, album_type: &str) -> Result<(), sqlx::Error>
     where

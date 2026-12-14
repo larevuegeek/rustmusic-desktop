@@ -37,15 +37,31 @@ pub struct RemoteSong {
     pub starred: bool,
     /// Chemin du fichier sur le serveur, pour le nom affiché.
     pub server_path: Option<String>,
+    /// Date d'ajout sur le serveur, en UTC au format de la base (`added_date`).
+    pub added_at: Option<String>,
 }
 
 impl RemoteSong {
     /// Empreinte des champs indexés : un morceau inchangé n'est pas réécrit.
     /// Sans favori ni note : ils sont alignés à part (`apply_server_state`).
+    /// Sans date d'ajout non plus (`apply_added_dates`) : l'empreinte reste celle d'avant.
     pub fn fingerprint(&self) -> String {
-        let indexed = RemoteSong { starred: false, user_rating: None, ..self.clone() };
-        format!("{:x}", md5::compute(format!("{indexed:?}")))
+        let indexed = RemoteSong { starred: false, user_rating: None, added_at: None, ..self.clone() };
+        let text = format!("{indexed:?}");
+        let text = text.strip_suffix(", added_at: None }").map_or(text.clone(), |t| format!("{t} }}"));
+        format!("{:x}", md5::compute(text))
     }
+}
+
+/// Date d'ajout envoyée par un serveur (RFC 3339, ou sans fuseau : UTC), au format de la base.
+pub(crate) fn added_date(raw: &str) -> Option<String> {
+    use chrono::{Datelike, NaiveDateTime};
+    let raw = raw.trim();
+    let at = chrono::DateTime::parse_from_rfc3339(raw).map(|d| d.to_utc()).ok().or_else(|| {
+        ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f"].iter().find_map(|f| NaiveDateTime::parse_from_str(raw, f).ok()).map(|n| n.and_utc())
+    })?;
+    // « 0001-01-01 » : date inconnue (Jellyfin) ; une date à venir n'en est pas une.
+    (at.year() >= 1980 && at <= chrono::Utc::now() + chrono::TimeDelta::days(1)).then(|| at.format("%Y-%m-%d %H:%M:%S").to_string())
 }
 
 /// Noms d'une liste OpenSubsonic (`artists`, `albumArtists`), séparés par « ; » comme un tag multiple.
@@ -85,6 +101,7 @@ pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
         user_rating: num("userRating"),
         starred: s.get("starred").is_some_and(|v| !v.is_null()),
         server_path: text("path"),
+        added_at: text("created").and_then(|d| added_date(&d)),
         id,
     })
 }
@@ -159,6 +176,9 @@ impl Server {
         resp.bytes().await.ok().map(|b| b.to_vec()).filter(|b| !b.is_empty())
     }
 }
+
+#[cfg(test)]
+mod added_tests;
 
 #[cfg(test)]
 mod tests {

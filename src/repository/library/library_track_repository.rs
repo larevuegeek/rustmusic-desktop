@@ -270,6 +270,39 @@ impl LibraryTrackRepository {
         Ok(result)
     }
 
+    /// Date d'ajout de chaque piste de la bibliothèque, par chemin.
+    pub async fn added_dates<'e, E>(exec: E, library_id: i64) -> Result<std::collections::HashMap<String, String>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT f.path, CAST(lt.created_at AS TEXT)
+             FROM library_tracks lt JOIN library_files f ON f.id = lt.file_id
+             WHERE lt.library_id = ?",
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await?;
+        Ok(rows.into_iter().map(|(path, date)| (path, date.unwrap_or_default())).collect())
+    }
+
+    /// Date d'ajout d'une piste, retrouvée par son chemin.
+    pub async fn set_added_date<'e, E>(exec: E, library_id: i64, path: &str, date: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query(
+            "UPDATE library_tracks SET created_at = ?1
+             WHERE library_id = ?2 AND file_id = (SELECT id FROM library_files WHERE library_id = ?2 AND path = ?3)",
+        )
+        .bind(date)
+        .bind(library_id)
+        .bind(path)
+        .execute(exec)
+        .await
+        .map(|_| ())
+    }
+
     /// L'album d'une piste déjà connue, avant de la relire (pour retirer l'ancien s'il se vide).
     pub async fn album_of_file<'e, E>(exec: E, library_id: i64, file_id: &str) -> Result<Option<String>, sqlx::Error>
     where

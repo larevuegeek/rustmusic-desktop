@@ -39,3 +39,14 @@ fn a_track_without_album_id_keeps_its_album_name() {
     assert_eq!(groups[0].title, "Bootleg");
     assert_eq!(groups[0].year, Some(1994));
 }
+
+#[test]
+fn undated_albums_stay_last_in_both_directions() {
+    let tracks = [track("a", 1), track("b", 1), track("c", 1)];
+    let mut undated = album("b", "Bootleg", 0);
+    undated.year = None;
+    let albums = [album("a", "Animals", 1977), undated, album("c", "The Wall", 1979)];
+    let titles = |asc| album_groups(&tracks, &albums, "year", asc).iter().map(|g| g.title.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(true), ["Animals", "The Wall", "Bootleg"]);
+    assert_eq!(titles(false), ["The Wall", "Animals", "Bootleg"]);
+}

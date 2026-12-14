@@ -1,6 +1,6 @@
 use super::album_detail::{disc_order, sort_tracks};
 use super::album_list::{albums_filterable, filter_albums};
-use super::album_sort::{natural_cmp, sort_key, sort_letter};
+use super::album_sort::{natural_cmp, read_sort_setting, sort_key, sort_letter, sort_setting, year_cmp};
 use crate::models::albums::AlbumsPage;
 use crate::models::shared::ListFilters;
 use crate::query::album::album_list_row::AlbumListRow;
@@ -131,4 +131,22 @@ fn rows_split_into_balanced_columns_read_top_to_bottom() {
     assert_eq!(lens(4, 3), [2, 1, 1]);
     assert_eq!(lens(1, 3), [1, 0, 0]);
     assert_eq!(split_columns(vec![1, 2, 3, 4, 5], 2), [vec![1, 2, 3], vec![4, 5]]);
+}
+
+#[test]
+fn undated_albums_come_last_whatever_the_direction() {
+    assert_eq!(year_cmp(Some(1990), Some(2000), true), Ordering::Less);
+    assert_eq!(year_cmp(Some(1990), Some(2000), false), Ordering::Greater);
+    assert_eq!(year_cmp(None, Some(2000), true), Ordering::Greater);
+    assert_eq!(year_cmp(Some(0), Some(2000), false), Ordering::Greater);
+    assert_eq!(year_cmp(None, Some(0), true), Ordering::Equal);
+}
+
+#[test]
+fn a_remembered_sort_reads_back() {
+    assert_eq!(read_sort_setting(&sort_setting("album", true)), Some(("album".into(), true)));
+    assert_eq!(read_sort_setting(&sort_setting("tag:work", false)), Some(("tag:work".into(), false)));
+    assert_eq!(read_sort_setting("year"), None);
+    assert_eq!(read_sort_setting("up:year"), None);
+    assert_eq!(read_sort_setting("asc:"), None);
 }

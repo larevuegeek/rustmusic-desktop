@@ -9,4 +9,5 @@ pub mod handle;
 pub mod native_window;
 pub mod paths;
 pub mod runtime;
+pub mod single_instance;
 pub(crate) mod tray;
