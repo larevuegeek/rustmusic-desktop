@@ -40,6 +40,8 @@ pub struct LibraryAlbumCreate {
     pub genre: Option<String>,
     pub cover_url: Option<String>,
     pub album_type: Option<String>,
+    /// Date d'ajout connue (celle du serveur) ; `None` : l'heure de l'écriture.
+    pub created_at: Option<String>,
 }
 
 /// Une piste d'un album pas encore rangé par dossier (`album_dir` vide), pour le rassemblement.

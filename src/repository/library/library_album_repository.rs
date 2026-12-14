@@ -61,11 +61,14 @@ impl LibraryAlbumRepository {
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP)
 
             ON CONFLICT(library_id, title_normalized, album_dir)
             DO UPDATE SET
                 id = library_albums.id,
+                -- La date d'ajout vient du serveur pour un fichier distant ; en local elle
+                -- reste. Lue deux fois : `excluded` ne dit pas si le serveur en donna une.
+                created_at = COALESCE(?, library_albums.created_at),
                 year = CASE WHEN library_albums.year > CAST(strftime('%Y', 'now') AS INTEGER) + 1
                             THEN excluded.year ELSE library_albums.year END
 
@@ -82,6 +85,9 @@ impl LibraryAlbumRepository {
         .bind(&album_data.genre)
         .bind(&album_data.cover_url)
         .bind(album_data.album_type.as_deref().unwrap_or("album"))
+        // La date d'ajout, deux fois : une pour `VALUES`, une pour le conflit (voir plus haut).
+        .bind(album_data.created_at.as_deref())
+        .bind(album_data.created_at.as_deref())
         .fetch_one(&mut *conn)
         .await;
 
@@ -102,6 +108,29 @@ impl LibraryAlbumRepository {
         }
     }
 
+    /// La date d'ajout d'un album : celle de son morceau le plus récent.
+    ///
+    /// Chaque piste d'un fichier distant porte la date que donne le serveur ; l'album
+    /// prend la plus récente d'entre elles, celle qui le fait apparaître dans
+    /// « Ajouté récemment ». Les albums sans piste, et ceux déjà justes, ne bougent pas.
+    pub async fn recompute_added_dates<'e, E>(exec: E, library_id: i64) -> Result<u64, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let result = sqlx::query(
+            "UPDATE library_albums
+             SET created_at = (SELECT MAX(lt.created_at) FROM library_tracks lt
+                               WHERE lt.library_album_id = library_albums.id)
+             WHERE library_id = ?
+               AND EXISTS (SELECT 1 FROM library_tracks lt WHERE lt.library_album_id = library_albums.id)
+               AND created_at IS NOT (SELECT MAX(lt.created_at) FROM library_tracks lt
+                                      WHERE lt.library_album_id = library_albums.id)",
+        )
+        .bind(library_id)
+        .execute(exec)
+        .await?;
+        Ok(result.rows_affected())
+    }
 
     pub async fn update_library_album_cover<'e, E>(
             exec: E,
@@ -782,7 +811,7 @@ mod tests {
             album_dir: folder.into(),
             title: "Echoes".into(),
             title_normalized: "echoes".into(),
-            year: None, genre: None, cover_url: None, album_type: None,
+            year: None, genre: None, cover_url: None, album_type: None, created_at: None,
         };
 
         let mut conn = pool.acquire().await.unwrap();
@@ -813,7 +842,7 @@ mod tests {
             album_dir: r"S:\M\NRJ Hits".into(),
             title: "NRJ Hits".into(),
             title_normalized: "nrj hits".into(),
-            year: None, genre: None, cover_url: None, album_type: None,
+            year: None, genre: None, cover_url: None, album_type: None, created_at: None,
         };
 
         let mut conn = pool.acquire().await.unwrap();
@@ -823,5 +852,54 @@ mod tests {
             .await.expect("second artiste");
 
         assert_eq!(un.id, two.id, "un dossier, un album — c'est tout l'objet de la 0.2.5");
+    }
+
+    /// L'album prend la date de son morceau le plus récent : c'est elle qui le fait
+    /// apparaître dans « Ajouté récemment », pas l'heure de la dernière synchro.
+    #[tokio::test]
+    async fn an_album_takes_the_newest_date_of_its_tracks() {
+        let pool = base().await;
+        insert_artist(&pool, "dp", "Daft Punk").await;
+        insert_album(&pool, "alb", "Homework", "dp").await;
+        insert_track(&pool, "t1", "alb", "dp").await;
+        insert_track(&pool, "t2", "alb", "dp").await;
+        sqlx::query("UPDATE library_tracks SET created_at = '2024-05-01 10:00:00' WHERE id = 't1'")
+            .execute(&pool).await.unwrap();
+        sqlx::query("UPDATE library_tracks SET created_at = '2026-12-13 08:30:00' WHERE id = 't2'")
+            .execute(&pool).await.unwrap();
+
+        assert_eq!(LibraryAlbumRepository::recompute_added_dates(&pool, 1).await.unwrap(), 1);
+        let at: String = sqlx::query_scalar("SELECT created_at FROM library_albums WHERE id = 'alb'")
+            .fetch_one(&pool).await.unwrap();
+        assert_eq!(at, "2026-12-13 08:30:00");
+
+        // Déjà juste : rien n'est réécrit.
+        assert_eq!(LibraryAlbumRepository::recompute_added_dates(&pool, 1).await.unwrap(), 0);
+    }
+
+    /// Une date de serveur s'écrit ; une réécriture locale, qui n'en a pas, ne la bouge pas.
+    #[tokio::test]
+    async fn the_added_date_of_an_album_follows_the_server() {
+        let pool = base().await;
+        insert_artist(&pool, "dp", "Daft Punk").await;
+        let create = |at: Option<&str>| LibraryAlbumCreate {
+            library_id: 1,
+            artist_id: "dp".into(),
+            album_dir: r"S:\M\Homework".into(),
+            title: "Homework".into(),
+            title_normalized: "homework".into(),
+            year: None, genre: None, cover_url: None, album_type: None,
+            created_at: at.map(str::to_string),
+        };
+        let added = |at: chrono::DateTime<chrono::Utc>| at.format("%Y-%m-%d %H:%M:%S").to_string();
+
+        let mut conn = pool.acquire().await.unwrap();
+        let first = LibraryAlbumRepository::insert_library_album(&mut conn, create(Some("2024-05-01 10:00:00")))
+            .await.expect("album daté");
+        assert_eq!(added(first.created_at), "2024-05-01 10:00:00");
+
+        let local = LibraryAlbumRepository::insert_library_album(&mut conn, create(None))
+            .await.expect("réécriture locale");
+        assert_eq!(added(local.created_at), "2024-05-01 10:00:00");
     }
 }

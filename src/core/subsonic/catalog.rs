@@ -37,11 +37,33 @@ pub struct RemoteSong {
     pub starred: bool,
     /// Chemin du fichier sur le serveur, pour le nom affiché.
     pub server_path: Option<String>,
+    /// Date à laquelle le serveur a ajouté le morceau (`DateCreated`, `createdAt`),
+    /// déjà mise au format des `created_at` de la base. `None` : le serveur ne la donne pas.
+    pub date_added: Option<String>,
+}
+
+/// La date d'ajout lue sur le serveur, au format des `created_at` de la base
+/// (`AAAA-MM-JJ HH:MM:SS`, UTC) : c'est elle qui dit ce qui est récent, pas
+/// l'heure à laquelle on a synchronisé.
+pub fn added_at(raw: Option<&str>) -> Option<String> {
+    let raw = raw?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let at = chrono::DateTime::parse_from_rfc3339(raw)
+        .map(|d| d.with_timezone(&chrono::Utc))
+        // Serveur qui n'envoie pas le décalage : UTC, comme le fait `CURRENT_TIMESTAMP`.
+        .or_else(|_| chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S").map(|d| d.and_utc()))
+        .or_else(|_| chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S").map(|d| d.and_utc()))
+        .ok()?;
+    Some(at.format("%Y-%m-%d %H:%M:%S").to_string())
 }
 
 impl RemoteSong {
     /// Empreinte des champs indexés : un morceau inchangé n'est pas réécrit.
-    /// Sans favori ni note : ils sont alignés à part (`apply_server_state`).
+    /// La date d'ajout en fait partie : une fiche écrite avant qu'on la lise est
+    /// réécrite à la lecture complète suivante. Sans favori ni note : ils sont
+    /// alignés à part (`apply_server_state`).
     pub fn fingerprint(&self) -> String {
         let indexed = RemoteSong { starred: false, user_rating: None, ..self.clone() };
         format!("{:x}", md5::compute(format!("{indexed:?}")))
@@ -85,6 +107,7 @@ pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
         user_rating: num("userRating"),
         starred: s.get("starred").is_some_and(|v| !v.is_null()),
         server_path: text("path"),
+        date_added: added_at(text("createdAt").or_else(|| text("created")).as_deref()),
         id,
     })
 }
@@ -191,6 +214,32 @@ mod tests {
         assert_eq!(a.fingerprint(), b.fingerprint());
         b.title = "B".into();
         assert_ne!(a.fingerprint(), b.fingerprint());
+        // La date d'ajout change : la fiche doit être réécrite pour la prendre.
+        let mut c = a.clone();
+        c.date_added = Some("2024-05-01 10:00:00".into());
+        assert_ne!(a.fingerprint(), c.fingerprint());
+    }
+
+    #[test]
+    fn reads_the_date_added_of_a_song() {
+        let at = |raw: &str| serde_json::json!({ "id": "a", "createdAt": raw });
+        assert_eq!(parse_song(&at("2024-05-01T10:00:00Z")).unwrap().date_added.as_deref(), Some("2024-05-01 10:00:00"));
+        // Certains serveurs l'écrivent sous `created`, sans décalage.
+        assert_eq!(parse_song(&serde_json::json!({ "id": "b", "created": "2024-05-01 10:00:00" }))
+            .unwrap().date_added.as_deref(), Some("2024-05-01 10:00:00"));
+        assert_eq!(parse_song(&serde_json::json!({ "id": "c" })).unwrap().date_added, None);
+    }
+
+    #[test]
+    fn the_added_date_is_written_in_the_database_format() {
+        // UTC, seconde entière : le format de `CURRENT_TIMESTAMP`, que les tris comparent.
+        assert_eq!(added_at(Some("2024-05-01T10:00:00Z")).as_deref(), Some("2024-05-01 10:00:00"));
+        assert_eq!(added_at(Some("2024-05-01T12:00:00.4661661+02:00")).as_deref(), Some("2024-05-01 10:00:00"));
+        assert_eq!(added_at(Some("2024-05-01 10:00:00")).as_deref(), Some("2024-05-01 10:00:00"));
+        // Illisible ou absent : la date reste celle de l'écriture, comme avant.
+        assert_eq!(added_at(Some("hier")), None);
+        assert_eq!(added_at(Some("  ")), None);
+        assert_eq!(added_at(None), None);
     }
 
     #[tokio::test]

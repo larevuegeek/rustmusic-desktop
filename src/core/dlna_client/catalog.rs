@@ -135,6 +135,8 @@ pub(crate) fn parse_item(tag: &str, inner: &str, folder: &str, parent: &str) -> 
         server_path: Some(format!("{folder}/{title}{}", suffix.as_deref().map(|s| format!(".{s}")).unwrap_or_default())),
         suffix,
         title,
+        // UPnP ne donne pas de date d'ajout.
+        date_added: None,
         id: encode_id(&id),
     })
 }

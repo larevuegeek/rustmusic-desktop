@@ -172,7 +172,7 @@ mod tests {
             title: "Different World".to_string(),
             title_normalized: "different world".to_string(),
             track_number: Some(1), disc_number: 1, tags: None,
-            duration: Some(200.0), bitrate: None, sample_rate: None, rating: None,
+            duration: Some(200.0), bitrate: None, sample_rate: None, rating: None, created_at: None,
         }).await.expect("piste");
 
         for aid in &ids {

@@ -230,9 +230,11 @@ impl LibraryTrackRepository {
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, COALESCE(?, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP)
             -- Fichier déjà connu (rescan, tags écrits) : ce que dit le fichier remplace l'ancien.
-            -- Restent ceux de l'utilisateur : note, écoutes, favori, date d'ajout.
+            -- Restent ceux de l'utilisateur : note, écoutes, favori — et, en local, la date
+            -- d'ajout ; un fichier distant reprend celle du serveur. La date est lue deux fois :
+            -- `excluded` ne dit pas si le serveur en donna une, `VALUES` a déjà pris l'heure.
             ON CONFLICT(library_id, file_id) DO UPDATE SET
                 cache_id = excluded.cache_id,
                 artist_id = excluded.artist_id,
@@ -245,6 +247,7 @@ impl LibraryTrackRepository {
                 duration = excluded.duration,
                 bitrate = excluded.bitrate,
                 sample_rate = excluded.sample_rate,
+                created_at = COALESCE(?, library_tracks.created_at),
                 updated_at = CURRENT_TIMESTAMP
             RETURNING *
             "#
@@ -264,6 +267,9 @@ impl LibraryTrackRepository {
         .bind(&track_data.bitrate)
         .bind(&track_data.sample_rate)
         .bind(&track_data.rating)
+        // La date d'ajout, deux fois : une pour `VALUES`, une pour le conflit (voir plus haut).
+        .bind(track_data.created_at.as_deref())
+        .bind(track_data.created_at.as_deref())
         .fetch_one(exec)
         .await?;
 
@@ -1507,7 +1513,7 @@ mod reimport_tests {
             library_id: 1, file_id: "f1".into(), cache_id: None, artist_id: None, library_album_id: Some(album.into()),
             title: title.into(), title_normalized: title.to_lowercase(), track_number: Some(1), disc_number: 1,
             tags: Some(serde_json::json!({ "composer": composer }).to_string()),
-            duration: Some(100.0), bitrate: None, sample_rate: None, rating: None,
+            duration: Some(100.0), bitrate: None, sample_rate: None, rating: None, created_at: None,
         }
     }
 
@@ -1544,6 +1550,42 @@ mod reimport_tests {
         assert_eq!((rating, plays), (Some(4.0), 7));
         let albums: Vec<String> = sqlx::query_scalar("SELECT id FROM library_albums ORDER BY id").fetch_all(&pool).await.unwrap();
         assert_eq!(albums, ["new"]);
+    }
+
+    /// La date d'ajout d'un fichier distant est celle du serveur ; une réécriture
+    /// locale, qui n'en a pas, ne la bouge pas.
+    #[tokio::test]
+    async fn the_added_date_is_the_servers_one() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library (id, profil_id, name) VALUES (1, 1, 'L')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO artists (id, name, name_normalized, sort_name) VALUES ('ar', 'A', 'a', 'A')").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library_albums (id, library_id, artist_id, title, title_normalized) VALUES ('al', 1, 'ar', 'Album', 'album')")
+            .execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library_files (id, library_id, path, filename) VALUES ('f1', 1, '/m/a.flac', 'a')")
+            .execute(&pool).await.unwrap();
+
+        let dated = |at: Option<&str>| {
+            let mut create = track("al", "Prélude", "X");
+            create.created_at = at.map(str::to_string);
+            create
+        };
+        let added = |at: chrono::DateTime<chrono::Utc>| at.format("%Y-%m-%d %H:%M:%S").to_string();
+
+        let first = LibraryTrackRepository::insert_library_track(&pool, dated(Some("2024-05-01 10:00:00"))).await.unwrap();
+        assert_eq!(added(first.created_at), "2024-05-01 10:00:00");
+
+        // Rescan local : aucune date connue, celle du serveur reste.
+        let local = LibraryTrackRepository::insert_library_track(&pool, dated(None)).await.unwrap();
+        assert_eq!(added(local.created_at), "2024-05-01 10:00:00");
+
+        // Le serveur donne une date plus récente : elle remplace l'ancienne.
+        let newer = LibraryTrackRepository::insert_library_track(&pool, dated(Some("2026-12-13 08:30:00"))).await.unwrap();
+        assert_eq!(added(newer.created_at), "2026-12-13 08:30:00");
+        let stored: String = sqlx::query_scalar("SELECT created_at FROM library_tracks WHERE id = ?")
+            .bind(&newer.id).fetch_one(&pool).await.unwrap();
+        assert_eq!(stored, "2026-12-13 08:30:00");
     }
 }
 

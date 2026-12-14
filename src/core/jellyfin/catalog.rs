@@ -7,12 +7,12 @@ use serde_json::{json, Value};
 
 use super::client::Server;
 use crate::core::remote::RemotePlaylist;
-use crate::core::subsonic::catalog::RemoteSong;
+use crate::core::subsonic::catalog::{RemoteSong, added_at};
 use crate::core::subsonic::lyrics::ServerLyrics;
 use crate::core::jellyfin::client::Flavor;
 
 const PAGE: usize = 500;
-const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,IndexNumber,UserData,AlbumArtists,Artists";
+const FIELDS: &str = "MediaSources,Path,Genres,ProductionYear,ParentIndexNumber,IndexNumber,UserData,AlbumArtists,Artists,DateCreated";
 /// Les durées Jellyfin sont en « ticks » de 100 ns.
 const TICKS_PER_SECOND: f64 = 10_000_000.0;
 
@@ -61,6 +61,8 @@ pub(crate) fn parse_song(s: &Value) -> Option<RemoteSong> {
         user_rating: None,
         starred: s.pointer("/UserData/IsFavorite").and_then(Value::as_bool).unwrap_or(false),
         server_path: text("Path"),
+        // La date à laquelle le serveur a vu le fichier : c'est « Ajouté récemment ».
+        date_added: added_at(text("DateCreated").or_else(|| text("DateAdded")).as_deref()),
         id,
     })
 }
@@ -296,6 +298,7 @@ mod tests {
             "Id": "a79", "Name": "Bend", "Album": "You Can't Stop Da Funk", "AlbumId": "f21", "AlbumArtist": "Binaerpilot",
             "Artists": ["Binaerpilot", "Invité"], "ProductionYear": 2006, "Genres": ["Electronic"], "IndexNumber": 1,
             "RunTimeTicks": 2_675_461_220_i64, "UserData": { "IsFavorite": true }, "AlbumPrimaryImageTag": "95b", "Path": "/media/Music/bend.mp3",
+            "DateCreated": "2019-11-28T06:07:13.4661661Z",
             "MediaSources": [{ "Container": "flac", "Size": 6_429_605, "Bitrate": 1_011_000,
                 "MediaStreams": [{ "Type": "Audio", "Codec": "flac", "BitDepth": 24, "SampleRate": 96000, "Channels": 2 }] }]
         });
@@ -307,6 +310,10 @@ mod tests {
         assert_eq!(s.suffix.as_deref(), Some("flac"));
         assert!((s.duration.unwrap() - 267.546122).abs() < 0.001);
         assert!(s.starred && s.user_rating.is_none());
+        // La date du serveur, celle qui dit ce qui est récent.
+        assert_eq!(s.date_added.as_deref(), Some("2019-11-28 06:07:13"));
+        // Le serveur ne la donne pas : rien, et la date reste celle de l'écriture.
+        assert_eq!(parse_song(&json!({ "Id": "b", "Name": "Sans date" })).unwrap().date_added, None);
     }
 
     #[test]
@@ -326,6 +333,8 @@ mod tests {
         let s = &songs[0];
         println!("{} morceaux ; premier : {} — {:?} ({:?}, {:?} kbit/s)", songs.len(), s.title, s.artist, s.suffix, s.bit_rate);
         assert!(!songs.is_empty());
+        // Sans `DateCreated` dans les champs demandés, il n'y a pas de date d'ajout.
+        assert!(s.date_added.is_some(), "DateCreated doit venir du serveur : {:?}", s.date_added);
         if let Some(id) = s.cover_art.as_deref() {
             assert!(server.cover_art(id, 300).await.is_some_and(|b| b.len() > 100));
         }

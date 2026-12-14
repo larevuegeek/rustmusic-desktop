@@ -84,6 +84,8 @@ pub fn parse_track(t: &Value) -> Option<RemoteSong> {
         // Rempli par `all_songs` depuis les coups de cœur du profil.
         starred: false,
         server_path: (!path.is_empty()).then_some(path),
+        // Le serveur ne donne pas la date d'ajout.
+        date_added: None,
         id,
     })
 }

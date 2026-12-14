@@ -52,6 +52,8 @@ pub struct FileAnalysisResult {
     pub file_modified: Option<String>,
     pub audio_file: AudioFile,
     pub thumbnail_url: Option<String>,
+    /// Date d'ajout donnée par le serveur, pour un fichier distant ; `None` en local.
+    pub added_at: Option<String>,
 }
 
 /// Pochettes de dossier (cover.jpg…) d'un import, cherchées une fois par dossier :
@@ -140,7 +142,7 @@ fn analyse_file_inner(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCover
         None => file.parent().and_then(|folder| covers.thumbnail(folder, covers_dir)),
     };
 
-    Ok(FileAnalysisResult { path, filename, extension, size, file_modified, audio_file, thumbnail_url })
+    Ok(FileAnalysisResult { path, filename, extension, size, file_modified, audio_file, thumbnail_url, added_at: None })
 }
 
 pub struct LibrarySaveContext {
@@ -714,6 +716,7 @@ pub(crate) async fn save_analysed_to_db(
             library_id, artist_id: owner.clone(), album_dir,
             title: album_title.clone(), title_normalized: album_title_normalized,
             year, genre, cover_url: analysis.thumbnail_url.clone(), album_type: Some("album".to_string()),
+            created_at: analysis.added_at.clone(),
         }).await?;
         let album = switch_to_compilation(
             &mut *conn, album, &owner, artist_album_id.is_some(), library_id,
@@ -744,6 +747,7 @@ pub(crate) async fn save_analysed_to_db(
         duration: Some(analysis.audio_file.duration as f64), bitrate: Some(analysis.audio_file.bitrate as i32),
         sample_rate: Some(analysis.audio_file.sample_rate as i32),
         rating: audio_tags.rating,
+        created_at: analysis.added_at.clone(),
     }).await?;
     forget_previous_links(&mut *conn, &library_track.id, previous_album.as_deref(), library_album_id.as_deref()).await?;
 
@@ -974,6 +978,7 @@ pub async fn save_track_to_library_tx(
                 library_id, artist_id: owner.clone(), album_dir,
                 title: album_title.clone(), title_normalized: album_title_normalized,
                 year, genre, cover_url: thumbnail_url.clone(), album_type: Some("album".to_string()),
+                created_at: None,
             }).await?;
             let album = switch_to_compilation(
                 &mut *conn, album, &owner, artist_album_id.is_some(), library_id,
@@ -1003,6 +1008,7 @@ pub async fn save_track_to_library_tx(
             duration: Some(audio_file.duration as f64), bitrate: Some(audio_file.bitrate as i32),
             sample_rate: Some(audio_file.sample_rate as i32),
             rating: audio_tags.rating,
+            created_at: None,
         }).await?;
         forget_previous_links(&mut *conn, &library_track.id, previous_album.as_deref(), library_album_id.as_deref()).await?;
 
@@ -1106,7 +1112,7 @@ mod tests {
             let album = LibraryAlbumRepository::insert_library_album(&mut *conn, LibraryAlbumCreate {
                 library_id: 1, artist_id: artist_name.into(), album_dir: dir.into(),
                 title: "Amore".into(), title_normalized: "amore".into(),
-                year: None, genre: None, cover_url: None, album_type: None,
+                year: None, genre: None, cover_url: None, album_type: None, created_at: None,
             }).await.expect("album");
             switch_to_compilation(&mut *conn, album, artist_name, false, 1).await
         };

@@ -52,6 +52,8 @@ pub struct LibraryTrackCreate {
     pub bitrate: Option<i32>,
     pub sample_rate: Option<i32>,
     pub rating: Option<f64>,
+    /// Date d'ajout connue (celle du serveur) ; `None` : l'heure de l'écriture.
+    pub created_at: Option<String>,
 }
 
 /// Une piste, son artiste principal et son tag « artiste » brut (reprise des liaisons).

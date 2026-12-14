@@ -105,6 +105,7 @@ fn as_analysis(path: String, song: &RemoteSong, thumbnail: Option<String>) -> Fi
         file_modified: Some(song.fingerprint()),
         audio_file,
         thumbnail_url: thumbnail,
+        added_at: song.date_added.clone(),
     }
 }
 
@@ -238,6 +239,13 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
             log::warn!("💿 Albums distants non réunis : {e}");
         }
     }
+    // L'album prend la date de son morceau le plus récent : les dates du serveur ont
+    // remplacé celles des anciennes synchros, les albums les suivent.
+    if !cancelled {
+        if let Err(e) = LibraryAlbumRepository::recompute_added_dates(pool, library_id).await {
+            log::warn!("📅 Dates d'ajout des albums non recalées : {e}");
+        }
+    }
     if !cancelled {
         if complete {
             match feedback_service::apply_server_state(pool, server_id, &songs, server.has_ratings()).await {
@@ -331,6 +339,12 @@ mod tests {
         assert!(matches!(a.audio_file.audio_format, AudioFormat::FLAC));
         assert_eq!((a.audio_file.sample_rate, a.audio_file.bits_per_sample), (88200, 24));
         assert_eq!(a.file_modified, Some(song.fingerprint()));
+        // Sans date du serveur, la fiche garde l'heure de son écriture.
+        assert_eq!(a.added_at, None);
+
+        // La date du serveur, elle, suit le morceau jusqu'à la fiche.
+        let dated = RemoteSong { date_added: Some("2024-05-01 10:00:00".into()), ..song };
+        assert_eq!(as_analysis("remote://1/_/s1".into(), &dated, None).added_at.as_deref(), Some("2024-05-01 10:00:00"));
     }
 
     #[tokio::test]
