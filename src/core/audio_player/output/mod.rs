@@ -40,6 +40,7 @@ pub mod dop_coreaudio;
 pub mod samples;
 pub mod device_lookup;
 pub mod shared_engine;
+pub(crate) mod pause_release;
 
 pub use preference::{current_preference, dop_enabled, set_dop_enabled, set_shared_only, set_wasapi_exclusive};
 pub use traits::{AudioOutput, AudioOutputError};

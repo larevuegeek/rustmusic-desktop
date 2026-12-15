@@ -22,6 +22,8 @@
 
 use crate::core::audio_player::output::samples;
 use crate::core::audio_player::output::dop_engine::{DopRenderCtl, WARMUP_S};
+use crate::core::audio_player::output::pause_release::PauseRelease;
+use crate::core::audio_player::output::shared_engine::{release_on_pause, PAUSE_GRACE};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
@@ -605,6 +607,62 @@ const INACTIVITY: Duration = Duration::from_secs(5);
 /// démarrer, et rouvrir le DAC coûte 1,5 à 2,5 s.
 const INACTIVITY_NEXT: Duration = Duration::from_secs(30);
 
+/// Une session exclusive ouverte : les clients COM et l'événement du moteur.
+struct ExclusiveSession {
+    audio_client: wasapi::AudioClient,
+    render_client: wasapi::AudioRenderClient,
+    event_handle: wasapi::Handle,
+    _priority: ProAudioPriority,
+}
+
+/// Ouvre (ou rouvre) le flux exclusif sur `format` ; rendu au Drop, il libère le DAC.
+fn open_exclusive_session(
+    format: &NegotiatedFormat,
+    preferred_device_name: Option<&str>,
+) -> Result<ExclusiveSession, WasapiPlayerError> {
+    let enumerator = DeviceEnumerator::new()
+        .map_err(|e| WasapiPlayerError::NoDevice(format!("DeviceEnumerator: {e:?}")))?;
+    let device = resolve_wasapi_device(&enumerator, preferred_device_name)
+        .map_err(WasapiPlayerError::NoDevice)?;
+    let mut audio_client = device
+        .get_iaudioclient()
+        .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
+
+    let wave_fmt = format.wave_format.clone();
+    let bytes_per_frame = wave_fmt.get_blockalign() as usize;
+    let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
+
+    audio_client
+        .initialize_client(&wave_fmt, Direction::Render, StreamMode::EventsExclusive { period_hns }, None)
+        .map_err(|e| WasapiPlayerError::InitFailed(format!(
+            "initialize_client (likely device busy or format rejected): {e:?}"
+        )))?;
+
+    let event_handle = audio_client
+        .set_get_eventhandle()
+        .map_err(|e| WasapiPlayerError::InitFailed(format!("set_get_eventhandle: {e:?}")))?;
+    let render_client = audio_client
+        .get_audiorenderclient()
+        .map_err(|e| WasapiPlayerError::InitFailed(format!("get_audiorenderclient: {e:?}")))?;
+    // Tampon rempli de silence avant le démarrage : sinon le premier cycle joue son contenu indéfini.
+    if let Ok(frames) = audio_client.get_available_space_in_frames() {
+        let _ = render_client.write_to_device(&vec![0u8; frames as usize * bytes_per_frame], None);
+    }
+    let priority = ProAudioPriority::raise();
+    audio_client
+        .start_stream()
+        .map_err(|e| WasapiPlayerError::InitFailed(format!("start_stream: {e:?}")))?;
+
+    log::info!(
+        "▶️  WASAPI exclusive: flux ouvert ({} Hz, {}-bit, {} ch, period {} ms)",
+        format.sample_rate,
+        format.bits_per_sample,
+        format.channels,
+        period_hns / 10_000
+    );
+    Ok(ExclusiveSession { audio_client, render_client, event_handle, _priority: priority })
+}
+
 /// Moteur WASAPI exclusif persistant : le DAC reste ouvert d'une piste à l'autre tant que
 /// le format ne change pas — l'ouverture coûte 1,5 à 2,5 s sur un DAC USB. Les pistes
 /// arrivent par `next` ; entre deux, du silence.
@@ -638,52 +696,12 @@ fn engine_inner(
     ensure_com_initialized_current_thread().map_err(WasapiPlayerError::ComInit)?;
     phases.mark("init COM");
 
-    let enumerator = DeviceEnumerator::new()
-        .map_err(|e| WasapiPlayerError::NoDevice(format!("DeviceEnumerator: {e:?}")))?;
-    let device = resolve_wasapi_device(&enumerator, preferred_device_name.as_deref())
-        .map_err(WasapiPlayerError::NoDevice)?;
-    let mut audio_client = device
-        .get_iaudioclient()
-        .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
-    phases.mark("ouverture du device");
+    // Le flux vit dans une session : rendue en pause prolongée, rouverte à la reprise.
+    let mut session = Some(open_exclusive_session(&format, preferred_device_name.as_deref())?);
+    phases.mark("ouverture et démarrage du flux");
 
-    let wave_fmt = format.wave_format.clone();
-    let bytes_per_frame = wave_fmt.get_blockalign() as usize;
-
-    let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
-    phases.mark("format et période");
-
-    audio_client
-        .initialize_client(&wave_fmt, Direction::Render, StreamMode::EventsExclusive { period_hns }, None)
-        .map_err(|e| WasapiPlayerError::InitFailed(format!(
-            "initialize_client (likely device busy or format rejected): {e:?}"
-        )))?;
-    // Le pilote reprend l'endpoint et règle le DAC : c'est l'étape qui coûte.
-    phases.mark("prise exclusive du périphérique");
-
-    let event_handle = audio_client
-        .set_get_eventhandle()
-        .map_err(|e| WasapiPlayerError::InitFailed(format!("set_get_eventhandle: {e:?}")))?;
-    let render_client = audio_client
-        .get_audiorenderclient()
-        .map_err(|e| WasapiPlayerError::InitFailed(format!("get_audiorenderclient: {e:?}")))?;
-    // Tampon rempli de silence avant le démarrage : sinon le premier cycle joue son contenu indéfini.
-    if let Ok(frames) = audio_client.get_available_space_in_frames() {
-        let _ = render_client.write_to_device(&vec![0u8; frames as usize * bytes_per_frame], None);
-    }
-    let _priority = ProAudioPriority::raise();
-    audio_client
-        .start_stream()
-        .map_err(|e| WasapiPlayerError::InitFailed(format!("start_stream: {e:?}")))?;
-    phases.mark("démarrage du flux");
-
-    log::info!(
-        "▶️  WASAPI exclusive: moteur démarré ({} Hz, {}-bit, {} ch, period {} ms)",
-        format.sample_rate,
-        format.bits_per_sample,
-        format.channels,
-        period_hns / 10_000
-    );
+    let bytes_per_frame = format.wave_format.get_blockalign() as usize;
+    let mut pause_release = PauseRelease::new();
 
     let mut interleaved_f32: Vec<f32> = Vec::new();
     let mut output_bytes: Vec<u8> = Vec::new();
@@ -722,10 +740,45 @@ fn engine_inner(
             }
         }
 
-        if event_handle.wait_for_event(100).is_err() {
+        // Pause prolongée : rendre le DAC (sinon il reste verrouillé et chauffe).
+        let paused = track.as_ref().is_some_and(|p| p.is_paused.load(Ordering::Relaxed));
+        if pause_release.update(paused, release_on_pause(), PAUSE_GRACE) {
+            if let Some(s) = session.take() {
+                let _ = s.audio_client.stop_stream();
+                drop(s);
+                log::info!("⏸  WASAPI exclusive : DAC rendu après une pause prolongée");
+            }
+        }
+        if session.is_none() {
+            // Plus de flux : on attend la reprise, on ne rouvre qu'alors.
+            let playable = track.as_ref().is_some_and(|p| {
+                !p.is_paused.load(Ordering::Relaxed)
+                    && !p.end.load(Ordering::Relaxed)
+                    && !p.is_stopped.load(Ordering::Relaxed)
+            });
+            if playable {
+                match open_exclusive_session(&format, preferred_device_name.as_deref()) {
+                    Ok(opened) => {
+                        session = Some(opened);
+                        pause_release.reopened();
+                        log::debug!("▶️  WASAPI exclusive : flux rouvert à la reprise");
+                    }
+                    Err(e) => {
+                        log::debug!("Réouverture WASAPI exclusive à la reprise : {e}");
+                        std::thread::sleep(Duration::from_millis(250));
+                    }
+                }
+            } else {
+                std::thread::sleep(Duration::from_millis(50));
+            }
             continue;
         }
-        let available = match audio_client.get_available_space_in_frames() {
+        let s = session.as_ref().unwrap();
+
+        if s.event_handle.wait_for_event(100).is_err() {
+            continue;
+        }
+        let available = match s.audio_client.get_available_space_in_frames() {
             Ok(n) => n as usize,
             Err(e) => {
                 log::warn!("get_available_space_in_frames failed: {e:?}");
@@ -740,7 +793,7 @@ fn engine_inner(
         let Some(p) = track.as_mut().filter(|p| !p.is_paused.load(Ordering::Relaxed)) else {
             output_bytes.clear();
             output_bytes.resize(available * bytes_per_frame, 0);
-            if let Err(e) = render_client.write_to_device(&output_bytes, None) {
+            if let Err(e) = s.render_client.write_to_device(&output_bytes, None) {
                 log::warn!("write silence: {e:?}");
             }
             continue;
@@ -763,7 +816,7 @@ fn engine_inner(
             fade_in_samples = samples::FADE;
             output_bytes.clear();
             output_bytes.resize(available * bytes_per_frame, 0);
-            if let Err(e) = render_client.write_to_device(&output_bytes, None) {
+            if let Err(e) = s.render_client.write_to_device(&output_bytes, None) {
                 log::warn!("write silence post-seek: {e:?}");
             }
             continue;
@@ -827,7 +880,7 @@ fn engine_inner(
             }
         }
 
-        match render_client.write_to_device(&output_bytes, None) {
+        match s.render_client.write_to_device(&output_bytes, None) {
             Ok(()) => {
                 if !first_buffer {
                     first_buffer = true;
@@ -843,8 +896,10 @@ fn engine_inner(
         }
     }
 
-    if let Err(e) = audio_client.stop_stream() {
-        log::warn!("stop_stream: {e:?}");
+    if let Some(s) = &session {
+        if let Err(e) = s.audio_client.stop_stream() {
+            log::warn!("stop_stream: {e:?}");
+        }
     }
     log::info!("⏹  WASAPI exclusive: moteur arrêté, DAC rendu");
     Ok(())
@@ -908,6 +963,78 @@ fn push_dop_word(out: &mut Vec<u8>, word: i32, sample_bytes: usize) {
     out.extend_from_slice(if sample_bytes == 3 { &bytes[1..] } else { &bytes });
 }
 
+/// Une session DoP ouverte : clients COM, événement et largeur d'un échantillon.
+struct DopSession {
+    audio_client: wasapi::AudioClient,
+    render_client: wasapi::AudioRenderClient,
+    event_handle: wasapi::Handle,
+    _priority: ProAudioPriority,
+    sample_bytes: usize,
+}
+
+/// Ouvre (ou rouvre) le flux DoP ; rendu au Drop, il libère le DAC.
+/// `marker_b` continue l'alternance du marqueur à travers les réouvertures.
+fn open_dop_session(
+    carrier_rate: u32,
+    channels: u16,
+    preferred_device_name: Option<&str>,
+    marker_b: &mut bool,
+) -> Result<DopSession, WasapiPlayerError> {
+    let enumerator = DeviceEnumerator::new()
+        .map_err(|e| WasapiPlayerError::NoDevice(format!("DeviceEnumerator: {e:?}")))?;
+    let device = resolve_wasapi_device(&enumerator, preferred_device_name)
+        .map_err(WasapiPlayerError::NoDevice)?;
+    let mut audio_client = device
+        .get_iaudioclient()
+        .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
+
+    // Conteneur 24 bits accepté au rate porteur DoP.
+    let wave_fmt = dop_format(&audio_client, carrier_rate, channels)
+        .ok_or_else(|| WasapiPlayerError::InitFailed(format!("no DoP container accepted at {carrier_rate} Hz")))?;
+    let bytes_per_frame = wave_fmt.get_blockalign() as usize;
+    let sample_bytes = bytes_per_frame / channels as usize;
+    log::info!("🎚️  WASAPI DoP : porteur {carrier_rate} Hz sur {} bits", sample_bytes * 8);
+
+    // Période + init exclusive event-driven.
+    let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
+    audio_client
+        .initialize_client(&wave_fmt, Direction::Render, StreamMode::EventsExclusive { period_hns }, None)
+        .map_err(|e| WasapiPlayerError::InitFailed(format!(
+            "initialize_client DoP (device busy or rate {carrier_rate} rejected): {e:?}"
+        )))?;
+
+    let event_handle = audio_client
+        .set_get_eventhandle()
+        .map_err(|e| WasapiPlayerError::InitFailed(format!("set_get_eventhandle: {e:?}")))?;
+    let render_client = audio_client
+        .get_audiorenderclient()
+        .map_err(|e| WasapiPlayerError::InitFailed(format!("get_audiorenderclient: {e:?}")))?;
+
+    // PRÉ-FILL AVANT start_stream (crucial anti-clic) : en WASAPI exclusive
+    // event-driven, le buffer doit être rempli AVANT `start_stream`, sinon le DAC
+    // joue le contenu indéfini du buffer pendant le 1er cycle → clic au lock DSD.
+    // On le remplit de silence DoP valide : le DAC verrouille proprement le DSD
+    // sur ce silence dès la 1re frame.
+    let mut output_bytes: Vec<u8> = Vec::new();
+    if let Ok(buffer_frames) = audio_client.get_available_space_in_frames() {
+        let bf = buffer_frames as usize;
+        if bf > 0 {
+            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, marker_b, bf, sample_bytes);
+        }
+    }
+
+    let priority = ProAudioPriority::raise();
+    audio_client
+        .start_stream()
+        .map_err(|e| WasapiPlayerError::InitFailed(format!("start_stream: {e:?}")))?;
+
+    log::info!(
+        "▶️  WASAPI DoP: stream démarré (porteur {} Hz, 24-bit, {} ch, period {} ms) — DSD natif",
+        carrier_rate, channels, period_hns / 10_000
+    );
+    Ok(DopSession { audio_client, render_client, event_handle, _priority: priority, sample_bytes })
+}
+
 /// Boucle de rendu WASAPI exclusive en mode **DoP** (DSD over PCM).
 ///
 /// Contrairement au chemin f32, les échantillons sont déjà encodés en DoP par
@@ -938,68 +1065,17 @@ where
     } = ctl;
     ensure_com_initialized_current_thread().map_err(WasapiPlayerError::ComInit)?;
 
-    // ─── 1. Device + AudioClient (device sélectionné, fallback default) ───
-    let enumerator = DeviceEnumerator::new()
-        .map_err(|e| WasapiPlayerError::NoDevice(format!("DeviceEnumerator: {e:?}")))?;
-    let device = resolve_wasapi_device(&enumerator, preferred_device_name.as_deref())
-        .map_err(WasapiPlayerError::NoDevice)?;
-    let mut audio_client = device
-        .get_iaudioclient()
-        .map_err(|e| WasapiPlayerError::NoDevice(format!("get_iaudioclient: {e:?}")))?;
-
-    // ─── 2. Conteneur 24 bits accepté au rate porteur DoP ───
-    let wave_fmt = dop_format(&audio_client, carrier_rate, channels)
-        .ok_or_else(|| WasapiPlayerError::InitFailed(format!("no DoP container accepted at {carrier_rate} Hz")))?;
-    let bytes_per_frame = wave_fmt.get_blockalign() as usize;
-    let sample_bytes = bytes_per_frame / channels as usize;
-    log::info!("🎚️  WASAPI DoP : porteur {carrier_rate} Hz sur {} bits", sample_bytes * 8);
-
-    // ─── 3. Période + init exclusive event-driven ───
-    let period_hns = exclusive_period(&audio_client, &wave_fmt)?;
-    let stream_mode = StreamMode::EventsExclusive { period_hns };
-    audio_client
-        .initialize_client(&wave_fmt, Direction::Render, stream_mode, None)
-        .map_err(|e| WasapiPlayerError::InitFailed(format!(
-            "initialize_client DoP (device busy or rate {carrier_rate} rejected): {e:?}"
-        )))?;
-
-    let event_handle = audio_client
-        .set_get_eventhandle()
-        .map_err(|e| WasapiPlayerError::InitFailed(format!("set_get_eventhandle: {e:?}")))?;
-    let render_client = audio_client
-        .get_audiorenderclient()
-        .map_err(|e| WasapiPlayerError::InitFailed(format!("get_audiorenderclient: {e:?}")))?;
-
-    // ─── 4. Buffers réutilisés + marqueur DoP unique et continu ───
-    let _ = bytes_per_frame; // (info seulement — write_dop_block gère l'encodage)
+    // ─── Buffers réutilisés + marqueur DoP unique et continu ───
     let mut interleaved: Vec<i32> = Vec::new();
     let mut output_bytes: Vec<u8> = Vec::new();
     // Compteur de marqueur DoP UNIQUE pour tout le stream (silence + musique).
     // Garantit l'alternance 0x05/0xFA ininterrompue → aucune jonction invalide.
     let mut marker_b = false;
+    let mut pause_release = PauseRelease::new();
 
-    // ─── PRÉ-FILL AVANT start_stream (crucial anti-clic) ───
-    // En WASAPI exclusive event-driven, le buffer doit être rempli AVANT
-    // `start_stream`, sinon le DAC joue le contenu indéfini du buffer pendant
-    // le 1er cycle → clic au lock DSD. On le remplit de silence DoP valide :
-    // le DAC verrouille proprement le DSD sur ce silence dès la 1re frame.
-    if let Ok(buffer_frames) = audio_client.get_available_space_in_frames() {
-        let bf = buffer_frames as usize;
-        if bf > 0 {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, bf, sample_bytes);
-        }
-    }
-
-    let _priority = ProAudioPriority::raise();
-    audio_client
-        .start_stream()
-        .map_err(|e| WasapiPlayerError::InitFailed(format!("start_stream: {e:?}")))?;
+    // ─── 1-4. Session exclusive : device, conteneur DoP, période, pré-fill, start ───
+    let mut session = Some(open_dop_session(carrier_rate, channels, preferred_device_name.as_deref(), &mut marker_b)?);
     started_ok.store(true, Ordering::Relaxed);
-
-    log::info!(
-        "▶️  WASAPI DoP: stream démarré (porteur {} Hz, 24-bit, {} ch, period {} ms) — DSD natif",
-        carrier_rate, channels, period_hns / 10_000
-    );
 
     // ─── Warm-up : silence DSD le temps que le DAC verrouille ───
     // Un DAC DSD se MUTE pendant qu'il acquiert le lock (jusqu'à ~1-2 s selon le
@@ -1016,23 +1092,57 @@ where
         if is_stopped.load(Ordering::Relaxed) {
             // Settle : ~40 ms de silence DoP AVANT de couper, pour que le DAC
             // quitte le mode DSD proprement (stop abrupt en plein flux → clic).
-            for _ in 0..2 {
-                if event_handle.wait_for_event(100).is_err() {
-                    break;
-                }
-                if let Ok(avail) = audio_client.get_available_space_in_frames() {
-                    let avail = avail as usize;
-                    if avail > 0 {
-                        write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, avail, sample_bytes);
+            if let Some(s) = session.as_ref() {
+                for _ in 0..2 {
+                    if s.event_handle.wait_for_event(100).is_err() {
+                        break;
+                    }
+                    if let Ok(avail) = s.audio_client.get_available_space_in_frames() {
+                        let avail = avail as usize;
+                        if avail > 0 {
+                            write_dop_block(&s.render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, avail, s.sample_bytes);
+                        }
                     }
                 }
             }
             break;
         }
-        if event_handle.wait_for_event(100).is_err() {
+
+        // Pause prolongée : rendre le DAC (sinon il reste verrouillé en DSD et chauffe).
+        let paused = is_paused.load(Ordering::Relaxed);
+        if pause_release.update(paused, release_on_pause(), PAUSE_GRACE) {
+            if let Some(s) = session.take() {
+                let _ = s.audio_client.stop_stream();
+                drop(s);
+                log::info!("⏸  WASAPI DoP : DAC rendu après une pause prolongée");
+            }
+        }
+        if session.is_none() {
+            // Plus de flux : on attend la reprise, on ne rouvre qu'alors.
+            if paused {
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
+            match open_dop_session(carrier_rate, channels, preferred_device_name.as_deref(), &mut marker_b) {
+                Ok(opened) => {
+                    session = Some(opened);
+                    warmed = 0; // le DAC a perdu le lock DSD : warm-up à refaire
+                    pause_release.reopened();
+                    log::debug!("▶️  WASAPI DoP : flux rouvert à la reprise");
+                }
+                Err(e) => {
+                    log::debug!("Réouverture DoP à la reprise : {e}");
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+            }
             continue;
         }
-        let available = match audio_client.get_available_space_in_frames() {
+        let s = session.as_ref().unwrap();
+
+        if s.event_handle.wait_for_event(100).is_err() {
+            continue;
+        }
+        let available = match s.audio_client.get_available_space_in_frames() {
             Ok(n) => n as usize,
             Err(e) => {
                 log::warn!("DoP get_available_space: {e:?}");
@@ -1049,7 +1159,7 @@ where
             let to_skip = consumer.occupied_len();
             consumer.skip(to_skip);
             drain_request.store(false, Ordering::Release);
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
+            write_dop_block(&s.render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, s.sample_bytes);
             continue;
         }
 
@@ -1058,7 +1168,7 @@ where
             let to_skip = consumer.occupied_len();
             consumer.skip(to_skip);
             seek_flush.store(false, Ordering::Release);
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
+            write_dop_block(&s.render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, s.sample_bytes);
             continue;
         }
 
@@ -1066,7 +1176,7 @@ where
         // consomme PAS la musique → le début n'est pas perdu. `audio_started`
         // signale la fin du warm-up (dé-fige le compteur côté frontend).
         if warmed < warmup_frames {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
+            write_dop_block(&s.render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, s.sample_bytes);
             warmed += available;
             if warmed >= warmup_frames {
                 audio_started.store(true, Ordering::Relaxed);
@@ -1077,7 +1187,7 @@ where
 
         // Pause : silence DoP (le DAC reste locké en DSD).
         if is_paused.load(Ordering::Relaxed) {
-            write_dop_block(&render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, sample_bytes);
+            write_dop_block(&s.render_client, &mut output_bytes, &[], channels as usize, &mut marker_b, available, s.sample_bytes);
             continue;
         }
 
@@ -1097,18 +1207,20 @@ where
         // Écriture : les frames réelles + complétion silence si underrun. Le
         // marqueur est posé en continu par write_dop_block (une seule source).
         write_dop_block(
-            &render_client,
+            &s.render_client,
             &mut output_bytes,
             &interleaved[..popped_aligned],
             channels as usize,
             &mut marker_b,
             available,
-            sample_bytes,
+            s.sample_bytes,
         );
     }
 
-    if let Err(e) = audio_client.stop_stream() {
-        log::warn!("DoP stop_stream: {e:?}");
+    if let Some(s) = &session {
+        if let Err(e) = s.audio_client.stop_stream() {
+            log::warn!("DoP stop_stream: {e:?}");
+        }
     }
     log::info!("⏹  WASAPI DoP: stream arrêté");
     std::thread::sleep(Duration::from_millis(50));

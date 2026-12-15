@@ -23,7 +23,7 @@ pub type RenderFn = Box<dyn FnMut(&mut [f32]) + Send>;
 /// Sans piste branchée pendant ce délai, la sortie est rendue.
 const IDLE_GRACE: Duration = Duration::from_secs(30);
 /// En pause plus longtemps, la sortie est rendue ; la reprise la rouvre.
-const PAUSE_GRACE: Duration = Duration::from_secs(15);
+pub(crate) const PAUSE_GRACE: Duration = Duration::from_secs(15);
 /// Flux invalidé : un essai de réouverture toutes les 500 ms, pendant 15 s au plus.
 const RECOVER_EVERY: Duration = Duration::from_millis(500);
 const RECOVER_TRIES: u32 = 30;
@@ -37,6 +37,11 @@ static RELEASE_ON_PAUSE: AtomicBool = AtomicBool::new(false);
 /// Suit le réglage : désactivé, une pause garde la sortie ouverte comme avant.
 pub fn set_release_on_pause(enabled: bool) {
     RELEASE_ON_PAUSE.store(enabled, Ordering::Relaxed);
+}
+
+/// Le réglage courant « Libérer la carte son en pause » (lu aussi par les moteurs exclusifs).
+pub(crate) fn release_on_pause() -> bool {
+    RELEASE_ON_PAUSE.load(Ordering::Relaxed)
 }
 
 /// Pour prévenir l'interface d'une sortie perdue.
