@@ -78,6 +78,7 @@ pub enum Msg {
     /// Lignes et en-tête de la table des morceaux.
     Row(crate::models::tracks::RowMsg),
     SearchKey(Key),
+    SearchClear,
     /// Résultat choisi (index dans `Data::search`).
     SearchPick(usize),
     SearchAll,

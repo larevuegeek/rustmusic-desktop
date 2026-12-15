@@ -53,6 +53,7 @@
                                     <input class="flex-1 min-w-0 h-full p-0 bg-transparent border-0 outline-0 text-[12.5px] text-(--rg-tx) placeholder:text-(--rg-mu)"
                                            type="text" autofocus={true} value={fv.genre_query.as_str()} oninput={|v: String| Msg::Input(Field::FilterGenres, v)}
                                            placeholder={fv.genre_placeholder.as_str()} aria-label={fv.genre_placeholder.as_str()}>
+                                    {#if !fv.genre_query.is_empty()}<ClearButton msg={Msg::Input(Field::FilterGenres, String::new())} />{/if}
                                 </div>
                                 <div class="h-41 overflow-y-auto scrollbar-app p-1 flex flex-col">
                                     {#each fv.genres as (i, x) (i)}

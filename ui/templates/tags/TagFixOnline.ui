@@ -4,6 +4,7 @@
         <input class="flex-1 min-w-0 bg-transparent border-0 outline-0 text-[14px] text-(--rg-tx) placeholder:text-(--rg-ph)"
                type="text" value={fx.query.as_str()} aria-label={t("fix.query")} placeholder={t("fix.query")}
                oninput={|v: String| Msg::Fix(FixMsg::Query(v))} onchange={Msg::Fix(FixMsg::Search)}>
+        {#if !fx.query.is_empty()}<ClearButton msg={Msg::Fix(FixMsg::Query(String::new()))} />{/if}
     </div>
     <div class="shrink-0 flex p-0.75 rounded-[10px] border border-(--rg-bd) bg-(--rg-creux)" role="radiogroup" aria-label={t("source.provider")}>
         {#each [(true, "MusicBrainz", "simple-icons:musicbrainz"), (false, "Deezer", "simple-icons:deezer")] as (k, sr) (k)}

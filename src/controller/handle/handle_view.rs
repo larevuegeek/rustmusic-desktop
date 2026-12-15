@@ -251,6 +251,12 @@ impl MusicApp {
                 self.search = value;
                 self.do_search();
             }
+            // La croix : champ vidé, la frappe continue dedans.
+            Msg::SearchClear => {
+                self.search.clear();
+                self.do_search();
+                return self.shortcut_run("search");
+            }
             Msg::SearchKey(key) if self.open(Menu::Search) && self.search.trim().is_empty() => return self.recent_key(key),
             Msg::SearchKey(key) if self.open(Menu::Search) => {
                 // Lignes affichées (bornées par section), pas tous les résultats reçus.

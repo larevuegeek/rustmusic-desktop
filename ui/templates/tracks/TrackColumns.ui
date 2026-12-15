@@ -25,6 +25,7 @@
                         <input class="flex-1 min-w-0 bg-transparent border-0 p-0 outline-0 text-sm text-(--rg-tx) placeholder:text-(--rg-ph)"
                                type="text" value={cp.filter.as_str()} placeholder={t("columns.filter")} aria-label={t("columns.filter")}
                                oninput={|v: String| Msg::Columns(ColumnsMsg::Filter(v))}>
+                        {#if !cp.filter.is_empty()}<ClearButton msg={Msg::Columns(ColumnsMsg::Filter(String::new()))} />{/if}
                     </div>
                 </div>
                 <div class="min-h-0 overflow-y-auto scrollbar-app px-5 pb-5 flex flex-col gap-6">

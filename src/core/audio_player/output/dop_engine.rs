@@ -73,6 +73,19 @@ pub fn engine_compatible(carrier_rate: u32, channels: u16, device_name: &str) ->
         .is_some_and(|e| e.is_compatible(carrier_rate, channels, device_name))
 }
 
+/// La sortie de la piste suivante : celle choisie, sinon le DAC du moteur vivant (notre
+/// hog mode le retire de la sortie système de macOS, qui en désigne une autre).
+#[cfg(any(target_os = "macos", test))]
+pub fn output_to_keep(selected: Option<String>, engine: Option<String>) -> Option<String> {
+    selected.or(engine)
+}
+
+/// Le nom du DAC que tient le moteur vivant.
+#[cfg(target_os = "macos")]
+pub fn engine_device_name() -> Option<String> {
+    ENGINE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|e| e.device_name.clone())
+}
+
 /// Démarre une piste sur le moteur global : réutilise le moteur vivant s'il
 /// est compatible (carrier + canaux + device), sinon en crée un nouveau sur
 /// `target` (après avoir arrêté l'ancien). Retourne `(handle, warmup_needed)` où
@@ -473,3 +486,6 @@ fn dop_decode_loop(
     decoder_done.store(true, Ordering::Relaxed);
     log::debug!("🧵 [DoP] Décodeur de piste terminé");
 }
+
+#[cfg(test)]
+mod tests;

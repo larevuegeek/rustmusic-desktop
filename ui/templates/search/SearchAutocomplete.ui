@@ -24,6 +24,8 @@
                         border-(--c-bord) dark:border-[#2e3632] bg-(--c-kbd) dark:bg-[#0b0d0c]" aria-hidden="true">
                 <div>Ctrl K</div>
             </div>
+        {:else}
+            <ClearButton msg={Msg::SearchClear} />
         {/if}
     </div>
 

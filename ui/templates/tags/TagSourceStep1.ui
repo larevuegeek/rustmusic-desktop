@@ -14,6 +14,7 @@
         <input class="flex-1 min-w-0 border-0 p-0 bg-transparent outline-none text-[15px] text-(--rg-tx) placeholder:text-(--rg-ph)"
                type="text" value={so.query.as_str()} placeholder={t("source.search_placeholder")} aria-label={t("source.search_placeholder")}
                oninput={|v: String| Msg::Source(SourceMsg::Query(v))} onchange={Msg::Source(SourceMsg::Search)}>
+        {#if !so.query.is_empty()}<ClearButton msg={Msg::Source(SourceMsg::Query(String::new()))} />{/if}
         <button class="h-8.5 px-3.5 flex items-center rounded-[9px] text-[13px] font-bold cursor-pointer transition-colors bg-(--rg-s2) text-(--rg-tx2) hover:text-(--rg-tx)"
                 onclick={Msg::Source(SourceMsg::Search)}><div>{t("source.search")}</div></button>
     </div>

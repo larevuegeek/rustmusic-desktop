@@ -1231,6 +1231,11 @@ impl AudioPlayer {
 
         // ─── 2. CPAL output device + config (mêmes choix que Symphonia path) ───
         let host = cpal::default_host();
+        #[cfg(target_os = "macos")]
+        let selected_device_name = {
+            use crate::core::audio_player::output::dop_engine;
+            dop_engine::output_to_keep(selected_device_name, dop_engine::engine_device_name())
+        };
         let device: cpal::Device = crate::core::audio_player::output::device_lookup::choose(
             &host,
             selected_device_name.as_deref(),

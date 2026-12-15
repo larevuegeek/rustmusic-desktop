@@ -1,5 +1,19 @@
 # Changelog
 
+## [Non publié]
+
+### Nouveautés
+- **Une croix pour vider les champs de recherche** (#106) : la recherche du haut l'affiche dès
+  qu'elle contient du texte, et le curseur y reste pour une nouvelle recherche. Les champs qui
+  n'en avaient pas la reçoivent aussi : genres du panneau Filtres, pochette, portrait, colonnes
+  et recherches de tags en ligne. Merci à @pdg-31415.
+
+### Corrections
+- **DSD natif coupé à chaque morceau sous macOS** : sans sortie choisie dans RustMusic, le
+  morceau suivant d'un album DSD repassait en PCM. L'accès exclusif retire le DAC de la sortie
+  par défaut de macOS, et RustMusic suivait la nouvelle, souvent les haut-parleurs du Mac. Le
+  morceau suivant reste désormais sur le DAC en cours, sans coupure.
+
 ## [0.5.8] - 2026-12-14
 
 ### Nouveautés

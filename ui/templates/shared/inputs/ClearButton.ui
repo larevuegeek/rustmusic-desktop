@@ -1,0 +1,4 @@
+<button class="flex shrink-0 w-6 h-6 items-center justify-center rounded-md cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+        aria-label={label.as_str()} title={label.as_str()} onclick={msg}>
+    <Icon icon="material-symbols:close-rounded" width={16} />
+</button>

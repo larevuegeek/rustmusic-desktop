@@ -18,10 +18,13 @@
 
         <div class="shrink-0 flex items-center gap-2 px-6 py-4 border-b border-(--rg-bd) bg-(--rg-creux)">
             <div class="relative flex-1">
-                <input class="w-full h-11 pl-10 pr-4 text-sm rounded-xl outline-none transition-colors bg-(--rg-champ) border border-(--rg-bd) text-(--rg-tx) placeholder:text-(--rg-ph) hover:border-(--rg-bd2)"
+                <input class="w-full h-11 pl-10 pr-11 text-sm rounded-xl outline-none transition-colors bg-(--rg-champ) border border-(--rg-bd) text-(--rg-tx) placeholder:text-(--rg-ph) hover:border-(--rg-bd2)"
                        type="text" value={cs.query.as_str()} placeholder={t("popins.cover_search_placeholder")} aria-label={t("popins.cover_search_placeholder")}
                        oninput={|v: String| Msg::Cover(CoverMsg::Query(v))} onchange={Msg::Cover(CoverMsg::Search)}>
                 <div class="absolute left-3.5 top-1/2 -translate-y-1/2 flex text-(--rg-mu)"><Icon icon="lucide:search" width={16} /></div>
+                {#if !cs.query.is_empty()}
+                    <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex"><ClearButton msg={Msg::Cover(CoverMsg::Query(String::new()))} /></div>
+                {/if}
             </div>
             <button class="h-11 min-w-24 px-4 rounded-xl border text-sm font-bold cursor-pointer flex items-center justify-center transition-colors border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx) hover:border-(--rg-g)"
                     onclick={Msg::Cover(CoverMsg::Search)}>
