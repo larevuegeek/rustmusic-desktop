@@ -4,7 +4,9 @@ use crate::models::artists::*;
 use std::collections::HashSet;
 use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
+use crate::commands::library::composer_command;
 use crate::mapper::albums::{read_sort_setting, sort_setting};
+use crate::mapper::artists::artist_detail::DISCOGRAPHY_SETTING;
 
 const SORT_SETTING: &str = "artist_sort";
 
@@ -29,6 +31,7 @@ impl MusicApp {
                 tracks: Vec::new(),
                 albums: Vec::new(),
                 similar: Vec::new(),
+                composer: None,
                 loading_tracks: false,
                 loading_albums: false,
                 error: false,
@@ -66,6 +69,22 @@ impl MusicApp {
                 page.loading_tracks = true;
                 page.loading_albums = true;
                 me.artist_open_first();
+                me.artist_composer(library);
+                true
+            },
+        );
+    }
+
+    /// L'artiste est-il aussi compositeur ? Cherché à part, pour ne pas retarder sa page.
+    fn artist_composer(&mut self, library: i64) {
+        let Some(id) = self.views.artist.as_ref().and_then(|p| p.artist.as_ref()).map(|a| a.id.clone()) else { return };
+        let app = self.backend.app.clone();
+        let wanted = id.clone();
+        self.backend.call(
+            async move { composer_command::get_composer_of_artist(app.state(), library, id).await.ok().flatten() },
+            move |me, composer| {
+                let Some(page) = me.views.artist.as_mut().filter(|p| p.artist.as_ref().is_some_and(|a| a.id == wanted)) else { return false };
+                page.composer = composer.map(|c| (c.name, c.total_albums));
                 true
             },
         );
@@ -112,6 +131,10 @@ impl MusicApp {
                 }
             }
             ArtistMsg::Covers => self.views.artist_artwork = !self.views.artist_artwork,
+            ArtistMsg::ToggleDiscography => {
+                let expanded = self.data.setting(DISCOGRAPHY_SETTING) == Some("grid");
+                self.set_setting(DISCOGRAPHY_SETTING, if expanded { "carousel" } else { "grid" });
+            }
             ArtistMsg::PlayAll | ArtistMsg::Shuffle => {
                 let tracks = if msg == ArtistMsg::Shuffle {
                     let t = self.views.artist.as_ref().map(|p| p.tracks.clone()).unwrap_or_default();

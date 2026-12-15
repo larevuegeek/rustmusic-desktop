@@ -1612,7 +1612,8 @@
       "chain": "Rinomina a catena",
       "too_long": "Percorso troppo lungo",
       "empty": "Il modello non produce alcun nome",
-      "known_in_library": "Questo percorso è già noto alla libreria"
+      "known_in_library": "Questo percorso è già noto alla libreria",
+      "cue_track": "Brano di un foglio CUE"
     },
     "field": {
       "artist": "artista",
@@ -3646,6 +3647,8 @@
     "empty_feed": "Il feed non ha restituito nulla.",
     "no_server_playlists": "Un server DLNA non ha playlist.",
     "two_artists_needed": "Mantieni almeno due artisti per separare questo nome.",
+    "cue_track_read_only": "Questo album è un unico file suddiviso da un foglio CUE: i suoi brani non si possono modificare, rinominare o spostare.",
+    "cue_track_not_playable": "Questo brano non è più nel foglio CUE del suo album. Riscansiona la libreria.",
     "no_lyrics_to_save": "Nessun testo LRCLIB da salvare.",
     "batch_not_found": "Questo lotto non si trova.",
     "not_an_export": "Questo file non è un'esportazione di RustMusic.",

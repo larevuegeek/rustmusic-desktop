@@ -262,6 +262,10 @@ pub async fn save_lyrics(
     path: String,
     format: sidecar::SaveFormat,
 ) -> Result<Vec<String>, AppError> {
+    // Le `.lrc` d'un album en un seul fichier serait celui de toutes ses pistes.
+    if crate::core::cue::virtual_path::is_virtual(&path) {
+        return Err(ErrorCode::CueTrackReadOnly.into());
+    }
     let track = track_of(&state, &path).await?;
     let lyrics = LyricsRepository::find_by_track_id(&state.pool, &track.id)
         .await

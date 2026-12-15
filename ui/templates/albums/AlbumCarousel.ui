@@ -18,12 +18,23 @@
                 {/each}
             </div>
         {/if}
-        {#if self.views.view_mode == ViewMode::Grid && (c.back || c.forward)}
+        {#if let Some(see) = &c.see_all}
+            {#if see.0}
+                <ToolbarButton icon="material-symbols:unfold-less-rounded" label={t("podcasts.show_less")} onclick={see.1.clone()} />
+            {:else}
+                <ToolbarButton icon="material-symbols:grid-view-outline-rounded" label={t("home.see_all")} onclick={see.1.clone()} />
+            {/if}
+        {/if}
+        {#if self.views.view_mode == ViewMode::Grid && (c.back || c.forward) && !c.expanded()}
             {@include "../shared/buttons/CarouselArrows.ui"}
         {/if}
         </div>
     </div>
-    {#if self.views.view_mode == ViewMode::Grid}
+    {#if c.expanded()}
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5">
+            {#each c.items as album (album.id.as_str())}<div class="min-w-0">{@include "AlbumCard.ui"}</div>{/each}
+        </div>
+    {:else if self.views.view_mode == ViewMode::Grid}
         {#each [c.view] as view (view)}
         <div class="flex gap-4.5 pb-1 overflow-x-auto [scrollbar-width:none]"
              onscroll={{ let id = c.id; move |s: ScrollMetrics| Msg::CarouselScrolled(id, CarouselGeometry::of(s)) }}

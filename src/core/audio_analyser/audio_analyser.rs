@@ -23,6 +23,9 @@ pub struct AudioAnalyser;
 /// Clé, dans `custom_tags`, de chaque nom du tag `ARTISTS`.
 pub const ARTISTS_TAG: &str = "ARTISTS";
 
+/// Feuille CUE intégrée au fichier.
+const CUE_SHEET_TAG: &str = "CUESHEET";
+
 impl AudioAnalyser {
     pub fn analyse_audio_file(
         file_path: &PathBuf,
@@ -67,7 +70,12 @@ impl AudioAnalyser {
                     audio_metadata_extractor::extract(&path)
                 }));
                 return match result {
-                    Ok(Ok(audio)) => Ok(audio),
+                    Ok(Ok(mut audio)) => {
+                        // Frame TXXX, rangée ici parmi les tags libres.
+                        let found = audio.tags.custom_tags.iter().position(|(key, _)| key.eq_ignore_ascii_case(CUE_SHEET_TAG));
+                        audio.cue_sheet = found.map(|i| audio.tags.custom_tags.remove(i).1);
+                        Ok(audio)
+                    }
                     Ok(Err(e)) => Err(Box::new(e) as Box<dyn std::error::Error>),
                     Err(_) => Err(format!(
                         "panic while parsing DSD file {:?} (corrupted or truncated)",
@@ -175,11 +183,13 @@ impl AudioAnalyser {
         // 0.6 : les métadonnées du probe et du format sont unifiées sur le
         // reader — une seule source à lire (tags + visuels).
         let mut cover_found: bool = false;
+        let mut cue_sheet: Option<String> = None;
 
         crate::core::audio_metadata::tag_format::revisions::skip_id3v1(format.as_mut());
         if let Some(metadata_rev) = format.metadata().current() {
             let itunes = matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::AAC | AudioFormat::ALAC);
             tags = Self::tags_reader(tags, metadata_rev, itunes);
+            cue_sheet = Self::cue_sheet_tag(metadata_rev);
             // ID3 et chunks INFO peuvent être en code page Windows sous l'étiquette ISO-8859-1 ;
             // Vorbis et MP4 sont toujours en UTF-8.
             if matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::MP3 | AudioFormat::WAV | AudioFormat::AIFF) {
@@ -223,6 +233,7 @@ impl AudioAnalyser {
             channels,
             track_id: Some(track_id),
             tags,
+            cue_sheet,
         };
 
         return Ok(audiofile);
@@ -345,13 +356,30 @@ impl AudioAnalyser {
         tags
     }
 
-    /// Le tag `ARTISTS` sous ses trois formes : `ARTISTS` (Vorbis), `TXXX:ARTISTS` (ID3), `…iTunes:ARTISTS` (MP4).
+    /// Un tag libre sous ses trois formes : `NOM` (Vorbis), `TXXX:NOM` (ID3), `…iTunes:NOM` (MP4).
+    fn is_free_tag(raw: &symphonia::core::meta::RawTag, name: &str) -> bool {
+        let last = raw.key.rsplit(':').next().unwrap_or_default();
+        let txxx = raw.key.eq_ignore_ascii_case("txxx")
+            && raw.sub_fields.iter().flatten().any(|f| f.value.to_string().eq_ignore_ascii_case(name));
+        last.eq_ignore_ascii_case(name) || txxx
+    }
+
+    /// Le texte du tag `CUESHEET`. Le bloc CUESHEET natif du FLAC n'a pas de titres : ignoré.
+    fn cue_sheet_tag(metadata_rev: &MetadataRevision) -> Option<String> {
+        let per_track = metadata_rev.per_track.iter().flat_map(|pt| pt.metadata.tags.iter());
+        metadata_rev
+            .media
+            .tags
+            .iter()
+            .chain(per_track)
+            .find(|tag| Self::is_free_tag(&tag.raw, CUE_SHEET_TAG))
+            .map(|tag| tag.raw.value.to_string())
+            .filter(|text| !text.trim().is_empty())
+    }
+
     fn artists_tag(raw: &symphonia::core::meta::RawTag) -> Option<Vec<String>> {
         use symphonia::core::meta::RawValue;
-        let key = raw.key.to_ascii_lowercase();
-        let txxx = key == "txxx"
-            && raw.sub_fields.iter().flatten().any(|f| f.value.to_string().eq_ignore_ascii_case("artists"));
-        if key != "artists" && !key.ends_with(":artists") && !txxx {
+        if !Self::is_free_tag(raw, ARTISTS_TAG) {
             return None;
         }
         let values: Vec<String> = match &raw.value {

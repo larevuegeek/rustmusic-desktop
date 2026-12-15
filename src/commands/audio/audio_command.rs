@@ -140,6 +140,9 @@ pub async fn set_next_track(state: crate::app::State<'_, AppState>, path: Option
     // Suivant distant : son téléchargement commence dès maintenant, l'enchaînement le trouvera prêt.
     // Un lecteur réseau, lui, le reçoit entier.
     if let Some(p) = &path {
+        if let Err(e) = crate::service::library::cue_tracks::prepare(&state.pool, p).await {
+            log::warn!("💿 Piste CUE suivante illisible : {e}");
+        }
         use crate::service::external_server::track_service::{prepare, Wait};
         let upnp = crate::commands::playback::playback::target() == crate::commands::playback::playback::Target::Upnp;
         if let Err(e) = prepare(&state.pool, p, if upnp { Wait::Whole } else { Wait::Nothing }).await {

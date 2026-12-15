@@ -1,14 +1,31 @@
 # Changelog
 
-## [Non publié]
+## [0.5.9] - 2026-12-15
 
 ### Nouveautés
+- **Albums en un seul fichier avec une feuille CUE** (#105) : un album gravé dans un seul FLAC,
+  Opus, WAV, MP3 ou DSD s'affiche et s'écoute morceau par morceau. La feuille peut être un
+  fichier `.cue` à côté de l'audio ou intégrée à ses tags. Chaque morceau a son titre, son
+  artiste et sa durée, se met en playlist et s'enchaîne sans blanc avec le suivant ; le DSD
+  natif et le bit-perfect restent intacts. Les lecteurs du réseau reçoivent chaque morceau en
+  WAV, ou en DSF pour un album DSD. Une playlist exportée en `.m3u8` indique l'album et le
+  début de chaque morceau, lisibles par VLC. RustMusic ne découpe et ne modifie jamais le
+  fichier d'origine : ses tags et son nom ne se changent pas depuis l'app. Les albums déjà
+  importés de plus de dix minutes sont découpés au premier lancement, leur note et leur J'aime
+  repris sur chaque morceau. Merci à @pdg-31415 pour l'idée.
 - **Une croix pour vider les champs de recherche** (#106) : la recherche du haut l'affiche dès
   qu'elle contient du texte, et le curseur y reste pour une nouvelle recherche. Les champs qui
   n'en avaient pas la reçoivent aussi : genres du panneau Filtres, pochette, portrait, colonnes
   et recherches de tags en ligne. Merci à @pdg-31415.
+- **« Tout voir » sur la discographie d'un artiste** (#104) : le carrousel se déplie en grille,
+  et ce choix est retenu pour les artistes suivants. Le carrousel reste l'affichage par défaut.
+- **De l'artiste au compositeur** (#104) : la page d'un artiste qui est aussi compositeur
+  affiche un lien vers sa page compositeur, avec le nombre d'albums. Merci à
+  @miguelmonfortenicolas.
 
 ### Corrections
+- **Tri des albums absent des pages compositeur** (#104) : le tri (Année, Titre, Artiste) était
+  retenu d'un compositeur à l'autre, mais ses boutons n'étaient pas affichés. Ils le sont.
 - **DSD natif coupé à chaque morceau sous macOS** : sans sortie choisie dans RustMusic, le
   morceau suivant d'un album DSD repassait en PCM. L'accès exclusif retire le DAC de la sortie
   par défaut de macOS, et RustMusic suivait la nouvelle, souvent les haut-parleurs du Mac. Le

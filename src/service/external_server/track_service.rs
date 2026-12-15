@@ -194,9 +194,9 @@ pub async fn server_lyrics(pool: &SqlitePool, path: &str, artist: &str, title: &
     }
 }
 
-/// `None` pour un chemin local ou un morceau inconnu de la base.
+/// La fiche en base d'un morceau distant ou d'une piste CUE ; `None` pour un autre chemin local ou un inconnu.
 pub async fn audio_file(pool: &SqlitePool, path: &str) -> Option<AudioFile> {
-    if !is_remote(path) {
+    if !is_remote(path) && !crate::core::cue::virtual_path::is_virtual(path) {
         return None;
     }
     let cache = LibraryCacheRepository::find_by_path(pool, path).await.ok()??;
@@ -228,6 +228,7 @@ pub async fn audio_file(pool: &SqlitePool, path: &str) -> Option<AudioFile> {
         channels: positive(cache.channels) as usize,
         track_id: None,
         tags,
+        cue_sheet: None,
     })
 }
 

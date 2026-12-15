@@ -1612,7 +1612,8 @@
       "chain": "Verkettetes Umbenennen",
       "too_long": "Pfad zu lang",
       "empty": "Das Muster erzeugt keinen Namen",
-      "known_in_library": "Dieser Pfad ist der Bibliothek bereits bekannt"
+      "known_in_library": "Dieser Pfad ist der Bibliothek bereits bekannt",
+      "cue_track": "Titel aus einem CUE-Sheet"
     },
     "field": {
       "artist": "Interpret",
@@ -3646,6 +3647,8 @@
     "empty_feed": "Der Feed hat nichts zurückgegeben.",
     "no_server_playlists": "Ein DLNA-Server hat keine Playlists.",
     "two_artists_needed": "Behalte mindestens zwei Künstler, um diesen Namen zu trennen.",
+    "cue_track_read_only": "Dieses Album ist eine einzige Datei, aufgeteilt durch ein CUE-Sheet: Seine Titel lassen sich nicht bearbeiten, umbenennen oder verschieben.",
+    "cue_track_not_playable": "Dieser Titel steht nicht mehr im CUE-Sheet seines Albums. Scanne die Bibliothek neu.",
     "no_lyrics_to_save": "Keine LRCLIB-Songtexte zum Speichern.",
     "batch_not_found": "Dieser Vorgang wurde nicht gefunden.",
     "not_an_export": "Diese Datei ist kein RustMusic-Export.",

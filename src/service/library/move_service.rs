@@ -27,7 +27,9 @@
 //! on remet le fichier à sa place avant de rendre l'échec. L'inverse laisserait
 //! une base qui décrit une arborescence qui n'existe pas.
 
+use crate::core::cue::virtual_path::is_virtual;
 use crate::helper::error::app_error::{AppError, ErrorCode};
+use crate::helper::files::audio_formats::is_audio_path;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
@@ -166,6 +168,8 @@ fn folder_satellites(from_dir: &str, to_dir: &str) -> Vec<(String, String)> {
     let Ok(entries) = std::fs::read_dir(from_dir) else {
         return Vec::new();
     };
+    // Un fichier audio reste : la feuille CUE est peut-être la sienne.
+    let audio_left = std::fs::read_dir(from_dir).is_ok_and(|mut e| e.any(|f| f.is_ok_and(|f| is_audio_path(&f.path()))));
     entries
         .filter_map(|entry| {
             let entry = entry.ok()?;
@@ -173,7 +177,7 @@ fn folder_satellites(from_dir: &str, to_dir: &str) -> Vec<(String, String)> {
                 return None;
             }
             let name = entry.file_name().to_string_lossy().to_string();
-            if !is_folder_satellite(&name) {
+            if !is_folder_satellite(&name) || (audio_left && name.to_lowercase().ends_with(".cue")) {
                 return None;
             }
             Some((format!("{from_dir}/{name}"), format!("{to_dir}/{name}")))
@@ -276,6 +280,14 @@ pub async fn apply_moves(
     let mut succeeded = 0usize;
     let mut failed: Vec<MoveFailure> = Vec::new();
     let mut applied: Vec<(String, String)> = Vec::new();
+
+    // Une piste CUE n'a pas de fichier à elle : refusée avant tout accès au disque.
+    let (refused, moves): (Vec<_>, Vec<_>) = moves.into_iter().partition(|(from, to)| is_virtual(from) || is_virtual(to));
+    for (from, to) in refused {
+        let error = AppError::from(ErrorCode::CueTrackReadOnly);
+        let _ = Journal::record_failure(pool, &batch_id, &from, &to, &error.to_string()).await;
+        failed.push(MoveFailure { path: from, message: error.full() });
+    }
 
     // Dossiers d'origine, pour les compagnons puis le nettoyage. On note la
     // destination de chacun : un dossier qui se disperse vers plusieurs cibles

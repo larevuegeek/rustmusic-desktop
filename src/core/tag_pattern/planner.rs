@@ -26,6 +26,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::pattern::{render, Token};
+use crate::core::cue::virtual_path::is_virtual;
 use super::sanitize::{self, PathIssue};
 
 /// Ce que le motif recompose.
@@ -58,6 +59,8 @@ pub enum PlanIssue {
     Chain,
     TooLong { length: usize },
     Empty,
+    /// Piste d'une feuille CUE : il n'y a pas de fichier à elle.
+    CueTrack,
 }
 
 impl PlanIssue {
@@ -74,6 +77,7 @@ impl PlanIssue {
             PlanIssue::Chain => "chain",
             PlanIssue::TooLong { .. } => "too_long",
             PlanIssue::Empty => "empty",
+            PlanIssue::CueTrack => "cue_track",
         }
     }
 }
@@ -171,6 +175,9 @@ pub fn plan(
         let rendered = render(tokens, &file.values);
         let mut issues = Vec::new();
 
+        if is_virtual(&file.path) {
+            issues.push(PlanIssue::CueTrack);
+        }
         if !rendered.missing.is_empty() {
             issues.push(PlanIssue::MissingFields(rendered.missing.clone()));
         }
@@ -418,6 +425,15 @@ mod tests {
             PlanIssue::MissingFields(_)
         ));
         assert!(plan.moves[0].blocked());
+    }
+
+    #[test]
+    fn a_cue_track_is_never_renamed() {
+        let tokens = parse("{title}.{ext}").unwrap();
+        let files = vec![file("/m/Album.flac#cue/2", &[("title", "Intro"), ("ext", "flac")])];
+        let plan = plan(&files, &tokens, Mode::Restructure, "/m", false, none);
+        assert_eq!(plan.moves[0].issues, [PlanIssue::CueTrack]);
+        assert!(!plan.moves[0].ready());
     }
 
     #[test]

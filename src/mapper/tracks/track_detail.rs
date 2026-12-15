@@ -247,10 +247,7 @@ impl MusicApp {
             )
         });
         let (prev, next) = self.track_neighbours();
-        let (folder, file) = match track.path.rfind(['\\', '/']) {
-            Some(i) => (track.path[..=i].to_string(), track.path[i + 1..].to_string()),
-            None => (String::new(), track.path.clone()),
-        };
+        let (folder, file) = crate::helper::files::path::split_path(&track.path);
         let year = track.year.as_deref().and_then(|y| y.get(..4)).and_then(|y| y.parse::<i64>().ok()).filter(|y| *y > 0);
 
         Some(TrackView {

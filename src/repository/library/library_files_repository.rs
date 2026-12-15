@@ -1,7 +1,7 @@
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::entity::library::library_files::{FileFingerprint, LibraryFile};
+use crate::entity::library::library_files::{AudioRow, FileFingerprint, LibraryFile};
 use crate::entity::library::library_files::LibraryFileCreate;
 
 pub struct LibraryFilesRepository;
@@ -44,6 +44,26 @@ impl LibraryFilesRepository {
             .into_iter()
             .map(|l| (l.get("path"), (l.get("id"), l.get("modified_at"))))
             .collect())
+    }
+
+    /// Comme `indexed_by_path`, pour un seul fichier audio et ses pistes CUE.
+    pub async fn find_indexed_audio<'e, E>(
+        exec: E,
+        library_id: i64,
+        audio_path: &str,
+    ) -> Result<std::collections::HashMap<String, (String, Option<String>)>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT path, id, CAST(modified_at AS TEXT) FROM library_files
+             WHERE library_id = ?1 AND status = 'indexed' AND (path = ?2 OR (path >= ?2 || '#cue/' AND path < ?2 || '#cue0'))",
+        )
+        .bind(library_id)
+        .bind(audio_path)
+        .fetch_all(exec)
+        .await?;
+        Ok(rows.into_iter().map(|(path, id, date)| (path, (id, date))).collect())
     }
 
     pub async fn insert_library_file<'e, E>(
@@ -218,6 +238,56 @@ impl LibraryFilesRepository {
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
         sqlx::query_as("SELECT id, path FROM library_files WHERE library_id = ?").bind(library_id).fetch_all(exec).await
+    }
+
+    /// Les lignes d'un fichier audio : lui-même, et ses pistes CUE.
+    pub async fn find_audio_rows<'e, E>(exec: E, library_id: i64, audio_path: &str) -> Result<Vec<AudioRow>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        // Bornes plutôt que LIKE : l'index (library_id, path) sert, et rien n'est à échapper (« 0 » suit « / »).
+        sqlx::query_as(
+            "SELECT lf.id, lf.path, lt.id AS track_id, lt.library_album_id AS album_id
+             FROM library_files lf
+             LEFT JOIN library_tracks lt ON lt.file_id = lf.id
+             WHERE lf.library_id = ?1 AND (lf.path = ?2 OR (lf.path >= ?2 || '#cue/' AND lf.path < ?2 || '#cue0'))",
+        )
+        .bind(library_id)
+        .bind(audio_path)
+        .fetch_all(exec)
+        .await
+    }
+
+    /// Fichiers entiers d'au moins `seconds` : ceux qui peuvent cacher une feuille CUE intégrée.
+    pub async fn find_long_paths<'e, E>(exec: E, library_id: i64, seconds: f64) -> Result<std::collections::HashSet<String>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let paths: Vec<String> = sqlx::query_scalar(
+            "SELECT lf.path FROM library_files lf JOIN library_tracks lt ON lt.file_id = lf.id
+             WHERE lf.library_id = ? AND lt.duration >= ?",
+        )
+        .bind(library_id)
+        .bind(seconds)
+        .fetch_all(exec)
+        .await?;
+        Ok(paths.into_iter().collect())
+    }
+
+    /// Les mêmes, dans un seul dossier de la bibliothèque.
+    pub async fn find_long_paths_of_dir<'e, E>(exec: E, library_id: i64, dir_id: &str, seconds: f64) -> Result<Vec<String>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_scalar(
+            "SELECT lf.path FROM library_files lf JOIN library_tracks lt ON lt.file_id = lf.id
+             WHERE lf.library_id = ? AND lf.library_dir_id = ? AND lt.duration >= ? ORDER BY lf.path",
+        )
+        .bind(library_id)
+        .bind(dir_id)
+        .bind(seconds)
+        .fetch_all(exec)
+        .await
     }
 
     /// Empreintes des fichiers indexés de la bibliothèque, pour reconnaître un renommage.

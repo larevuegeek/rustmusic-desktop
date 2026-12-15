@@ -35,7 +35,7 @@ use crate::repository::library::library_track_repository::{LibraryTrackRepositor
 use crate::query::artist::track_artist_row::TrackArtistRow;
 use crate::repository::library::library_track_artist_repository::LibraryTrackArtistRepository;
 use crate::service::library::artist_link_repair::ArtistLinkReport;
-use crate::service::library::library_service::{IMPORT, Listing, LibrarySaveContext, RescanProgress, create_context, list_files, save_dir_to_library, save_files_to_library, save_track_to_library};
+use crate::service::library::library_service::{IMPORT, LibrarySaveContext, RescanProgress, create_context, import_file, list_files, save_dir_to_library, save_files_to_library};
 use crate::{app::platform::app_state::AppState};
 use crate::service::external_server::feedback_service::{self, Feedback};
 use crate::query::track::track_list_row::TrackListRow;
@@ -53,18 +53,25 @@ pub async fn add_files(
     let ctx: LibrarySaveContext = create_context(app, &state.pool);
 
     for file in files {
-        let track_list_view = match save_track_to_library(&ctx, library_id, None, file.clone()).await {
-            Ok(track) => track,
-            Err(e) => {
-                log::error!("Failed to save track {} : {}", file, e);
-                continue;
-            }
-        };
-
-        tracks.push(track_list_view);
+        match import_file(&ctx, library_id, &file).await {
+            Ok(found) => tracks.extend(found),
+            Err(e) => log::error!("Failed to save track {} : {}", file, e),
+        }
     }
 
     Ok(tracks)
+}
+
+/// Albums en un seul fichier importés avant la lecture des feuilles CUE : découpés une fois.
+pub async fn split_indexed_cue_albums(app: crate::app::AppHandle, state: State<'_, AppState>) {
+    let ctx = create_context(app.clone(), &state.pool);
+    match crate::service::library::cue_check::run(&ctx, &IMPORT).await {
+        Ok(0) => {}
+        Ok(albums) => {
+            let _ = app.emit("library-cue-split", serde_json::json!({ "albums": albums }));
+        }
+        Err(e) => log::warn!("💿 Vérification des feuilles CUE : {e}"),
+    }
 }
 
 pub async fn add_directory(
@@ -237,12 +244,11 @@ pub async fn rescan_library(
     let mut all_tracks: Vec<TrackListRow> = Vec::new();
 
     // Re-scanner chaque dossier (les fichiers inchangés sont sautés via le cache)
-    for (dir, Listing { files, unreadable }) in lots {
+    for (dir, listing) in lots {
         if token.is_cancelled() {
             break;
         }
-        let listed = files.clone();
-        match save_files_to_library(app.clone(), &state.pool, library_id, dir.path.clone(), files, Some(&mut progression), &token).await {
+        match save_files_to_library(app.clone(), &state.pool, library_id, dir.path.clone(), &listing, Some(&mut progression), &token).await {
             Ok(tracks) => all_tracks.extend(tracks),
             Err(e) => {
                 log::error!("Erreur rescan dossier {}: {}", dir.name, e);
@@ -251,7 +257,7 @@ pub async fn rescan_library(
         }
         // Listage complet et scan mené au bout : ce qui manque au disque quitte la bibliothèque.
         if !token.is_cancelled() {
-            if let Err(e) = crate::service::library::missing_files::remove_missing_files(&state.pool, library_id, &dir.path, &listed, &unreadable).await {
+            if let Err(e) = crate::service::library::missing_files::remove_missing_files(&state.pool, library_id, &dir.path, &listing.files, &listing.unreadable).await {
                 log::warn!("📁 Fichiers disparus de {} non retirés : {e}", dir.path);
             }
         }
@@ -316,6 +322,12 @@ pub async fn get_tracks_under_path(
 // EXPLORATEUR DE FICHIERS (restreint aux dossiers importés)
 // ============================================================================
 
+
+/// « 03 - Titre » : le nom d'une piste CUE là où les autres ont celui de leur fichier.
+fn cue_entry_name(path: &str, title: Option<&str>, file: &str) -> String {
+    let number = crate::core::cue::virtual_path::parse(path).map_or(0, |(_, n)| n);
+    format!("{number:02} - {}", title.unwrap_or(file))
+}
 
 pub async fn list_directory(
     state: State<'_, AppState>,
@@ -434,6 +446,37 @@ pub async fn list_directory(
             e.thumbnail_path = f.thumbnail_path;
             e.track_id = f.track_id;
         }
+    }
+
+    // Album en un seul fichier : ses pistes à la place du fichier.
+    let unknown: Vec<String> = entries.iter().filter(|e| !e.is_dir && e.track_id.is_none()).map(|e| e.path.clone()).collect();
+    let mut cut = LibraryTrackRepository::find_cue_entries(&state.pool, library_id, &unknown).await;
+    if !cut.is_empty() {
+        entries = entries
+            .into_iter()
+            .flat_map(|e| match cut.remove(&e.path) {
+                None => vec![e],
+                Some(tracks) => {
+                    let total = tracks.iter().filter_map(|f| f.duration).sum::<f64>().max(0.001);
+                    tracks
+                        .into_iter()
+                        .map(|f| DirEntry {
+                            name: cue_entry_name(&f.path, f.title.as_deref(), &e.name),
+                            path: f.path,
+                            is_dir: false,
+                            size: (e.size as f64 * f.duration.unwrap_or_default() / total) as u64,
+                            extension: e.extension.clone(),
+                            title: f.title,
+                            artist: f.artist,
+                            duration: f.duration,
+                            thumbnail_path: f.thumbnail_path,
+                            track_id: f.track_id,
+                            preview: None,
+                        })
+                        .collect()
+                }
+            })
+            .collect();
     }
 
     // Sous-dossiers : pochettes et qualité de leur contenu, en une requête.

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use crate::helper::error::app_error::AppError;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -37,6 +37,10 @@ use crate::entity::library::library_files::{LibraryFile, LibraryFileCreate};
 use crate::query::track::track_list_row::TrackListRow;
 use crate::service::library::album_folder::album_root;
 use crate::service::library::artist_split;
+use crate::service::library::cue_sheets::{Candidate, CueSheets, Lookup};
+use crate::service::library::cue_tracks;
+use crate::core::cue::{resolve, sheet, virtual_path};
+use crate::repository::settings::settings_repository::SettingsRepository;
 
 // ============================================================================
 // RÉSULTAT D'ANALYSE D'UN FICHIER (phase CPU, sync, rayon-compatible)
@@ -52,6 +56,8 @@ pub struct FileAnalysisResult {
     pub file_modified: Option<String>,
     pub audio_file: AudioFile,
     pub thumbnail_url: Option<String>,
+    /// JSON gardé tel quel dans `library_cache.extra_tags` (bornes d'une piste CUE).
+    pub extra_tags: Option<String>,
 }
 
 /// Pochettes de dossier (cover.jpg…) d'un import, cherchées une fois par dossier :
@@ -86,26 +92,115 @@ pub(crate) fn modified_secs(metadata: &std::fs::Metadata) -> Option<String> {
 
 /// Sort de la phase d'analyse d'un fichier.
 enum Step {
-    /// Déjà indexé et inchangé sur le disque : repris de la base (id du fichier).
-    Unchanged(String),
-    Analyse(Result<FileAnalysisResult, AppError>),
+    /// Déjà indexé et inchangé sur le disque : repris de la base (ids des fichiers).
+    Unchanged(Vec<String>),
+    /// Une entrée pour un fichier entier, une par piste pour un album découpé par une feuille CUE.
+    Analyse(Result<Vec<FileAnalysisResult>, AppError>),
 }
 
-/// Un fichier indexé dont la date n'a pas bougé n'est pas relu : le rescan d'une
-/// grande bibliothèque ne coûte plus qu'une date par fichier.
-fn analyse_or_reuse(
-    file: &PathBuf,
-    indexes: &HashMap<String, (String, Option<String>)>,
-    covers_dir: &PathBuf,
-    covers: &FolderCovers,
-) -> Step {
-    if let Some((id, Some(en_base))) = file.to_str().and_then(|p| indexes.get(p)) {
-        let on_disk = std::fs::metadata(file).ok().as_ref().and_then(modified_secs);
-        if on_disk.as_ref() == Some(en_base) {
-            return Step::Unchanged(id.clone());
+/// Ce que la base sait d'un fichier audio : ids et dates, entier ou en pistes CUE.
+#[derive(Default)]
+struct KnownFile {
+    whole: Option<(String, Option<String>)>,
+    parts: Vec<(u32, String, Option<String>)>,
+}
+
+impl KnownFile {
+    fn from_index(index: HashMap<String, (String, Option<String>)>) -> HashMap<String, KnownFile> {
+        let mut known: HashMap<String, KnownFile> = HashMap::with_capacity(index.len());
+        for (path, (id, date)) in index {
+            match virtual_path::parse(&path) {
+                Some((audio, number)) => known.entry(audio.to_string()).or_default().parts.push((number, id, date)),
+                None => known.entry(path).or_default().whole = Some((id, date)),
+            }
+        }
+        for file in known.values_mut() {
+            file.parts.sort();
+        }
+        known
+    }
+
+    /// Les ids, dans l'ordre des pistes, si tout porte cette date.
+    fn unchanged(&self, stamp: &str) -> Option<Vec<String>> {
+        let same = |date: &Option<String>| date.as_deref() == Some(stamp);
+        match (&self.whole, self.parts.is_empty()) {
+            (Some((id, date)), true) if same(date) => Some(vec![id.clone()]),
+            (None, false) if self.parts.iter().all(|(_, _, date)| same(date)) => Some(self.ids()),
+            _ => None,
         }
     }
-    Step::Analyse(analyse_file_sync(file, covers_dir, covers))
+
+    fn ids(&self) -> Vec<String> {
+        let whole = self.whole.iter().map(|(id, _)| id.clone());
+        whole.chain(self.parts.iter().map(|(_, id, _)| id.clone())).collect()
+    }
+}
+
+/// Ce dont l'analyse d'un fichier a besoin, partagé par tous ceux du scan.
+struct ScanContext {
+    covers_dir: PathBuf,
+    covers: FolderCovers,
+    known: HashMap<String, KnownFile>,
+    sheets: CueSheets,
+    /// Longs fichiers indexés avant la lecture des feuilles CUE intégrées : relus une fois.
+    recheck: HashSet<String>,
+}
+
+impl ScanContext {
+    fn has_parts(&self, file: &Path) -> bool {
+        file.to_str().and_then(|p| self.known.get(p)).is_some_and(|k| !k.parts.is_empty())
+    }
+}
+
+/// Un fichier indexé dont la date n'a pas bougé (ni celle de sa feuille CUE) n'est pas relu :
+/// le rescan d'une grande bibliothèque ne coûte plus qu'une date par fichier.
+fn analyse_or_reuse(file: &PathBuf, ctx: &ScanContext) -> Step {
+    let name = file.to_str().unwrap_or_default();
+    let known = ctx.known.get(name);
+    let lookup = ctx.sheets.lookup(file);
+    let on_disk = std::fs::metadata(file).ok().as_ref().and_then(modified_secs);
+    if let (Some(known), Some(date)) = (known, &on_disk) {
+        let same = match &lookup {
+            // Feuille momentanément illisible : les pistes connues ne redeviennent pas un fichier entier.
+            Lookup::Unread if !known.parts.is_empty() => Some(known.ids()),
+            Lookup::Found(candidate) => known.unchanged(&cue_stamp(date, &candidate.modified)),
+            _ => known.unchanged(date).filter(|_| !ctx.recheck.contains(name)),
+        };
+        if let Some(ids) = same {
+            return Step::Unchanged(ids);
+        }
+    }
+    let candidate = match lookup {
+        Lookup::Found(candidate) => Some(candidate),
+        _ => None,
+    };
+    Step::Analyse(analyse_file_sync(file, &ctx.covers_dir, &ctx.covers).map(|whole| cut(whole, candidate)))
+}
+
+/// Date enregistrée d'un fichier examiné avec une feuille `.cue` : la sienne, puis celle de la feuille.
+fn cue_stamp(audio: &str, sheet: &str) -> String {
+    format!("{audio};{sheet}")
+}
+
+/// La date du fichier audio seul, sans celle de sa feuille.
+pub(crate) fn audio_stamp(stamp: &str) -> &str {
+    stamp.split(';').next().unwrap_or(stamp)
+}
+
+/// Un fichier entier, ou ses pistes. La feuille `.cue` passe avant celle intégrée au fichier :
+/// c'est elle que l'on corrige à la main, sans toucher à l'audio.
+fn cut(mut whole: FileAnalysisResult, candidate: Option<&Candidate>) -> Vec<FileAnalysisResult> {
+    let embedded = whole.audio_file.cue_sheet.take();
+    if let Some(candidate) = candidate {
+        whole.file_modified = whole.file_modified.map(|date| cue_stamp(&date, &candidate.modified));
+        if let Some(tracks) = cue_tracks::split(&whole, &candidate.sheet, candidate.file) {
+            return tracks;
+        }
+        log::info!("💿 Feuille CUE inutilisable pour {}", whole.path);
+    }
+    let sheet = embedded.map(|text| sheet::parse(&text));
+    let tracks = sheet.and_then(|s| cue_tracks::split(&whole, &s, resolve::embedded_file(&s)?));
+    tracks.unwrap_or_else(|| vec![whole])
 }
 
 // Analyse un fichier audio de manière synchrone (compatible rayon)
@@ -140,7 +235,7 @@ fn analyse_file_inner(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCover
         None => file.parent().and_then(|folder| covers.thumbnail(folder, covers_dir)),
     };
 
-    Ok(FileAnalysisResult { path, filename, extension, size, file_modified, audio_file, thumbnail_url })
+    Ok(FileAnalysisResult { path, filename, extension, size, file_modified, audio_file, thumbnail_url, extra_tags: None })
 }
 
 pub struct LibrarySaveContext {
@@ -282,7 +377,7 @@ pub async fn save_dir_to_library(
     let library_dir = find_or_create_dir(pool_api, library_id, &directory).await?;
     let _ = app.emit("import-start", ImportStart { library_id, directory: directory.clone() });
 
-    let Some(Listing { files, unreadable }) = list_files(&app, library_id, &directory).await else {
+    let Some(listing) = list_files(&app, library_id, &directory).await else {
         let _ = LibraryDirRepository::update_scan_result(
             pool_api, &library_dir.id, 0, 0, "cancelled", None,
         ).await;
@@ -293,23 +388,24 @@ pub async fn save_dir_to_library(
     };
 
     // Avant le scan : un fichier renommé ou déplacé garde sa piste au lieu d'en recréer une.
-    if let Err(e) = crate::service::library::missing_files::relink_renamed(pool_api, library_id, std::slice::from_ref(&directory), &files, &unreadable).await {
+    if let Err(e) = crate::service::library::missing_files::relink_renamed(pool_api, library_id, std::slice::from_ref(&directory), &listing.files, &listing.unreadable).await {
         log::warn!("📁 Renommages de {directory} non suivis : {e}");
     }
-    let listed = files.clone();
-    let tracks = save_files_to_library(app, pool_api, library_id, directory.clone(), files, None, token).await?;
+    let tracks = save_files_to_library(app, pool_api, library_id, directory.clone(), &listing, None, token).await?;
     // Listage complet et scan mené au bout : ce qui manque au disque quitte la bibliothèque.
     if !token.is_cancelled() {
-        if let Err(e) = crate::service::library::missing_files::remove_missing_files(pool_api, library_id, &directory, &listed, &unreadable).await {
+        if let Err(e) = crate::service::library::missing_files::remove_missing_files(pool_api, library_id, &directory, &listing.files, &listing.unreadable).await {
             log::warn!("📁 Fichiers disparus de {directory} non retirés : {e}");
         }
     }
     Ok(tracks)
 }
 
-/// Fichiers audio d'un dossier, et ses sous-dossiers illisibles (leurs fichiers manquent à `files`).
+/// Fichiers audio et feuilles CUE d'un dossier, et ses sous-dossiers illisibles (leurs fichiers manquent à `files`).
+#[derive(Default)]
 pub struct Listing {
     pub files: Vec<PathBuf>,
+    pub sheets: Vec<PathBuf>,
     pub unreadable: Vec<PathBuf>,
 }
 
@@ -328,9 +424,10 @@ pub async fn list_files(
             });
         };
         let mut files: Vec<PathBuf> = Vec::new();
+        let mut sheets: Vec<PathBuf> = Vec::new();
         let mut unreadable: Vec<PathBuf> = Vec::new();
         let mut last_one: Option<Instant> = None;
-        let complet = read_dir_deep_with_progress(&directory, &mut files, &mut unreadable, &mut |found| {
+        let complet = read_dir_deep_with_progress(&directory, &mut files, &mut sheets, &mut unreadable, &mut |found| {
             if last_one.map_or(true, |t| t.elapsed() >= std::time::Duration::from_millis(100)) {
                 last_one = Some(Instant::now());
                 emit(found);
@@ -338,7 +435,7 @@ pub async fn list_files(
             !IMPORT.is_cancel_requested()
         });
         emit(files.len());
-        complet.then_some(Listing { files, unreadable })
+        complet.then_some(Listing { files, sheets, unreadable })
     })
     .await
     .ok()
@@ -381,14 +478,12 @@ pub async fn save_files_to_library(
     pool_api: &SqlitePool,
     library_id: i64,
     directory: String,
-    files: Vec<PathBuf>,
+    listing: &Listing,
     mut progression: Option<&mut RescanProgress>,
     token: &TaskToken,
 ) -> Result<Vec<TrackListRow>, AppError> {
 
     let start: Instant = Instant::now();
-
-    let mut tracks: Vec<TrackListRow> = Vec::new();
 
     // declaration de mes repository
     let ctx: LibrarySaveContext = create_context(app.clone(), pool_api);
@@ -400,153 +495,43 @@ pub async fn save_files_to_library(
     migrate_old_thumbnails(&app, &ctx.covers_dir, pool_api, "covers").await?;
     migrate_old_thumbnails(&app, &ctx.covers_dir, pool_api, "artists").await?;
 
-    let total: usize = files.len();
+    let total: usize = listing.files.len();
     log::info!("📁 {} fichiers trouvés dans {}", total, directory);
 
-    // ─── IMPORT PAR BATCH DE 8 (analyse parallèle + DB séquentielle) ───
-    //
-    // Pour chaque batch de 8 fichiers :
-    //   1. rayon analyse les 8 fichiers en parallèle sur tous les cores CPU
-    //   2. On récupère les résultats (Vec<Result<FileAnalysisResult>>)
-    //   3. On écrit chaque résultat en DB séquentiellement (une transaction par batch)
-    //   4. On émet la progression fichier par fichier pendant la phase DB
-    //
-    // Pourquoi 8 ? C'est un bon compromis entre :
-    //   - Utilisation CPU (assez de fichiers pour occuper tous les cores)
-    //   - Mémoire (max 8 AudioFile + covers en RAM simultanément)
-    //   - Latence de progression (pause max = temps d'analyse de 8 fichiers)
-
-    const BATCH_SIZE: usize = 8;
-    let mut processed: usize = 0;
-    let mut skipped: Vec<(PathBuf, String)> = Vec::new();
-    let covers_dir = ctx.covers_dir.clone();
-    let mut cancelled = false;
-    let mut added_items: usize = 0;
-    let covers = FolderCovers::default();
-    // Vide au premier import ; au rescan, les fichiers inchangés ne sont pas relus.
-    let indexes = LibraryFilesRepository::indexed_by_path(pool_api, library_id)
-        .await
-        .unwrap_or_default();
     // Progression : au plus une toutes les 100 ms (l'interface se redessine à chacune).
     let mut last_emit: Option<Instant> = None;
-
-    for chunk in files.chunks(BATCH_SIZE) {
-
-        // Arrêt entre deux lots : ce qui est fait est validé.
-        if token.is_cancelled() {
-            cancelled = true;
-            break;
+    let ScanOutcome { tracks, skipped, cancelled } = scan_files(pool_api, library_id, &library_dir.id, &ctx.covers_dir, listing, token, |processed, file_name, added| {
+        // Le premier et le dernier fichier passent toujours.
+        let due = last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
+        if due || processed == total {
+            last_emit = Some(Instant::now());
+            let _ = app.emit("import-progress", ImportProgress {
+                library_id,
+                directory: directory.clone(),
+                current: processed,
+                total,
+                percent: if total > 0 { (processed * 100) / total } else { 0 },
+                file_name: file_name.to_string(),
+                added,
+            });
         }
-
-        // ── Phase 1 : Analyse parallèle (CPU-bound, sync, rayon) ──
-        // Double protection :
-        // 1. catch_unwind dans analyse_file_sync (par fichier)
-        // 2. catch_unwind autour du batch rayon entier (si un thread crash malgré tout)
-        // Si le batch crash → on retente les fichiers un par un (séquentiel)
-        let analyses: Vec<(PathBuf, Step)> = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            chunk
-                .par_iter()
-                .map(|file| {
-                    let step = analyse_or_reuse(file, &indexes, &covers_dir, &covers);
-                    (file.clone(), step)
-                })
-                .collect::<Vec<_>>()
-        })) {
-            Ok(results) => results,
-            Err(_) => {
-                log::error!("⛔ PANIC batch rayon — fallback séquentiel pour {:?}",
-                    chunk.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().to_string())).collect::<Vec<_>>());
-                chunk.iter().map(|file| {
-                    let step = analyse_or_reuse(file, &indexes, &covers_dir, &covers);
-                    (file.clone(), step)
-                }).collect()
-            }
-        };
-
-        // ── Phase 2 : Écriture DB séquentielle (async, transaction du lot) ──
-        // On itère les résultats un par un et on écrit dans la transaction
-        // La progression est émise après chaque fichier → UX fluide
-        let mut tx = pool_api.begin_with("BEGIN IMMEDIATE").await?;
-
-        for (file, step) in analyses {
-            processed += 1;
-
-            let file_name = file.file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("?")
-                .to_string();
-
-            // Émettre la progression (le premier et le dernier fichier passent toujours)
-            let due = last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
-            if due || processed == total {
-                last_emit = Some(Instant::now());
-                let _ = app.emit("import-progress", ImportProgress {
-                    library_id,
-                    directory: directory.clone(),
-                    current: processed,
-                    total,
-                    percent: if total > 0 { (processed * 100) / total } else { 0 },
-                    file_name: file_name.clone(),
-                    added: added_items,
-                });
-            }
-
-            if let Some(p) = progression.as_deref_mut() {
-                p.advance(&app);
-            }
-
-            let analysis_result = match step {
-                Step::Unchanged(file_id) => {
-                    match LibraryTrackRepository::find_track_view_by_file_id(&mut *tx, &file_id).await {
-                        Ok(Some(view)) => {
-                            tracks.push(view);
-                            continue;
-                        }
-                        // Fichier en base sans morceau : incohérence, on le réanalyse.
-                        _ => analyse_file_sync(&file, &covers_dir, &covers),
-                    }
-                }
-                Step::Analyse(result) => result,
-            };
-
-            let analysis = match analysis_result {
-                Ok(a) => a,
-                Err(e) => {
-                    log::warn!("⚠️ Analyse ignorée {} : {}", file_name, e);
-                    skipped.push((file.clone(), e.to_string()));
-                    continue;
-                }
-            };
-
-            // Écrire le résultat analysé en DB via save_analysed_to_db
-            match save_analysed_to_db(
-                &mut *tx, library_id, Some(library_dir.id.clone()), analysis
-            ).await {
-                Ok((track, new_one)) => {
-                    added_items += new_one as usize;
-                    tracks.push(track);
-                }
-                Err(e) => {
-                    log::warn!("⚠️ DB ignoré {} : {}", file_name, e);
-                    skipped.push((file.clone(), e.to_string()));
-                }
-            }
+        if let Some(p) = progression.as_deref_mut() {
+            p.advance(&app);
         }
-
-        tx.commit().await?;
-    }
+    })
+    .await?;
 
     let elapsed = start.elapsed();
     log::info!(
-        "✅ Import terminé : {} fichiers en {:.2}s ({:.0} fichiers/sec)\
+        "✅ Import terminé : {} morceaux en {:.2}s ({:.0} par seconde)\
          {}",
         tracks.len(),
         elapsed.as_secs_f64(),
         tracks.len() as f64 / elapsed.as_secs_f64().max(0.001),
-        if skipped.is_empty() {
+        if skipped == 0 {
             String::new()
         } else {
-            format!(" — {} fichier(s) ignoré(s)", skipped.len())
+            format!(" — {skipped} fichier(s) ignoré(s)")
         }
     );
 
@@ -570,10 +555,272 @@ pub async fn save_files_to_library(
         total: tracks.len(),
         cancelled,
         duration_ms: elapsed.as_millis(),
-        skipped: skipped.len(),
+        skipped,
     });
 
     Ok(tracks)
+}
+
+/// Durée à partir de laquelle un fichier déjà indexé est relu une fois, à la recherche d'une feuille CUE intégrée.
+pub(super) const RECHECK_SECONDS: f64 = 600.0;
+
+/// Réglage posé une fois les longs fichiers d'un dossier vérifiés.
+pub(super) fn checked_key(library_dir_id: &str) -> String {
+    format!("cue_embedded_checked:{library_dir_id}")
+}
+
+#[derive(Default)]
+pub(crate) struct ScanOutcome {
+    pub tracks: Vec<TrackListRow>,
+    pub skipped: usize,
+    pub cancelled: bool,
+}
+
+/// Le cœur du scan, sans l'appli. `on_file` reçoit, avant chaque fichier, son rang, son nom et
+/// le nombre de morceaux ajoutés jusque-là.
+pub(crate) async fn scan_files(
+    pool_api: &SqlitePool,
+    library_id: i64,
+    library_dir_id: &str,
+    covers_dir: &Path,
+    listing: &Listing,
+    token: &TaskToken,
+    mut on_file: impl FnMut(usize, &str, usize),
+) -> Result<ScanOutcome, AppError> {
+    let mut tracks: Vec<TrackListRow> = Vec::new();
+
+    // ─── IMPORT PAR BATCH DE 8 (analyse parallèle + DB séquentielle) ───
+    //
+    // Pour chaque batch de 8 fichiers :
+    //   1. rayon analyse les 8 fichiers en parallèle sur tous les cores CPU
+    //   2. On récupère les résultats (Vec<Result<FileAnalysisResult>>)
+    //   3. On écrit chaque résultat en DB séquentiellement (une transaction par batch)
+    //   4. On émet la progression fichier par fichier pendant la phase DB
+    //
+    // Pourquoi 8 ? C'est un bon compromis entre :
+    //   - Utilisation CPU (assez de fichiers pour occuper tous les cores)
+    //   - Mémoire (max 8 AudioFile + covers en RAM simultanément)
+    //   - Latence de progression (pause max = temps d'analyse de 8 fichiers)
+
+    const BATCH_SIZE: usize = 8;
+    let mut processed: usize = 0;
+    let mut skipped: Vec<(PathBuf, String)> = Vec::new();
+    let mut cancelled = false;
+    let mut added_items: usize = 0;
+    // Des lignes ont laissé leur place (fichier entier ↔ pistes CUE) : compteurs à refaire.
+    let mut replaced = false;
+    // Vide au premier import ; au rescan, les fichiers inchangés ne sont pas relus.
+    let index = LibraryFilesRepository::indexed_by_path(pool_api, library_id)
+        .await
+        .unwrap_or_default();
+    let recheck_key = checked_key(library_dir_id);
+    let recheck = match SettingsRepository::get(pool_api, &recheck_key).await {
+        Ok(None) if !index.is_empty() => LibraryFilesRepository::find_long_paths(pool_api, library_id, RECHECK_SECONDS).await.unwrap_or_default(),
+        _ => HashSet::new(),
+    };
+    let ctx = ScanContext {
+        covers_dir: covers_dir.to_path_buf(),
+        covers: FolderCovers::default(),
+        known: KnownFile::from_index(index),
+        sheets: CueSheets::new(&listing.files, &listing.sheets, &listing.unreadable),
+        recheck,
+    };
+
+    for chunk in listing.files.chunks(BATCH_SIZE) {
+
+        // Arrêt entre deux lots : ce qui est fait est validé.
+        if token.is_cancelled() {
+            cancelled = true;
+            break;
+        }
+
+        // ── Phase 1 : Analyse parallèle (CPU-bound, sync, rayon) ──
+        // Double protection :
+        // 1. catch_unwind dans analyse_file_sync (par fichier)
+        // 2. catch_unwind autour du batch rayon entier (si un thread crash malgré tout)
+        // Si le batch crash → on retente les fichiers un par un (séquentiel)
+        let analyses: Vec<(PathBuf, Step)> = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            chunk
+                .par_iter()
+                .map(|file| {
+                    let step = analyse_or_reuse(file, &ctx);
+                    (file.clone(), step)
+                })
+                .collect::<Vec<_>>()
+        })) {
+            Ok(results) => results,
+            Err(_) => {
+                log::error!("⛔ PANIC batch rayon — fallback séquentiel pour {:?}",
+                    chunk.iter().filter_map(|f| f.file_name().map(|n| n.to_string_lossy().to_string())).collect::<Vec<_>>());
+                chunk.iter().map(|file| {
+                    let step = analyse_or_reuse(file, &ctx);
+                    (file.clone(), step)
+                }).collect()
+            }
+        };
+
+        // ── Phase 2 : Écriture DB séquentielle (async, transaction du lot) ──
+        // On itère les résultats un par un et on écrit dans la transaction
+        // La progression est émise après chaque fichier → UX fluide
+        let mut tx = pool_api.begin_with("BEGIN IMMEDIATE").await?;
+
+        for (file, step) in analyses {
+            processed += 1;
+
+            let file_name = file.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("?")
+                .to_string();
+
+            on_file(processed, &file_name, added_items);
+
+            let known_views = match &step {
+                Step::Unchanged(ids) => views_of(&mut tx, ids).await,
+                Step::Analyse(_) => None,
+            };
+            let entries = match (known_views, step) {
+                (Some(views), _) => {
+                    tracks.extend(views);
+                    continue;
+                }
+                (None, Step::Analyse(result)) => result,
+                // Fichier en base sans morceau : incohérence, on le réanalyse.
+                (None, Step::Unchanged(_)) => {
+                    let candidate = match ctx.sheets.lookup(&file) {
+                        Lookup::Found(candidate) => Some(candidate),
+                        _ => None,
+                    };
+                    analyse_file_sync(&file, &ctx.covers_dir, &ctx.covers).map(|whole| cut(whole, candidate))
+                }
+            };
+
+            let stored = match entries {
+                Ok(entries) => store_entries(&mut tx, library_id, Some(library_dir_id.to_string()), &file, entries, ctx.has_parts(&file)).await,
+                Err(e) => Err(e),
+            };
+            match stored {
+                Ok(stored) => {
+                    replaced |= stored.removed > 0;
+                    for (track, new_one) in stored.tracks {
+                        added_items += new_one as usize;
+                        tracks.push(track);
+                    }
+                }
+                Err(e) => {
+                    log::warn!("⚠️ Fichier ignoré {} : {}", file_name, e);
+                    skipped.push((file.clone(), e.to_string()));
+                }
+            }
+        }
+
+        tx.commit().await?;
+    }
+
+    if replaced {
+        let mut tx = pool_api.begin().await?;
+        crate::service::library::album_merge::recount_library(&mut tx, library_id).await?;
+        tx.commit().await?;
+    }
+    if !cancelled {
+        let _ = SettingsRepository::set(pool_api, &recheck_key, "1").await;
+    }
+    Ok(ScanOutcome { tracks, skipped: skipped.len(), cancelled })
+}
+
+/// Les morceaux de ces fichiers, ou rien s'il en manque un.
+async fn views_of(conn: &mut SqliteConnection, ids: &[String]) -> Option<Vec<TrackListRow>> {
+    let mut views = Vec::with_capacity(ids.len());
+    for id in ids {
+        views.push(LibraryTrackRepository::find_track_view_by_file_id(&mut *conn, id).await.ok()??);
+    }
+    Some(views)
+}
+
+/// Écrit un fichier analysé : seul, ou toutes ses pistes CUE d'un bloc.
+async fn store_entries(
+    conn: &mut SqliteConnection,
+    library_id: i64,
+    library_dir_id: Option<String>,
+    file: &Path,
+    mut entries: Vec<FileAnalysisResult>,
+    had_parts: bool,
+) -> Result<cue_tracks::Stored, AppError> {
+    if entries.len() == 1 && !had_parts {
+        let track = save_analysed_to_db(conn, library_id, library_dir_id, entries.remove(0)).await?;
+        return Ok(cue_tracks::Stored { tracks: vec![track], removed: 0 });
+    }
+    cue_tracks::store(conn, library_id, library_dir_id, &file.to_string_lossy(), entries).await
+}
+
+/// Importe un fichier choisi à la main : ses pistes si une feuille CUE le découpe.
+pub async fn import_file(ctx: &LibrarySaveContext, library_id: i64, file: &str) -> Result<Vec<TrackListRow>, AppError> {
+    let path = PathBuf::from(file);
+    let mut conn = ctx.pool.acquire().await?;
+    let scan = scan_of_one(&mut conn, &ctx.covers_dir, library_id, file).await?;
+    let entries = match analyse_or_reuse(&path, &scan) {
+        Step::Unchanged(ids) => return views_of(&mut conn, &ids).await.ok_or_else(|| AppError::text("indexed file without track")),
+        Step::Analyse(result) => result?,
+    };
+    let stored = store_entries(&mut conn, library_id, None, &path, entries, scan.has_parts(&path)).await?;
+    Ok(stored.tracks.into_iter().map(|(track, _)| track).collect())
+}
+
+/// De quoi analyser un seul fichier : ce que la base en sait, et les feuilles de son dossier.
+async fn scan_of_one(conn: &mut SqliteConnection, covers_dir: &Path, library_id: i64, file: &str) -> Result<ScanContext, AppError> {
+    let path = PathBuf::from(file);
+    let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let mut listing = Listing::default();
+    match std::fs::read_dir(&folder) {
+        Ok(entries) => {
+            for entry in entries.flatten().map(|e| e.path()) {
+                if crate::helper::files::audio_formats::is_audio_path(&entry) {
+                    listing.files.push(entry);
+                } else if crate::helper::files::reader::is_cue(&entry) {
+                    listing.sheets.push(entry);
+                }
+            }
+        }
+        Err(_) => listing.unreadable.push(folder),
+    }
+
+    let rows = LibraryFilesRepository::find_indexed_audio(&mut *conn, library_id, file).await?;
+    Ok(ScanContext {
+        covers_dir: covers_dir.to_path_buf(),
+        covers: FolderCovers::default(),
+        known: KnownFile::from_index(rows),
+        sheets: CueSheets::new(&listing.files, &listing.sheets, &listing.unreadable),
+        // Fichier désigné : une feuille intégrée est toujours cherchée.
+        recheck: HashSet::from([file.to_string()]),
+    })
+}
+
+pub(super) enum Split {
+    Done,
+    /// Aucune feuille valable : rien n'est écrit.
+    Whole,
+    /// Un import ou un rescan tourne.
+    Busy,
+}
+
+/// Remplace un fichier indexé par ses pistes si une feuille CUE le découpe.
+pub(super) async fn split_indexed(ctx: &LibrarySaveContext, task: &'static Task, library_id: i64, dir_id: &str, file: &str) -> Result<Split, AppError> {
+    let mut conn = ctx.pool.acquire().await?;
+    let scan = scan_of_one(&mut conn, &ctx.covers_dir, library_id, file).await?;
+    drop(conn);
+    let path = PathBuf::from(file);
+    let analysed = path.clone();
+    let step = tokio::task::spawn_blocking(move || analyse_or_reuse(&analysed, &scan)).await.map_err(|e| AppError::text(e.to_string()))?;
+    let entries = match step {
+        Step::Unchanged(_) => return Ok(Split::Whole),
+        Step::Analyse(result) => result?,
+    };
+    if !entries.iter().any(|e| virtual_path::is_virtual(&e.path)) {
+        return Ok(Split::Whole);
+    }
+    let Some(_token) = task.start() else { return Ok(Split::Busy) };
+    let mut conn = ctx.pool.acquire().await?;
+    cue_tracks::store(&mut conn, library_id, Some(dir_id.to_string()), &path.to_string_lossy(), entries).await?;
+    Ok(Split::Done)
 }
 
 
@@ -629,7 +876,7 @@ pub(crate) async fn save_analysed_to_db(
         bits_per_sample: Some(analysis.audio_file.bits_per_sample as i32),
         sample_rate: Some(analysis.audio_file.sample_rate as i32), channels: Some(analysis.audio_file.channels as i32),
         audio_format: Some(audio_format_string), mime_type: None,
-        file_size: Some(analysis.audio_file.file_size as i64), extra_tags: None,
+        file_size: Some(analysis.audio_file.file_size as i64), extra_tags: analysis.extra_tags.clone(),
         thumbnail_path: analysis.thumbnail_url.clone(),
     };
 

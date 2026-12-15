@@ -7,11 +7,14 @@ use std::path::Path;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
-use crate::core::playlist::m3u::{self, M3uEntry};
+use crate::core::cue::model::frames_to_seconds;
+use crate::core::cue::virtual_path;
+use crate::core::playlist::m3u::{self, CuePart, M3uEntry};
 use crate::query::playlist::playlist_track_row::PlaylistTrackRow;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::repository::playlist::playlist_item_repository::PlaylistItemRepository;
 use crate::repository::playlist::playlist_repository::PlaylistRepository;
+use crate::service::library::cue_tracks;
 
 #[derive(Debug, Serialize)]
 pub struct M3uImport {
@@ -87,21 +90,33 @@ pub async fn import(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<M
     Ok(M3uImport { name, playlist_id: playlist.id, added: ids.len(), missing })
 }
 
+/// Un morceau tel qu'il s'écrit, chemin complet ; `None` s'il vient d'un serveur.
+pub(super) async fn entry(pool: &SqlitePool, t: &PlaylistTrackRow) -> Option<M3uEntry> {
+    let path = t.path.clone().filter(|p| !p.starts_with(crate::core::remote::SCHEME))?;
+    let label = match (&t.artist_name, &t.title) {
+        (Some(a), Some(ti)) => format!("{a} - {ti}"),
+        (None, Some(ti)) => ti.clone(),
+        _ => Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+    };
+    let Some((audio, number)) = virtual_path::parse(&path) else {
+        return Some(M3uEntry { path, duration: t.duration, label, part: None });
+    };
+    // Piste CUE : le fichier de l'album, et le passage à y lire.
+    let part = cue_tracks::find(pool, &path).await.ok().map(|p| CuePart {
+        number,
+        start: frames_to_seconds(p.start),
+        end: p.end.map(frames_to_seconds),
+    });
+    Some(M3uEntry { path: audio.to_string(), duration: t.duration, label, part })
+}
+
 /// Écrit les morceaux dans `dest` ; ceux d'un serveur (sans fichier sur le disque) sont laissés de côté.
 /// Rend (écrits, laissés de côté).
-pub fn export(tracks: &[PlaylistTrackRow], dest: &Path) -> Result<(usize, usize), AppError> {
-    let entries: Vec<M3uEntry> = tracks
-        .iter()
-        .filter_map(|t| {
-            let path = t.path.clone().filter(|p| !p.starts_with(crate::core::remote::SCHEME))?;
-            let label = match (&t.artist_name, &t.title) {
-                (Some(a), Some(ti)) => format!("{a} - {ti}"),
-                (None, Some(ti)) => ti.clone(),
-                _ => Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
-            };
-            Some(M3uEntry { path, duration: t.duration, label })
-        })
-        .collect();
+pub async fn export(pool: &SqlitePool, tracks: &[PlaylistTrackRow], dest: &Path) -> Result<(usize, usize), AppError> {
+    let mut entries: Vec<M3uEntry> = Vec::with_capacity(tracks.len());
+    for track in tracks {
+        entries.extend(entry(pool, track).await);
+    }
     std::fs::write(dest, m3u::build(&entries)).map_err(|e| AppError::File(e.kind(), format!("{}: {e}", dest.display())))?;
     Ok((entries.len(), tracks.len() - entries.len()))
 }

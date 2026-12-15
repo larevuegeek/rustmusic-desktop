@@ -242,8 +242,11 @@ impl AudioPlayer {
         // Court-circuit DSF/DFF : Symphonia ne sait pas lire DSD,
         // on dispatche vers notre pipeline maison (audio_decoder::dsd).
         // Morceau distant : l'extension de son fichier du cache (le chemin `remote://` n'en a pas).
+        // Piste CUE : celle du fichier qui la porte.
+        let passage = passage_of(&file_path)?;
+        let disk_path = crate::core::cue::virtual_path::real_file(&file_path);
         let ext_lower = crate::core::subsonic::stream::cached(&file_path)
-            .unwrap_or_else(|| file_path.clone())
+            .unwrap_or_else(|| disk_path.clone())
             .extension()
             .and_then(|s| s.to_str())
             .map(|e| e.to_ascii_lowercase());
@@ -281,7 +284,7 @@ impl AudioPlayer {
 
         // ========== PHASE 1 : PROBE ET INFOS ==========
         let mut hint: Hint = Hint::new();
-        if let Some(ext) = file_path.extension().and_then(|s| s.to_str()) {
+        if let Some(ext) = disk_path.extension().and_then(|s| s.to_str()) {
             hint.with_extension(ext);
         }
 
@@ -322,12 +325,14 @@ impl AudioPlayer {
         }
 
         let pipeline_profile = crate::core::audio_player::audio_quality::current_profile();
-        let needs_preload = !live && crate::core::system::detect::is_network_path(&file_path)
-            || matches!(
-                pipeline_profile,
-                crate::core::audio_player::audio_quality::AudioQualityProfile::Low
-                    | crate::core::audio_player::audio_quality::AudioQualityProfile::Minimal
-            );
+        // Piste CUE : jamais, tout l'album serait lu pour un seul morceau.
+        let needs_preload = passage.is_none()
+            && (!live && crate::core::system::detect::is_network_path(&file_path)
+                || matches!(
+                    pipeline_profile,
+                    crate::core::audio_player::audio_quality::AudioQualityProfile::Low
+                        | crate::core::audio_player::audio_quality::AudioQualityProfile::Minimal
+                ));
 
         // Épisode de podcast encore en téléchargement : lu pendant qu'il arrive.
         let growing = crate::core::podcast::download::reader(&file_path).transpose()?;
@@ -361,7 +366,7 @@ impl AudioPlayer {
             );
             MediaSourceStream::new(Box::new(std::io::Cursor::new(bytes)), Default::default())
         } else {
-            let source: Box<File> = Box::new(File::open(&file_path)?);
+            let source: Box<File> = Box::new(File::open(&disk_path)?);
             MediaSourceStream::new(source, Default::default())
         };
 
@@ -390,6 +395,12 @@ impl AudioPlayer {
                 .unwrap_or_default();
             crate::core::audio_player::replay_gain::apply_track(info);
         }
+
+        // Piste CUE : la suite ne voit que son passage.
+        if let Some(passage) = &passage {
+            format = Box::new(crate::core::audio_player::passage::PassageReader::open(format, passage)?);
+        }
+        let is_passage = passage.is_some();
 
         let track: &symphonia::core::formats::Track = format
             .tracks()
@@ -682,6 +693,7 @@ impl AudioPlayer {
                 total_duration_for_decoder,
                 arriving,
                 live,
+                is_passage,
             )
         });
 
@@ -1183,7 +1195,10 @@ impl AudioPlayer {
 
         // Morceau distant : son fichier du cache, complet (la préparation l'a attendu entier).
         // `file_path` reste le repère renvoyé à l'interface.
-        let source = crate::core::subsonic::stream::cached(&file_path).unwrap_or_else(|| file_path.clone());
+        // Piste CUE : le fichier qui la porte.
+        let passage = passage_of(&file_path)?;
+        let source = crate::core::subsonic::stream::cached(&file_path)
+            .unwrap_or_else(|| crate::core::cue::virtual_path::real_file(&file_path));
 
         // ─── 1. Open the right container reader (DSF or DFF) → boxed trait object ───
         let ext = source
@@ -1202,6 +1217,10 @@ impl AudioPlayer {
                 )
                 .into())
             }
+        };
+        let decoder: Box<dyn DsdContainerReader + Send> = match &passage {
+            Some(passage) => Box::new(crate::core::audio_decoder::dsd::dsd_passage::DsdPassage::open(decoder, passage)?),
+            None => decoder,
         };
 
         let dsd_rate = decoder.sample_rate();
@@ -2340,6 +2359,15 @@ impl AudioPlayer {
     }
 }
 
+/// Ce qu'il faut découper pour une piste CUE ; `None` pour un fichier ordinaire.
+fn passage_of(path: &std::path::Path) -> Result<Option<crate::core::cue::passage::Passage>, &'static str> {
+    let passage = crate::core::cue::passage::of(path);
+    if passage.is_none() && crate::core::cue::virtual_path::is_virtual_path(path) {
+        return Err(ErrorCode::CueTrackNotPlayable.legacy());
+    }
+    Ok(passage)
+}
+
 /// La fin retenue par le rééchantillonneur : sans elle, le morceau est écourté.
 fn flush_resampler_tail<P: Producer<Item = f32>>(
     resampler: &mut Option<Resampler>,
@@ -2420,6 +2448,8 @@ pub fn decode_thread<P>(
     arriving: bool,
     // Radio : flux sans fin, rien n'est gardé une fois joué (le différé est en amont, compressé).
     live: bool,
+    // Piste CUE : les paquets du bord sont coupés à l'échantillon près.
+    passage: bool,
 ) -> Result<(), String>
 where
     P: Producer<Item = f32>
@@ -2705,6 +2735,9 @@ where
         };
 
         let mut samples: Vec<f32> = convert_audio_buffer_to_interleaved(&audio_buf, channels);
+        if passage {
+            crate::core::audio_player::passage::cut(&mut samples, channels, &packet);
+        }
         if skip_frames > 0 {
             let n = (skip_frames as usize).min(samples.len() / channels);
             samples.drain(..n * channels);
@@ -2935,12 +2968,28 @@ mod tests {
     }
 
     fn decode_source(source: Box<dyn symphonia::core::io::MediaSource>, output_rate: u32, seek: Option<f64>, live: bool) -> (Vec<f32>, usize) {
+        decode_part(source, output_rate, seek, live, None)
+    }
+
+    fn decode_part(
+        source: Box<dyn symphonia::core::io::MediaSource>,
+        output_rate: u32,
+        seek: Option<f64>,
+        live: bool,
+        passage: Option<(u64, u64)>,
+    ) -> (Vec<f32>, usize) {
         let mss = MediaSourceStream::new(source, Default::default());
         let mut hint = Hint::new();
         hint.with_extension("wav");
-        let format = symphonia::default::get_probe()
+        let mut format = symphonia::default::get_probe()
             .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
             .unwrap();
+        let mut seconds = SECONDS as f64;
+        if let Some((start, end)) = passage {
+            let bounds = crate::core::cue::passage::Passage { start, end: Some(end), ..Default::default() };
+            format = Box::new(crate::core::audio_player::passage::PassageReader::open(format, &bounds).unwrap());
+            seconds = (end - start) as f64 / 75.0;
+        }
         let track = format.tracks().iter().find(|t| t.codec_params.as_ref().and_then(|c| c.audio()).is_some()).unwrap();
         let track_id = track.id;
         let params = track.codec_params.as_ref().unwrap().audio().unwrap().clone();
@@ -2984,14 +3033,31 @@ mod tests {
             Arc::new(AtomicU64::new(seek.map_or(u64::MAX, f64::to_bits))),
             RATE,
             Arc::new(AtomicBool::new(false)),
-            Arc::new(AtomicU64::new((SECONDS as f64).to_bits())),
+            Arc::new(AtomicU64::new(seconds.to_bits())),
             false,
             live,
+            passage.is_some(),
         )
         .unwrap();
         done.store(true, std::sync::atomic::Ordering::Relaxed);
         let through_ring = drained.join().unwrap();
         (Arc::try_unwrap(full_buffer).unwrap().into_inner().unwrap(), through_ring)
+    }
+
+    #[test]
+    fn a_cue_track_plays_only_its_part() {
+        let whole = decode_all(RATE, None);
+        let (start, end) = (151, 601);
+        let expected = &whole[start * 588 * 2..end * 588 * 2];
+        let play = |source: Box<dyn symphonia::core::io::MediaSource>, seek| {
+            decode_part(source, RATE, seek, false, Some((start as u64, end as u64))).0
+        };
+        let bytes = wav_bytes();
+        assert!(play(Box::new(std::io::Cursor::new(bytes.clone())), None) == expected, "lecture simple");
+        // Saut lointain : la suite, puis le début comblé, sans déborder sur les pistes voisines.
+        assert!(play(Box::new(std::io::Cursor::new(bytes.clone())), Some(4.3)) == expected, "saut");
+        let at = bytes.len() as u64 / 2;
+        assert!(play(Box::new(Flaky { inner: std::io::Cursor::new(bytes), at, fails: 2 }), None) == expected, "reprise après une erreur de lecture");
     }
 
     #[test]

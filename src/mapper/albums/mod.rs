@@ -9,4 +9,4 @@ mod tests;
 
 pub(crate) use album_list::*;
 pub(crate) use album_sort::*;
-pub(crate) use row_columns::split_columns;
+pub(crate) use row_columns::{carousel_overflows, split_columns};

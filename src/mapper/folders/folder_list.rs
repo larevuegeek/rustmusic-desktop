@@ -77,6 +77,14 @@ pub fn entry_key<'a>(entry: &'a EntryItem, assets: &Assets, grid: bool) -> (&'a 
     (entry, ids)
 }
 
+/// Le nom qui range une entrée ; celui du fichier de l'album pour une piste CUE, que son numéro départage.
+fn file_name(e: &DirEntry) -> &str {
+    match crate::core::cue::virtual_path::parse(&e.path) {
+        Some((audio, _)) => audio.rsplit(['/', '\\']).next().unwrap_or(audio),
+        None => &e.name,
+    }
+}
+
 impl MusicApp {
     /// `pick` : en sélection, le rang du fichier et s'il est coché.
     pub(crate) fn folder_entry(&self, e: &DirEntry, covers: bool, pick: Option<(usize, bool)>) -> EntryItem {
@@ -158,7 +166,8 @@ impl MusicApp {
             b.is_dir
                 .cmp(&a.is_dir)
                 .then(if by_size { b.size.cmp(&a.size) } else { std::cmp::Ordering::Equal })
-                .then(natural_cmp(&a.name, &b.name))
+                .then(natural_cmp(file_name(a), file_name(b)))
+                .then(natural_cmp(&a.path, &b.path))
         });
         visible
     }

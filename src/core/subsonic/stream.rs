@@ -18,8 +18,8 @@ pub fn is_remote(path: &Path) -> bool {
     path.to_str().is_some_and(|p| p.starts_with(crate::core::remote::SCHEME))
 }
 
-/// Dossier des données des serveurs ; un dossier temporaire pendant les tests.
-fn root() -> PathBuf {
+/// Dossier des données de l'app ; un dossier temporaire pendant les tests.
+pub fn data_dir() -> PathBuf {
     if cfg!(test) {
         return std::env::temp_dir().join(format!("rustmusic-tests-{}", std::process::id()));
     }
@@ -30,12 +30,12 @@ fn root() -> PathBuf {
 
 /// Dossier du cache des morceaux distants.
 pub fn cache_dir() -> PathBuf {
-    root().join("servers-cache")
+    data_dir().join("servers-cache")
 }
 
 /// Dossier des morceaux gardés hors ligne : jamais vidé par la limite du cache.
 pub fn offline_dir() -> PathBuf {
-    root().join("servers-offline")
+    data_dir().join("servers-offline")
 }
 
 /// Chemin distant → fichier du cache, rempli par la préparation.

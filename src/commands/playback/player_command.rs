@@ -9,6 +9,7 @@ use crate::core::audio_analyser::audio_analyser::AudioAnalyser;
 use crate::core::audio_player::audio_player::AudioPlayer;
 use crate::commands::playback::playback;
 use crate::entity::audio::audio_file::AudioFile;
+use crate::helper::error::app_error::ErrorCode;
 use crate::helper::files::reader::read_dir_deep;
 use crate::service::podcast::podcast_service;
 use crate::service::external_server::track_service;
@@ -92,6 +93,13 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
     // Épisode : téléchargement lancé d'abord ; un lecteur réseau attend le fichier complet.
     let whole = playback::target() == playback::Target::Upnp;
     let pool = app_handle.state::<AppState>().pool.clone();
+    // Piste d'une feuille CUE : ses bornes, pour que le moteur n'en lise que le passage.
+    if let Err(e) = crate::service::library::cue_tracks::prepare(&pool, &path_file).await {
+        log::warn!("💿 Piste CUE illisible : {e}");
+        let _ = app_handle.emit("playback-preparing", false);
+        let _ = app_handle.emit("cue-play-error", e.to_string());
+        return;
+    }
     if let Err(e) = podcast_service::prepare(&pool, &path_file, whole).await {
         log::warn!("🎙️  Épisode illisible : {e}");
         let _ = app_handle.emit("playback-preparing", false);

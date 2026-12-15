@@ -3,6 +3,8 @@ pub mod audio_player {
     pub mod audio_quality;
     pub mod audio_utils;
     pub mod codecs;
+    pub mod passage;
+    pub mod passage_file;
     pub mod pipeline_info;
     pub mod preload;
     pub mod replay_gain;
@@ -66,6 +68,7 @@ pub mod audio_decoder {
     pub mod dsd {
         pub mod dsd_container;
         pub mod dsd_converter;
+        pub mod dsd_passage;
         pub mod dsd_remodulator;
         pub mod dsd_player;
         pub mod dff_decoder;
@@ -205,6 +208,7 @@ pub mod subsonic {
     pub mod lyrics;
     pub mod stream;
 }
+pub mod cue;
 /// Listes de lecture en fichier (.m3u, .m3u8).
 pub mod playlist {
     pub mod m3u;

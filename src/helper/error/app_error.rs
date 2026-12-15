@@ -87,6 +87,10 @@ pub enum ErrorCode {
     TwoArtistsNeeded,
     /// Aucune parole LRCLIB à enregistrer.
     NoLyricsToSave,
+    /// Piste d'une feuille CUE : son fichier porte tout l'album, rien ne s'y écrit.
+    CueTrackReadOnly,
+    /// Piste d'une feuille CUE : ses bornes sont introuvables, la feuille a changé.
+    CueTrackNotPlayable,
     /// Le lot est introuvable.
     BatchNotFound,
     /// Le fichier n'est pas un export RustMusic.
@@ -178,7 +182,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 89] = [
+    pub const ALL: [ErrorCode; 91] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -224,6 +228,8 @@ impl ErrorCode {
         Self::NoServerPlaylists,
         Self::TwoArtistsNeeded,
         Self::NoLyricsToSave,
+        Self::CueTrackReadOnly,
+        Self::CueTrackNotPlayable,
         Self::BatchNotFound,
         Self::NotAnExport,
         Self::ExportTooNew,
@@ -318,6 +324,8 @@ impl ErrorCode {
             Self::NoServerPlaylists => "no_server_playlists",
             Self::TwoArtistsNeeded => "two_artists_needed",
             Self::NoLyricsToSave => "no_lyrics_to_save",
+            Self::CueTrackReadOnly => "cue_track_read_only",
+            Self::CueTrackNotPlayable => "cue_track_not_playable",
             Self::BatchNotFound => "batch_not_found",
             Self::NotAnExport => "not_an_export",
             Self::ExportTooNew => "export_too_new",

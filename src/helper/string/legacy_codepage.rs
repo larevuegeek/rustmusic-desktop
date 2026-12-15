@@ -79,7 +79,8 @@ pub fn repair_tags(tags: &mut AudioTags) {
     repair_fields(fields);
 }
 
-fn repair_fields(fields: Vec<&mut String>) {
+/// Comme `repair_tags`, pour des textes lus octet par octet (feuille CUE).
+pub(crate) fn repair_fields(fields: Vec<&mut String>) {
     let found: Vec<(&mut String, Vec<u8>)> = fields.into_iter().filter_map(|f| latin1_bytes(f).map(|b| (f, b))).collect();
     if found.is_empty() {
         return;

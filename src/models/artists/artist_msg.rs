@@ -5,6 +5,8 @@ pub enum ArtistMsg {
     Toggle(String),
     ToggleAll,
     Covers,
+    /// Discographie : carrousel ou grille dépliée.
+    ToggleDiscography,
     PlayAll,
     Shuffle,
     LikeAll,

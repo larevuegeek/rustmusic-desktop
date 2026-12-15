@@ -4,6 +4,7 @@
 //! « artiste de l'album » fondait un album par piste. Le dossier, lui, ne
 //! ment pas — à condition de remonter d'un cran sur les `CD1`, `CD2`…
 
+use crate::core::cue::virtual_path::real_path;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -22,7 +23,7 @@ fn split_path(path_part: &str) -> (&str, &str) {
 
 /// Le dossier de l'album pour le fichier donné. Vide si le chemin n'en a pas.
 pub fn album_root(path_part: &str) -> String {
-    let (folder, _) = split_path(path_part);
+    let (folder, _) = split_path(real_path(path_part));
     if folder.is_empty() {
         return String::new();
     }
@@ -63,6 +64,12 @@ mod tests {
                 "« {name} » aurait dû être reconnu"
             );
         }
+    }
+
+    #[test]
+    fn a_cue_track_belongs_to_the_folder_of_its_audio_file() {
+        assert_eq!(album_root("/home/d/Album/CD2/album.flac#cue/3"), "/home/d/Album");
+        assert_eq!(album_root(r"S:\A\Album\album.flac#cue/3"), r"S:\A\Album");
     }
 
     #[test]

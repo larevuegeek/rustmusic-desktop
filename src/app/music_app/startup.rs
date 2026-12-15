@@ -73,8 +73,23 @@ impl MusicApp {
                     );
                 }
                 me.media_controls_sync();
+                if !me.export {
+                    me.split_cue_albums_later();
+                }
                 true
             },
+        );
+    }
+
+    /// En arrière-plan, une fois l'appli affichée et un éventuel scan de démarrage lancé.
+    fn split_cue_albums_later(&self) {
+        let app = self.backend.app.clone();
+        self.backend.call(
+            async move {
+                tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                library_command::split_indexed_cue_albums(app.clone(), app.state()).await;
+            },
+            |_, ()| false,
         );
     }
 

@@ -2,6 +2,7 @@
 //! et parle à l'interface avec les mêmes événements que le lecteur local
 //! (`playback-preparing`, `playback-ended`, `track-advanced`).
 
+use crate::core::cue::model::frames_to_seconds;
 use crate::helper::error::app_error::ErrorCode;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -308,10 +309,18 @@ async fn prepare(ctl: &Controller, path: &Path) -> Result<(Loaded, TrackMeta, St
     // Morceau distant : son fichier du cache, déjà complet.
     let file = crate::core::subsonic::stream::cached(path).unwrap_or_else(|| path.to_path_buf());
     let owned = file.clone();
-    let (mut meta, cover) = tokio::task::spawn_blocking(move || read_meta(&owned))
-        .await
-        .map_err(|e| e.to_string())?;
-    check_format(ctl, &file).await?;
+    check_format(ctl, &crate::core::audio_player::passage_file::served_extension(&file)).await?;
+    // Piste CUE : le lecteur reçoit un extrait, écrit pour lui.
+    let (file, mut meta, cover) = tokio::task::spawn_blocking(move || -> Result<_, String> {
+        let served = crate::core::audio_player::passage_file::servable(&owned)?;
+        let (mut meta, cover) = read_meta(&owned);
+        if served != owned {
+            meta.size = std::fs::metadata(&served).ok().map(|m| m.len());
+        }
+        Ok((served, meta, cover))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let published = media::publish(&file, cover, host).await?;
     meta.cover_url = published.cover_url.clone();
     let didl = didl::item(&meta, &published.url, &published.mime);
@@ -319,7 +328,7 @@ async fn prepare(ctl: &Controller, path: &Path) -> Result<(Loaded, TrackMeta, St
 }
 
 /// Refuse d'emblée un format que le lecteur annonce ne pas lire (DSD…).
-async fn check_format(ctl: &Controller, path: &Path) -> Result<(), String> {
+async fn check_format(ctl: &Controller, ext: &str) -> Result<(), String> {
     let known = state().sinks.clone();
     let sinks = match known {
         Some(s) => s,
@@ -329,8 +338,7 @@ async fn check_format(ctl: &Controller, path: &Path) -> Result<(), String> {
             s
         }
     };
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    let mime = crate::core::dlna_server::library::sqlite_provider::guess_mime_from_extension(&ext);
+    let mime = crate::core::dlna_server::library::sqlite_provider::guess_mime_from_extension(ext);
     if supports(&sinks, &mime) {
         Ok(())
     } else {
@@ -348,6 +356,19 @@ fn supports(sinks: &[String], mime: &str) -> bool {
 
 /// Titre, artiste, album, format et pochette intégrée, lus dans le fichier.
 pub(super) fn read_meta(path: &Path) -> (TrackMeta, Option<(Vec<u8>, String)>) {
+    // Piste CUE : format et pochette du fichier, le reste vient de la feuille.
+    if let Some(passage) = crate::core::cue::passage::of(path) {
+        let (mut meta, cover) = read_meta(&crate::core::cue::virtual_path::real_file(path));
+        meta.duration = match passage.end {
+            Some(end) => Some(frames_to_seconds(end - passage.start)),
+            None => meta.duration.map(|d| (d - frames_to_seconds(passage.start)).max(0.0)),
+        };
+        meta.title = passage.title.unwrap_or(meta.title);
+        meta.artist = passage.artist;
+        meta.album = passage.album;
+        meta.album_artist = passage.album_artist;
+        return (meta, cover);
+    }
     let fallback = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let Ok(file) = crate::core::audio_analyser::audio_analyser::AudioAnalyser::analyse_audio_file(&path.to_path_buf()) else {
         return (TrackMeta { title: fallback, ..Default::default() }, None);

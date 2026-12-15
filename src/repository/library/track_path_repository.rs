@@ -17,7 +17,7 @@
 
 /// Nom de fichier seul.
 fn file_name(path: &str) -> String {
-    path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
+    crate::core::cue::virtual_path::real_path(path).rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
 /// Toutes les colonnes qui gardent un chemin absolu (fichiers et dossiers).

@@ -19,4 +19,13 @@ pub struct Carousel<T> {
     pub by_year: Option<bool>,
     /// Messages des deux choix.
     pub by_year_msg: Option<(Msg, Msg)>,
+    /// Bouton « Tout voir » : déplié en grille ou non, et son message.
+    pub see_all: Option<(bool, Msg)>,
+}
+
+impl<T> Carousel<T> {
+    /// Déplié en grille par « Tout voir ».
+    pub fn expanded(&self) -> bool {
+        self.see_all.as_ref().is_some_and(|(open, _)| *open)
+    }
 }

@@ -19,7 +19,7 @@ use crate::models::albums::SortChoice;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
 use crate::mapper::albums::year_cmp;
-use crate::mapper::albums::split_columns;
+use crate::mapper::albums::{carousel_overflows, split_columns};
 use crate::models::albums::AlbumItem;
 use crate::models::albums::ViewMode;
 use crate::models::artists::ArtistItem;
@@ -67,6 +67,9 @@ pub(crate) fn album_groups(tracks: &[TrackListRow], albums: &[AlbumListRow], sor
     }
     list
 }
+
+/// « grid » : la discographie reste dépliée d'un artiste à l'autre (#104).
+pub(crate) const DISCOGRAPHY_SETTING: &str = "artist_discography";
 
 impl MusicApp {
     pub(crate) fn artist_group(&self) -> bool {
@@ -151,12 +154,16 @@ impl MusicApp {
                 .iter()
                 .map(|a| AlbumItem { open: Msg::Go(Route::Album(a.id.clone())), ..album_item(a) })
                 .collect();
-            self.carousel(
+            let mut carousel = self.carousel(
                 "discographie",
                 t("artist_view.discography"),
                 format!("{} {}", intl::number(disco.len() as i64), pl(disco.len() as i64, "library_head.albums_one", "library_head.albums_n")),
                 items,
-            )
+            );
+            let overflows = carousel_overflows(disco.len(), self.content_width());
+            let expanded = self.data.setting(DISCOGRAPHY_SETTING) == Some("grid");
+            carousel.see_all = (grid && overflows).then_some((expanded, Msg::Artist(ArtistMsg::ToggleDiscography)));
+            carousel
         });
 
         let playing = self.data.player.path.as_deref();
@@ -299,6 +306,11 @@ impl MusicApp {
             decades,
             liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.liked.contains(&x.path)),
             has_tracks: !tracks.is_empty(),
+            composer: page.composer.as_ref().map(|(name, n)| {
+                let n = *n as i64;
+                let label = format!("{} · {} {}", t("composers_view.kicker"), intl::number(n), pl(n, "library_head.albums_one", "library_head.albums_n"));
+                (name.clone(), label)
+            }),
             genres,
             discography,
             subtitle,

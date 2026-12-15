@@ -309,7 +309,7 @@ pub async fn playlist_import_m3u(
 /// Exporte la playlist en .m3u ; rend (écrits, laissés de côté car sur un serveur).
 pub async fn playlist_export_m3u(state: State<'_, AppState>, playlist_id: i64, dest: String) -> Result<(usize, usize), AppError> {
     let tracks = tracks_of(&state.pool, playlist_id).await?;
-    crate::service::playlist::m3u_service::export(&tracks, std::path::Path::new(&dest))
+    crate::service::playlist::m3u_service::export(&state.pool, &tracks, std::path::Path::new(&dest)).await
 }
 
 /// Les morceaux d'une playlist, rangés ou calculés (intelligente).

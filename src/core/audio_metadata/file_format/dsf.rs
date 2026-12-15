@@ -93,6 +93,7 @@ pub fn extract(path: &Path) -> Result<AudioFile, ExtractError> {
         channels: fmt.channel_count as usize,
         track_id: None,
         tags,
+        cue_sheet: None,
     })
 }
 

@@ -21,6 +21,8 @@ pub struct ArtistView {
     pub decades: Vec<crate::models::app::Choice>,
     pub liked_all: bool,
     pub has_tracks: bool,
+    /// Aussi compositeur : nom et libellé du lien vers sa page.
+    pub composer: Option<(String, String)>,
     pub genres: Vec<String>,
     pub discography: Option<Carousel<AlbumItem>>,
     pub subtitle: String,

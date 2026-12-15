@@ -98,6 +98,11 @@ pub async fn list(pool: &SqlitePool, library_id: i64) -> Result<Vec<ComposerView
         .collect())
 }
 
+/// Le compositeur du même nom qu'un artiste, s'il en est un.
+pub async fn of_artist(pool: &SqlitePool, library_id: i64, artist_id: &str) -> Result<Option<ComposerView>, sqlx::Error> {
+    Ok(list(pool, library_id).await?.into_iter().find(|c| c.artist_id.as_deref() == Some(artist_id)))
+}
+
 /// Photos par nom normalisé : celle de l'artiste du même nom d'abord, sinon celle trouvée pour le compositeur.
 async fn photos(pool: &SqlitePool) -> HashMap<String, String> {
     let mut map: HashMap<String, String> =
@@ -262,6 +267,16 @@ mod tests {
         // Photo de compositeur ; cherchée sans résultat = pas de photo.
         assert_eq!(all[1].thumbnail_path.as_deref(), Some("/p/jnh.jpg"));
         assert_eq!(all[2].thumbnail_path, None);
+    }
+
+    #[tokio::test]
+    async fn finds_the_composer_of_an_artist() {
+        let pool = library().await;
+        let hz = of_artist(&pool, 5, "hz").await.unwrap().unwrap();
+        assert_eq!((hz.name.as_str(), hz.total_albums), ("Hans Zimmer", 2));
+        assert!(of_artist(&pool, 5, "autre").await.unwrap().is_none());
+        // Compositeur en bibliothèque 6, mais l'artiste n'y est pas.
+        assert!(of_artist(&pool, 6, "hz").await.unwrap().is_none());
     }
 
     #[tokio::test]

@@ -1612,7 +1612,8 @@
       "chain": "Chained rename",
       "too_long": "Path too long",
       "empty": "The pattern produces no name",
-      "known_in_library": "This path is already known to the library"
+      "known_in_library": "This path is already known to the library",
+      "cue_track": "Track from a CUE sheet"
     },
     "field": {
       "artist": "artist",
@@ -3646,6 +3647,8 @@
     "empty_feed": "The feed returned nothing.",
     "no_server_playlists": "A DLNA server has no playlists.",
     "two_artists_needed": "Keep at least two artists to split this name.",
+    "cue_track_read_only": "This album is a single file split by a CUE sheet: its tracks can't be edited, renamed or moved.",
+    "cue_track_not_playable": "This track is no longer in its album's CUE sheet. Rescan the library.",
     "no_lyrics_to_save": "There are no LRCLIB lyrics to save.",
     "batch_not_found": "This batch can't be found.",
     "not_an_export": "This file isn't a RustMusic export.",

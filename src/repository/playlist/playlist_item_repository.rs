@@ -223,6 +223,37 @@ impl PlaylistItemRepository {
             .map(|_| ())
     }
 
+    /// Dans chaque playlist qui contient une des pistes `old`, met `new` d'un bloc à la place de la
+    /// première et retire les autres. Rend le nombre de playlists touchées.
+    pub async fn replace_tracks(conn: &mut sqlx::SqliteConnection, old: &[String], new: &[String]) -> Result<usize, Error> {
+        let mut places: std::collections::BTreeMap<i64, i64> = Default::default();
+        for id in old {
+            let found: Vec<(i64, i64)> = sqlx::query_as("SELECT playlist_id, sort_index FROM playlist_items WHERE library_track_id = ?")
+                .bind(id)
+                .fetch_all(&mut *conn)
+                .await?;
+            for (playlist, index) in found {
+                places.entry(playlist).and_modify(|first| *first = index.min(*first)).or_insert(index);
+            }
+        }
+        for (&playlist, &first) in &places {
+            for id in old {
+                sqlx::query("DELETE FROM playlist_items WHERE playlist_id = ? AND library_track_id = ?").bind(playlist).bind(id).execute(&mut *conn).await?;
+            }
+            sqlx::query("UPDATE playlist_items SET sort_index = sort_index + ? WHERE playlist_id = ? AND sort_index >= ?")
+                .bind(new.len() as i64)
+                .bind(playlist)
+                .bind(first)
+                .execute(&mut *conn)
+                .await?;
+            for (i, id) in new.iter().enumerate() {
+                Self::insert_if_absent(&mut *conn, playlist, id, first + i as i64).await?;
+            }
+            super::playlist_repository::PlaylistRepository::recalculate_stats(&mut *conn, playlist).await?;
+        }
+        Ok(places.len())
+    }
+
     /// Pistes de la playlist au format de la vue tableau, dans l'ordre.
     pub async fn find_track_views<'e, E>(exec: E, playlist_id: i64) -> Result<Vec<TrackListRow>, Error>
     where

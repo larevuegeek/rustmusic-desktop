@@ -153,7 +153,7 @@ pub(crate) fn long_date(date: &str) -> Option<String> {
 /// Dossier commun des fichiers (un album en CD1/CD2 remonte d'un cran).
 pub(crate) fn common_dir(tracks: &[TrackListRow]) -> Option<String> {
     let parent = |p: &str| p.rfind(['\\', '/']).map(|i| p[..i].to_string()).unwrap_or_default();
-    let dirs: Vec<String> = tracks.iter().map(|x| parent(&x.path)).collect();
+    let dirs: Vec<String> = tracks.iter().map(|x| parent(crate::core::cue::virtual_path::real_path(&x.path))).collect();
     let mut p = dirs.first()?.clone();
     for d in &dirs {
         while !p.is_empty() && *d != p && !d.starts_with(&format!("{p}\\")) && !d.starts_with(&format!("{p}/")) {
@@ -232,6 +232,7 @@ impl MusicApp {
             request: state.request,
             by_year: None,
             by_year_msg: None,
+            see_all: None,
         }
     }
 

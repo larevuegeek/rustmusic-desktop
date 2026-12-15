@@ -14,6 +14,9 @@ pub struct AudioFile {
     pub channels: usize,
     pub track_id: Option<u32>,
     pub tags: AudioTags,
+    /// Feuille CUE intégrée (tag CUESHEET), lue au scan.
+    #[serde(skip)]
+    pub cue_sheet: Option<String>,
 }
 
 impl Default for AudioFile {
@@ -29,11 +32,12 @@ impl Default for AudioFile {
             channels: 0,
             track_id: None,
             tags: AudioTags::new(),
+            cue_sheet: None,
         }
     }
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum AudioFormat {
     MP3,
     FLAC,
@@ -60,6 +64,7 @@ impl AudioFile {
             channels: 0,
             track_id: None,
             tags: AudioTags::new(),
+            cue_sheet: None,
         }
     }
 }

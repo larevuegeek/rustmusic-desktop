@@ -2,34 +2,68 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::core::cue::virtual_path;
+
 /// Un morceau à écrire : chemin, durée en secondes, « Artiste - Titre ».
 pub struct M3uEntry {
     pub path: String,
     pub duration: Option<f64>,
     pub label: String,
+    /// Piste d'une feuille CUE : `path` est alors le fichier qui la porte.
+    pub part: Option<CuePart>,
 }
+
+/// Passage d'un fichier, en secondes ; `end` absente : jusqu'au bout.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CuePart {
+    pub number: u32,
+    pub start: f64,
+    pub end: Option<f64>,
+}
+
+/// Commentaire ignoré des autres lecteurs : la piste CUE du fichier de la ligne suivante.
+const CUE_TAG: &str = "#RUSTMUSIC-CUE:";
 
 /// Chemins des morceaux d'une liste, dans l'ordre ; les relatifs sont résolus depuis `base` (son dossier).
 /// Les adresses web (radios) sont ignorées.
 pub fn parse(text: &str, base: &Path) -> Vec<PathBuf> {
+    let mut part: Option<u32> = None;
     text.trim_start_matches('\u{feff}')
         .lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| !l.is_empty())
         .filter_map(|l| {
-            if let Some(rest) = l.strip_prefix("file://") {
-                // file:///C:/Musique/a%20b.flac ou file:///home/x/a.flac
-                let decoded = urlencoding::decode(rest).map(|s| s.into_owned()).unwrap_or_else(|_| rest.to_string());
-                let p = decoded.strip_prefix('/').filter(|s| s.as_bytes().get(1) == Some(&b':')).map(str::to_string).unwrap_or(decoded);
-                return Some(PathBuf::from(p));
-            }
-            if l.contains("://") {
+            if l.starts_with('#') {
+                if let Some(number) = l.strip_prefix(CUE_TAG) {
+                    part = number.trim().parse().ok();
+                }
                 return None;
             }
-            let p = PathBuf::from(l.replace(['\\', '/'], std::path::MAIN_SEPARATOR_STR));
-            Some(if p.is_absolute() || l.as_bytes().get(1) == Some(&b':') { p } else { base.join(p) })
+            Some((l, part.take()))
+        })
+        .filter_map(|(l, part)| {
+            let path = resolve(l, base)?;
+            Some(match (part, path.to_str()) {
+                (Some(number), Some(audio)) => PathBuf::from(virtual_path::build(audio, number)),
+                _ => path,
+            })
         })
         .collect()
+}
+
+/// Une ligne de chemin ; `None` pour une adresse web.
+fn resolve(l: &str, base: &Path) -> Option<PathBuf> {
+    if let Some(rest) = l.strip_prefix("file://") {
+        // file:///C:/Musique/a%20b.flac ou file:///home/x/a.flac
+        let decoded = urlencoding::decode(rest).map(|s| s.into_owned()).unwrap_or_else(|_| rest.to_string());
+        let p = decoded.strip_prefix('/').filter(|s| s.as_bytes().get(1) == Some(&b':')).map(str::to_string).unwrap_or(decoded);
+        return Some(PathBuf::from(p));
+    }
+    if l.contains("://") {
+        return None;
+    }
+    let p = PathBuf::from(l.replace(['\\', '/'], std::path::MAIN_SEPARATOR_STR));
+    Some(if p.is_absolute() || l.as_bytes().get(1) == Some(&b':') { p } else { base.join(p) })
 }
 
 /// Liste étendue en UTF-8, chemins absolus.
@@ -37,7 +71,16 @@ pub fn build(entries: &[M3uEntry]) -> String {
     let mut out = String::from("#EXTM3U\n");
     for e in entries {
         let secs = e.duration.map(|d| d.round() as i64).unwrap_or(-1);
-        out.push_str(&format!("#EXTINF:{secs},{}\n{}\n", e.label.replace(['\r', '\n'], " "), e.path));
+        out.push_str(&format!("#EXTINF:{secs},{}\n", e.label.replace(['\r', '\n'], " ")));
+        if let Some(part) = &e.part {
+            // Bornes comprises de VLC ; le numéro, de RustMusic.
+            out.push_str(&format!("#EXTVLCOPT:start-time={:.3}\n", part.start));
+            if let Some(end) = part.end {
+                out.push_str(&format!("#EXTVLCOPT:stop-time={end:.3}\n"));
+            }
+            out.push_str(&format!("{CUE_TAG}{}\n", part.number));
+        }
+        out.push_str(&format!("{}\n", e.path));
     }
     out
 }
@@ -68,6 +111,10 @@ pub fn relative_path(from: &str, target: &str) -> Option<String> {
 /// Les deux derniers éléments d'un chemin (dossier/fichier), sans la casse : reconnaît un morceau
 /// d'une liste écrite sur un autre ordinateur (autre lecteur, autre dossier racine).
 pub fn tail_key(path: &str) -> String {
+    // Piste CUE : la fin du chemin du fichier, puis la piste.
+    if let Some((audio, number)) = virtual_path::parse(path) {
+        return virtual_path::build(&tail_key(audio), number);
+    }
     let parts: Vec<&str> = path.rsplit(['\\', '/']).filter(|s| !s.is_empty()).take(2).collect();
     parts.into_iter().rev().collect::<Vec<_>>().join("/").to_lowercase()
 }
@@ -95,8 +142,23 @@ mod tests {
 
     #[test]
     fn writes_extended_m3u() {
-        let s = build(&[M3uEntry { path: "/m/a.flac".into(), duration: Some(201.6), label: "Queen - Bohemian\nRhapsody".into() }]);
+        let s = build(&[M3uEntry { path: "/m/a.flac".into(), duration: Some(201.6), label: "Queen - Bohemian\nRhapsody".into(), part: None }]);
         assert_eq!(s, "#EXTM3U\n#EXTINF:202,Queen - Bohemian Rhapsody\n/m/a.flac\n");
+    }
+
+    #[test]
+    fn a_cue_track_goes_out_and_comes_back() {
+        let part = |number, start, end| Some(CuePart { number, start, end });
+        let entry = |path: &str, part| M3uEntry { path: path.into(), duration: Some(60.0), label: "A - B".into(), part };
+        let text = build(&[entry("Album/a.flac", part(2, 2.0, Some(125.16))), entry("Album/a.flac", part(3, 125.16, None)), entry("b.flac", None)]);
+        assert_eq!(
+            text,
+            "#EXTM3U\n#EXTINF:60,A - B\n#EXTVLCOPT:start-time=2.000\n#EXTVLCOPT:stop-time=125.160\n#RUSTMUSIC-CUE:2\nAlbum/a.flac\n\
+             #EXTINF:60,A - B\n#EXTVLCOPT:start-time=125.160\n#RUSTMUSIC-CUE:3\nAlbum/a.flac\n\
+             #EXTINF:60,A - B\nb.flac\n"
+        );
+        let names: Vec<String> = parse(&text, Path::new("/m")).iter().map(|p| tail_key(&p.to_string_lossy())).collect();
+        assert_eq!(names, ["album/a.flac#cue/2", "album/a.flac#cue/3", "m/b.flac"]);
     }
 
     #[test]

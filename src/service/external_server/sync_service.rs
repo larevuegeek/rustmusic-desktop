@@ -96,6 +96,7 @@ fn as_analysis(path: String, song: &RemoteSong, thumbnail: Option<String>) -> Fi
         channels: song.channels.unwrap_or(2) as usize,
         track_id: None,
         tags,
+        cue_sheet: None,
     };
     FileAnalysisResult {
         path,
@@ -106,6 +107,7 @@ fn as_analysis(path: String, song: &RemoteSong, thumbnail: Option<String>) -> Fi
         file_modified: Some(song.fingerprint()),
         audio_file,
         thumbnail_url: thumbnail,
+        extra_tags: None,
     }
 }
 

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 use sqlx::SqlitePool;
 
+use crate::core::cue::virtual_path::real_path;
 use crate::repository::library::library_track_repository::{FolderTrackRow, LibraryTrackRepository};
 
 /// Pochettes montrées sur une tuile de dossier (mosaïque 2×2 au plus).
@@ -41,7 +42,7 @@ fn summarize(prefix: &str, rows: Vec<FolderTrackRow>) -> HashMap<String, FolderP
     let mut best: HashMap<String, (u64, String, u32, u32)> = HashMap::new();
 
     for row in rows {
-        let Some(rest) = row.path.get(prefix.len()..) else { continue };
+        let Some(rest) = real_path(&row.path).get(prefix.len()..) else { continue };
         // Un fichier posé directement dans le dossier n'appartient à aucun sous-dossier.
         let Some((child, _)) = rest.split_once(['\\', '/']) else { continue };
         let preview = previews.entry(child.to_string()).or_default();

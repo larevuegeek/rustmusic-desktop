@@ -20,12 +20,27 @@ impl MusicApp {
         width - sidebar
     }
 
+    /// Largeur du contenu d'une page de détail, marges retirées.
+    pub(crate) fn content_width(&self) -> f32 {
+        let width = self.main_width();
+        width - if width >= 768. { 64. } else { 32. }
+    }
+
     /// Colonnes des listes de titres : trois si le contenu d'une page de détail est très large.
     pub(crate) fn row_columns(&self) -> usize {
-        let width = self.main_width();
-        let padding = if width >= 768. { 64. } else { 32. };
-        if width - padding >= WIDE_CONTENT { 3 } else { 2 }
+        if self.content_width() >= WIDE_CONTENT { 3 } else { 2 }
     }
+}
+
+/// Des albums dépassent-ils de leur carrousel ? Mêmes largeurs de carte qu'`AlbumCarousel.ui`.
+pub(crate) fn carousel_overflows(count: usize, content: f32) -> bool {
+    let card = match content {
+        w if w >= 1280. => 200.,
+        w if w >= 1152. => 185.,
+        w if w >= 1024. => 165.,
+        _ => 150.,
+    };
+    count as f32 * (card + 18.) - 18. > content
 }
 
 /// Répartit les lignes en `n` colonnes lues de haut en bas, les premières les plus longues ;

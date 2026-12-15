@@ -136,3 +136,19 @@ async fn a_remote_track_with_a_bad_packet_is_not_promoted() {
     assert!(matches!(result, Ok(None)), "{:?}", result.map(|t| t.map(|t| t.samples.len())));
     let _ = std::fs::remove_dir_all(dir_of("short"));
 }
+
+#[test]
+fn a_cue_track_is_preloaded_alone() {
+    use crate::core::cue::passage::{self, Passage};
+    let file = temp_dir("cue").join("album.wav");
+    std::fs::write(&file, wav(RATE * 4, RATE * 4)).unwrap();
+    let whole = decode(&file).unwrap().unwrap().samples;
+    let track = PathBuf::from(crate::core::cue::virtual_path::build(file.to_str().unwrap(), 2));
+    assert!(decode(&track).is_err(), "bornes inconnues : rien à enchaîner");
+    passage::register(&track, Passage { start: 100, end: Some(251), ..Passage::default() });
+    let part = decode(&track).unwrap().unwrap();
+    assert!(part.samples == whole[100 * 588 * 2..251 * 588 * 2]);
+    assert_eq!(part.path, track);
+    assert!((part.duration_secs - 151.0 / 75.0).abs() < 1e-9);
+    let _ = std::fs::remove_dir_all(dir_of("cue"));
+}

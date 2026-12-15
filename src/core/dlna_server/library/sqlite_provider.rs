@@ -10,6 +10,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use sqlx::SqlitePool;
 
+use crate::core::audio_player::passage_file;
+use crate::core::cue::virtual_path;
 use crate::core::dlna_server::error::DlnaError;
 use crate::core::dlna_server::library::provider::{
     CoverKind, DlnaAlbum, DlnaArtist, DlnaFolder, DlnaLibrary, DlnaTrack, FolderEntries,
@@ -124,7 +126,18 @@ impl LibraryProvider for SqliteLibraryProvider {
             LibraryTrackRepository::find_track_by_id(&*self.pool, track_id.to_string())
                 .await
                 .map_err(|e| DlnaError::Library(format!("track_path lookup: {e}")))?;
-        Ok(PathBuf::from(track.path))
+        let path = PathBuf::from(track.path);
+        if !virtual_path::is_virtual_path(&path) {
+            return Ok(path);
+        }
+        // Piste CUE : un extrait du fichier, écrit à la première demande.
+        crate::service::library::cue_tracks::prepare(&self.pool, &path)
+            .await
+            .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))?;
+        tokio::task::spawn_blocking(move || passage_file::servable(&path))
+            .await
+            .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))?
+            .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))
     }
 
     async fn cover_path(&self, kind: CoverKind, id: &str) -> Result<PathBuf, DlnaError> {
@@ -242,24 +255,18 @@ impl LibraryProvider for SqliteLibraryProvider {
                     continue;
                 }
 
-                let Ok(Some(file)) = LibraryFilesRepository::find_by_path(
-                    &*self.pool,
-                    library_id,
-                    &path_str,
-                )
-                .await
+                // Le fichier lui-même, ou les pistes de sa feuille CUE.
+                let Ok(rows) = LibraryFilesRepository::find_audio_rows(&*self.pool, library_id, &path_str).await
                 else {
                     continue;
                 };
-                let Ok(Some(view)) = LibraryTrackRepository::find_track_view_by_file_id(
-                    &*self.pool,
-                    &file.id,
-                )
-                .await
-                else {
-                    continue;
-                };
-                tracks.push(track_view_to_dlna(view));
+                for row in rows {
+                    if let Ok(Some(view)) =
+                        LibraryTrackRepository::find_track_view_by_file_id(&*self.pool, &row.id).await
+                    {
+                        tracks.push(track_view_to_dlna(view));
+                    }
+                }
             }
         }
 
@@ -304,6 +311,14 @@ fn track_view_to_dlna(
         .clone()
         .unwrap_or_else(|| guess_mime_from_extension(&t.extension));
     let has_cover = t.thumbnail_path.as_ref().is_some_and(is_local_path);
+    // Piste CUE : servie en WAV (ou DSF), d'une taille connue seulement une fois l'extrait écrit.
+    let cue = virtual_path::is_virtual(&t.path);
+    let (format, mime_type) = if cue {
+        let extension = passage_file::served_extension(Path::new(&t.path));
+        (extension.to_uppercase(), guess_mime_from_extension(&extension))
+    } else {
+        (format, mime_type)
+    };
 
     DlnaTrack {
         id: t.id,
@@ -314,9 +329,9 @@ fn track_view_to_dlna(
         duration_seconds: t.duration.map(|d| d.round() as u32),
         sample_rate: t.sample_rate.and_then(|s| u32::try_from(s).ok()),
         bits_per_sample: t.bits_per_sample.and_then(|b| u32::try_from(b).ok()),
-        bitrate: t.bitrate.and_then(|b| u32::try_from(b).ok()),
+        bitrate: t.bitrate.filter(|_| !cue).and_then(|b| u32::try_from(b).ok()),
         channels: t.channels.and_then(|c| u8::try_from(c).ok()),
-        file_size: t.file_size.and_then(|s| u64::try_from(s).ok()),
+        file_size: t.file_size.filter(|_| !cue).and_then(|s| u64::try_from(s).ok()),
         mime_type,
         format,
         has_cover,

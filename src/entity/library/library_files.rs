@@ -61,3 +61,12 @@ pub struct FileFingerprint {
     pub duration: Option<f64>,
     pub library_album_id: Option<String>,
 }
+
+/// Une ligne d'un fichier audio : le fichier entier ou une de ses pistes CUE.
+#[derive(Debug, Clone, FromRow)]
+pub struct AudioRow {
+    pub id: String,
+    pub path: String,
+    pub track_id: Option<String>,
+    pub album_id: Option<String>,
+}

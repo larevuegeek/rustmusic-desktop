@@ -330,7 +330,9 @@ fn decode_track(
             MediaSourceStream::new(source, Default::default())
         }
         None => {
-            let file = std::fs::File::open(path).map_err(|e| format!("opening: {e}"))?;
+            // Piste CUE : le fichier qui la porte.
+            let path = crate::core::cue::virtual_path::real_file(path);
+            let file = std::fs::File::open(&path).map_err(|e| format!("opening: {e}"))?;
             if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                 hint.with_extension(ext);
             }
@@ -354,6 +356,13 @@ fn decode_track(
         .current()
         .map(replay_gain::from_metadata)
         .unwrap_or_default();
+
+    let passage = crate::core::cue::passage::of(path);
+    if let Some(passage) = &passage {
+        reader = Box::new(crate::core::audio_player::passage::PassageReader::open(reader, passage).map_err(|e| format!("cue: {e}"))?);
+    } else if crate::core::cue::virtual_path::is_virtual_path(path) {
+        return Err("cue: passage not prepared".into());
+    }
 
     let track = reader
         .tracks()
@@ -451,7 +460,10 @@ fn decode_track(
             Err(_) => continue, // paquet abîmé : on l'ignore, comme le lecteur
         };
 
-        let decoded = convert_audio_buffer_to_interleaved(&buf, channels);
+        let mut decoded = convert_audio_buffer_to_interleaved(&buf, channels);
+        if passage.is_some() {
+            crate::core::audio_player::passage::cut(&mut decoded, channels, &packet);
+        }
         if decoded.is_empty() {
             continue;
         }

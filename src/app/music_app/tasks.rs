@@ -88,6 +88,7 @@ pub(crate) fn reveal(path: &str) {
     if path.is_empty() {
         return;
     }
+    let path = crate::core::cue::virtual_path::real_path(path);
     // L'Explorateur veut `/select,"chemin"` : avec `arg`, Rust entoure tout de guillemets
     // dès qu'il y a une espace (`"/select,S:\Musique HD\…"`), forme qu'il ignore.
     #[cfg(target_os = "windows")]

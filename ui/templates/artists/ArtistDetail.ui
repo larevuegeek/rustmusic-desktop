@@ -92,6 +92,11 @@
                     {/if}
                     <RoundButton icon="material-symbols:more-horiz" title={t("album_view.more")} anchor={DETAIL_MORE.to_string()}
                                  onclick={Msg::Sidebar(SidebarMsg::ItemOpen(TrackMenuAt::Named(DETAIL_MORE.into()), PinKind::Artist, page.id.clone(), av.name.clone()))} />
+                    {#if let Some(c) = &av.composer}
+                        <div class="ml-1.5">
+                            <ChipLink label={c.1.clone()} title={c.0.clone()} onclick={Msg::Go(Route::Composer(c.0.clone()))} />
+                        </div>
+                    {/if}
                     {#if !av.genres.is_empty()}
                         <div class="flex flex-wrap gap-1.5 ml-1.5">
                             {#each av.genres as g (g.as_str())}

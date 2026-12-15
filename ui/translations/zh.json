@@ -1612,7 +1612,8 @@
             "chain": "链式重命名",
             "too_long": "路径过长",
             "empty": "该格式未生成任何名称",
-            "known_in_library": "音乐库中已存在此路径"
+            "known_in_library": "音乐库中已存在此路径",
+            "cue_track": "CUE 文件中的曲目"
         },
         "field": {
             "artist": "艺人",
@@ -3646,6 +3647,8 @@
         "empty_feed": "订阅源没有返回任何内容。",
         "no_server_playlists": "DLNA 服务器没有播放列表。",
         "two_artists_needed": "至少保留两位艺人才能拆分此名称。",
+        "cue_track_read_only": "这张专辑是由 CUE 文件分割的单个文件：其中的曲目无法编辑、重命名或移动。",
+        "cue_track_not_playable": "此曲目已不在其专辑的 CUE 文件中，请重新扫描音乐库。",
         "no_lyrics_to_save": "没有可保存的 LRCLIB 歌词。",
         "batch_not_found": "找不到此批次。",
         "not_an_export": "此文件不是 RustMusic 导出文件。",

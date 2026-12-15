@@ -14,7 +14,8 @@ use crate::repository::library::library_files_repository::LibraryFilesRepository
 use crate::repository::library::track_path_repository::TrackPathRepository;
 use crate::service::library::album_folder::album_root;
 use crate::service::library::album_merge::recount_library;
-use crate::service::library::library_service::modified_secs;
+use crate::core::cue::virtual_path::{self, real_path};
+use crate::service::library::library_service::{audio_stamp, modified_secs};
 
 /// Un nouveau fichier sur le disque : chemin, taille, date (secondes, en texte).
 type NewFile = (String, i64, Option<String>);
@@ -22,7 +23,7 @@ type NewFile = (String, i64, Option<String>);
 /// Fichiers disparus et nouveaux de même taille et même date, quand chacun n'a qu'un seul vis-à-vis.
 /// Plusieurs candidats (copies identiques) : rien, on ne devine pas.
 fn pair_renames(missing: &[FileFingerprint], new: &[NewFile]) -> Vec<(FileFingerprint, String)> {
-    let key = |size: i64, date: &Option<String>| date.clone().map(|d| (size, d));
+    let key = |size: i64, date: &Option<String>| date.as_deref().map(|d| (size, audio_stamp(d).to_string()));
     let mut gone: HashMap<(i64, String), Vec<&FileFingerprint>> = HashMap::new();
     for f in missing {
         if let Some(k) = key(f.size, &f.modified_at) {
@@ -57,9 +58,30 @@ fn same_track(old: &FileFingerprint, title: Option<&str>, artist: Option<&str>, 
     agree(old.title.as_deref(), title) && agree(old.artist.as_deref(), artist) && durations
 }
 
+/// Les pistes CUE d'un même fichier comptent pour ce fichier : une seule empreinte, taille entière.
+/// Sans titre ni durée : la feuille n'en donne pas pour l'ensemble. Rend aussi les pistes par fichier.
+fn group_cue_tracks(known: Vec<FileFingerprint>) -> (Vec<FileFingerprint>, HashMap<String, Vec<FileFingerprint>>) {
+    let (tracks, mut files): (Vec<_>, Vec<_>) = known.into_iter().partition(|f| virtual_path::is_virtual(&f.path));
+    let mut parts: HashMap<String, Vec<FileFingerprint>> = HashMap::new();
+    for track in tracks {
+        parts.entry(real_path(&track.path).to_string()).or_default().push(track);
+    }
+    for (audio, tracks) in &parts {
+        files.push(FileFingerprint {
+            path: audio.clone(),
+            size: tracks.iter().map(|t| t.size).sum(),
+            title: None,
+            artist: None,
+            duration: None,
+            ..tracks[0].clone()
+        });
+    }
+    (files, parts)
+}
+
 /// Fait suivre chaque piste vers son nouveau chemin (fichier, cache, historique, J'aime, file),
 /// puis le dossier de l'album quand il a entièrement déménagé. Rend le nombre de pistes suivies.
-async fn apply_relinks(pool: &SqlitePool, pairs: &[(FileFingerprint, String)]) -> usize {
+async fn apply_relinks(pool: &SqlitePool, pairs: &[(FileFingerprint, String)], parts: &HashMap<String, Vec<FileFingerprint>>) -> usize {
     let mut done = 0;
     let mut albums: HashSet<String> = HashSet::new();
     for (old, new) in pairs {
@@ -70,6 +92,11 @@ async fn apply_relinks(pool: &SqlitePool, pairs: &[(FileFingerprint, String)]) -
         let relinked = async {
             let mut tx = pool.begin().await?;
             TrackPathRepository::repoint(&mut tx, &old.path, new).await?;
+            for track in parts.get(&old.path).into_iter().flatten() {
+                if let Some((_, number)) = virtual_path::parse(&track.path) {
+                    TrackPathRepository::repoint(&mut tx, &track.path, &virtual_path::build(new, number)).await?;
+                }
+            }
             tx.commit().await
         }
         .await;
@@ -106,10 +133,11 @@ pub async fn relink_renamed(
 ) -> Result<usize, AppError> {
     let known = LibraryFilesRepository::find_fingerprints(pool, library_id)
         .await?;
+    let (known, parts) = group_cue_tracks(known);
     let all_known: HashSet<String> = LibraryFilesRepository::find_paths_by_library(pool, library_id)
         .await?
         .into_iter()
-        .map(|(_, p)| p)
+        .map(|(_, p)| real_path(&p).to_string())
         .collect();
     let seen: HashSet<&str> = listed.iter().filter_map(|p| p.to_str()).collect();
     let missing: Vec<FileFingerprint> = known
@@ -143,7 +171,7 @@ pub async fn relink_renamed(
     })
     .await?;
 
-    let done = apply_relinks(pool, &confirmed).await;
+    let done = apply_relinks(pool, &confirmed, &parts).await;
     if done > 0 {
         log::info!("📁 {done} fichier(s) renommé(s) ou déplacé(s) suivi(s) : notes, écoutes et playlists gardées");
     }
@@ -166,8 +194,9 @@ pub async fn remove_missing_files(
     let gone: Vec<(String, String)> = known
         .into_iter()
         .filter(|(_, path)| {
-            let p = Path::new(path);
-            p.starts_with(dir) && !seen.contains(path.as_str()) && !unreadable.iter().any(|u| p.starts_with(u))
+            // Une piste CUE est là tant que son fichier audio est là.
+            let p = Path::new(real_path(path));
+            p.starts_with(dir) && !seen.contains(real_path(path)) && !unreadable.iter().any(|u| p.starts_with(u))
         })
         .collect();
     if gone.is_empty() {
@@ -271,7 +300,7 @@ mod tests {
             (fp("/m/un/1.flac", 1, "1", "t"), "/m/Un (2020)/1.flac".to_string()),
             (fp("/m/un/2.flac", 1, "1", "t"), "/m/Un (2020)/2.flac".to_string()),
         ];
-        assert_eq!(apply_relinks(&pool, &pairs).await, 2);
+        assert_eq!(apply_relinks(&pool, &pairs, &HashMap::new()).await, 2);
 
         let (rating, plays): (f64, i64) = sqlx::query_as("SELECT rating, play_count FROM library_tracks lt JOIN library_files lf ON lf.id = lt.file_id WHERE lf.path = '/m/Un (2020)/1.flac'")
             .fetch_one(&pool).await.unwrap();

@@ -24,6 +24,7 @@ use crate::core::audio_metadata::injector::edit::TagEdit;
 use crate::core::audio_metadata::injector::flac_container;
 use crate::core::audio_metadata::injector::mp3_container;
 use crate::core::audio_metadata::injector::mp4_container;
+use crate::core::cue::virtual_path::is_virtual_path;
 
 /// Formats dont on sait réécrire les métadonnées.
 ///
@@ -55,6 +56,8 @@ pub enum InjectError {
     /// référencée qui n'existe pas dans le fichier. Faute de l'appelant, pas
     /// du fichier : on refuse plutôt que d'écrire un résultat approximatif.
     InvalidRequest(String),
+    /// Piste d'une feuille CUE : écrire toucherait le fichier de tout l'album.
+    CueTrack,
     /// Échec d'entrée/sortie (droits, disque plein, fichier verrouillé…).
     Io(String),
 }
@@ -64,6 +67,7 @@ impl From<InjectError> for crate::helper::error::app_error::AppError {
         match e {
             InjectError::Io(m) => Self::File(std::io::ErrorKind::Other, m),
             InjectError::UnsupportedFormat(_) => Self::Code(crate::helper::error::app_error::ErrorCode::TagsUnsupportedFormat),
+            InjectError::CueTrack => Self::Code(crate::helper::error::app_error::ErrorCode::CueTrackReadOnly),
             InjectError::Malformed(m) => Self::File(std::io::ErrorKind::InvalidData, m),
             InjectError::InvalidRequest(m) => Self::Text(m),
         }
@@ -78,6 +82,7 @@ impl std::fmt::Display for InjectError {
             }
             InjectError::Malformed(m) => write!(f, "unreadable or malformed file: {m}"),
             InjectError::InvalidRequest(m) => write!(f, "edit refused: {m}"),
+            InjectError::CueTrack => write!(f, "CUE track: tags are read-only"),
             InjectError::Io(m) => write!(f, "write error: {m}"),
         }
     }
@@ -102,6 +107,9 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
         return Ok(());
     }
 
+    if is_virtual_path(path) {
+        return Err(InjectError::CueTrack);
+    }
     if !path.is_file() {
         return Err(InjectError::Io(format!(
             "file not found: {}",
@@ -132,6 +140,9 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
 /// Un fichier renommé en `.mp3` mais qui n'en est pas un doit être refusé
 /// **avant** qu'on n'y écrive quoi que ce soit.
 pub fn detect_writable(path: &Path) -> WritableFormat {
+    if is_virtual_path(path) {
+        return WritableFormat::Unsupported;
+    }
     let ext = path
         .extension()
         .and_then(|s| s.to_str())

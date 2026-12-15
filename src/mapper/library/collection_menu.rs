@@ -1,5 +1,6 @@
 use crate::models::library::*;
 use crate::app::music_app::MusicApp;
+use crate::core::cue::virtual_path::real_path;
 use karbon_ui::intl::t;
 
 impl CollectionMenu {
@@ -39,6 +40,7 @@ pub fn reveal_label() -> String {
 /// dossier commun est une racine de bibliothèque.
 pub(crate) fn reveal_target(paths: &[&str], roots: &[&str]) -> Option<String> {
     use std::path::Path;
+    let paths: Vec<&str> = paths.iter().map(|p| real_path(p)).collect();
     let first = *paths.first()?;
     let mut common = Path::new(first).parent()?.to_path_buf();
     for p in &paths[1..] {

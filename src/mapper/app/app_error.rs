@@ -56,6 +56,8 @@ impl ErrorCode {
             Self::NoServerPlaylists => "errors.no_server_playlists",
             Self::TwoArtistsNeeded => "errors.two_artists_needed",
             Self::NoLyricsToSave => "errors.no_lyrics_to_save",
+            Self::CueTrackReadOnly => "errors.cue_track_read_only",
+            Self::CueTrackNotPlayable => "errors.cue_track_not_playable",
             Self::BatchNotFound => "errors.batch_not_found",
             Self::NotAnExport => "errors.not_an_export",
             Self::ExportTooNew => "errors.export_too_new",

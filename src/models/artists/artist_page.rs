@@ -11,6 +11,8 @@ pub struct ArtistPage {
     pub tracks: Vec<TrackListRow>,
     pub albums: Vec<AlbumListRow>,
     pub similar: Vec<ArtistListRow>,
+    /// Aussi compositeur : son nom et son nombre d'albums.
+    pub composer: Option<(String, usize)>,
     pub loading_tracks: bool,
     pub loading_albums: bool,
     pub error: bool,

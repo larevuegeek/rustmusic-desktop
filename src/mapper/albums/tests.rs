@@ -150,3 +150,13 @@ fn a_remembered_sort_reads_back() {
     assert_eq!(read_sort_setting("up:year"), None);
     assert_eq!(read_sort_setting("asc:"), None);
 }
+
+#[test]
+fn see_all_appears_only_when_albums_overflow() {
+    use super::carousel_overflows;
+    // Cinq cartes de 165 px et leurs écarts : 897 px.
+    assert!(!carousel_overflows(5, 1047.));
+    assert!(carousel_overflows(6, 1047.));
+    assert!(!carousel_overflows(0, 500.));
+    assert!(carousel_overflows(22, 2400.));
+}

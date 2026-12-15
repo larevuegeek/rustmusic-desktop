@@ -14,6 +14,10 @@ pub async fn get_composers(state: State<'_, AppState>, library_id: i64) -> Resul
     composer::list(&state.pool, library_id).await.map_err(AppError::from)
 }
 
+pub async fn get_composer_of_artist(state: State<'_, AppState>, library_id: i64, artist_id: String) -> Result<Option<ComposerView>, AppError> {
+    composer::of_artist(&state.pool, library_id, &artist_id).await.map_err(AppError::from)
+}
+
 pub async fn get_tracks_by_composer(state: State<'_, AppState>, library_id: i64, name: String) -> Result<Vec<TrackListRow>, AppError> {
     composer::tracks(&state.pool, library_id, &name).await.map_err(AppError::from)
 }

@@ -9,7 +9,7 @@ use serde::Serialize;
 use sqlx::SqlitePool;
 
 use crate::commands::playlist::playlist_command::tracks_of;
-use crate::core::playlist::m3u::{self, M3uEntry};
+use crate::core::playlist::m3u;
 use crate::repository::settings::settings_repository::SettingsRepository;
 
 pub const DIR_KEY: &str = "playlist_export_dir";
@@ -122,24 +122,17 @@ pub async fn run(pool: &SqlitePool) -> ExportReport {
         };
         let mut entries = Vec::with_capacity(tracks.len());
         for t in &tracks {
-            let Some(path) = t.path.clone().filter(|p| !p.starts_with(crate::core::remote::SCHEME)) else {
+            let Some(mut entry) = super::m3u_service::entry(pool, t).await else {
                 report.skipped += 1;
                 continue;
             };
-            let written_path = if opts.relative {
-                m3u::relative_path(&dir_str, &path).unwrap_or_else(|| {
-                    report.absolute += 1;
-                    path.clone()
-                })
-            } else {
-                path.clone()
-            };
-            let label = match (&t.artist_name, &t.title) {
-                (Some(a), Some(ti)) => format!("{a} - {ti}"),
-                (None, Some(ti)) => ti.clone(),
-                _ => Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
-            };
-            entries.push(M3uEntry { path: written_path, duration: t.duration, label });
+            if opts.relative {
+                match m3u::relative_path(&dir_str, &entry.path) {
+                    Some(relative) => entry.path = relative,
+                    None => report.absolute += 1,
+                }
+            }
+            entries.push(entry);
         }
         report.playlists += 1;
         report.tracks += entries.len();

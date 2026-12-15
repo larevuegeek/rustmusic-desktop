@@ -58,8 +58,8 @@ impl MusicApp {
                 self.network_player_error(payload.as_str().unwrap_or_default().to_string());
                 true
             }
-            "podcast-error" | "server-play-error" => {
-                let title = if name == "podcast-error" { "podcasts.error_play" } else { "servers.error_play" };
+            "podcast-error" | "server-play-error" | "cue-play-error" => {
+                let title = if name == "server-play-error" { "servers.error_play" } else { "podcasts.error_play" };
                 self.play_error(title, payload.as_str().unwrap_or_default());
                 true
             }
@@ -206,7 +206,7 @@ impl MusicApp {
                 self.offline_load();
                 false
             }
-            "podcasts-updated" | "radios-recent-updated" => {
+            "podcasts-updated" | "radios-recent-updated" | "library-cue-split" => {
                 self.load_profile_data();
                 true
             }

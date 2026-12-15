@@ -138,6 +138,9 @@ const FOLDER_TRACKS: &str = r#"
             LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
 "#;
 
+/// Pistes d'une feuille CUE : rangées sous leur fichier, le numéro de piste départage ensuite.
+const FILE_ORDER: &str = "CASE WHEN instr(lf.path, '#cue/') > 0 THEN rtrim(lf.path, '0123456789') ELSE lf.path END";
+
 pub struct LibraryTrackRepository;
 
 impl LibraryTrackRepository {
@@ -176,6 +179,27 @@ impl LibraryTrackRepository {
         records
     }
 
+
+    /// Fichiers audio découpés par une feuille CUE, parmi `paths` : leurs pistes, dans l'ordre.
+    pub async fn find_cue_entries(pool: &SqlitePool, library_id: i64, paths: &[String]) -> std::collections::HashMap<String, Vec<PathRecord>> {
+        let mut found = std::collections::HashMap::new();
+        for path in paths {
+            let pieces: Vec<String> = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? AND path > ? || '#cue/' AND path < ? || '#cue0'")
+                .bind(library_id)
+                .bind(path)
+                .bind(path)
+                .fetch_all(pool)
+                .await
+                .unwrap_or_default();
+            if pieces.is_empty() {
+                continue;
+            }
+            let mut lines: Vec<PathRecord> = Self::find_entries_by_paths(pool, Some(library_id), &pieces).await.into_values().collect();
+            lines.sort_by_key(|l| crate::core::cue::virtual_path::parse(&l.path).map_or(0, |(_, n)| n));
+            found.insert(path.clone(), lines);
+        }
+        found
+    }
 
     /// Pistes dont le chemin commence par `prefix` (séparateur final compris), dans l'ordre des chemins.
     pub async fn find_under_prefix(pool: &SqlitePool, library_id: i64, prefix: &str) -> Result<Vec<FolderTrackRow>, sqlx::Error> {
@@ -329,6 +353,24 @@ impl LibraryTrackRepository {
             .bind(track_id)
             .execute(exec)
             .await?;
+        Ok(())
+    }
+
+    /// Note et J'aime de `from` repris par `to`, sans effacer les siens.
+    pub async fn inherit_opinion<'e, E>(exec: E, from: &str, to: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query(
+            "UPDATE library_tracks SET rating = COALESCE(library_tracks.rating, old.rating),
+                    favorite = MAX(COALESCE(library_tracks.favorite, 0), COALESCE(old.favorite, 0))
+             FROM (SELECT rating, favorite FROM library_tracks WHERE id = ?1) AS old
+             WHERE library_tracks.id = ?2 AND (old.rating IS NOT NULL OR old.favorite)",
+        )
+        .bind(from)
+        .bind(to)
+        .execute(exec)
+        .await?;
         Ok(())
     }
 
@@ -754,7 +796,7 @@ impl LibraryTrackRepository {
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>
     {
-        let sql = format!("{FOLDER_TRACKS} WHERE lt.library_id = ? AND lf.library_dir_id = ? ORDER BY lf.path, lt.disc_number, lt.track_number");
+        let sql = format!("{FOLDER_TRACKS} WHERE lt.library_id = ? AND lf.library_dir_id = ? ORDER BY {FILE_ORDER}, lt.disc_number, lt.track_number");
         sqlx::query_as::<_, TrackListRow>(sqlx::AssertSqlSafe(sql))
             .bind(library_id)
             .bind(dir_id)
@@ -774,7 +816,7 @@ impl LibraryTrackRepository {
         // Préfixe exact suivi d'un séparateur : « Muse » n'attrape pas « Muse 2 », et LIKE n'aurait rien à échapper.
         let base = folder.trim_end_matches(['/', '\\']);
         let (windows, unix) = (format!("{base}\\"), format!("{base}/"));
-        let sql = format!("{FOLDER_TRACKS} WHERE lt.library_id = ? AND (substr(lf.path, 1, length(?)) = ? OR substr(lf.path, 1, length(?)) = ?) ORDER BY lf.path, lt.disc_number, lt.track_number");
+        let sql = format!("{FOLDER_TRACKS} WHERE lt.library_id = ? AND (substr(lf.path, 1, length(?)) = ? OR substr(lf.path, 1, length(?)) = ?) ORDER BY {FILE_ORDER}, lt.disc_number, lt.track_number");
         sqlx::query_as::<_, TrackListRow>(sqlx::AssertSqlSafe(sql))
             .bind(library_id)
             .bind(&windows)

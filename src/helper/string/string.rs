@@ -199,6 +199,7 @@ pub fn display_title(title: Option<&str>, path: &str, fallback: &str) -> String 
     if let Some(t) = title.filter(|t| !t.trim().is_empty()) {
         return t.to_string();
     }
+    let path = crate::core::cue::virtual_path::real_path(path);
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
     if stem.trim().is_empty() {
