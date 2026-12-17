@@ -209,9 +209,10 @@ pub mod subsonic {
     pub mod stream;
 }
 pub mod cue;
-/// Listes de lecture en fichier (.m3u, .m3u8).
+/// Listes de lecture en fichier (.m3u, .m3u8, .xspf).
 pub mod playlist {
     pub mod m3u;
+    pub mod xspf;
 }
 /// Suivi d'écoute en ligne (ListenBrainz, Last.fm).
 pub mod scrobble {

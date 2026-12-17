@@ -10,6 +10,7 @@ use sqlx::SqlitePool;
 use crate::core::cue::model::frames_to_seconds;
 use crate::core::cue::virtual_path;
 use crate::core::playlist::m3u::{self, CuePart, M3uEntry};
+use crate::core::playlist::xspf;
 use crate::query::playlist::playlist_track_row::PlaylistTrackRow;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::repository::playlist::playlist_item_repository::PlaylistItemRepository;
@@ -58,10 +59,35 @@ async fn free_name(pool: &SqlitePool, profile_id: i64, wanted: &str) -> Result<S
 }
 
 /// Une liste devient une playlist de « Cet ordinateur » ; les morceaux absents de la bibliothèque sont comptés.
+/// Accepte `.m3u`, `.m3u8` et `.xspf` (VLC).
 pub async fn import(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<M3uImport, AppError> {
+    import_inner(pool, profile_id, file, false).await
+}
+
+/// Importe une liste découverte lors d'un scan de dossier si aucune playlist du même nom n'existe déjà.
+/// Ne crée pas de playlist vide si aucun morceau ne correspond.
+pub async fn import_if_new(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<Option<M3uImport>, AppError> {
+    let stem = file_stem_name(file);
+    if PlaylistRepository::find_id_by_name(pool, profile_id, &stem).await?.is_some() {
+        return Ok(None);
+    }
+    let res = import_inner(pool, profile_id, file, true).await?;
+    Ok((res.added > 0).then_some(res))
+}
+
+fn file_stem_name(file: &Path) -> String {
+    file.file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Playlist".into())
+}
+
+async fn import_inner(pool: &SqlitePool, profile_id: i64, file: &Path, skip_empty: bool) -> Result<M3uImport, AppError> {
     let text = read_text(file)?;
     let base = file.parent().unwrap_or(Path::new(""));
-    let paths = m3u::parse(&text, base);
+    let is_xspf = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("xspf"));
+    let paths = if is_xspf { xspf::parse(&text, base) } else { m3u::parse(&text, base) };
     let (exact, tails) = local_index(pool, profile_id).await?;
 
     let mut ids: Vec<String> = Vec::new();
@@ -76,8 +102,11 @@ pub async fn import(pool: &SqlitePool, profile_id: i64, file: &Path) -> Result<M
         }
     }
 
-    let stem = file.file_stem().map(|s| s.to_string_lossy().into_owned()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Playlist".into());
-    let name = free_name(pool, profile_id, stem.trim()).await?;
+    let stem = file_stem_name(file);
+    if skip_empty && ids.is_empty() {
+        return Ok(M3uImport { name: stem, playlist_id: 0, added: 0, missing });
+    }
+    let name = free_name(pool, profile_id, &stem).await?;
     let playlist = PlaylistRepository::insert_playlist(pool, profile_id, None, name.clone(), None, "#8b5cf6".into(), "mynaui:music".into(), None, 0, 0)
         .await
         ?;

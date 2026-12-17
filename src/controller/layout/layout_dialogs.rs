@@ -103,7 +103,7 @@ impl MusicApp {
             Choice::BackupImport => FileDialog::open_file()
                 .title(t("settings.import_dialog_title"))
                 .filter(t("settings.export_file_type"), &["json"]),
-            Choice::M3uImport => FileDialog::open_files().title(t("playlists_view.import_m3u")).filter("M3U", &["m3u", "m3u8"]),
+            Choice::M3uImport => FileDialog::open_files().title(t("playlists_view.import_m3u")).filter("Playlists", &["m3u", "m3u8", "xspf"]),
             Choice::M3uExport(id) => {
                 let name = self.data.playlists.iter().find(|p| p.id == *id).map(|p| p.name.as_str()).unwrap_or("playlist");
                 FileDialog::save_file()

@@ -52,7 +52,7 @@ pub fn parse(text: &str, base: &Path) -> Vec<PathBuf> {
 }
 
 /// Une ligne de chemin ; `None` pour une adresse web.
-fn resolve(l: &str, base: &Path) -> Option<PathBuf> {
+pub(crate) fn resolve(l: &str, base: &Path) -> Option<PathBuf> {
     if let Some(rest) = l.strip_prefix("file://") {
         // file:///C:/Musique/a%20b.flac ou file:///home/x/a.flac
         let decoded = urlencoding::decode(rest).map(|s| s.into_owned()).unwrap_or_else(|_| rest.to_string());

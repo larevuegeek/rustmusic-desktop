@@ -158,6 +158,16 @@ impl LibraryRepository {
         .await
     }
 
+    pub async fn profile_id_of<'e, E>(exec: E, library_id: i64) -> Result<Option<i64>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_scalar::<_, i64>("SELECT profil_id FROM library WHERE id = ?")
+            .bind(library_id)
+            .fetch_optional(exec)
+            .await
+    }
+
     pub async fn find_libraries_by_profile_id<'e, E>(
         exec: E,
         profile_id: i64,

@@ -20,6 +20,29 @@ pub fn read_dir_deep_with_progress(
     unreadable: &mut Vec<PathBuf>,
     on_progress: &mut dyn FnMut(usize) -> bool,
 ) -> bool {
+    read_dir_deep_inner(directory, files, sheets, None, unreadable, on_progress)
+}
+
+/// Variante qui recueille aussi les listes `.xspf` (VLC) trouvées lors du parcours.
+pub fn read_dir_deep_with_playlists(
+    directory: &str,
+    files: &mut Vec<PathBuf>,
+    sheets: &mut Vec<PathBuf>,
+    playlists: &mut Vec<PathBuf>,
+    unreadable: &mut Vec<PathBuf>,
+    on_progress: &mut dyn FnMut(usize) -> bool,
+) -> bool {
+    read_dir_deep_inner(directory, files, sheets, Some(playlists), unreadable, on_progress)
+}
+
+fn read_dir_deep_inner(
+    directory: &str,
+    files: &mut Vec<PathBuf>,
+    sheets: &mut Vec<PathBuf>,
+    mut playlists: Option<&mut Vec<PathBuf>>,
+    unreadable: &mut Vec<PathBuf>,
+    on_progress: &mut dyn FnMut(usize) -> bool,
+) -> bool {
     let mut visited: HashSet<PathBuf> = HashSet::new();
     let mut stack: Vec<PathBuf> = vec![PathBuf::from(directory)];
 
@@ -57,6 +80,10 @@ pub fn read_dir_deep_with_progress(
                 }
             } else if is_cue(&path) {
                 sheets.push(path);
+            } else if is_xspf(&path) {
+                if let Some(list) = playlists.as_deref_mut() {
+                    list.push(path);
+                }
             }
         }
         if partial {
@@ -71,6 +98,10 @@ pub fn read_dir_deep_with_progress(
 
 pub fn is_cue(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("cue"))
+}
+
+pub fn is_xspf(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("xspf"))
 }
 
 /// Corbeille et données système Windows : jamais de musique, parfois des milliers d'entrées.

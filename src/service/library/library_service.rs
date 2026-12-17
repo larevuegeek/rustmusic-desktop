@@ -16,7 +16,7 @@ use crate::entity::library::library_cache::{LibraryCache, LibraryCacheCreate};
 use crate::entity::library::library_dirs::{LibraryDir, LibraryDirCreate};
 use crate::entity::library::library_track::{LibraryTrack, LibraryTrackCreate};
 use crate::entity::library::library_track_artist::LibraryTrackArtistCreate;
-use crate::helper::files::reader::read_dir_deep_with_progress;
+use crate::helper::files::reader::read_dir_deep_with_playlists;
 use crate::helper::task::{Task, TaskToken};
 use crate::helper::library::thumbnail_helper::{migrate_old_thumbnails, thumbnail_saver};
 use crate::helper::string::string::{normalize_name, normalize_sort_name, plausible_year, split_artists};
@@ -397,15 +397,31 @@ pub async fn save_dir_to_library(
         if let Err(e) = crate::service::library::missing_files::remove_missing_files(pool_api, library_id, &directory, &listing.files, &listing.unreadable).await {
             log::warn!("📁 Fichiers disparus de {directory} non retirés : {e}");
         }
+        import_discovered_playlists(pool_api, library_id, &listing.playlists).await;
     }
     Ok(tracks)
 }
 
-/// Fichiers audio et feuilles CUE d'un dossier, et ses sous-dossiers illisibles (leurs fichiers manquent à `files`).
+async fn import_discovered_playlists(pool: &SqlitePool, library_id: i64, playlists: &[PathBuf]) {
+    if playlists.is_empty() {
+        return;
+    }
+    let Ok(Some(profile_id)) = crate::repository::library::library_repository::LibraryRepository::profile_id_of(pool, library_id).await else {
+        return;
+    };
+    for path in playlists {
+        if let Err(e) = crate::service::playlist::m3u_service::import_if_new(pool, profile_id, path).await {
+            log::warn!("📋 Playlist XSPF ignorée ({}) : {e}", path.display());
+        }
+    }
+}
+
+/// Fichiers audio, feuilles CUE et playlists XSPF d'un dossier, et ses sous-dossiers illisibles (leurs fichiers manquent à `files`).
 #[derive(Default)]
 pub struct Listing {
     pub files: Vec<PathBuf>,
     pub sheets: Vec<PathBuf>,
+    pub playlists: Vec<PathBuf>,
     pub unreadable: Vec<PathBuf>,
 }
 
@@ -425,9 +441,10 @@ pub async fn list_files(
         };
         let mut files: Vec<PathBuf> = Vec::new();
         let mut sheets: Vec<PathBuf> = Vec::new();
+        let mut playlists: Vec<PathBuf> = Vec::new();
         let mut unreadable: Vec<PathBuf> = Vec::new();
         let mut last_one: Option<Instant> = None;
-        let complet = read_dir_deep_with_progress(&directory, &mut files, &mut sheets, &mut unreadable, &mut |found| {
+        let complet = read_dir_deep_with_playlists(&directory, &mut files, &mut sheets, &mut playlists, &mut unreadable, &mut |found| {
             if last_one.map_or(true, |t| t.elapsed() >= std::time::Duration::from_millis(100)) {
                 last_one = Some(Instant::now());
                 emit(found);
@@ -435,7 +452,7 @@ pub async fn list_files(
             !IMPORT.is_cancel_requested()
         });
         emit(files.len());
-        complet.then_some(Listing { files, sheets, unreadable })
+        complet.then_some(Listing { files, sheets, playlists, unreadable })
     })
     .await
     .ok()
