@@ -399,7 +399,7 @@ pub async fn list_directory(
                 track_id: None,
                 preview: None,
             });
-        } else if file_type.is_file() {
+        } else if file_type.is_file() || (file_type.is_symlink() && entry_path.is_file()) {
             let ext = entry_path.extension()
                 .and_then(|e| e.to_str())
                 .map(|e| e.to_lowercase());
