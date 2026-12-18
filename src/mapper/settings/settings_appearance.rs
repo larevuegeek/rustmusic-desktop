@@ -46,6 +46,15 @@ pub const LIBRARY_TABS: [(&str, &str); 10] = [
     ("workshop", "workshop.short"),
 ];
 
+/// Les mêmes onglets, dans l'ordre d'origine.
+pub(crate) fn default_order(keys: &[&'static str]) -> Vec<&'static str> {
+    LIBRARY_TABS.iter().map(|(k, _)| *k).filter(|k| keys.contains(k)).collect()
+}
+
+pub(crate) fn tab_label(key: &str) -> String {
+    LIBRARY_TABS.iter().find(|(k, _)| *k == key).map(|(_, label)| t(label)).unwrap_or_default()
+}
+
 /// Un bouton masquable : réglage, libellé, icônes du vrai bouton.
 type ShownSpec = (&'static str, &'static str, &'static [&'static str]);
 
@@ -196,6 +205,17 @@ impl MusicApp {
         self.data.tab_keys()
     }
 
+    /// L'onglet peut être masqué : il reste une section de bibliothèque sans lui.
+    pub(crate) fn tab_hideable(&self, key: &str) -> bool {
+        self.library_tab_keys().iter().any(|k| *k != key && crate::models::app::Section::from_key(k).is_some())
+    }
+
+    /// L'ordre des onglets a été changé : « Ordre par défaut » est proposé.
+    pub(crate) fn tabs_reordered(&self) -> bool {
+        let keys = self.library_tab_keys();
+        default_order(&keys) != keys
+    }
+
     pub(crate) fn settings_appearance(&self) -> Vec<OptionGroup> {
         let s = |k: &str| self.setting_or_default(k);
         let theme = s("theme");
@@ -312,22 +332,7 @@ impl MusicApp {
             t("settings.library_nav_hint"),
             placements.iter().map(|(_, k)| t(k)).collect::<Vec<_>>().join(" ")
         );
-        let kept_items = self.library_tab_keys();
-        let tabs = LIBRARY_TABS
-            .iter()
-            .map(|(k, key)| {
-                let checked = kept_items.contains(k);
-                let last = checked && kept_items.len() == 1;
-                Pill {
-                    label: t(key),
-                    checked,
-                    disabled: last,
-                    title: last.then(|| t("settings.library_tabs_last")),
-                    msg: Msg::Settings(SettingsMsg::Tab(k)),
-                }
-            })
-            .collect();
-        let tabs_row = OptionRow::new("library_tabs", t("settings.library_tabs_shown"), t("settings.library_tabs_note"), Control::PillsBlock(tabs));
+        let tabs_row = OptionRow::new("library_tabs", t("settings.tabs_order"), t("settings.tabs_order_note"), Control::Block("library-tabs"));
         let tab_words = LIBRARY_TABS.iter().map(|(_, k)| t(k)).collect::<Vec<_>>().join(" ");
 
         // ─── Boutons affichés ───
@@ -364,6 +369,9 @@ impl MusicApp {
                 } else if *row == "buttons_top" && !self.visible("show_top_sidebar_toggle") {
                     // Masqué, il passe dans la barre latérale (#89).
                     t("settings.buttons_sidebar_toggle_moved")
+                } else if *row == "buttons_collapsed" && self.sidebar_empty_when_collapsed() {
+                    // Rien à montrer : repliée, elle disparaît.
+                    t("settings.buttons_collapsed_empty")
                 } else if current {
                     t("settings.buttons_current")
                 } else {

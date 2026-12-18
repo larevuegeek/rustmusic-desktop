@@ -6,7 +6,6 @@ use crate::helper::string::string::display_title;
 use crate::models::app::SleepTimer;
 use crate::models::app::Msg;
 use crate::commands::playback::queue_command;
-use crate::commands::playlist::playlist_command;
 use crate::entity::queue::queue_track::QueueTrack;
 use crate::app::music_app::*;
 
@@ -31,20 +30,8 @@ impl MusicApp {
             }
             Msg::PlayerAddToPlaylist(path) => return self.player_add_to_playlist(path),
             Msg::Like(path) => {
-                let Some(profile) = self.data.profile_id() else {
-                    return false;
-                };
-                let app = self.backend.app.clone();
-                if self.data.liked.remove(&path) {
-                    self.backend.fire(async move {
-                        let _ = playlist_command::remove_track_liked(app.state(), path, profile).await;
-                    });
-                } else {
-                    self.data.liked.insert(path.clone());
-                    self.backend.fire(async move {
-                        let _ = playlist_command::add_track_liked(app.state(), path, profile).await;
-                    });
-                }
+                let like = !self.data.is_liked(&path);
+                self.like_many(vec![path], like);
             }
             Msg::LikeMany(paths, like) => self.like_many(paths, like),
             Msg::Shuffle => self.toggle_shuffle(),
@@ -63,7 +50,10 @@ impl MusicApp {
                     });
                 }
             }
-            Msg::PlayQueue(index) => self.play_index(index),
+            Msg::PlayQueue(index) => {
+                self.views.queue_past.moved = false;
+                self.play_index(index);
+            }
             Msg::PlayPath(path) => {
                 if let Some(index) = self.data.queue.tracks.iter().position(|t| t.path == path) {
                     self.play_index(index);

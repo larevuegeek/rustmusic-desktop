@@ -14,7 +14,7 @@
                 <div class="mini-eq-3" class:eq-pause={!self.playing()}></div>
             </div>
         {:else if track.numbered}
-            <div class="text-[15px] tabular-nums text-(--rg-mu) group-hover:opacity-0">{track.number}</div>
+            <div class="text-[15px] tabular-nums whitespace-nowrap text-(--rg-mu) group-hover:opacity-0">{track.number}</div>
         {:else}
             <div class="text-[15px] tabular-nums text-(--rg-mu2) group-hover:opacity-0" title={t("album_view.no_number")}>{track.number}</div>
         {/if}
@@ -52,6 +52,7 @@
         {/if}
     </div>
 
+    {@include "../quality/VersionChip.ui"}
     <div class="w-12 shrink-0 text-right text-sm tabular-nums text-(--rg-mu)">{track.duration}</div>
 
     <div class="w-18 shrink-0 flex justify-end gap-0.5">

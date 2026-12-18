@@ -8,6 +8,7 @@ use crate::commands::playback::{player_command, queue_command, volume_command};
 use crate::entity::queue::queue_track::QueueTrack;
 use karbon_ui::ui::prelude::*;
 use crate::app::music_app::*;
+use crate::controller::quality::versions::album_files;
 use crate::models::app::Msg;
 use crate::query::track::track_list_row::TrackListRow;
 
@@ -19,7 +20,7 @@ impl MusicApp {
 
     pub(crate) fn set_status(&mut self, status: Status) {
         self.data.player.status = status;
-        self.backend.set_playing(status == Status::Playing || self.data.player.radio.is_some());
+        self.backend.set_playing(status == Status::Playing || self.data.player.radio.as_ref().is_some_and(|r| !r.stopped()));
         player_command::set_sleep_blocked(status == Status::Playing && self.data.flag_default_on("prevent_sleep"));
         self.media_controls_sync();
         self.track_notification_sync();
@@ -30,7 +31,7 @@ impl MusicApp {
         let Some(track) = self.data.queue.tracks.get(index).cloned() else {
             return;
         };
-        self.data.queue.current_index = index as i32;
+        self.queue_moved_to(index);
         if let Some(profile) = self.data.profile_id() {
             let app = self.backend.app.clone();
             self.backend.fire(async move {
@@ -99,7 +100,7 @@ impl MusicApp {
             .unwrap_or(0) as i32;
         self.data.queue.tracks = tracks.clone();
         self.data.queue.current_index = index;
-        self.views.queue_window.reset();
+        self.queue_place();
         self.backend.fire(async move {
             let _ = queue_command::replace_queue_tracks(app.state(), profile, tracks).await;
             let _ = queue_command::update_queue_state_index(app.state(), profile, index).await;
@@ -148,6 +149,7 @@ impl MusicApp {
         self.data.player.preparing = true;
         self.data.player.seek_when_ready = None;
         self.data.player.stale_output = false;
+        self.data.player.resuming_at = None;
         self.set_status(Status::Playing);
         let app = self.backend.app.clone();
         let details_path = path.clone();
@@ -182,6 +184,7 @@ impl MusicApp {
             return self.radio_toggle();
         }
         if self.data.player.status == Status::Paused && self.data.player.stale_output {
+            self.data.player.pause_seq += 1;
             self.restart_current(self.data.player.position);
             return;
         }
@@ -201,6 +204,11 @@ impl MusicApp {
             };
             self.set_status(next);
             self.backend.fire(async { player_command::pause_play().await });
+            self.data.player.pause_seq += 1;
+            self.data.player.resuming_at = None;
+            if next == Status::Paused {
+                self.release_output_later();
+            }
         } else if !self.data.queue.tracks.is_empty() {
             let index = usize::try_from(self.data.queue.current_index).unwrap_or(0);
             self.play_index(index.min(self.data.queue.tracks.len() - 1));
@@ -415,6 +423,7 @@ impl MusicApp {
     pub(crate) fn play_album_of(&mut self, path: String, from_start: bool) {
         let app = self.backend.app.clone();
         let paths = vec![path.clone()];
+        let groups: std::collections::HashMap<String, Vec<String>> = self.data.versions.song(&path).map(|s| s.files.iter().map(|f| (f.album.clone(), self.data.versions.cards_of(&f.album))).collect()).unwrap_or_default();
         self.backend.call(
             async move {
                 let places = library_command::get_track_locations(app.state(), paths).await.unwrap_or_default();
@@ -424,9 +433,11 @@ impl MusicApp {
                 let Some(album) = place.library_album_id else {
                     return Vec::new();
                 };
-                library_command::get_tracks_by_album(app.state(), place.library_id, album).await.unwrap_or_default()
+                let cards = groups.get(&album).cloned().unwrap_or_else(|| vec![album]);
+                album_files(&app, place.library_id, cards).await
             },
             move |me, tracks| {
+                let tracks = me.data.versions.shown(tracks, Some(&path));
                 if tracks.is_empty() {
                     return me.update(Msg::PlayPath(path));
                 }
@@ -443,13 +454,13 @@ impl MusicApp {
             return;
         };
         let app = self.backend.app.clone();
+        let cards = self.data.versions.cards_of(&album_id);
         self.backend.call(
-            async move { library_command::get_tracks_by_album(app.state(), library, album_id).await },
+            async move { album_files(&app, library, cards).await },
             |me, tracks| {
-                if let Ok(tracks) = tracks {
-                    if let Some(first) = tracks.first().map(|t| t.path.clone()) {
-                        me.play_tracks_view(tracks, &first);
-                    }
+                let tracks = me.data.versions.shown(tracks, None);
+                if let Some(first) = tracks.first().map(|t| t.path.clone()) {
+                    me.play_tracks_view(tracks, &first);
                 }
                 true
             },

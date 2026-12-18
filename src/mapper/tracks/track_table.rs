@@ -3,6 +3,7 @@
 use crate::models::tracks::*;
 use crate::mapper::tracks::*;
 use crate::models::app::Route;
+use crate::models::quality::VersionScope;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -25,6 +26,16 @@ impl Row {
         format!("row.more.{}", self.n)
     }
 
+    /// Ancre du menu des qualités de la ligne.
+    pub fn version_id(&self) -> String {
+        format!("row.version.{}", self.n)
+    }
+
+    /// « 24/96 » : le palier et le chevron prennent la place du format.
+    pub fn version_text(&self) -> &str {
+        self.short.split_once(' ').map_or(self.short.as_str(), |(_, depth)| depth)
+    }
+
     /// « Album · 1994 », ou l'album seul sans année.
     pub fn album_line(&self) -> String {
         if self.year.is_empty() {
@@ -39,7 +50,7 @@ impl std::hash::Hash for Row {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         (self.n, self.first, &self.id, &self.title, &self.artist, &self.artist_route, &self.album, &self.album_route).hash(h);
         (&self.year, &self.cover, &self.number, self.in_progress, self.played, self.liked, self.tier).hash(h);
-        (&self.tier_label, &self.details, &self.short, self.rating.to_bits(), self.rated, &self.cells).hash(h);
+        (&self.tier_label, &self.details, &self.short, self.rating.to_bits(), self.rated, &self.cells, &self.version).hash(h);
         for cell in self.cells.iter().skip(variable_columns()) {
             cell.width.to_bits().hash(h);
         }
@@ -97,12 +108,28 @@ impl MusicApp {
     pub fn track_table(
         &self,
         tracks: &[TrackListRow],
-        detailed: bool,
         sort_key: Option<&str>,
         asc: bool,
         positions: bool,
     ) -> Table {
-        self.track_table_at(tracks, 0, detailed, sort_key, asc, positions)
+        self.track_table_at(tracks, 0, sort_key, asc, positions)
+    }
+
+    /// `track_table` d'une section de page : seules les lignes qui entourent la vue.
+    pub(crate) fn section_table(
+        &self,
+        windows: &crate::models::shared::SectionWindows,
+        (section, before): (usize, usize),
+        tracks: &[TrackListRow],
+        sort_key: Option<&str>,
+        asc: bool,
+        positions: bool,
+    ) -> Table {
+        let range = windows.range(section, before, tracks.len(), 1);
+        let start = range.start;
+        let mut table = self.track_table_at(&tracks[range], start, sort_key, asc, positions);
+        table.window = Some((tracks.len(), start, section));
+        table
     }
 
     /// `track_table` d'une fenêtre qui commence au rang `base` de la liste entière.
@@ -110,11 +137,14 @@ impl MusicApp {
         &self,
         tracks: &[TrackListRow],
         base: usize,
-        detailed: bool,
         sort_key: Option<&str>,
         asc: bool,
         positions: bool,
     ) -> Table {
+        // Densité choisie : compacte, standard, ou aérée (détaillée, pochette et ligne d'infos).
+        let density = self.row_density();
+        let detailed = density == crate::models::albums::RowDensity::Airy;
+        let compact = density == crate::models::albums::RowDensity::Compact;
         const DETAIL: [&str; 6] = ["album", "quality", "year", "audio_format", "bits_per_sample", "sample_rate"];
         let mut keys = shown_keys(self.data.setting("track_columns"));
         // La case de la sélection prend la place du numéro : colonne « # » remise en tête
@@ -159,7 +189,9 @@ impl MusicApp {
             })
             .collect();
         let library = self.data.library_id.unwrap_or(0);
-        let playing_path = self.data.player.path.as_deref();
+        let playing_path = self.data.playing_in(tracks);
+        // Ailleurs, chaque fichier a sa ligne.
+        let versions = matches!(self.route(), Route::Album(_) | Route::Artist(_));
         let rows = tracks
             .iter()
             .enumerate()
@@ -215,15 +247,17 @@ impl MusicApp {
                     cloud: self.cloud_mark(&track.path),
                     unreachable: self.track_unreachable(&track.path),
                     played: in_progress && self.playing(),
-                    liked: self.data.liked.contains(&track.path),
+                    liked: self.data.is_liked(&track.path),
                     tier: tier_of,
                     tier_label: t(match tier_of {
+                        Tier::Dsd => "tracks_view.dsd",
                         Tier::Hires => "tracks_view.hires",
                         Tier::Lossless => "tracks_view.lossless",
                         Tier::Lossy => "tracks_view.lossy",
                     }),
                     details,
                     short: short_format(track.audio_format.as_deref(), track.bits_per_sample, track.sample_rate),
+                    version: (versions && self.data.versions.song(&track.path).is_some()).then(|| (track.path.clone(), self.version_open(&VersionScope::Song(track.path.clone())))),
                     rating: track.rating.unwrap_or(0.),
                     rated: track.rating.is_some(),
                     cells,
@@ -235,6 +269,7 @@ impl MusicApp {
             head,
             rows,
             detailed,
+            compact,
             filler: flexible.is_none(),
             target: None,
             window: None,

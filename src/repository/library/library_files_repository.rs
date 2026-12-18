@@ -1,7 +1,7 @@
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::entity::library::library_files::{AudioRow, FileFingerprint, LibraryFile};
+use crate::entity::library::library_files::{AudioRow, FileFingerprint, IncompleteRow, LibraryFile};
 use crate::entity::library::library_files::LibraryFileCreate;
 
 pub struct LibraryFilesRepository;
@@ -288,6 +288,41 @@ impl LibraryFilesRepository {
         .bind(seconds)
         .fetch_all(exec)
         .await
+    }
+
+    /// MP3 à qui il manque un titre, un artiste, un album, une année ou un genre (hors pistes CUE).
+    /// Avant 1900, l'année est souvent un jour-mois lu à sa place (#99) : relue aussi.
+    pub async fn find_incomplete_mp3<'e, E>(exec: E, library_id: i64) -> Result<Vec<IncompleteRow>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_as(
+            "SELECT lf.path, lf.library_dir_id, CAST(lf.modified_at AS TEXT) AS modified_at,
+                    lc.title, lc.artist, lc.album, lc.year, lc.genre
+             FROM library_files lf
+             JOIN library_tracks lt ON lt.file_id = lf.id
+             JOIN library_cache lc ON lc.id = lt.cache_id
+             WHERE lf.library_id = ? AND lf.status = 'indexed' AND lf.extension = 'mp3' AND lf.path NOT LIKE '%#cue/%'
+               AND (TRIM(COALESCE(lc.title, '')) = '' OR TRIM(COALESCE(lc.artist, '')) = '' OR TRIM(COALESCE(lc.album, '')) = ''
+                    OR CAST(COALESCE(lc.year, '') AS INTEGER) < 1900 OR TRIM(COALESCE(lc.genre, '')) = '')
+             ORDER BY lf.path",
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await
+    }
+
+    /// Le prochain enregistrement de ce fichier ne le croira pas inchangé.
+    pub async fn forget_date<'e, E>(exec: E, library_id: i64, path: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("UPDATE library_files SET modified_at = NULL WHERE library_id = ? AND path = ?")
+            .bind(library_id)
+            .bind(path)
+            .execute(exec)
+            .await?;
+        Ok(())
     }
 
     /// Empreintes des fichiers indexés de la bibliothèque, pour reconnaître un renommage.

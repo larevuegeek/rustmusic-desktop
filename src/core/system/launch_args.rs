@@ -16,6 +16,8 @@ const COMMANDS: &[(&str, &str)] = &[
     ("prev", "previous"),
     ("previous", "previous"),
     ("show", "show"),
+    ("hide", "hide"),
+    ("showhide", "showhide"),
     ("exit", "quit"),
     ("quit", "quit"),
 ];
@@ -47,17 +49,32 @@ pub fn remember_startup() {
     *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = cmds;
 }
 
-/// Une seule fois : l'interface les exécute à la fin de son démarrage.
+/// Commande de la fenêtre, pas de la lecture.
+pub fn is_window_command(command: &str) -> bool {
+    matches!(command, "show" | "hide" | "showhide")
+}
+
+/// `/hide` au lancement : RustMusic s'ouvre dans la barre système.
+pub fn starts_hidden() -> bool {
+    hidden_by(&PENDING.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+fn hidden_by(commands: &[&str]) -> bool {
+    commands.iter().rfind(|c| is_window_command(c)) == Some(&"hide")
+}
+
+/// Commandes de lecture, une seule fois : l'interface les exécute à la fin de son démarrage.
 pub fn take_launch_commands() -> Vec<String> {
     std::mem::take(&mut *PENDING.lock().unwrap_or_else(|e| e.into_inner()))
         .into_iter()
+        .filter(|c| !is_window_command(c))
         .map(String::from)
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{hidden_by, parse};
 
     #[test]
     fn windows_and_unix_styles_are_both_understood() {
@@ -71,5 +88,12 @@ mod tests {
         // macOS ajoute `-psn_0_1234` quand l'appli vient du Finder.
         assert!(parse(["C:\\Musique\\a.flac", "-psn_0_1234", "--inconnu", "play"]).is_empty());
         assert_eq!(parse(["/exit"]), vec!["quit"]);
+    }
+
+    #[test]
+    fn hide_at_launch_starts_in_the_tray() {
+        assert!(hidden_by(&parse(["/play", "/hide"])));
+        assert!(!hidden_by(&parse(["/play"])) && !hidden_by(&parse(["/showhide"])));
+        assert!(!hidden_by(&parse(["/hide", "/show"])), "la dernière commande l'emporte");
     }
 }

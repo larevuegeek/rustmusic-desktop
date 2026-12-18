@@ -1,0 +1,7 @@
+<div class="drop-zone flex-1 min-w-0 h-[430px] rounded-[30px] overflow-hidden" class:drop-on={self.on}>
+    <div class="drop-body w-full h-full pb-7.5 flex flex-col items-center text-center">
+        <div class="flex-1 min-h-0 self-stretch flex items-center justify-center"><slot /></div>
+        <div class="max-w-full px-6 truncate text-[26px] leading-[1.2] font-extrabold tracking-[-0.022em]">{self.title}</div>
+        <div class="mt-1.5 max-w-full px-6 truncate text-[15.5px] text-(--rg-tx2)">{self.detail}</div>
+    </div>
+</div>

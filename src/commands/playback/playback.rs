@@ -31,8 +31,9 @@ fn local<R>(f: impl FnOnce(&AudioPlayer) -> R) -> Option<R> {
     Some(f(&player))
 }
 
-/// Lance `path` ; sur le lecteur local, un morceau en cours bascule lecture/pause.
-pub async fn play(app: AppHandle, path: PathBuf) {
+/// Lance `path` ; sur le lecteur local, un morceau en cours bascule lecture/pause et `start`
+/// est la position de départ en secondes.
+pub async fn play(app: AppHandle, path: PathBuf, start: Option<f64>) {
     // Une seule source : un morceau ou un épisode coupe la radio.
     if !crate::core::radio::live::is_live_path(&path) {
         crate::core::radio::live::stop();
@@ -50,7 +51,7 @@ pub async fn play(app: AppHandle, path: PathBuf) {
             let done = local(|p| {
                 if p.is_playing() {
                     if p.is_paused() { p.resume() } else { p.pause() }
-                } else if let Err(e) = p.play_file(app, path) {
+                } else if let Err(e) = p.play_file(app, path, start) {
                     log::error!("Erreur de lecture: {}", e);
                 }
             });
@@ -111,6 +112,19 @@ pub async fn stop_all() {
         }
         Target::Local => {}
     }
+}
+
+/// La pause tient une sortie que le moteur partagé ne rend pas : exclusive, DSD natif ou converti.
+pub fn holds_output() -> bool {
+    target() == Target::Local
+        && !airplay::is_active()
+        && !crate::core::audio_player::output::shared_engine::has_track()
+        && local(|p| p.is_playing() && p.is_paused()).unwrap_or(false)
+}
+
+/// Pause prolongée : arrête le morceau et rend le DAC ; la reprise le relancera.
+pub fn release_paused() {
+    local(|p| p.release_if_paused());
 }
 
 /// (position, durée) en secondes.

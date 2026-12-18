@@ -28,6 +28,7 @@ impl MusicApp {
                 id: id.clone(),
                 artist: None,
                 portrait: None,
+                files: Vec::new(),
                 tracks: Vec::new(),
                 albums: Vec::new(),
                 similar: Vec::new(),
@@ -38,6 +39,7 @@ impl MusicApp {
                 sort,
                 asc,
                 open_items: HashSet::new(),
+                windows: Default::default(),
             });
         }
         let app = self.backend.app.clone();
@@ -63,8 +65,9 @@ impl MusicApp {
                 page.error = artist.is_none();
                 page.portrait = portrait.or_else(|| artist.as_ref().and_then(|a| a.thumbnail_path.clone()));
                 page.artist = artist;
-                page.tracks = tracks;
-                page.albums = albums;
+                page.tracks = me.data.versions.shown(tracks.clone(), None);
+                page.files = tracks;
+                page.albums = me.data.versions.group_albums(albums);
                 page.similar = similar.into_iter().filter(|x| !compilation(&x.name)).take(10).collect();
                 page.loading_tracks = true;
                 page.loading_albums = true;
@@ -94,6 +97,7 @@ impl MusicApp {
         let first = self.artist_groups().first().map(|g| g.key.clone());
         if let Some(page) = self.views.artist.as_mut() {
             page.open_items = first.into_iter().collect();
+            page.windows = Default::default();
         }
     }
 

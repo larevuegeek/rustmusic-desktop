@@ -146,9 +146,10 @@ impl MusicApp {
                     return false;
                 }
                 self.views.selection = None;
+                // Ajoutés à la sélection de l'atelier, qui s'ouvre.
                 self.with_writable(paths, t("workshop.title"), |me, paths| {
-                    me.views.workshop_paths = Some(paths);
-                    me.handle(crate::models::app::Msg::Go(Route::Tags(None)))
+                    me.basket_add(paths);
+                    me.basket_open()
                 });
             }
             _ => return false,
@@ -196,34 +197,41 @@ impl MusicApp {
                     return self.selection_act(msg, tracks);
                 }
                 // Les mix cochés : leur tirage du jour, déjà en mémoire.
-                let sets: Vec<(CollectionSource, Option<Vec<TrackListRow>>)> = sets
+                let sets: Vec<(CollectionSource, Vec<String>, Option<Vec<TrackListRow>>)> = sets
                     .into_iter()
                     .map(|s| {
                         let drawn = match &s {
                             CollectionSource::Mix(key) => Some(self.data.mixes.get(key).map(|d| d.tracks.clone()).unwrap_or_default()),
                             _ => None,
                         };
-                        (s, drawn)
+                        (s.clone(), self.source_cards(&s), drawn)
                     })
                     .collect();
+                // Les tags se corrigent sur tous les fichiers.
+                let every_file = matches!(msg, SelectionMsg::EditTags | SelectionMsg::Workshop);
                 let app = self.backend.app.clone();
                 let library = self.data.library_id.unwrap_or(0);
                 self.backend.call(
                     async move {
                         let mut all = Vec::new();
-                        for (source, drawn) in sets {
-                            match drawn {
-                                Some(t) => all.extend(t),
-                                None => all.extend(source_tracks(&app, library, source).await),
-                            }
+                        for (source, cards, drawn) in sets {
+                            let as_is = every_file || source.keeps_files();
+                            all.push((as_is, match drawn {
+                                Some(t) => t,
+                                None => source_tracks(&app, library, source, cards).await,
+                            }));
                         }
-                        all.extend(tracks);
+                        all.push((true, tracks));
+                        all
+                    },
+                    move |me, sets| {
+                        let versions = &me.data.versions;
+                        let mut all: Vec<TrackListRow> = sets.into_iter().flat_map(|(as_is, l)| if as_is { l } else { versions.shown(l, None) }).collect();
                         // Un artiste et l'un de ses albums cochés ensemble : chaque morceau une fois.
                         let mut seen = std::collections::HashSet::new();
                         all.retain(|t| seen.insert(t.path.clone()));
-                        all
+                        me.selection_act(msg, all)
                     },
-                    move |me, tracks| me.selection_act(msg, tracks),
                 );
                 return false;
             }

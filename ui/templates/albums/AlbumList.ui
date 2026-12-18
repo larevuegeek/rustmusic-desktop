@@ -24,24 +24,13 @@
     {#each self.views.albums.iter() as page (page.library_id)}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-                <div class="order-1 flex-auto min-w-0 flex items-center gap-2.5">
-                    <SearchField class="w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink" value={page.search.clone()}
-                                 placeholder={av.placeholder.clone()} clear_label={t("albums_view.clear_filters")} field={Field::AlbumsSearch} />
-
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        {#if let Some(fv) = self.album_filters_view(self.popup("albums.filters"))}
-                            {@include "../shared/filters/FiltersPanel.ui"}
-                        {/if}
-                    </div>
+            <ListToolbar bar={self.list_bar(Some((page.search.clone(), av.placeholder.clone(), t("albums_view.clear_filters"), Field::AlbumsSearch)), self.menu_sort("albums.sort", av.sort_label.clone(), av.sort_icon, av.sorts.clone()), av.views.clone(), self.views.view_mode == ViewMode::Grid)}>
+                <div slot="filtres" class="flex flex-wrap items-center gap-2.5">
+                    {#if let Some(fv) = self.album_filters_view(self.popup("albums.filters"))}
+                        {@include "../shared/filters/FiltersPanel.ui"}
+                    {/if}
                 </div>
-
-                <div class="order-3 flex items-center gap-2.5">
-                    <MenuSelect anchor="albums.sort" open={self.popup("albums.sort")} label={av.sort_label.clone()} icon={av.sort_icon} options={av.sorts.clone()} />
-                    <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={av.views.clone()} />
-                    <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
-                </div>
-            </div>
+            </ListToolbar>
         </div>
 
         <div class="flex-1 relative min-h-0">
@@ -53,7 +42,7 @@
                 {:else}
                     {#if self.views.view_mode == ViewMode::Grid}
                         <k-virtual-grid count={av.total} start={av.shown_from} onrange={|r| Msg::Albums(AlbumsMsg::Range(r))}
-                                        class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
+                                        class="grid  gap-x-5 gap-y-6.5 pt-3" class:cards-s={self.card_size() == 0} class:cards-180={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                             {#each av.items as album (album.id.as_str())}
                                 <div class="relative min-w-0" memo={(debug_key(album), av.target.as_deref() == Some(album.id.as_str()), cx.resources.cover_id(&album.cover))} style:scroll_initial_target={av.target.as_deref() == Some(album.id.as_str())}>
                                     {@include "AlbumCard.ui"}

@@ -9,23 +9,26 @@ use karbon_ui::ui::scene::{DrawCommand, PointF, Scene};
 pub struct ProgressRing {
     pub percent: f32,
     pub size: f32,
+    /// Épaisseur du trait en px ; 0 : proportions d'origine.
+    pub thickness: f32,
 }
 
 impl Default for ProgressRing {
     fn default() -> Self {
-        Self { percent: 0., size: 128. }
+        Self { percent: 0., size: 128., thickness: 0. }
     }
 }
 
 impl Component<Assets> for ProgressRing {
     fn render(self, cx: &TemplateContext<'_, Assets>, _: Slots) -> Element {
-        Element::custom(cx.id.0, Ring { percent: self.percent.clamp(0., 100.), size: self.size })
+        Element::custom(cx.id.0, Ring { percent: self.percent.clamp(0., 100.), size: self.size, thickness: self.thickness })
     }
 }
 
 struct Ring {
     percent: f32,
     size: f32,
+    thickness: f32,
 }
 
 /// Points d'un secteur d'anneau de `from` à `to` (radians), contour extérieur puis
@@ -63,9 +66,10 @@ impl Widget for Ring {
         let side = (r.right - r.left).min(r.bottom - r.top);
         let center = PointF { x: (r.left + r.right) / 2., y: (r.top + r.bottom) / 2. };
         // Mêmes proportions que le SVG de la 0.4 : rayon 42 et traits de 3 / 3,5 sur 100.
-        let radius = side * 0.42;
-        let track = side * 0.03;
-        let arc = side * 0.035;
+        let (radius, track, arc) = match self.thickness {
+            w if w > 0. => (side / 2. - w / 2. - 0.5, w, w),
+            _ => (side * 0.42, side * 0.03, side * 0.035),
+        };
         let t = ctx.theme.text;
         let track_color = Color::rgba(t.red, t.green, t.blue, 16);
         let start = -std::f32::consts::FRAC_PI_2;

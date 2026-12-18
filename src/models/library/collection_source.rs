@@ -12,6 +12,13 @@ pub enum CollectionSource {
     Folder(String),
     /// Le tirage du jour d'un mix (clé de la tuile), déjà en mémoire.
     Mix(String),
-    /// Des albums choisis (un niveau de qualité).
-    Albums(Vec<String>),
+    /// Des titres choisis dans ces albums (un niveau de qualité).
+    Albums { ids: Vec<String>, tracks: std::collections::HashSet<String> },
+}
+
+impl CollectionSource {
+    /// Une playlist et un dossier gardent leurs fichiers ; un niveau de qualité, les siens.
+    pub(crate) fn keeps_files(&self) -> bool {
+        matches!(self, Self::Playlist(_) | Self::Folder(_) | Self::Albums { .. })
+    }
 }

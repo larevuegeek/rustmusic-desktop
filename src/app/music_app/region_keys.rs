@@ -117,6 +117,7 @@ impl MusicApp {
             self.data.player.position.to_bits(),
             self.data.player.status,
         );
+        let _ = write!(key, "|{:?}{:?}", self.playing_version(), self.views.version_menu.is_some());
         let logo = self.data.player.radio.as_ref().and_then(|r| r.logo.clone());
         Self::covers_key(assets, &mut key, [&vm.details.cover_path, &logo].into_iter());
         key

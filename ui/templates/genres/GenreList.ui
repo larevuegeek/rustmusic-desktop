@@ -16,18 +16,10 @@
     {#each self.views.genres.iter() as page (page.library_id)}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-start gap-2.5">
-                <div class="order-1 flex-1 min-w-0 flex flex-wrap items-center gap-2.5">
-                    {@include "GenreSearch.ui"}
-                    {@include "GenreFiltersPanel.ui"}
-                </div>
-
-                <div class="order-3 flex items-center gap-2.5">
-                    <MenuSelect anchor="genres.sort" open={self.popup("genres.sort")} label={gv.sort_label.clone()} icon={gv.sort_icon} options={gv.sorts.clone()} />
-                    <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={gv.views.clone()} />
-                    <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
-                </div>
-            </div>
+            <ListToolbar bar={self.list_bar(None, self.menu_sort("genres.sort", gv.sort_label.clone(), gv.sort_icon, gv.sorts.clone()), gv.views.clone(), self.views.view_mode == ViewMode::Grid)}>
+                <div slot="recherche" class="flex flex-wrap items-center gap-2.5">{@include "GenreSearch.ui"}</div>
+                <div slot="filtres" class="flex flex-wrap items-center gap-2.5">{@include "GenreFiltersPanel.ui"}</div>
+            </ListToolbar>
         </div>
 
         <div class="flex-1 relative min-h-0">
@@ -38,7 +30,7 @@
                                  onclear={if page.active_filters() {Some(Msg::Genres(GenresMsg::ClearFilters))} else {None}} />
                 {:else if self.views.view_mode == ViewMode::Grid}
                     <k-virtual-grid count={gv.total} start={gv.shown_from} onrange={|r| Msg::Genres(GenresMsg::Range(r))}
-                                    class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
+                                    class="grid  gap-x-5 gap-y-6.5 pt-3" class:cards-s={self.card_size() == 0} class:cards-180={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                         {#each gv.items as genre (genre.name.as_str())}
                             <div class="relative min-w-0" memo={(genre, gv.target.as_deref() == Some(genre.name.as_str()), genre.covers.iter().map(|c| cx.resources.cover_small_id(c)).collect::<Vec<_>>())} style:scroll_initial_target={gv.target.as_deref() == Some(genre.name.as_str())}>{@include "GenreCard.ui"}</div>
                         {/each}

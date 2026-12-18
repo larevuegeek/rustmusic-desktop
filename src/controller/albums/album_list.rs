@@ -91,14 +91,11 @@ impl MusicApp {
     pub(crate) fn enqueue_album(&mut self, album_id: String) {
         let Some(library) = self.data.library_id else { return };
         let app = self.backend.app.clone();
+        let cards = self.data.versions.cards_of(&album_id);
         self.backend.call(
-            async move {
-                crate::commands::library::library_command::get_tracks_by_album(app.state(), library, album_id)
-                    .await
-                    .unwrap_or_default()
-            },
+            async move { crate::controller::quality::versions::album_files(&app, library, cards).await },
             move |me, tracks| {
-                me.enqueue_views(&tracks);
+                me.enqueue_views(&me.data.versions.shown(tracks, None));
                 true
             },
         );
@@ -111,8 +108,15 @@ impl MusicApp {
         for t in added.iter_mut() {
             t.queue_id = uuid::Uuid::new_v4().to_string();
         }
+        self.enqueue(added);
+    }
+
+    /// Ces titres, déjà identifiés, à la fin de la file.
+    pub(crate) fn enqueue(&mut self, added: Vec<crate::entity::queue::queue_track::QueueTrack>) {
+        let profile = self.data.profile_id().unwrap_or(0);
         self.data.queue.tracks.extend(added);
         for (i, t) in self.data.queue.tracks.iter_mut().enumerate() {
+            t.profile_id = profile;
             t.position = i as i32;
         }
         let all = self.data.queue.tracks.clone();

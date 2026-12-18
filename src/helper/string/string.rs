@@ -180,7 +180,9 @@ pub fn split_artists(raw: &str) -> Vec<String> {
 
 pub fn normalize_year(date: Option<String>) -> Option<String> {
     date.and_then(|d| {
-        let year: String = d.chars().take(4).collect();
+        // « 23/08/2019 » : l'année est à la fin.
+        let last = d.trim().rsplit(['/', '.', '-']).next().filter(|part| part.len() == 4 && d.trim().len() == 10);
+        let year: String = last.unwrap_or(&d).chars().take(4).collect();
         if year.len() == 4 && year.chars().all(|c| c.is_ascii_digit()) && plausible_year(&year) {
             Some(year)
         } else {

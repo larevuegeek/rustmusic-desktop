@@ -17,14 +17,18 @@ impl MusicApp {
         self.views.track = Some(TrackPage { id: id.clone(), loading_state: true, track: None, credits: Vec::new(), album, writable: false });
         let app = self.backend.app.clone();
         let library = self.data.library_id.unwrap_or(0);
+        let versions = self.data.versions.clone();
         self.backend.call(
             async move {
                 let m = library_command::get_track(app.state(), id.clone()).await.ok();
                 let c = library_command::get_track_artists(app.state(), id).await.unwrap_or_default();
+                let path = m.as_ref().map(|m| m.path.clone()).unwrap_or_default();
                 let tracks_list = match m.as_ref().and_then(|m| m.album_id.clone()) {
-                    Some(a) => library_command::get_tracks_by_album(app.state(), library, a).await.unwrap_or_default(),
+                    Some(a) => crate::controller::quality::versions::album_files(&app, library, versions.cards_of(&a)).await,
                     None => Vec::new(),
                 };
+                // Le titre de la fiche reste dans sa qualité.
+                let tracks_list = versions.shown(tracks_list, Some(&path));
                 (m, c, tracks_list)
             },
             move |me, (m, c, mut tracks_list)| {
@@ -99,10 +103,7 @@ impl MusicApp {
                         x.rating = rating;
                     }
                 }
-                let app = self.backend.app.clone();
-                self.backend.fire(async move {
-                    let _ = library_command::set_track_rating(app.state(), id, rating).await;
-                });
+                self.rate_song(id, &path, rating);
             }
         }
         true

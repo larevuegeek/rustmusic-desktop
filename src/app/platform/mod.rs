@@ -10,4 +10,5 @@ pub mod native_window;
 pub mod paths;
 pub mod runtime;
 pub mod single_instance;
+pub(crate) mod main_window;
 pub(crate) mod tray;

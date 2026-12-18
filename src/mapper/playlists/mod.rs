@@ -1,3 +1,4 @@
+pub(crate) mod found_playlists;
 pub(crate) mod playlist_detail;
 pub(crate) mod playlist_form;
 pub(crate) mod playlist_list;

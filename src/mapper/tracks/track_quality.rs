@@ -22,11 +22,15 @@ pub fn short_format(format: Option<&str>, bits: Option<i32>, rate: Option<i32>) 
 
 
 pub fn tier(format: Option<&str>, bits: Option<i32>, rate: Option<i32>) -> Tier {
+    let format = format.unwrap_or("").to_uppercase();
+    if bits == Some(1) || format == "DSF" || format == "DFF" {
+        return Tier::Dsd;
+    }
     if bits.unwrap_or(0) > 16 || rate.unwrap_or(0) > 48_000 {
         return Tier::Hires;
     }
-    const LOSSLESS: [&str; 11] = ["FLAC", "ALAC", "WAV", "AIFF", "AIF", "APE", "WV", "WAVPACK", "TTA", "DSF", "DFF"];
-    if LOSSLESS.contains(&format.unwrap_or("").to_uppercase().as_str()) {
+    const LOSSLESS: [&str; 9] = ["FLAC", "ALAC", "WAV", "AIFF", "AIF", "APE", "WV", "WAVPACK", "TTA"];
+    if LOSSLESS.contains(&format.as_str()) {
         Tier::Lossless
     } else {
         Tier::Lossy

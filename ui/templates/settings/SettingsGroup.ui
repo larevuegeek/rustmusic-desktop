@@ -1,4 +1,4 @@
-<div class="rg-groupe">
+<div class="rg-groupe scroll-mt-5" style:scroll_into_view={self.views.settings.show_tabs && g.key == "library_nav"}>
     {#if let Some(title) = &g.title}
         <div class="flex items-baseline gap-2.5 px-1 pb-2.5 min-w-0 leading-[1.2]">
             {#if let Some(fold) = &g.fold}

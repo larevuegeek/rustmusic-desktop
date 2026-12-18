@@ -100,7 +100,7 @@ impl MusicApp {
         };
         let join = |l: Vec<String>| l.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let resume = Some(if dsd {
-            (t("track_view.q_dsd"), format!("{} · {}", dsd_label(track.sample_rate.map_or(0, |r| r.max(0) as u32)), track.sample_rate.map(dsd_rate).unwrap_or_default()), tier, "HI-RES".to_string())
+            (t("track_view.q_dsd"), format!("{} · {}", dsd_label(track.sample_rate.map_or(0, |r| r.max(0) as u32)), track.sample_rate.map(dsd_rate).unwrap_or_default()), tier, "DSD".to_string())
         } else if tier == Tier::Hires {
             (t("track_view.q_hires"), format!("{format_} {} · {reso}", t("track_view.lossless_word")), tier, "HI-RES".into())
         } else if tier == Tier::Lossless {
@@ -215,7 +215,7 @@ impl MusicApp {
         }
 
         // Le reste de l'album, en deux colonnes lues de haut en bas.
-        let playing = self.data.player.path.as_deref();
+        let playing = self.data.playing_in(&page.album);
         let album_artist = album.map(|a| a.artist.clone()).or_else(|| track.album_artist.clone());
         let lines: Vec<AlbumTrack> = page
             .album
@@ -229,13 +229,15 @@ impl MusicApp {
                 title: x.title.clone(),
                 invite: if x.id == track.id { Some(t("track_view.this_track")) } else { x.artist.clone().filter(|a| Some(a) != album_artist.as_ref()) },
                 duration: x.duration.map(intl::clock).unwrap_or_default(),
-                liked: self.data.liked.contains(&x.path),
+                liked: self.data.is_liked(&x.path),
                 in_progress: playing == Some(x.path.as_str()),
                 cloud: self.cloud_mark(&x.path),
                 unreachable: self.track_unreachable(&x.path),
                 artwork: false,
                 mark: x.id == track.id,
                 density: self.row_density(),
+                version: None,
+                path: x.path.clone(),
             })
             .collect();
         let cols = self.row_columns();
@@ -266,7 +268,7 @@ impl MusicApp {
             number: number.map(|n| (n.to_string(), total.map(|tt| t("track_view.of_total").replace("{total}", &tt.to_string())))),
             listen,
             added: Some(long_date(&track.created_at)),
-            liked: self.data.liked.contains(&track.path),
+            liked: self.data.is_liked(&track.path),
             rating: track.rating.unwrap_or(0.),
             resume,
             audio,

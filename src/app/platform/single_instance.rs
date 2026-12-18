@@ -44,27 +44,32 @@ fn key(data_dir: &std::path::Path) -> String {
 
 /// Thread de l'instance : relaie la relance vers l'interface.
 fn forward(app: &AppHandle, args: &[String]) {
-    let (show, commands) = plan(args);
-    log::info!("🔁 Relance de RustMusic : {commands:?}");
-    if show {
-        app.window(WindowRequest::Show);
+    let (window, commands) = plan(args);
+    log::info!("🔁 Relance de RustMusic : {window:?} {commands:?}");
+    if let Some(request) = window {
+        app.window(request);
     }
     for command in commands {
         let _ = app.emit("cli-command", command);
     }
 }
 
-/// Sans commande (ou avec `/show`), la fenêtre est montrée ; `/next` seul la laisse où elle est.
-fn plan(args: &[String]) -> (bool, Vec<&'static str>) {
+/// Sans commande, la fenêtre est montrée ; `/next` seul la laisse où elle est.
+fn plan(args: &[String]) -> (Option<WindowRequest>, Vec<&'static str>) {
     let mut commands = launch_args::parse(args);
-    let show = commands.is_empty() || commands.contains(&"show");
-    commands.retain(|c| *c != "show");
-    (show, commands)
+    let window = match commands.iter().rfind(|c| launch_args::is_window_command(c)) {
+        Some(&"hide") => Some(WindowRequest::Hide),
+        Some(&"showhide") => Some(WindowRequest::Toggle),
+        Some(_) => Some(WindowRequest::Show),
+        None => commands.is_empty().then_some(WindowRequest::Show),
+    };
+    commands.retain(|c| !launch_args::is_window_command(c));
+    (window, commands)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{key, plan};
+    use super::{key, plan, WindowRequest};
     use std::path::Path;
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -73,15 +78,21 @@ mod tests {
 
     #[test]
     fn a_plain_relaunch_shows_the_window() {
-        assert_eq!(plan(&[]), (true, vec![]));
-        assert_eq!(plan(&args(&["C:\\Musique\\a.flac"])), (true, vec![]));
-        assert_eq!(plan(&args(&["/show", "/play"])), (true, vec!["play"]));
+        assert_eq!(plan(&[]), (Some(WindowRequest::Show), vec![]));
+        assert_eq!(plan(&args(&["C:\\Musique\\a.flac"])), (Some(WindowRequest::Show), vec![]));
+        assert_eq!(plan(&args(&["/show", "/play"])), (Some(WindowRequest::Show), vec!["play"]));
     }
 
     #[test]
     fn a_command_alone_leaves_the_window_alone() {
-        assert_eq!(plan(&args(&["/next"])), (false, vec!["next"]));
-        assert_eq!(plan(&args(&["--pause", "/stop"])), (false, vec!["pause", "stop"]));
+        assert_eq!(plan(&args(&["/next"])), (None, vec!["next"]));
+        assert_eq!(plan(&args(&["--pause", "/stop"])), (None, vec!["pause", "stop"]));
+    }
+
+    #[test]
+    fn a_relaunch_can_hide_or_toggle_the_window() {
+        assert_eq!(plan(&args(&["/showhide"])), (Some(WindowRequest::Toggle), vec![]));
+        assert_eq!(plan(&args(&["/play", "/hide"])), (Some(WindowRequest::Hide), vec!["play"]));
     }
 
     #[test]

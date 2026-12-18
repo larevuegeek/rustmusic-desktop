@@ -133,6 +133,7 @@ pub(crate) fn tile(key: &str, route: &Route) -> Option<Tile> {
             icon: "material-symbols:handyman-outline-rounded",
             route: Route::Tags(None),
             active: matches!(route, Route::Tags(_)),
+            badge: None,
         });
     }
     if key == "playlists" {
@@ -142,10 +143,11 @@ pub(crate) fn tile(key: &str, route: &Route) -> Option<Tile> {
             icon: "material-symbols:queue-music-rounded",
             route: Route::Playlists,
             active: matches!(route, Route::Playlists | Route::Playlist(_)),
+            badge: None,
         });
     }
     let (s, key, _, icon) = Section::ALL.iter().find(|(_, k, ..)| *k == key)?;
-    Some(Tile { key, label: s.label(), icon, route: Route::Library(*s), active: route.section() == Some(*s) })
+    Some(Tile { key, label: s.label(), icon, route: Route::Library(*s), active: route.section() == Some(*s), badge: None })
 }
 
 /// Les onglets masqués, dans l'ordre de référence : le mode édition les propose.

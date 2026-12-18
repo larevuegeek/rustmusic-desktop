@@ -1,0 +1,3 @@
+<div class="absolute inset-0 flex items-center justify-center">
+    <div class="drop-go w-18.5 h-18.5 rounded-full flex items-center justify-center bg-[#22c55e] text-[#06210f] shadow-[0_10px_28px_rgba(0,0,0,0.45)]"><Icon icon="material-symbols:play-arrow-rounded" width={44} /></div>
+</div>

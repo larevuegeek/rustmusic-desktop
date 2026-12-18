@@ -7,6 +7,8 @@ pub enum PlaylistMenuMsg {
     Edit,
     KeepOffline,
     Export,
+    /// Ses morceaux ajoutés à la sélection de l'atelier.
+    Workshop,
     Pin,
     Delete,
     Close,

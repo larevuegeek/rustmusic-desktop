@@ -1,0 +1,22 @@
+{@const fallback = if v.playlists { "lucide:list-music" } else { "lucide:music" }}
+<div class="mt-3 w-[80%] max-w-[350px] py-1 rounded-[18px] border border-(--drop-edge) bg-(--rg-bg) text-left">
+    {#each v.rows.iter().enumerate() as row (row.0)}
+        <div class="h-15 px-3.5 flex items-center gap-3">
+            <div class="shrink-0 w-10.5 h-10.5 rounded-[9px] overflow-hidden"><CoverTile covers={row.1.covers.clone()} icon={fallback} /></div>
+            <div class="flex-1 min-w-0">
+                <div class="truncate text-[14.5px] font-bold">{row.1.title}</div>
+                <div class="truncate text-[13px] text-(--rg-mu)">{row.1.detail}</div>
+            </div>
+        </div>
+    {/each}
+    <div class="drop-slot -mx-2.5 rounded-[14px] overflow-hidden text-[#06210f]">
+        <div class="drop-slot-in h-16.5 px-6 flex items-center gap-3">
+            <div class="shrink-0 w-11 h-11 rounded-[9px] overflow-hidden"><CoverTile covers={v.slot.covers.clone()} icon={fallback} /></div>
+            <div class="flex-1 min-w-0">
+                <div class="truncate text-[15px] font-extrabold">{v.slot.title}</div>
+                <div class="truncate text-[13px] font-semibold">{v.slot.detail}</div>
+            </div>
+            <div class="shrink-0 flex"><Icon icon="lucide:plus" width={22} /></div>
+        </div>
+    </div>
+</div>

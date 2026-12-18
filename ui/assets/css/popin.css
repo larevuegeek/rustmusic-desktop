@@ -116,3 +116,8 @@
 .panel-shadow { box-shadow: -12px 0 60px rgba(0, 0, 0, 0.5); }
 /* Outil du panneau dont le menu est ouvert. */
 .rg-panel-tool-on { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
+/* Une playlist de la fenêtre « Playlists trouvées ». */
+.found-row { cursor: pointer; }
+.found-row:hover { background: var(--rg-s2); }
+.found-partial { color: var(--rg-am); }
+.found-partial-bar { background: var(--rg-am); }

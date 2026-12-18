@@ -91,7 +91,7 @@ pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) 
         album: v.album.clone().unwrap_or_default(),
         listen: elapsed_seconds(&v.last_played_at.to_rfc3339(), now).map(intl::relative_time).unwrap_or_default(),
         cover_path: v.thumbnail_path.clone(),
-        liked: data.liked.contains(&v.path),
+        liked: data.is_liked(&v.path),
     };
     // groupByAlbum : l'artiste de l'album sert de clé ; un morceau sans album forme son groupe.
     let mut groups: Vec<AlbumStrip> = Vec::new();
@@ -185,7 +185,7 @@ impl ViewModel {
         } else {
             0.
         };
-        let liked = data.player.path.as_ref().is_some_and(|p| data.liked.contains(p));
+        let liked = data.player.path.as_ref().is_some_and(|p| data.is_liked(p));
         let statut = statut(data);
         let up_next = up_next(data, &details);
         let (greeting, first_name) = greeting(data, now);

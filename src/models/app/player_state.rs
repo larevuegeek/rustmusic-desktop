@@ -16,6 +16,10 @@ pub struct PlayerState {
     pub seek_when_ready: Option<(String, f64)>,
     /// En pause quand la sortie a changé : la reprise relance le morceau sur la nouvelle.
     pub stale_output: bool,
+    /// Change à chaque pause ou reprise : périme le délai « Libérer la carte son en pause ».
+    pub pause_seq: u64,
+    /// Position de la reprise en cours, rendue si la sortie ne s'ouvre pas.
+    pub resuming_at: Option<f64>,
     /// Volume d'avant la sourdine, rendu au clic suivant.
     pub volume_before_mute: u8,
     /// Morceau suivant annoncé au moteur (`Some(None)` : rien après) ; `None` : pas encore annoncé.

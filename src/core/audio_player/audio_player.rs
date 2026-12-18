@@ -148,7 +148,23 @@ impl AudioPlayer {
         self.volume.load(Ordering::Relaxed)
     }
 
-    pub fn play_file(&self, app_handle: AppHandle, file_path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+    /// Pause prolongée : arrête le morceau et rend le DAC. Sans effet si la lecture a repris.
+    pub fn release_if_paused(&self) -> bool {
+        if !self.is_playing() || !self.is_paused() {
+            return false;
+        }
+        self.stop();
+        // Les moteurs exclusifs gardent le DAC quelques secondes : fermés tout de suite.
+        #[cfg(target_os = "windows")]
+        crate::core::audio_player::output::close_engine();
+        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+        crate::core::audio_player::output::dop_engine::teardown_engine();
+        log::info!("⏸  Sortie rendue après une pause prolongée");
+        true
+    }
+
+    /// Lit `file_path`, depuis `start` secondes s'il est donné.
+    pub fn play_file(&self, app_handle: AppHandle, file_path: PathBuf, start: Option<f64>) -> Result<(), Box<dyn std::error::Error>> {
 
         // compare_exchange atomique : si is_playing est false, on le met à true
         // Si un autre thread fait la même chose au même moment, un seul réussit
@@ -174,12 +190,15 @@ impl AudioPlayer {
         let seek_position_clone: Arc<AtomicU64> = self.seek_position.clone();
         let selected_device_name = self.get_selected_device_name();
 
-        // Reset seek position pour le nouveau fichier
-        self.seek_position.store(u64::MAX, Ordering::Relaxed);
+        // Le décodeur part de `start` : le début du morceau ne s'entend pas.
+        let start = start.filter(|s| *s > 0.0);
+        self.seek_position.store(start.map_or(u64::MAX, f64::to_bits), Ordering::Relaxed);
+        self.current_position.store(start.unwrap_or(0.0).to_bits(), Ordering::Relaxed);
 
         // Copies pour le garde-fou : ces trois-là partent dans le fil, et il
         // faut pouvoir rattraper son échec depuis l'extérieur.
         let app_handle_guard = app_handle.clone();
+        let path_guard = file_path.to_string_lossy().to_string();
         let is_stream_alive_guard = self.is_stream_alive.clone();
         let is_playing_guard = self.is_playing.clone();
 
@@ -219,6 +238,8 @@ impl AudioPlayer {
                     // Un cas connu garde son code : il sera traduit tel quel.
                     let text = if crate::helper::error::app_error::ErrorCode::from_legacy(&text).is_some() { text } else { format!("AirPlay: {text}") };
                     let _ = app_handle_guard.emit("network-player-error", text);
+                } else {
+                    let _ = app_handle_guard.emit("playback-failed", path_guard);
                 }
             }
         });
@@ -387,11 +408,9 @@ impl AudioPlayer {
         // accès disque ni BDD supplémentaire. Appelé même quand le fichier
         // n'a pas de tags, pour ne pas garder le facteur du morceau précédent.
         {
-            crate::core::audio_metadata::tag_format::revisions::skip_id3v1(format.as_mut());
-            let info = format
-                .metadata()
-                .current()
-                .map(crate::core::audio_player::replay_gain::from_metadata)
+            let mut metadata = format.metadata();
+            let info = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut metadata)
+                .map(|tags| crate::core::audio_player::replay_gain::from_metadata(&tags))
                 .unwrap_or_default();
             crate::core::audio_player::replay_gain::apply_track(info);
         }
@@ -1729,6 +1748,8 @@ impl AudioPlayer {
         // ─── 5. Spawn DSD playback thread ───
         let producer_for_thread = producer;
         let is_stopped_dec = is_stopped.clone();
+        // Pré-décodage complet : le décodeur lit tout, le départ se place dans le tampon.
+        let start_bits = if force_full_decode { seek_position.swap(u64::MAX, Ordering::Relaxed) } else { u64::MAX };
         let seek_position_dec = seek_position.clone();
         let current_position_frames_dec = current_position_frames.clone();
         let total_duration_dec = total_duration.clone();
@@ -1809,7 +1830,9 @@ impl AudioPlayer {
             );
 
             let full_buffer: Arc<Vec<f32>> = Arc::new(drained);
-            let full_buffer_cursor: Arc<AtomicUsize> = Arc::new(AtomicUsize::new(0));
+            let start_frames = if start_bits == u64::MAX { 0 } else { (f64::from_bits(start_bits) * output_sample_rate as f64) as usize };
+            let full_buffer_cursor: Arc<AtomicUsize> = Arc::new(AtomicUsize::new(start_frames * output_channels as usize));
+            current_position_frames.store(start_frames, Ordering::Relaxed);
 
             // Le décodeur a déjà terminé son travail (pre-decode complet). On
             // joint maintenant pour libérer le handle ; il ne fera plus rien.
@@ -2250,12 +2273,22 @@ impl AudioPlayer {
             device_full_name.clone(),
             target,
             is_paused.clone(),
+            &is_stopped,
             decoder,
             lsb_first,
             seek_position.clone(),
             total_duration.clone(),
         ) {
             Ok(v) => v,
+            // Arrêté pendant l'ouverture du DAC : ce n'est pas un échec.
+            Err(_) if is_stopped.load(Ordering::SeqCst) => {
+                let _ = app_handle.emit("playback-preparing", false);
+                is_stopped.store(false, Ordering::SeqCst);
+                is_playing.store(false, Ordering::SeqCst);
+                current_position.store(0.0_f64.to_bits(), Ordering::Relaxed);
+                is_stream_alive.store(false, Ordering::SeqCst);
+                return Ok(());
+            }
             Err(e) => {
                 log::error!("❌ Moteur DoP indisponible: {e}");
                 let _ = app_handle.emit("playback-preparing", false);
@@ -3117,3 +3150,7 @@ mod tests {
         assert!(seeked.len().abs_diff(reference.len()) <= 4096 * 2);
     }
 }
+
+#[cfg(all(test, target_os = "windows"))]
+#[path = "audio_player/live_tests.rs"]
+mod live_tests;

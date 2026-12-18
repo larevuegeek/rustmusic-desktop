@@ -1,3 +1,4 @@
+use crate::models::albums::AlbumSplitMsg;
 use crate::models::library::*;
 use karbon_ui::intl;
 use crate::app::music_app::MusicApp;
@@ -6,7 +7,7 @@ use crate::models::app::Msg;
 use crate::models::app::Route;
 use crate::models::tracks::TrackMenuAt;
 use crate::models::layout::ToastKind;
-use crate::commands::library::{library_command, pin_command};
+use crate::commands::library::{album_split_command, library_command, pin_command};
 use crate::commands::playlist::playlist_command;
 use crate::query::track::track_list_row::TrackListRow;
 use crate::app::AppHandle;
@@ -16,14 +17,10 @@ pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
     t(if n == 1 { one } else { many }).replace("{n}", &intl::number(n as i64))
 }
 
-/// Les morceaux d'un album (dans l'ordre des disques), d'un artiste, d'un genre, d'un dossier…
-pub(crate) async fn source_tracks(app: &AppHandle, library: i64, source: CollectionSource) -> Vec<TrackListRow> {
+/// Les morceaux d'un album (dans l'ordre des disques ; `cards` : ses fiches réunies), d'un artiste, d'un genre, d'un dossier…
+pub(crate) async fn source_tracks(app: &AppHandle, library: i64, source: CollectionSource, cards: Vec<String>) -> Vec<TrackListRow> {
     let tracks = match source {
-        CollectionSource::Album { id, .. } => {
-            let mut tracks = library_command::get_tracks_by_album(app.state(), library, id).await.unwrap_or_default();
-            tracks.sort_by(crate::mapper::albums::album_detail::disc_order);
-            return tracks;
-        }
+        CollectionSource::Album { .. } => return crate::controller::quality::versions::album_files(app, library, cards).await,
         CollectionSource::Genre(g) => library_command::get_tracks_by_genre(app.state(), library, g).await,
         CollectionSource::Composer(n) => crate::commands::library::composer_command::get_tracks_by_composer(app.state(), library, n).await,
         CollectionSource::Period(a, b) => library_command::get_tracks_by_years(app.state(), library, a, b).await,
@@ -32,7 +29,10 @@ pub(crate) async fn source_tracks(app: &AppHandle, library: i64, source: Collect
         CollectionSource::Folder(path) => library_command::get_tracks_under_path(app.state(), library, path).await,
         // Tirage en mémoire : l'appelant le lit dans `data.mixes`.
         CollectionSource::Mix(_) => return Vec::new(),
-        CollectionSource::Albums(ids) => library_command::get_tracks_by_albums(app.state(), library, ids).await,
+        CollectionSource::Albums { ids, tracks } => library_command::get_tracks_by_albums(app.state(), library, ids).await.map(|mut l| {
+            l.retain(|x| tracks.contains(&x.id));
+            l
+        }),
     };
     tracks.unwrap_or_default()
 }
@@ -61,25 +61,44 @@ impl MusicApp {
             CollectionSource::Album { id, .. } => Some(id.clone()),
             _ => None,
         };
-        self.views.collection_menu = Some(CollectionMenu { at, title, source, sub_playlists: false, sub_cover: false, pinned: None });
+        self.views.collection_menu = Some(CollectionMenu { at, title, source, sub_playlists: false, sub_cover: false, pinned: None, siblings: 0 });
         if let (Some(album), Some(library)) = (album, self.data.library_id) {
             let app = self.backend.app.clone();
-            self.backend.call(async move { pin_command::get_library_pins(app.state(), library).await }, move |me, r| {
-                let Some(m) = me.views.collection_menu.as_mut() else { return false };
-                m.pinned = Some(r.map(|l| l.iter().any(|p| p.kind == "album" && p.id == album)).unwrap_or(false));
-                true
-            });
+            let asked = album.clone();
+            self.backend.call(
+                async move {
+                    let pins = pin_command::get_library_pins(app.state(), library).await;
+                    (pins, album_split_command::split_siblings(app.state(), asked).await.unwrap_or(0))
+                },
+                move |me, (pins, siblings)| {
+                    let Some(m) = me.views.collection_menu.as_mut() else { return false };
+                    m.pinned = Some(pins.map(|l| l.iter().any(|p| p.kind == "album" && p.id == album)).unwrap_or(false));
+                    m.siblings = siblings;
+                    true
+                },
+            );
         }
         true
+    }
+
+    /// Les fiches réunies d'un album.
+    pub(crate) fn source_cards(&self, source: &CollectionSource) -> Vec<String> {
+        match source {
+            CollectionSource::Album { id, .. } => self.data.versions.cards_of(id),
+            _ => Vec::new(),
+        }
     }
 
     /// Charge les morceaux, puis fait l'action.
     pub(crate) fn collection_with_tracks(&mut self, source: CollectionSource, then: impl FnOnce(&mut MusicApp, Vec<TrackListRow>) -> bool + Send + 'static) {
         let app = self.backend.app.clone();
         let library = self.data.library_id.unwrap_or(0);
+        let cards = self.source_cards(&source);
+        let as_is = source.keeps_files();
         self.backend.call(
-            async move { source_tracks(&app, library, source).await },
+            async move { source_tracks(&app, library, source, cards).await },
             move |me, tracks_list| {
+                let tracks_list = if as_is { tracks_list } else { me.data.versions.shown(tracks_list, None) };
                 if tracks_list.is_empty() {
                     return false;
                 }
@@ -225,10 +244,12 @@ impl MusicApp {
                 false
             }),
             CollectionMenuMsg::Reveal => self.reveal_collection(m.source),
-            CollectionMenuMsg::EditTags => {
-                if let CollectionSource::Album { id, .. } = m.source {
-                    return self.handle(Msg::Go(Route::Tags(Some(id))));
-                }
+            CollectionMenuMsg::EditTags => self.basket_add_source(m.source, m.title, crate::controller::tags::tag_basket::AddThen::Open),
+            CollectionMenuMsg::Workshop => self.basket_add_source(m.source, m.title, crate::controller::tags::tag_basket::AddThen::Toast),
+            CollectionMenuMsg::Split | CollectionMenuMsg::Reunite => {
+                let CollectionSource::Album { id, .. } = m.source else { return true };
+                let msg = if msg == CollectionMenuMsg::Split { AlbumSplitMsg::Open(id, m.title) } else { AlbumSplitMsg::Reunite(id, m.title) };
+                return self.album_split_update(msg);
             }
             CollectionMenuMsg::Close | CollectionMenuMsg::SubPlaylists | CollectionMenuMsg::SubCover => {}
         }

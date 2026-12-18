@@ -3,11 +3,10 @@
     <div class="flex-1 min-h-0 overflow-hidden">
     {@const mv = self.mixes_view()}
     <div class="flex flex-col h-full">
-        <div class="shrink-0 flex flex-wrap items-center gap-2.5 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex-1 text-[13px] text-(--rg-mu)">{t("mix_view.for_you_desc")}</div>
-            <ToolbarButton icon="material-symbols:refresh-rounded" label={t("mix_view.redraw_all")} onclick={Msg::Mixes(MixesMsg::Redraw(None))} />
-            <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={mv.views.clone()} />
-            <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
+        <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+            <ListToolbar bar={self.list_bar(None, None, mv.views.clone(), self.views.view_mode == ViewMode::Grid).with_action("material-symbols:refresh-rounded", t("mix_view.redraw_all"), false, Msg::Mixes(MixesMsg::Redraw(None)))}>
+                <div slot="gauche" class="text-[13px] text-(--rg-mu)">{t("mix_view.for_you_desc")}</div>
+            </ListToolbar>
         </div>
 
         <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
@@ -19,7 +18,7 @@
                             <div class="text-[13px] text-(--rg-mu)">{t("home.for_you_desc")}</div>
                         </div>
                         {#if self.views.view_mode == ViewMode::Grid}
-                            <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
+                            <div class="grid  gap-x-5 gap-y-7" class:cards-s={self.card_size() == 0} class:cards-190={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                                 {#each mv.for_you as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
                             </div>
                         {:else}
@@ -36,7 +35,7 @@
                         <div class="text-[13px] text-(--rg-mu)">{t("mix_view.yours_desc")}</div>
                     </div>
                     {#if self.views.view_mode == ViewMode::Grid}
-                        <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
+                        <div class="grid  gap-x-5 gap-y-7" class:cards-s={self.card_size() == 0} class:cards-190={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                             {#each mv.custom as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
                             <button class="group min-w-0 w-full flex flex-col gap-3 text-left cursor-pointer" class:opacity-40={self.selecting()} onclick={if self.selecting() {Msg::Noop} else {Msg::Smart(SmartMsg::Open(None, true))}}>
                                 <div class="aspect-square w-full rounded-2xl border-2 flex flex-col items-center justify-center gap-3 px-5 text-center
@@ -76,7 +75,7 @@
                             <div class="text-[13px] text-(--rg-mu)">{t("mix_view.by_genre_desc")}</div>
                         </div>
                         {#if self.views.view_mode == ViewMode::Grid}
-                            <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7">
+                            <div class="grid  gap-x-5 gap-y-7" class:cards-s={self.card_size() == 0} class:cards-190={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                                 {#each mv.genres as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
                             </div>
                         {:else}
@@ -94,7 +93,7 @@
                             <div class="text-[13px] text-(--rg-mu)">{t("home.decades_desc")}</div>
                         </div>
                         {#if self.views.view_mode == ViewMode::Grid}
-                            <div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7">
+                            <div class="grid  gap-x-5 gap-y-7" class:cards-s={self.card_size() == 0} class:cards-160={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                                 {#each mv.decades as m (m.key.as_str())}{@include "MixTile.ui"}{/each}
                             </div>
                         {:else}

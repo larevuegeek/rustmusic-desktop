@@ -61,7 +61,8 @@ async fn check_dir(ctx: &LibrarySaveContext, task: &'static Task, library_id: i6
     Ok(cut)
 }
 
-async fn finish(pool: &SqlitePool, library_id: i64) -> Result<(), AppError> {
+/// Compteurs, tris et genres de la bibliothèque, une fois ses morceaux changés.
+pub(super) async fn finish(pool: &SqlitePool, library_id: i64) -> Result<(), AppError> {
     let mut tx = pool.begin().await?;
     super::album_merge::recount_library(&mut tx, library_id).await?;
     tx.commit().await?;

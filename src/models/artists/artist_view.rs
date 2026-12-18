@@ -1,5 +1,5 @@
 use crate::models::artists::*;
-use crate::models::albums::AlbumTrack;
+use crate::models::albums::RowGrid;
 use crate::models::albums::Carousel;
 use crate::models::albums::SortChoice;
 use crate::models::albums::AlbumItem;
@@ -31,7 +31,7 @@ pub struct ArtistView {
     pub loading: bool,
     pub groups: Vec<GroupView>,
     /// À plat : deux ou trois colonnes, ou la table.
-    pub flat: Vec<Vec<AlbumTrack>>,
+    pub flat: Option<RowGrid>,
     pub table: Option<Table>,
     pub head: Option<Table>,
     pub participations: Option<Carousel<AlbumItem>>,

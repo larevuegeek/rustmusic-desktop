@@ -83,6 +83,7 @@ impl MusicApp {
             }
             Msg::ToggleFooter => self.footer_collapsed = !self.footer_collapsed,
             Msg::Density(d) => self.set_setting("track_density", d.as_str()),
+            Msg::CardDensity(d) => self.set_setting("grid_density", d.as_str()),
             Msg::TogglePlayer => {
                 self.player_collapsed = !self.player_collapsed;
                 self.player_motion = true;
@@ -94,10 +95,14 @@ impl MusicApp {
                 if self.open(crate::models::app::Menu::Output) {
                     self.network_menu_opened();
                 }
+                if self.open(crate::models::app::Menu::File) {
+                    self.queue_place();
+                }
                 self.lyrics_sync();
             }
             Msg::CloseMenu => {
                 self.menu = None;
+                self.views.version_menu = None;
                 self.views.library_manage_nested = false;
                 self.views.stage_display = false;
                 self.views.lyrics_menu = false;
@@ -127,7 +132,6 @@ impl MusicApp {
             Msg::Library(m) => return self.library_update(m),
             Msg::Tracks(m) => return self.tracks_update(m),
             Msg::Albums(m) => return self.albums_update(m),
-            Msg::Facet(m) => return self.facet_update(m),
             Msg::Album(m) => return self.album_update(m),
             Msg::Artist(m) => return self.artist_update(m),
             Msg::Genres(m) => return self.genres_update(m),
@@ -167,6 +171,7 @@ impl MusicApp {
             }
             Msg::PopinConfirm => return self.popin_confirm(),
             Msg::ToastClose(id) => return self.toast_remove(id),
+            Msg::ToastAct(id) => return self.toast_act(id),
             Msg::ImportName(v) => self.views.import_name = v,
             Msg::Track(m) => return self.track_update(m),
             Msg::Tags(m) => return self.tags_update(m),
@@ -214,12 +219,17 @@ impl MusicApp {
             Msg::TagEditor(m) => return self.tag_editor_update(m),
             Msg::Lookup(m) => return self.lookup_update(m),
             Msg::Cover(m) => return self.cover_search_update(m),
+            Msg::AlbumSplit(m) => return self.album_split_update(m),
+            Msg::FoundPlaylists(m) => return self.found_playlists_update(m),
+            Msg::FileDrop(m) => return self.file_drop_update(m),
             Msg::Portrait(m) => return self.portrait_update(m),
             Msg::AutoExport(m) => return self.auto_export_update(m),
             Msg::Relocate(library, old, new) => return self.library_relocate(library, old, new),
             Msg::LibraryForm(m) => return self.library_form_update(m),
             Msg::Selection(m) => return self.selection_update(m),
             Msg::Banner(m) => return self.banners_update(m),
+            Msg::Tabs(m) => return self.tabs_update(m),
+            Msg::Version(m) => return self.version_update(m),
             Msg::Columns(m) => return self.columns_update(m),
             Msg::LibraryFolders(m) => return self.library_folders_update(m),
             Msg::ArtistCheck(m) => return self.artist_check_update(m),
@@ -238,6 +248,12 @@ impl MusicApp {
             Msg::CopyText(text) => return self.copy_text(text),
             Msg::QueueRemove(id) => return self.queue_remove(&id),
             Msg::QueueRange(range) => return self.views.queue_window.requested(range, self.export),
+            Msg::QueuePast => return self.queue_past_toggle(),
+            Msg::QueuePastRange(range) => return self.views.queue_past.window.requested(range, self.export),
+            Msg::QueueScrolled(offset) => {
+                self.views.queue_past.scrolled(offset, std::time::Instant::now());
+                return false;
+            }
             Msg::PreampSet(v) => return self.settings_preamp(v, true),
             Msg::PlayArtist(id) => self.play_artist(id),
             Msg::Slide(id, forward, count) => return self.carousel_slide(id, forward, count),

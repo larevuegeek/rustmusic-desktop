@@ -293,17 +293,14 @@ pub async fn get_playlist_tracks(
     tracks_of(&state.pool, playlist_id).await
 }
 
-/// Importe des listes .m3u / .m3u8 : une playlist de « Cet ordinateur » par fichier.
+/// Importe des listes .m3u / .m3u8 / .xspf : une playlist de « Cet ordinateur » par fichier reconnu.
 pub async fn playlist_import_m3u(
     state: State<'_, AppState>,
     profile_id: i64,
     paths: Vec<String>,
-) -> Result<Vec<crate::service::playlist::m3u_service::M3uImport>, AppError> {
-    let mut out = Vec::new();
-    for p in paths {
-        out.push(crate::service::playlist::m3u_service::import(&state.pool, profile_id, std::path::Path::new(&p)).await?);
-    }
-    Ok(out)
+) -> Result<crate::service::playlist::m3u_service::ImportReport, AppError> {
+    let files: Vec<std::path::PathBuf> = paths.into_iter().map(Into::into).collect();
+    crate::service::playlist::m3u_service::import(&state.pool, profile_id, &files).await
 }
 
 /// Exporte la playlist en .m3u ; rend (écrits, laissés de côté car sur un serveur).

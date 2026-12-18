@@ -1,0 +1,4 @@
+<div class="relative shrink-0 w-6 h-6 rounded-[7px] flex items-center justify-center overflow-hidden" style:color={hex(s.color)}>
+    <div class="absolute inset-0" style:background_color={Color { alpha: 36, ..hex(s.color) }}></div>
+    <div class="relative flex"><Icon icon={s.icon} width={13} /></div>
+</div>

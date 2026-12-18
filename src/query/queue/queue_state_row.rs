@@ -11,5 +11,8 @@ pub struct QueueStateRow {
     pub current_index: i32,
     pub is_shuffled: bool,
     pub repeat_mode: String,
+    /// Flux de la radio qui était dans le lecteur, devant la file.
+    #[serde(default)]
+    pub radio_url: Option<String>,
     pub tracks: Vec<QueueTrack>
 }

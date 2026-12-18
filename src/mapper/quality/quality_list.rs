@@ -2,7 +2,7 @@
 
 use crate::app::music_app::MusicApp;
 use crate::mapper::genres::genre_list::mosaic;
-use crate::mapper::quality::quality_tier::{album_group, album_mixed, album_tier};
+use crate::mapper::quality::quality_tier::album_mixed;
 use crate::mapper::years::year_list::{mosaic_covers, top_artists};
 use crate::models::albums::ViewMode;
 use crate::models::app::Msg;
@@ -12,11 +12,12 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use karbon_ui::ui::prelude::*;
 
-/// Les albums rangés par niveau, du meilleur au moins bon, sans les niveaux vides.
+/// Les albums de chaque niveau, du meilleur au moins bon, sans les niveaux vides ; un album
+/// figure à chaque niveau où il a des titres.
 pub(crate) fn albums_by_tier(albums: &[AlbumListRow]) -> Vec<(QualityTier, Vec<&AlbumListRow>)> {
     QualityTier::ALL
         .iter()
-        .map(|tier| (*tier, albums.iter().filter(|a| album_tier(a) == *tier).collect::<Vec<_>>()))
+        .map(|tier| (*tier, albums.iter().filter(|a| a.qualities.has_tier(*tier)).collect::<Vec<_>>()))
         .filter(|(_, list)| !list.is_empty())
         .collect()
 }
@@ -25,10 +26,14 @@ pub(crate) fn albums_by_tier(albums: &[AlbumListRow]) -> Vec<(QualityTier, Vec<&
 pub(crate) fn albums_by_group<'a>(albums: &[&'a AlbumListRow], tier: QualityTier) -> Vec<(String, Vec<&'a AlbumListRow>)> {
     let mut by: Vec<(String, i64, Vec<&AlbumListRow>)> = Vec::new();
     for a in albums {
-        let (label, rank) = album_group(a, tier);
-        match by.iter_mut().find(|(l, ..)| *l == label) {
-            Some((.., list)) => list.push(a),
-            None => by.push((label, rank, vec![a])),
+        for q in a.qualities.0.iter().filter(|q| q.tier == tier) {
+            let label = q.label();
+            match by.iter_mut().find(|(l, ..)| *l == label) {
+                // Deux formats d'un album peuvent donner le même groupe.
+                Some((.., list)) if list.last().is_some_and(|x| x.id == a.id) => {}
+                Some((.., list)) => list.push(a),
+                None => by.push((label, q.order, vec![a])),
+            }
         }
     }
     by.sort_by(|x, y| y.1.cmp(&x.1).then(y.2.len().cmp(&x.2.len())).then(x.0.cmp(&y.0)));
@@ -49,7 +54,8 @@ impl QualityTile {
 fn quality_tile(tier: QualityTier, group: Option<String>, albums: &[&AlbumListRow]) -> QualityTile {
     let color = Color::oklch(0.7, 0.17 * tier.chroma(), tier.hue(), 1.);
     let (tiles, fade) = mosaic(tier.hue(), tier.chroma(), color);
-    let tracks: i64 = albums.iter().map(|a| a.total_tracks).sum();
+    let pick = QualityPick { tier, group: group.clone() };
+    let tracks: i64 = albums.iter().map(|a| pick.tracks(a)).sum();
     let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
     let mixed = albums.iter().filter(|a| album_mixed(a)).count();
     let sub = match (&group, mixed) {
@@ -62,7 +68,7 @@ fn quality_tile(tier: QualityTier, group: Option<String>, albums: &[&AlbumListRo
         kicker: if group.is_some() { tier.group_kicker() } else { t("quality_view.kicker_tier") },
         mix: t_with("quality_view.mix", &[("name", &label)]),
         label,
-        pick: QualityPick { tier, group },
+        pick,
         covers: mosaic_covers(albums),
         tiles,
         color,
@@ -87,7 +93,8 @@ impl MusicApp {
             .filter(|(tier, _)| page.only.is_none_or(|o| o == *tier))
             .map(|(tier, albums)| {
                 let groups = albums_by_group(&albums, tier);
-                let tracks: i64 = albums.iter().map(|a| a.total_tracks).sum();
+                let whole = QualityPick { tier, group: None };
+                let tracks: i64 = albums.iter().map(|a| whole.tracks(a)).sum();
                 let tiles = if grid {
                     std::iter::once(quality_tile(tier, None, &albums))
                         .chain(groups.iter().map(|(g, list)| quality_tile(tier, Some(g.clone()), list)))

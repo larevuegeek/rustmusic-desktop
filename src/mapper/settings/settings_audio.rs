@@ -13,6 +13,7 @@ use crate::models::settings::OptionRow;
 use crate::models::settings::PanelChoice;
 use crate::models::settings::Tile;
 use crate::models::settings::SettingsMsg;
+use crate::models::quality::VersionPolicy;
 
 /// La couleur de chaque profil de qualité.
 pub(crate) fn tone_of(profile: &str) -> &'static str {
@@ -150,6 +151,21 @@ impl MusicApp {
         })
     }
 
+    /// La qualité lue quand un album en a plusieurs.
+    pub fn version_panel(&self) -> Vec<PanelChoice> {
+        let icon = |p: VersionPolicy| match p {
+            VersionPolicy::Best => "material-symbols:high-quality-outline-rounded",
+            VersionPolicy::Cd => "material-symbols:album-outline-rounded",
+            VersionPolicy::Light => "mynaui:leaf",
+        };
+        let current = self.version_policy();
+        self.panel(VersionPolicy::ALL.map(|p| (p.key(), p.label(), icon(p), 0, "")).to_vec(), Some(current.key()), |v| SettingsMsg::Set("preferred_quality", v.into()))
+    }
+
+    pub fn version_note(&self) -> Option<Note> {
+        Some(Note { before: self.version_policy().rule(), bold: None, after: String::new(), tone: "", hint: Some(t("versions.prefer_desc")) })
+    }
+
     /// Le préampli affiché (brouillon pendant le glissement).
     pub fn preamp(&self) -> f32 {
         self.views.settings.audio.preamp.or(self.views.settings.audio.status.as_ref().map(|s| s.preamp)).unwrap_or(0.0).clamp(-15., 15.)
@@ -205,6 +221,15 @@ impl MusicApp {
                 "preamp gain db",
             ));
         }
+        let merge = self.merge_versions();
+        let mut versions = vec![self.keep(
+            OptionRow::new("merge_versions", t("versions.merge"), t("versions.merge_desc"), Control::Toggle(crate::mapper::settings::toggle_msg("merge_versions"), merge)),
+            "album flac hi-res cd dsd",
+        )];
+        if merge {
+            let names = VersionPolicy::ALL.map(VersionPolicy::label).join(" ");
+            versions.push(self.keep(OptionRow::block("preferred_quality", Control::Block("preferred-quality")), &format!("{} {names} hi-res cd dsd", t("versions.prefer"))));
+        }
         vec![
             self.option_group(
                 "output",
@@ -228,6 +253,7 @@ impl MusicApp {
                 vec![self.keep(OptionRow::block("quality", Control::Block("audio-quality")), &format!("{} {qualities} dsd cpu", t("settings.audio_quality")))],
             ),
             self.option_group("replay_gain", Some(t("settings.replay_gain")), Some(t("settings.replay_gain_hint")), Some("settings.replay_gain"), rg),
+            self.option_group("versions", Some(t("versions.group")), Some(t("versions.group_hint")), Some("versions.group"), versions),
         ]
     }
 }

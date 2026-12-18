@@ -1,0 +1,45 @@
+/* ── Couleurs des niveaux de qualité : plaques et pastilles, coche du menu, badge ouvert ── */
+.tone-dsd { color: #d8b4fe; border-color: #4b2f6b; background: #1f1430; }
+.tone-dsd.version-pill:hover { border-color: #d8b4fe; }
+.tick-dsd { color: #d8b4fe; }
+.open-dsd { background: #1f1430; border-color: #d8b4fe; }
+.tone-hires { color: #e8c46a; border-color: #4a3d1c; background: #231d0e; }
+.tone-hires.version-pill:hover { border-color: #e8c46a; }
+.tick-hires { color: #e8c46a; }
+.open-hires { background: #231d0e; border-color: #e8c46a; }
+.tone-lossless { color: #6ee7a0; border-color: #1c4a2c; background: #0f2016; }
+.tone-lossless.version-pill:hover { border-color: #6ee7a0; }
+.tick-lossless { color: #6ee7a0; }
+.open-lossless { background: #0f2016; border-color: #6ee7a0; }
+.tone-lossy { color: #b0b9b4; border-color: #39433e; background: #131715; }
+.tone-lossy.version-pill:hover { border-color: #b0b9b4; }
+.tick-lossy { color: #b0b9b4; }
+.open-lossy { background: #131715; border-color: #b0b9b4; }
+@media (prefers-color-scheme: light) {
+    .tone-dsd { color: #7e22ce; border-color: #d8b4fe; background: #faf5ff; }
+    .tone-dsd.version-pill:hover { border-color: #7e22ce; }
+    .tick-dsd { color: #7e22ce; }
+    .open-dsd { background: #faf5ff; border-color: #7e22ce; }
+    .tone-hires { color: #b45309; border-color: #fcd34d; background: #fffbeb; }
+    .tone-hires.version-pill:hover { border-color: #b45309; }
+    .tick-hires { color: #b45309; }
+    .open-hires { background: #fffbeb; border-color: #b45309; }
+    .tone-lossless { color: #047857; border-color: #bcdcc6; background: #dcefe1; }
+    .tone-lossless.version-pill:hover { border-color: #047857; }
+    .tick-lossless { color: #047857; }
+    .open-lossless { background: #dcefe1; border-color: #047857; }
+    .tone-lossy { color: #5e625d; border-color: #cfc9bd; background: #ffffff; }
+    .tone-lossy.version-pill:hover { border-color: #5e625d; }
+    .tick-lossy { color: #5e625d; }
+    .open-lossy { background: #ffffff; border-color: #5e625d; }
+}
+
+/* Menus des qualités (quality/VersionMenu.ui). */
+.rg-menu.rg-versions { padding: 8px; border-radius: 18px; background: var(--rg-hover); border-color: var(--rg-bd2); }
+.rg-menu.rg-versions-small { padding: 5px; border-radius: 14px; background: var(--rg-hover); border-color: var(--rg-bd2); }
+@media (prefers-color-scheme: light) {
+    .rg-menu.rg-versions { background: var(--rg-carte); }
+    .rg-menu.rg-versions-small { background: var(--rg-carte); }
+}
+.version-option:hover { background: var(--rg-s2); }
+.version-option.version-active { background: var(--rg-s2); }

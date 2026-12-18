@@ -28,6 +28,10 @@ pub struct AuditRow {
     pub disc_number: Option<i64>,
     pub duration: Option<f64>,
     pub thumbnail_path: Option<String>,
+    /// L'album de la bibliothèque : les albums à revoir.
+    pub album_id: Option<String>,
+    pub album_title: Option<String>,
+    pub album_artist_name: Option<String>,
 }
 
 pub struct LibraryAuditRepository;
@@ -52,10 +56,15 @@ impl LibraryAuditRepository {
                 lc.track_number                   AS track_number,
                 lc.disc_number                    AS disc_number,
                 lc.duration                       AS duration,
-                lc.thumbnail_path                 AS thumbnail_path
+                lc.thumbnail_path                 AS thumbnail_path,
+                lt.library_album_id               AS album_id,
+                la.title                          AS album_title,
+                ar.name                           AS album_artist_name
             FROM library_tracks lt
             JOIN library_files lf ON lf.id = lt.file_id
             JOIN library_cache lc ON lc.id = lt.cache_id
+            LEFT JOIN library_albums la ON la.id = lt.library_album_id
+            LEFT JOIN artists ar ON ar.id = la.artist_id
             WHERE lt.library_id = ? AND lf.is_available = 1
             "#,
         )

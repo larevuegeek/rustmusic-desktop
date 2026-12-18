@@ -81,6 +81,9 @@ impl MusicApp {
                 let m = &mut self.views.mini;
                 m.tab = if m.tab == Some(tab) { None } else { Some(tab) };
                 let open = m.tab.is_some();
+                if m.tab == Some(MiniTab::Queue) {
+                    self.queue_place();
+                }
                 self.lyrics_sync();
                 self.mini_expand(open);
             }
@@ -321,6 +324,10 @@ impl MusicApp {
     pub(crate) fn mini_window(&mut self, state: WindowState) -> bool {
         let m = &mut self.views.mini;
         let previous = std::mem::replace(&mut m.window, state);
+        // Cachée : la géométrie gardée reste celle de la fenêtre montrée.
+        if !state.visible {
+            return false;
+        }
         if !m.active {
             if !state.minimized && !state.maximized && !state.fullscreen {
                 m.normal = Some((state.x, state.y, state.width, state.height));

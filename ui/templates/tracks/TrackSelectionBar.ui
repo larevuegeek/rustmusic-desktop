@@ -1,7 +1,8 @@
-{#if let Some(sel) = self.active_selection()}
+{#if let Some(sel) = &self.views.selection}
 <div class="absolute bottom-38 inset-x-0 z-50 flex justify-center pointer-events-none">
     <div class="pointer-events-auto flex items-center gap-2 px-4 py-2.5 whitespace-nowrap rounded-2xl bg-(--rg-carte)/95 backdrop-blur-xl border border-(--rg-bd) shadow-[0_8px_32px_rgba(0,0,0,0.16)] dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
         <div class="text-xs font-semibold text-(--rg-gtx) tabular-nums px-2">{sel.count_label()}</div>
+        {#if self.active_selection().is_some()}
         <div class="w-px h-5 bg-(--rg-bd)"></div>
         <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer text-(--rg-gtx) bg-(--rg-g)/15 hover:bg-(--rg-g)/25 transition-colors"
                 onclick={Msg::Selection(SelectionMsg::Play)}><Icon icon="lucide:play" width={13} /><div>{t("albums_view.play")}</div></button>
@@ -33,13 +34,16 @@
                 </div>
             {/if}
         </div>
+        {/if}
         <div class="w-px h-5 bg-(--rg-bd)"></div>
         {#if !self.all_selected()}
             <button class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
                     onclick={Msg::Selection(SelectionMsg::SelectAll)}><div>{t("actions.select_all")}</div></button>
         {/if}
+        {#if self.active_selection().is_some()}
         <button class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
                 onclick={Msg::Selection(SelectionMsg::DeselectAll)}><div>{t("actions.deselect_all")}</div></button>
+        {/if}
         <button class="flex items-center justify-center w-7 h-7 rounded-lg cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
                 aria-label={t("actions.exit_selection")} onclick={Msg::Selection(SelectionMsg::Stop)}><Icon icon="lucide:x" width={14} /></button>
     </div>

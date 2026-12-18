@@ -1,0 +1,5 @@
+{@const section = grid.section}
+<k-virtual-grid count={grid.count} start={grid.start} onrange={move |r| Msg::Row(RowMsg::Range(section, r))} class="grid gap-x-7 gap-y-0.5"
+                class:grid-cols-1={grid.cols == 1} class:grid-cols-2={grid.cols == 2} class:grid-cols-3={grid.cols == 3}>
+    {#each grid.rows as track (track.i)}<div class="min-w-0">{@include "AlbumTrackRow.ui"}</div>{/each}
+</k-virtual-grid>

@@ -6,7 +6,6 @@ pub struct TracksPage {
     pub library_id: i64,
     pub sort: String,
     pub asc: bool,
-    pub detailed: bool,
     pub search: String,
     pub sent: String,
     pub(crate) search_gen: u64,

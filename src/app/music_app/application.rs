@@ -33,6 +33,9 @@ use crate::models::tracks::RowMsg;
 use crate::models::tracks::Tier;
 use crate::models::tracks::Widget;
 use crate::models::albums::AlbumMsg;
+use crate::models::albums::{AlbumSplitMsg, SplitNoteKind};
+use crate::models::file_drop::DropView;
+use crate::mapper::file_drop::file_drop::FORMATS;
 use crate::models::artists::ArtistMsg;
 use crate::models::genres::GenreMsg;
 use crate::models::genres::GenresMsg;
@@ -49,7 +52,7 @@ use crate::core::amp_remote::model::{Command, NavKey, Transport, Zone};
 use crate::mapper::amp_remote::amp_remote_view::{wheel_nav, wheel_volume};
 use karbon_ui::ui::drag_drop::PanEvent;
 use crate::models::mixes::MixesMsg;
-use crate::models::playlists::PlaylistsMsg;
+use crate::models::playlists::{FoundPlaylistsMsg, PlaylistsMsg};
 use crate::models::playlists::PlaylistMsg;
 use crate::models::search::SearchMsg;
 use crate::models::search::RecentMsg;
@@ -87,6 +90,7 @@ use crate::models::sidebar::SidebarMsg;
 use crate::models::sidebar::Section as SbSection;
 use crate::mapper::sidebar::DRAG_PLAYLISTS;
 use crate::mapper::sidebar::DRAG_SECTIONS;
+use crate::mapper::sidebar::{tab_grip, DRAG_TABS};
 use crate::mapper::sidebar::DRAG_TILES;
 use crate::mapper::playlists::playlist_form::colors as playlist_form_colors;
 use crate::mapper::playlists::playlist_form::icon_label as playlist_form_icon_label;
@@ -147,6 +151,8 @@ use crate::models::playlists::AutoExportMsg;
 use crate::models::library::LibraryFormMsg;
 use crate::models::tracks::SelectionMsg;
 use crate::models::layout::BannerMsg;
+use crate::models::layout::TabsMsg;
+use crate::models::quality::{VersionMsg, VersionScope, ALBUM_VERSION, PLAYER_VERSION};
 use crate::models::layout::Update;
 use crate::models::tracks::ColumnsMsg;
 use crate::models::library::LibraryFoldersMsg;
@@ -346,7 +352,12 @@ impl Application for MusicApp {
         let assets = self.assets.as_ref().expect("Application::load precedes view");
         let (dark, contrast) = color_scheme();
         self.dark.set(dark);
-        let vm = ViewModel::build(&self.data, self.route(), self.source, Utc::now());
+        let mut vm = ViewModel::build(&self.data, self.route(), self.source, Utc::now());
+        if let Some(b) = self.workshop_badge() {
+            for tile in vm.tiles.iter_mut().filter(|x| x.key == "workshop") {
+                tile.badge = Some(b.clone());
+            }
+        }
         // Variantes du thème (voir assets/css/theme-modes.css) ; l'état de référence (sombre,
         // contraste élevé) garde les valeurs de `:root` compilées.
         let accent = super::accent::custom(self.data.setting("accent_color")).is_some();
@@ -415,6 +426,11 @@ impl Application for MusicApp {
         let tracks = self.tracks_frame_work();
         let lists = self.lists_frame_work();
         tracks || lists
+    }
+
+    /// Une image exportée garde l'erreur : elle montrerait une autre page.
+    fn view_rejected(&mut self, error: karbon_ui::Error) -> karbon_ui::Result<bool> {
+        if self.export { Err(error) } else { Ok(self.leave_refused_page(&error)) }
     }
 
     fn window_changed(&mut self, state: karbon_ui::window::WindowState) -> bool {

@@ -1,0 +1,25 @@
+{#if h.cover.is_some()}
+    {#if h.round}
+        <img class="shrink-0 w-10 h-10 rounded-full object-cover" src={cx.resources.cover_small(&h.cover)} alt="">
+    {:else}
+        <img class="shrink-0 w-10 h-10 rounded-lg object-cover" src={cx.resources.cover_small(&h.cover)} alt="">
+    {/if}
+{:else}
+    <div class="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)"><Icon icon={h.icon} width={20} /></div>
+{/if}
+<div class="flex-1 min-w-0">
+    <div class="text-[14px] font-semibold text-(--rg-tx) truncate">{h.title}</div>
+    <div class="text-[12.5px] text-(--rg-mu) truncate">{h.subtitle}</div>
+</div>
+{#if h.added}
+    <div class="shrink-0 h-8 px-3 flex items-center gap-1.5 rounded-lg text-[13px] font-semibold text-(--rg-gtx)">
+        <Icon icon="material-symbols:check-rounded" width={16} />
+        <div>{t("workshop.added")}</div>
+    </div>
+{:else}
+    <button class="shrink-0 h-8 px-3 flex items-center gap-1.5 rounded-lg border border-(--rg-gbd) bg-(--rg-gbg) text-[13px] font-semibold text-(--rg-gtx) cursor-pointer transition hover:brightness-110"
+            onclick={Msg::Tags(TagsMsg::SearchAdd(h.index))}>
+        <Icon icon="material-symbols:add-rounded" width={16} />
+        <div>{t("workshop.add")}</div>
+    </button>
+{/if}

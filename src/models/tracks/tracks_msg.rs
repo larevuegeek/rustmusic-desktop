@@ -2,7 +2,6 @@
 pub enum TracksMsg {
     Sort(String),
     Reverse,
-    Detailed(bool),
     Filter(crate::models::shared::FilterMsg),
     ClearFilters,
     LoadNext,

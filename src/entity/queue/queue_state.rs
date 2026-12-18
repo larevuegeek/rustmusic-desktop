@@ -11,4 +11,5 @@ pub struct QueueState {
     pub current_index: i32, // -1 quand rien n'est lu
     pub is_shuffled: bool,
     pub repeat_mode: String, // "off", "one", "all"
+    pub radio_url: Option<String>, // radio dans le lecteur
 }

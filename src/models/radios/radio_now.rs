@@ -4,6 +4,8 @@ use crate::core::radio::directory::RadioResult;
 /// Où en est la radio écoutée.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RadioPhase {
+    /// Dans le lecteur sans être lancée (retrouvée au démarrage, sortie audio perdue).
+    Stopped,
     Connecting,
     Playing,
     Paused,
@@ -25,6 +27,8 @@ pub struct RadioNow {
     /// Retard sur le direct, dû aux pauses (s).
     pub behind_secs: f64,
     pub bitrate: Option<u32>,
+    /// Essais restants si la connexion échoue (démarrage avant le réseau).
+    pub retries: u8,
     /// Dernière lecture de l'état du flux (une par seconde).
     pub polled: Option<Instant>,
 }

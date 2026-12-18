@@ -1,0 +1,24 @@
+{#if v.note.kind == SplitNoteKind::Sure}
+    <div class="shrink-0 mx-7 mb-4.5 py-2 pl-2.5 pr-3 min-h-13 flex items-center gap-3 rounded-[14px] border border-(--rg-gbd) bg-(--rg-gbg)">
+        <div class="shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center bg-(--rg-g) text-(--rg-on-g)"><Icon icon="lucide:check" width={16} /></div>
+        <div class="flex-1 min-w-0 flex flex-wrap gap-x-1.5 text-[13.5px]"><div class="font-bold text-(--rg-gtx)">{v.note.title}</div><div class="text-(--rg-tx2)">{v.note.text}</div></div>
+    </div>
+{:else if v.note.kind == SplitNoteKind::Doubt}
+    <div class="shrink-0 mx-7 mb-4.5 py-2 pl-2.5 pr-3 min-h-13 flex items-center gap-3 rounded-[14px] border border-(--rg-ambd) bg-(--rg-ambg)">
+        <div class="shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center text-(--rg-am)"><Icon icon="lucide:triangle-alert" width={18} /></div>
+        <div class="flex-1 min-w-0 flex flex-wrap gap-x-1.5 text-[13.5px]"><div class="font-bold text-(--rg-am)">{v.note.title}</div><div class="text-(--rg-tx2)">{v.note.text}</div></div>
+        {#if v.note.by_artist}
+            <button class="shrink-0 h-8.5 px-3.5 rounded-[9px] flex items-center border border-(--rg-bd2) bg-(--rg-carte) text-(--rg-tx) text-[13px] font-semibold whitespace-nowrap cursor-pointer hover:bg-(--rg-s2) transition-colors"
+                    onclick={Msg::AlbumSplit(AlbumSplitMsg::ByArtist)}><div>{t("album_split.by_artist")}</div></button>
+        {/if}
+    </div>
+{:else}
+    <div class="shrink-0 mx-7 mb-4.5 py-2 pl-2.5 pr-3 min-h-13 flex items-center gap-3 rounded-[14px] border border-(--rg-bd) bg-(--rg-carte)">
+        <div class="shrink-0 w-7 h-7 rounded-[9px] flex items-center justify-center bg-(--rg-s2) text-(--rg-tx2)"><Icon icon="lucide:list-music" width={15} /></div>
+        <div class="flex-1 min-w-0 flex flex-wrap gap-x-1.5 text-[13.5px]"><div class="font-bold text-(--rg-tx)">{v.note.title}</div><div class="text-(--rg-tx2)">{v.note.text}</div></div>
+        {#if v.note.reset}
+            <button class="shrink-0 h-8.5 px-3.5 rounded-[9px] flex items-center border border-(--rg-bd2) bg-(--rg-carte) text-(--rg-tx) text-[13px] font-semibold whitespace-nowrap cursor-pointer hover:bg-(--rg-s2) transition-colors"
+                    onclick={Msg::AlbumSplit(AlbumSplitMsg::Manual(false))}><div>{t("album_split.reset")}</div></button>
+        {/if}
+    </div>
+{/if}

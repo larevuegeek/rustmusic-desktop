@@ -35,6 +35,7 @@ use sqlx::SqlitePool;
 
 use crate::repository::batch::batch_journal_repository::BatchJournalRepository as Journal;
 use crate::repository::library::track_path_repository::TrackPathRepository;
+use crate::service::library::album_split;
 
 /// Ce qu'un lot a produit.
 #[derive(Debug, Serialize)]
@@ -391,6 +392,7 @@ pub async fn apply_moves(
         let _ = tokio::task::spawn_blocking(move || cleanup_empty_dirs(&dirs, &roots)).await;
     }
 
+    album_split::follow_moves(pool, applied.iter().map(|(_, to)| to.as_str())).await;
     let _ = Journal::set_counts(pool, &batch_id, succeeded, failed.len()).await;
     let _ = Journal::purge(pool, KEEP_BATCHES).await;
 
@@ -557,6 +559,7 @@ pub async fn undo_batch(pool: &SqlitePool, batch_id: &str) -> Result<MoveOutcome
         }
     }
 
+    album_split::follow_moves(pool, applied.iter().map(|(_, to)| to.as_str())).await;
     // Marqué comme annulé même en cas d'échecs partiels : ce lot ne doit pas
     // pouvoir être rejoué, et l'écran d'historique montre le détail.
     let _ = Journal::mark_undone(pool, batch_id).await;

@@ -17,6 +17,10 @@ use serde::Serialize;
 pub enum WindowRequest {
     /// Afficher et ramener au premier plan (icône de la zone de notification, seconde instance).
     Show,
+    /// Masquer dans la barre système (`/hide`).
+    Hide,
+    /// Afficher ou masquer selon son état (`/showhide`).
+    Toggle,
     /// Taille fixe du mini-lecteur (`set_compact_window_size`) ; `None` rend la liberté.
     CompactSize(Option<i32>, Option<i32>),
 }

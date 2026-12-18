@@ -62,15 +62,19 @@ pub async fn add_files(
     Ok(tracks)
 }
 
-/// Albums en un seul fichier importés avant la lecture des feuilles CUE : découpés une fois.
-pub async fn split_indexed_cue_albums(app: crate::app::AppHandle, state: State<'_, AppState>) {
+/// Une fois après une mise à jour : albums découpés par leur feuille CUE, MP3 aux tags complétés.
+pub async fn recheck_indexed_files(app: crate::app::AppHandle, state: State<'_, AppState>) {
     let ctx = create_context(app.clone(), &state.pool);
-    match crate::service::library::cue_check::run(&ctx, &IMPORT).await {
-        Ok(0) => {}
-        Ok(albums) => {
-            let _ = app.emit("library-cue-split", serde_json::json!({ "albums": albums }));
-        }
-        Err(e) => log::warn!("💿 Vérification des feuilles CUE : {e}"),
+    let albums = crate::service::library::cue_check::run(&ctx, &IMPORT).await.unwrap_or_else(|e| {
+        log::warn!("💿 Vérification des feuilles CUE : {e}");
+        0
+    });
+    let tracks = crate::service::library::tag_check::run(&ctx, &IMPORT).await.unwrap_or_else(|e| {
+        log::warn!("🏷  Relecture des MP3 incomplets : {e}");
+        0
+    });
+    if albums + tracks > 0 {
+        let _ = app.emit("library-rechecked", serde_json::json!({ "albums": albums, "tracks": tracks }));
     }
 }
 
@@ -266,6 +270,9 @@ pub async fn rescan_library(
     // Après le scan : la relocalisation proposée doit pouvoir relancer le sien.
     emit_unavailable(&app, library_id, inaccessible);
     crate::service::library::scan_finish::finish_scan(&state.pool, library_id).await;
+    if !token.is_cancelled() {
+        crate::service::library::library_service::announce_playlists(&app, &state.pool, library_id).await;
+    }
 
     let _ = app.emit("rescan-complete", serde_json::json!({
         "library_id": library_id,
@@ -926,13 +933,22 @@ fn resolve_sort(sort_by: Option<&str>) -> (String, Option<String>) {
         Some("path") => "lf.path COLLATE NOCASE",
         // `IS NULL` d'abord : les pistes jamais notées se rangent en bas quel
         // que soit le sens, comme partout ailleurs dans l'application.
-        Some("rating") => "lt.rating IS NULL, lt.rating",
+        Some("rating") => "lt.rating IS NULL, lt.rating {dir}",
         // Colonne « Qualité » : la profondeur d'abord, la fréquence départage.
         Some("quality") => "(COALESCE(lc.bits_per_sample, 0) * 1000000 + COALESCE(lt.sample_rate, lc.sample_rate, 0))",
-        _ => "a.name COLLATE NOCASE, la.title COLLATE NOCASE, lt.disc_number, lt.track_number",
+        _ => "a.name COLLATE NOCASE",
     };
 
     (expr.to_string(), None)
+}
+
+/// Départage commun à tous les tris : artiste, album, disque, piste, puis l'id.
+const TRACK_TIEBREAK: &str = "a.name COLLATE NOCASE, la.title COLLATE NOCASE, lt.disc_number, lt.track_number, lt.id";
+
+/// La clause `ORDER BY` : le tri choisi dans son sens (`{dir}` le place), puis le départage.
+pub(crate) fn track_order(sort_col: &str, dir: &str) -> String {
+    let primary = if sort_col.contains("{dir}") { sort_col.replace("{dir}", dir) } else { format!("{sort_col} {dir}") };
+    format!("{primary}, {TRACK_TIEBREAK}")
 }
 
 pub async fn get_tracks_paginated(
@@ -944,7 +960,7 @@ pub async fn get_tracks_paginated(
     sort_dir: Option<String>,
     filter: Option<String>,
     missing_cover: Option<bool>,
-    quality: Option<String>,
+    quality: Option<crate::models::quality::TrackSound>,
     favorites: Option<bool>,
     genre: Option<String>,
     years: Option<(i64, i64)>,
@@ -952,15 +968,16 @@ pub async fn get_tracks_paginated(
 ) -> Result<PaginatedTracks, AppError> {
 
     let (sort_col, sort_bind) = resolve_sort(sort_by.as_deref());
-    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref(), years, albums: albums.as_deref() };
+    let extra = TrackFilters { quality: quality.as_ref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref(), years, albums: albums.as_deref() };
 
     let dir = match sort_dir.as_deref() {
         Some("desc") => "DESC",
         _ => "ASC",
     };
 
+    let order = track_order(&sort_col, dir);
     let (tracks, total) = LibraryTrackRepository::find_tracks_paginated(
-        &state.pool, library_id, offset, limit, &sort_col, sort_bind.as_deref(), dir,
+        &state.pool, library_id, offset, limit, &order, sort_bind.as_deref(), "",
         filter.as_deref(), missing_cover.unwrap_or(false), &extra,
     ).await.map_err(AppError::from)?;
 
@@ -980,13 +997,13 @@ pub async fn get_track_letter_offsets(
     sort_dir: Option<String>,
     filter: Option<String>,
     missing_cover: Option<bool>,
-    quality: Option<String>,
+    quality: Option<crate::models::quality::TrackSound>,
     favorites: Option<bool>,
     genre: Option<String>,
     years: Option<(i64, i64)>,
     albums: Option<String>,
 ) -> Result<Vec<LetterOffset>, AppError> {
-    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref(), years, albums: albums.as_deref() };
+    let extra = TrackFilters { quality: quality.as_ref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref(), years, albums: albums.as_deref() };
     let letters = LibraryTrackRepository::find_title_letter_offsets(
         &state.pool, library_id, sort_dir.as_deref() == Some("desc"), filter.as_deref(), missing_cover.unwrap_or(false), &extra,
     ).await.map_err(AppError::from)?;
@@ -1810,7 +1827,26 @@ pub async fn get_library_stats(
 }
 #[cfg(test)]
 mod tests_sort {
-    use super::resolve_sort;
+    use super::{resolve_sort, track_order};
+
+    #[test]
+    fn every_sort_ends_with_the_same_tiebreak() {
+        for key in ["genre", "year", "rating", "date", "title"] {
+            let (expr, _) = resolve_sort(Some(key));
+            let order = track_order(&expr, "DESC");
+            assert!(order.ends_with("lt.disc_number, lt.track_number, lt.id"), "{key} : {order}");
+            assert!(!order.contains("{dir}"), "{key} : {order}");
+        }
+    }
+
+    #[test]
+    fn the_direction_goes_to_the_chosen_key_only() {
+        let (expr, _) = resolve_sort(Some("genre"));
+        assert!(track_order(&expr, "DESC").starts_with("lc.genre COLLATE NOCASE DESC, a.name"));
+        // Les morceaux jamais notés restent en bas dans les deux sens.
+        let (expr, _) = resolve_sort(Some("rating"));
+        assert!(track_order(&expr, "DESC").starts_with("lt.rating IS NULL, lt.rating DESC,"));
+    }
 
     #[test]
     fn a_known_column_gives_its_expression_without_binding() {

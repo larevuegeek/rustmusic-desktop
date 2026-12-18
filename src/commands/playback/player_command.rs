@@ -87,6 +87,11 @@ pub async fn open_files(directory: String) -> Vec<AudioFile> {
 }
 
 pub async fn play_file(app_handle: AppHandle, path: String) {
+    play_file_from(app_handle, path, None).await;
+}
+
+/// Lit `path` depuis `start` secondes (lecteur local seulement).
+pub async fn play_file_from(app_handle: AppHandle, path: String, start: Option<f64>) {
     let path_file = PathBuf::from(path);
     log::debug!("File selected {:?}", path_file);
     let request = PLAY_REQUEST.fetch_add(1, Ordering::SeqCst) + 1;
@@ -129,7 +134,7 @@ pub async fn play_file(app_handle: AppHandle, path: String) {
     let speed = if whole { None } else { podcast_service::speed_for(&pool, &path_file).await };
     crate::core::audio_player::output::set_shared_only(speed.is_some());
     crate::core::audio_player::time_stretch::set_speed(speed.unwrap_or(1.0));
-    playback::play(app_handle, path_file).await;
+    playback::play(app_handle, path_file, start).await;
 }
 
 /// Empêche la mise en veille automatique tant que la musique joue (l'écran peut s'éteindre).

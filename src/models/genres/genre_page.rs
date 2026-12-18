@@ -20,10 +20,8 @@ pub struct GenrePage {
     pub sort_albums: &'static str,
     pub sort: String,
     pub asc: bool,
-    /// Les filtres qui ne sont pas l'axe de la fiche.
-    pub facets: crate::models::shared::Facets,
-    /// Décennies, niveaux et formats choisis sur la liste des genres avant d'ouvrir celui-ci.
-    pub carried: crate::models::genres::GenreFilters,
+    /// Le panneau Filtres ; ouvert depuis la liste des genres, il en reprend les choix.
+    pub filters: crate::models::shared::ListFilters,
     /// Les éléments bâtis de l'onglet ouvert (albums, morceaux ou artistes).
     pub window: ListWindow,
 }

@@ -7,21 +7,9 @@
 //! conteneur le plus simple des trois — le DSF, lui, inscrit la position et la
 //! taille de son chunk ID3 dans son en-tête.
 //!
-//! # L'ID3v1 de fin de fichier
-//! Certains MP3 portent aussi un tag ID3v1 dans leurs 128 derniers octets —
-//! très fréquent sur les fichiers rippés, souvent porteur d'un commentaire de
-//! type watermark.
-//!
-//! On avait d'abord choisi de ne pas y toucher, en supposant que tout lecteur
-//! moderne privilégie l'ID3v2. **C'est faux en pratique** : certains lecteurs
-//! (dont Symphonia, donc notre propre affichage) remontent la valeur ID3v1
-//! quand elle existe. Résultat, on écrivait bien le nouveau commentaire en
-//! ID3v2 mais l'ancien restait visible — le tag semblait « ne pas
-//! s'enregistrer ».
-//!
-//! On met donc les deux en cohérence : quand un bloc ID3v1 est présent, il est
-//! réécrit à partir des valeurs finales. On ne le supprime pas — certains
-//! vieux appareils ne lisent que lui.
+//! # Les tags de fin de fichier
+//! Un ID3v1 ou un bloc APE peut suivre l'audio, et beaucoup de lecteurs le lisent. On ne le
+//! supprime pas, on l'accorde au nouvel ID3v2 : voir `tail_tags`.
 
 use std::fs;
 use std::path::Path;
@@ -30,111 +18,44 @@ use crate::core::audio_metadata::injector::atomic_write;
 use crate::core::audio_metadata::injector::edit::TagEdit;
 use crate::core::audio_metadata::injector::id3v2_writer;
 use crate::core::audio_metadata::injector::injector::InjectError;
+use crate::core::audio_metadata::injector::tail_tags::TailTags;
 use crate::core::audio_metadata::tag_format::id3v2;
 use crate::entity::audio::audio_tags::AudioTags;
-
-/// Taille fixe d'un bloc ID3v1, toujours en toute fin de fichier.
-const ID3V1_LEN: usize = 128;
-
-fn has_id3v1(audio: &[u8]) -> bool {
-    audio.len() >= ID3V1_LEN && &audio[audio.len() - ID3V1_LEN..][..3] == b"TAG"
-}
-
-/// Réécrit un bloc ID3v1 (128 octets) à partir des valeurs finales.
-///
-/// Le format est rigide : champs de taille fixe, ISO-8859-1, pas d'extension
-/// possible. Ce qui dépasse est tronqué — c'est une limite du format, pas une
-/// perte de notre fait : l'ID3v2 conserve la valeur complète.
-fn sync_id3v1(block: &mut [u8], tags: &AudioTags) {
-    /// Écrit `value` dans `field`, complété de zéros, tronqué si trop long.
-    fn put(field: &mut [u8], value: Option<&str>) {
-        field.fill(0);
-        let Some(v) = value else { return };
-        for (slot, ch) in field.iter_mut().zip(v.chars()) {
-            // ISO-8859-1 : au-delà, on met un point d'interrogation plutôt que
-            // des octets incohérents.
-            *slot = if (ch as u32) <= 0xFF { ch as u8 } else { b'?' };
-        }
-    }
-
-    put(&mut block[3..33], tags.title.as_deref());
-    put(&mut block[33..63], tags.artist.as_deref());
-    put(&mut block[63..93], tags.album.as_deref());
-    put(&mut block[93..97], tags.year.as_deref());
-
-    // ID3v1.1 : les deux derniers octets du commentaire portent le numéro de
-    // piste (un zéro puis le numéro). On préserve cette convention.
-    let track = tags.track_number.unwrap_or(0);
-    if track > 0 && track <= 255 {
-        put(&mut block[97..125], tags.comment.as_deref());
-        block[125] = 0;
-        block[126] = track as u8;
-    } else {
-        put(&mut block[97..127], tags.comment.as_deref());
-    }
-    // Le genre reste inchangé : l'ID3v1 ne connaît qu'une liste numérotée
-    // figée, où « Hip-Hop » n'a pas toujours d'équivalent. Le réécrire mal
-    // serait pire que de le laisser.
-}
-
-/// Met le bloc ID3v1 de fin en cohérence avec le tag ID3v2 qu'on vient d'écrire.
-///
-/// Renvoie vrai si un bloc était présent et a été réécrit. Sans cette
-/// synchronisation il continue d'être remonté par certains lecteurs — dont le
-/// nôtre — et masque la modification : le tag semble « ne pas s'enregistrer ».
-fn sync_trailing_id3v1(audio: &mut [u8], new_tag: &[u8]) -> bool {
-    if !has_id3v1(audio) {
-        return false;
-    }
-    let Ok(parsed) = id3v2::parse(new_tag) else {
-        return false;
-    };
-    let start = audio.len() - ID3V1_LEN;
-    sync_id3v1(&mut audio[start..], &id3v2::to_audio_tags(&parsed));
-    true
-}
 
 /// Applique `edit` au fichier MP3 `path`.
 pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
     let data = fs::read(path)?;
 
     let tag_len = id3v2_writer::tag_len(&data);
-    let existing = if tag_len > 0 {
-        Some(&data[..tag_len])
-    } else {
-        None
-    };
+    let existing = (tag_len > 0).then(|| &data[..tag_len]);
+
+    let tail = TailTags::read(&data[tag_len..]);
+    let tail_start = data.len() - tail.len();
+    let head = existing.map_or_else(AudioTags::new, values_of);
+    let full_edit = tail.complete(edit, &head);
 
     // Chemin rapide : si le nouveau tag tient dans la place déjà réservée, on
     // l'écrit par-dessus l'ancien et l'audio n'est jamais recopié. Mesuré à
     // vingt-trois fois plus rapide sur un fichier de 34 Mo via un partage
     // réseau — voir `atomic_write::write_in_place`.
-    if tag_len > 0 {
-        if let Some(tag) = id3v2_writer::rewrite_sized(existing, edit, tag_len)? {
-            let mut audio = data[tag_len..].to_vec();
-            let synced = sync_trailing_id3v1(&mut audio, &tag);
+    let sized = if tag_len > 0 { id3v2_writer::rewrite_sized(existing, &full_edit, tag_len)? } else { None };
+    let in_place = sized.is_some();
+    let new_tag = match sized {
+        Some(tag) => tag,
+        None => id3v2_writer::rewrite(existing, &full_edit)?,
+    };
+    let new_tail = tail.rewritten(edit, &values_of(&new_tag));
 
-            atomic_write::write_in_place(path, 0, &tag)?;
-            if synced {
-                let offset = (tag_len + audio.len() - ID3V1_LEN) as u64;
-                atomic_write::write_in_place(path, offset, &audio[audio.len() - ID3V1_LEN..])?;
-            }
-
-            log::info!("🏷  Tags MP3 réécrits sur place : {}", path.display());
-            return Ok(());
+    if in_place && new_tail.len() == data.len() - tail_start {
+        atomic_write::write_in_place(path, 0, &new_tag)?;
+        if !new_tail.is_empty() {
+            atomic_write::write_in_place(path, tail_start as u64, &new_tail)?;
         }
+        log::info!("🏷  Tags MP3 réécrits sur place : {}", path.display());
+        return Ok(());
     }
 
-    let new_tag = id3v2_writer::rewrite(existing, edit)?;
-
-    let mut audio = data[tag_len..].to_vec();
-
-    sync_trailing_id3v1(&mut audio, &new_tag);
-
-    let mut out = Vec::with_capacity(new_tag.len() + audio.len());
-    out.extend_from_slice(&new_tag);
-    out.extend_from_slice(&audio);
-
+    let out = [new_tag.as_slice(), &data[tag_len..tail_start], &new_tail].concat();
     atomic_write::replace_file(path, &out)?;
 
     log::info!(
@@ -144,6 +65,10 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
         new_tag.len()
     );
     Ok(())
+}
+
+fn values_of(tag: &[u8]) -> AudioTags {
+    id3v2::parse(tag).map_or_else(|_| AudioTags::new(), |parsed| id3v2::to_audio_tags(&parsed))
 }
 
 #[cfg(test)]

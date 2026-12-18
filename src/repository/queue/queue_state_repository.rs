@@ -25,6 +25,7 @@ impl QueueStateRepository {
             current_index: queue_state.current_index,
             is_shuffled: queue_state.is_shuffled,
             repeat_mode: queue_state.repeat_mode,
+            radio_url: queue_state.radio_url,
             tracks: queue_tracks,
         })
     }
@@ -43,7 +44,8 @@ impl QueueStateRepository {
                 qs.profil_id,
                 qs.current_index,
                 qs.is_shuffled,
-                qs.repeat_mode
+                qs.repeat_mode,
+                qs.radio_url
                 FROM queue_state qs
                 WHERE qs.profil_id = ?
                 LIMIT 1
@@ -126,6 +128,16 @@ impl QueueStateRepository {
         .await?;
 
         Ok(())
+    }
+
+    /// La radio à retrouver au prochain lancement ; `None` : la file seule.
+    pub async fn update_radio(pool: &SqlitePool, profile_id: i64, radio_url: Option<&str>) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE queue_state SET radio_url = ? WHERE profil_id = ?")
+            .bind(radio_url)
+            .bind(profile_id)
+            .execute(pool)
+            .await
+            .map(|_| ())
     }
 
     pub async fn update_repeat_mode<'e, E>(

@@ -3,6 +3,9 @@ use std::collections::HashSet;
 
 #[derive(Default)]
 pub struct WorkshopPage {
+    /// Identité de la page : une réponse tardive retrouve la sienne.
+    pub id: u64,
+    pub lot: WorkshopLot,
     pub album: Option<String>,
     pub source: String,
     pub loading: bool,
@@ -26,8 +29,6 @@ pub struct WorkshopPage {
     pub launching: bool,
     pub error: Option<String>,
     pub confirm_leave: bool,
-    /// Fichiers versés depuis l'inventaire : en sortir y ramène.
-    pub from_audit: bool,
     /// Lignes bâties de la table : un gros lot (toute la bibliothèque) n'en bâtit qu'une
     /// tranche.
     pub window: crate::models::shared::ListWindow,

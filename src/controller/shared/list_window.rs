@@ -40,6 +40,13 @@ impl ListWindow {
         self.view += 1;
     }
 
+    /// Une nouvelle zone placée à la fin d'une liste de `len` éléments.
+    pub(crate) fn tail(&mut self, len: usize) {
+        self.reset();
+        self.start = len.saturating_sub(self.initial / 2);
+        self.end = len;
+    }
+
     /// La fenêtre est en train de grandir (`Application::has_frame_work`).
     pub(crate) fn growing(&self) -> bool {
         self.end < self.target_end
@@ -118,9 +125,16 @@ impl MusicApp {
             v.show.as_ref().map(|p| &p.window),
             v.tags.as_ref().map(|p| &p.window),
             Some(&v.queue_window),
+            Some(&v.queue_past.window),
         ]
         .into_iter()
         .flatten()
+        .chain(
+            [v.playlist.as_ref().map(|p| &p.windows), v.album.as_ref().map(|p| &p.windows), v.artist.as_ref().map(|p| &p.windows)]
+                .into_iter()
+                .flatten()
+                .flat_map(|w| w.windows.values()),
+        )
     }
 
     /// Une fenêtre grandit encore (`Application::has_frame_work`).
@@ -143,9 +157,16 @@ impl MusicApp {
             v.show.as_mut().map(|p| &mut p.window),
             v.tags.as_mut().map(|p| &mut p.window),
             Some(&mut v.queue_window),
+            Some(&mut v.queue_past.window),
         ]
         .into_iter()
         .flatten()
+        .chain(
+            [v.playlist.as_mut().map(|p| &mut p.windows), v.album.as_mut().map(|p| &mut p.windows), v.artist.as_mut().map(|p| &mut p.windows)]
+                .into_iter()
+                .flatten()
+                .flat_map(|w| w.windows.values_mut()),
+        )
         .fold(false, |changed, w| w.advance(STEP) | changed)
     }
 }

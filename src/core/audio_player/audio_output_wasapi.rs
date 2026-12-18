@@ -597,6 +597,8 @@ pub struct TrackStream {
     pub sym: WasapiSymphoniaState,
     /// Levé au premier tampon de cette piste réellement écrit au DAC.
     pub stream_ready: Arc<AtomicBool>,
+    /// Levé si le DAC n'a pas pu être ouvert.
+    pub failed: Arc<AtomicBool>,
 }
 
 /// Sans piste depuis ce délai, le moteur rend le DAC (aux autres applications).
@@ -617,10 +619,9 @@ pub fn run_exclusive_engine(
     let mut track: Option<TrackStream> = None;
     let issue = engine_inner(format, preferred_device_name, &next, &stop, &mut track);
     // Personne n'attend un signal qui ne viendra plus.
-    if let Some(p) = track.take() {
-        p.stream_ready.store(true, Ordering::Release);
-    }
-    if let Some(p) = next.lock().unwrap_or_else(|e| e.into_inner()).take() {
+    let pending = next.lock().unwrap_or_else(|e| e.into_inner()).take();
+    for p in track.take().into_iter().chain(pending) {
+        p.failed.store(issue.is_err(), Ordering::Release);
         p.stream_ready.store(true, Ordering::Release);
     }
     issue

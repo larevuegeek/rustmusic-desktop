@@ -2,24 +2,38 @@ use std::{collections::HashSet, fs::{self}, path::{Path, PathBuf}};
 
 use super::audio_formats::is_audio_path as is_audio;
 
+pub const PLAYLIST_EXTENSIONS: [&str; 3] = ["m3u", "m3u8", "xspf"];
+
+/// Ce qu'un dossier contient, sous-dossiers compris.
+#[derive(Default)]
+pub struct Listing {
+    pub files: Vec<PathBuf>,
+    /// Feuilles CUE.
+    pub sheets: Vec<PathBuf>,
+    /// Listes .m3u, .m3u8 et .xspf.
+    pub playlists: Vec<PathBuf>,
+    /// Dossiers lus en partie ou pas du tout : leurs fichiers manquent à `files`.
+    pub unreadable: Vec<PathBuf>,
+}
+
 pub fn read_dir_deep(
     directory: &str,
     files: &mut Vec<PathBuf>
 ) {
-    read_dir_deep_with_progress(directory, files, &mut Vec::new(), &mut Vec::new(), &mut |_| true);
+    let mut listing = Listing::default();
+    read_dir_deep_with_progress(directory, &mut listing, &mut |_| true);
+    files.append(&mut listing.files);
 }
 
 /// `on_progress` reçoit le nombre de fichiers trouvés ; faux arrête le parcours.
-/// `sheets` reçoit les feuilles CUE ; `unreadable`, les dossiers lus en partie ou pas du tout : leurs fichiers manquent au listage.
 /// Sans récursion, et chaque dossier n'est lu qu'une fois : une jonction qui boucle
 /// (vieux disque système, « Application Data ») ne fait plus tourner le scan sans fin.
 pub fn read_dir_deep_with_progress(
     directory: &str,
-    files: &mut Vec<PathBuf>,
-    sheets: &mut Vec<PathBuf>,
-    unreadable: &mut Vec<PathBuf>,
+    listing: &mut Listing,
     on_progress: &mut dyn FnMut(usize) -> bool,
 ) -> bool {
+    let Listing { files, sheets, playlists, unreadable } = listing;
     let mut visited: HashSet<PathBuf> = HashSet::new();
     let mut stack: Vec<PathBuf> = vec![PathBuf::from(directory)];
 
@@ -57,6 +71,8 @@ pub fn read_dir_deep_with_progress(
                 }
             } else if is_cue(&path) {
                 sheets.push(path);
+            } else if is_playlist(&path) {
+                playlists.push(path);
             }
         }
         if partial {
@@ -71,6 +87,10 @@ pub fn read_dir_deep_with_progress(
 
 pub fn is_cue(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("cue"))
+}
+
+pub fn is_playlist(path: &Path) -> bool {
+    path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| PLAYLIST_EXTENSIONS.iter().any(|p| ext.eq_ignore_ascii_case(p)))
 }
 
 /// Corbeille et données système Windows : jamais de musique, parfois des milliers d'entrées.

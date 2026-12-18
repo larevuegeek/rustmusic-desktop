@@ -1,5 +1,8 @@
 <div class="flex shrink-0">
-{#if tier == Tier::Hires}
+{#if tier == Tier::Dsd}
+    <div class="whitespace-nowrap text-[11px] rounded-md border font-bold uppercase tracking-[0.06em] px-2 py-0.75
+                text-purple-700 border-purple-300 bg-purple-50 dark:text-[#d8b4fe] dark:border-[#4b2f6b] dark:bg-[#1f1430]">{self.text}</div>
+{:else if tier == Tier::Hires}
     <div class="whitespace-nowrap text-[11px] rounded-md border font-bold uppercase tracking-[0.06em] px-2 py-0.75
                 text-amber-700 border-amber-300 bg-amber-50 dark:text-[#e8c46a] dark:border-[#4a3d1c] dark:bg-[#231d0e]">{self.text}</div>
 {:else if tier == Tier::Lossless}

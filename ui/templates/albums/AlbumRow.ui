@@ -33,6 +33,9 @@
         <div class="mt-0.75 flex min-w-0 text-sm text-(--rg-mu)">
             <div class="truncate text-(--rg-tx2)">{album.artist}</div>
             {#if !album.year.is_empty()}<div class="shrink-0 whitespace-pre">{" · "}{album.year}</div>{/if}
+            {#if !album.versions.is_empty()}
+                <div class="shrink-0 ml-2.5 flex items-center gap-1.5">{#each album.versions as v (v.1.as_str())}<QualityPlate tier={v.0} text={v.1.clone()} />{/each}</div>
+            {/if}
         </div>
     </div>
 

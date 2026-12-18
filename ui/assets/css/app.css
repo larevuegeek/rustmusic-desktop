@@ -10,12 +10,14 @@
 @import "home.css";
 @import "player.css";
 @import "menus.css";
+@import "quality.css";
 @import "library.css";
 @import "detail.css";
 @import "settings.css";
 @import "popin.css";
 @import "pages.css";
 @import "amp-remote.css";
+@import "file-drop.css";
 
 /* @theme de RustMusic (src/app.css), polices chargées par l'exemple. */
 @theme {

@@ -132,13 +132,16 @@ impl MusicApp {
             return;
         };
         self.data.player.stale_output = false;
-        self.data.player.seek_when_ready = (position > 2.).then(|| (path.clone(), position));
+        // Sur la carte son, le moteur part directement de la position ; ailleurs, un saut une fois prêt.
+        let direct = self.data.network.selected.is_none();
+        self.data.player.resuming_at = direct.then_some(position);
+        self.data.player.seek_when_ready = (!direct && position > 2.).then(|| (path.clone(), position));
         self.data.player.preparing = true;
         self.set_status(Status::Playing);
         let app = self.backend.app.clone();
         self.backend.fire(async move {
             player_command::stop_play().await;
-            player_command::play_file(app, path).await;
+            player_command::play_file_from(app, path, direct.then_some(position)).await;
         });
     }
 

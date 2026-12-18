@@ -47,7 +47,6 @@ pub enum Msg {
     Tracks(crate::models::tracks::TracksMsg),
     Albums(crate::models::albums::AlbumsMsg),
     /// Les filtres Genre, Année, Qualité de la page ouverte.
-    Facet(crate::models::shared::FacetMsg),
     Album(crate::models::albums::AlbumMsg),
     Artist(crate::models::artists::ArtistMsg),
     Genres(crate::models::genres::GenresMsg),
@@ -102,6 +101,8 @@ pub enum Msg {
     PopinConfirm,
     /// Toast fermé par ✕.
     ToastClose(u64),
+    /// Le bouton d'un avis (« Annuler »).
+    ToastAct(u64),
     /// Nom d'une première bibliothèque, saisi sur la page d'import.
     ImportName(String),
     /// Fiche d'un morceau.
@@ -130,6 +131,10 @@ pub enum Msg {
     QueueClear,
     QueueRemove(String),
     QueueRange(std::ops::Range<usize>),
+    /// Titres précédents : plier ou déplier, titres à bâtir ; défilement de la file.
+    QueuePast,
+    QueuePastRange(std::ops::Range<usize>),
+    QueueScrolled(f32),
     /// Pochette du morceau en cours agrandie, ou refermée.
     CoverZoom(bool),
     /// Agrandit une image (pochette d'album, portrait d'artiste rond).
@@ -162,8 +167,10 @@ pub enum Msg {
     /// Paroles : texte brut dans le dossier Téléchargements, fenêtre d'impression.
     LyricsDownload,
     LyricsPrint(crate::models::player::LyricsPrintMsg),
-    /// Hauteur des lignes de titres des pages album et artiste.
+    /// Hauteur des lignes de titres, partout.
     Density(crate::models::albums::RowDensity),
+    /// Taille des cartes des grilles.
+    CardDensity(crate::models::albums::RowDensity),
     /// Panneau des lots : annuler, fermer.
     BatchCancel,
     BatchDismiss,
@@ -193,6 +200,11 @@ pub enum Msg {
     Lookup(crate::models::tags::LookupMsg),
     /// Recherche de pochette.
     Cover(crate::models::albums::CoverMsg),
+    AlbumSplit(crate::models::albums::AlbumSplitMsg),
+    /// Les playlists trouvées pendant l'analyse.
+    FoundPlaylists(crate::models::playlists::FoundPlaylistsMsg),
+    /// Fichiers tirés depuis l'Explorateur.
+    FileDrop(crate::models::file_drop::FileDropMsg),
     /// Bibliothèque suivie vers le nouveau montage de son partage : bibliothèque, ancienne
     /// racine, nouvelle.
     Relocate(i64, String, String),
@@ -206,6 +218,9 @@ pub enum Msg {
     Selection(crate::models::tracks::SelectionMsg),
     /// Cartes de soutien et de mise à jour.
     Banner(crate::models::layout::BannerMsg),
+    /// Onglets de la bibliothèque : ordre, affichage, menu.
+    Tabs(crate::models::layout::TabsMsg),
+    Version(crate::models::quality::VersionMsg),
     /// Colonnes du tableau des morceaux.
     Columns(crate::models::tracks::ColumnsMsg),
     /// Dossiers d'une bibliothèque.

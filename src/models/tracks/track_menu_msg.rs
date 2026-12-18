@@ -11,6 +11,8 @@ pub enum TrackMenuMsg {
     Album,
     Artist,
     Tags,
+    /// Ajouté à la sélection de l'atelier.
+    Workshop,
     /// Fichier local : affiché dans l'explorateur de fichiers.
     Reveal,
     /// Fichier local : chemin copié dans le presse-papiers.

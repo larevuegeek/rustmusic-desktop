@@ -1,7 +1,23 @@
 <div class="relative flex-1 min-h-0 flex flex-col border-t border-(--lc-trait) bg-(--lc-panneau)">
-    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pb-2">
+    {#if let Some(past_label) = &q.past.label}
+        <button class="shrink-0 w-full h-9.5 px-4 flex items-center justify-between cursor-pointer border-b border-(--lc-trait) text-(--lc-mu) hover:bg-(--lc-survol) transition-colors"
+                aria-expanded={q.past.open} onclick={Msg::QueuePast}>
+            <div class="text-[10px] font-bold uppercase tracking-[0.12em]">{past_label}</div>
+            {#if q.past.open}<Icon icon="lucide:chevron-up" width={14} />{:else}<Icon icon="lucide:chevron-down" width={14} />{/if}
+        </button>
+    {/if}
+    {#each [q.past.view] as view (view)}
+    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pb-2" onscroll={|s: ScrollMetrics| Msg::QueueScrolled(s.offset)}>
+        {#if q.past.open}
+            <k-virtual-grid count={q.past.total} start={q.past.shown_from} onrange={|r| Msg::QueuePastRange(r)} class="grid grid-cols-1 pt-1">
+            {#each q.past.rows as row (row.queue_id.as_str())}
+                {@const past = true}{@include "MiniQueueRow.ui"}
+            {/each}
+            </k-virtual-grid>
+        {/if}
         {#if let Some(in_progress) = &q.now_playing}
-            <div class="flex items-center justify-between px-4 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-(--lc-mu)"><div>{t("mini.now_playing")}</div></div>
+            {#each [self.data.queue.current_index] as at (at)}
+            <div class="scroll-mt-[160px] flex items-center justify-between px-4 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-(--lc-mu)" style:scroll_into_view={q.past.follow}><div>{t("mini.now_playing")}</div></div>
             <div class="flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] bg-(--lc-encours)">
                 <div class="w-3.5 shrink-0"></div>
                 <div class="w-10 h-10 shrink-0 rounded-md overflow-hidden bg-(--lc-survol)">
@@ -17,6 +33,7 @@
                     <div class="mini-eq-lc-3" class:eq-pause={!self.playing()}></div>
                 </div>
             </div>
+            {/each}
         {/if}
 
         <div class="flex items-center justify-between px-4 pt-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-(--lc-mu)">
@@ -32,28 +49,10 @@
         {:else}
             <k-virtual-grid count={q.total} start={q.shown_from} onrange={|r| Msg::QueueRange(r)} class="grid grid-cols-1">
             {#each q.rows as row (row.queue_id.as_str())}
-                <div class="group flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] cursor-pointer transition-colors hover:bg-(--lc-survol)"
-                     onclick={Msg::Mini(MiniMsg::Play(row.index))}>
-                    <div class="w-3.5 shrink-0 flex justify-center text-(--lc-mu2) opacity-0 group-hover:opacity-100 cursor-grab" title={t("mini.move")}>
-                        <Icon icon="material-symbols-light:drag-indicator" width={16} />
-                    </div>
-                    <div class="w-10 h-10 shrink-0 rounded-md overflow-hidden bg-(--lc-survol)">
-                        <img class="w-full h-full object-cover" src={cx.resources.cover_small(&row.cover)} alt="">
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="truncate text-sm font-semibold text-(--lc-tx)">{row.title}</div>
-                        <div class="truncate text-xs text-(--lc-mu)">{row.artist}</div>
-                    </div>
-                    {#if let Some(duration) = &row.duration}
-                        <div class="font-(--font-mono) text-[11px] tabular-nums text-(--lc-mu) group-hover:hidden">{duration}</div>
-                    {/if}
-                    <button class="flex items-center justify-center hidden group-hover:flex w-6.5 h-6.5 items-center justify-center rounded-md cursor-pointer text-(--lc-mu) hover:bg-(--lc-survol) hover:text-(--lc-tx)"
-                            title={t("mini.remove")} aria-label={t("mini.remove")} onclick={Msg::Mini(MiniMsg::Remove(row.queue_id.clone()))}>
-                        <Icon icon="material-symbols-light:close-rounded" width={16} />
-                    </button>
-                </div>
+                {@const past = false}{@include "MiniQueueRow.ui"}
             {/each}
             </k-virtual-grid>
         {/if}
     </div>
+    {/each}
 </div>

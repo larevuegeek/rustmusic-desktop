@@ -3,6 +3,7 @@
 
 use crate::app::music_app::MusicApp;
 use crate::models::app::{Msg, Route, SettingsPage};
+use crate::models::playlists::FoundPlaylistsMsg;
 use crate::mapper::settings::{binding_text, ACTIONS};
 use karbon_ui::hotkeys::Hotkey;
 use karbon_ui::intl::t;
@@ -30,8 +31,11 @@ impl MusicApp {
         if let Some(action) = self.views.settings.shortcut_editing.clone() {
             return self.shortcut_typed(&action, &press);
         }
+        if press.key == KeyCode::Escape && self.views.found_playlists.is_some() {
+            return self.handle(Msg::FoundPlaylists(FoundPlaylistsMsg::Close));
+        }
         // Une fenêtre par-dessus garde ses touches.
-        if self.views.popin.is_some() {
+        if self.views.popin.is_some() || self.views.found_playlists.is_some() {
             return false;
         }
         // Boutons de côté de la souris (ou touches Précédent, Suivant) : l'historique, comme un navigateur.
@@ -41,6 +45,9 @@ impl MusicApp {
             _ => {}
         }
         let Some(hotkey) = Hotkey::from_press(&press) else { return false };
+        if let Some(done) = self.workshop_key(&hotkey) {
+            return done;
+        }
         let Some(action) = ACTIONS.iter().map(|a| a.0).find(|a| self.shortcut_hotkeys(a).contains(&hotkey)) else {
             return false;
         };

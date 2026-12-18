@@ -1,0 +1,13 @@
+<div class="relative w-full h-full overflow-hidden bg-(--rg-s2)">
+    {#if let Some(four) = mosaic(&self.covers)}
+        <div class="absolute inset-0 grid grid-cols-2 grid-rows-2">
+            {#each four as cover (cover)}
+                <img class="w-full h-full object-cover" src={cx.resources.cover_small(&Some(cover.clone()))} alt="">
+            {/each}
+        </div>
+    {:else if let Some(cover) = self.covers.first()}
+        <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover_opt(&Some(cover.clone()))} alt="">
+    {:else}
+        <div class="absolute inset-0 flex items-center justify-center text-(--rg-mu)"><Icon icon={self.icon} width={size} /></div>
+    {/if}
+</div>

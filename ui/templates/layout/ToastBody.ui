@@ -1,4 +1,7 @@
 <div class="flex gap-3 p-4 pl-5">
+    {#if toast.cover.is_some()}
+        <img class="shrink-0 w-14 h-14 mr-1 rounded-[11px] object-cover shadow-[0_6px_16px_rgba(0,0,0,0.35)]" src={cx.resources.cover_small(&toast.cover)} alt="">
+    {/if}
     <div class="min-w-0 flex-1">
         <p class="m-0 text-sm font-semibold">{toast.title}</p>
         {#if let Some(message) = &toast.message}
@@ -6,6 +9,10 @@
         {/if}
         {#if let Some(detail) = &toast.detail}
             <p class="m-0 mt-1.5 text-xs leading-snug text-neutral-500 dark:text-neutral-400">{detail}</p>
+        {/if}
+        {#if let Some((label, _)) = &toast.action}
+            <button class="mt-2.5 w-max h-8 px-3.5 rounded-[9px] flex items-center text-[13px] font-bold cursor-pointer border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx) hover:border-(--rg-g) transition-colors"
+                    onclick={Msg::ToastAct(toast.id)}><div>{label}</div></button>
         {/if}
     </div>
     <button class="ml-1 flex h-9 w-9 items-center justify-center rounded-xl cursor-pointer text-neutral-400 hover:text-white hover:bg-white/10"

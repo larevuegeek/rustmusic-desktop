@@ -62,6 +62,19 @@ pub struct FileFingerprint {
     pub library_album_id: Option<String>,
 }
 
+/// Un morceau indexé à qui il manque un champ, pour relire son fichier.
+#[derive(Debug, Clone, FromRow)]
+pub struct IncompleteRow {
+    pub path: String,
+    pub library_dir_id: Option<String>,
+    pub modified_at: Option<String>,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub year: Option<String>,
+    pub genre: Option<String>,
+}
+
 /// Une ligne d'un fichier audio : le fichier entier ou une de ses pistes CUE.
 #[derive(Debug, Clone, FromRow)]
 pub struct AudioRow {

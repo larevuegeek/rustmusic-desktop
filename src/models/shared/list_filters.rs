@@ -7,6 +7,8 @@ pub struct ListFilters {
     pub genres: Vec<String>,
     /// Premières années des décennies (1990).
     pub decades: Vec<i32>,
+    /// Années choisies une à une ; avec les décennies, une seule rubrique (ou).
+    pub years: Vec<i32>,
     /// Types d'album (`album_type` : « album », « single », « ep », « compilation »).
     pub types: Vec<String>,
     pub tiers: Vec<QualityTier>,
@@ -21,4 +23,6 @@ pub struct ListFilters {
     /// Recherche dans la liste des genres, et liste dépliée.
     pub genre_query: String,
     pub genre_open: bool,
+    /// Liste des années dépliée.
+    pub year_open: bool,
 }

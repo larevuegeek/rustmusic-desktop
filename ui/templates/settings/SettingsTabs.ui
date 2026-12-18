@@ -1,0 +1,60 @@
+<div class="px-5 py-4 leading-[1.2]">
+    <div class="flex items-start gap-4">
+        <div class="flex-1 min-w-0">
+            <p class="m-0 text-[15px] font-semibold text-(--rg-tx)">{r.title}</p>
+            <p class="m-0 mt-0.75 text-[13px] leading-[1.25] text-(--rg-mu)">{r.desc}</p>
+        </div>
+        {#if self.tabs_reordered()}
+            <button class="shrink-0 flex items-center justify-center gap-1.5 h-7.5 pl-2 pr-3 rounded-lg border border-(--rg-off) hover:border-(--rg-bd2) cursor-pointer
+                           text-[13px] font-semibold text-(--rg-tx2) hover:text-(--rg-tx) transition-colors"
+                    onclick={Msg::Tabs(TabsMsg::Sort)}>
+                <Icon icon="material-symbols:undo-rounded" width={16} />
+                <div>{t("settings.tabs_sort")}</div>
+            </button>
+        {/if}
+    </div>
+    <div class="mt-3.5 flex flex-wrap gap-2">
+        {#each self.sidebar_tiles() as (i, tab) (tab.key)}
+            <div class="flex" ondrop={|e: DropEvent| Msg::Tabs(TabsMsg::Drop(e))} dropzone={(DRAG_TABS, i as u64)} dropaxis="x">
+                <div class="h-9 flex items-center gap-1.5 pl-1 pr-1 rounded-full border bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-gtx)
+                            text-[13px] font-semibold whitespace-nowrap cursor-grab active:cursor-grabbing"
+                     title={t("sidebar.move")} tabindex="-1" onclick={Msg::Noop} draggable={(DRAG_TABS, i as u64)}>
+                    <button class="w-6 h-7 -mr-0.5 flex items-center justify-center rounded-full cursor-grab active:cursor-grabbing opacity-70 hover:opacity-100"
+                            id={ElementId::named(&tab_grip(tab.key))} title={t("sidebar.move")} aria-label={t_with("settings.tabs_move", &[("name", &tab.label)])}
+                            draggable={(DRAG_TABS, i as u64)}
+                            onclick={Msg::Tabs(TabsMsg::Menu(Some(tab.key), TrackMenuAt::Named(tab_grip(tab.key))))}>
+                        <Icon icon="material-symbols:drag-indicator" width={16} />
+                    </button>
+                    <Icon icon={tab.icon} width={15} />
+                    <div>{tab.label}</div>
+                    {#if self.tab_hideable(tab.key)}
+                        <button class="w-6.5 h-6.5 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--rg-g) hover:text-(--rg-on-g)"
+                                title={t_with("sidebar.tile_hide", &[("name", &tab.label)])} aria-label={t_with("sidebar.tile_hide", &[("name", &tab.label)])}
+                                onclick={Msg::Tabs(TabsMsg::Toggle(tab.key))}>
+                            <Icon icon="lucide:minus" width={13} />
+                        </button>
+                    {:else}
+                        <div class="w-6.5 h-6.5 flex items-center justify-center rounded-full opacity-35 cursor-not-allowed" title={t("settings.library_tabs_last")}>
+                            <Icon icon="lucide:minus" width={13} />
+                        </div>
+                    {/if}
+                </div>
+            </div>
+        {/each}
+    </div>
+    {#if !self.sidebar_hidden_tiles().is_empty()}
+        <div class="h-px mt-4 bg-(--rg-line)"></div>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            <div class="mr-1 text-[13px] text-(--rg-mu)">{t("sidebar.tiles_hidden")}</div>
+            {#each self.sidebar_hidden_tiles() as tab (tab.key)}
+                <button class="h-9 flex items-center gap-1.5 pl-2.5 pr-3.5 rounded-full border border-(--rg-off) hover:border-(--rg-gbd) cursor-pointer transition-colors
+                               text-[13px] font-semibold whitespace-nowrap text-(--rg-mu) hover:text-(--rg-gtx)"
+                        title={t_with("sidebar.tile_show", &[("name", &tab.label)])} aria-label={t_with("sidebar.tile_show", &[("name", &tab.label)])}
+                        onclick={Msg::Tabs(TabsMsg::Toggle(tab.key))}>
+                    <Icon icon="lucide:plus" width={14} />
+                    <div>{tab.label}</div>
+                </button>
+            {/each}
+        </div>
+    {/if}
+</div>

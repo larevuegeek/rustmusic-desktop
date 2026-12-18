@@ -1,0 +1,48 @@
+<div class="relative w-full h-full min-h-0 flex flex-col items-center gap-3.5 pt-3.5">
+    <button class="rg-rail-ghost w-8 h-8 shrink-0 rounded-[9px] flex items-center justify-center cursor-pointer transition-colors"
+            title={self.rail_toggle_label()} aria-label={self.rail_toggle_label()} aria-expanded="false" onclick={Msg::Tags(TagsMsg::Rail)}>
+        <Icon icon="material-symbols:left-panel-open-outline-rounded" width={18} />
+    </button>
+    {#if !rv.remote}
+        <div class="relative shrink-0 w-10 h-10" title={rv.to_review.clone()}>
+            <ProgressRing percent={rv.percent} size={40.} thickness={4.} />
+            <div class="absolute inset-0 flex items-center justify-center text-[10px] font-extrabold tabular-nums text-(--rg-tx)">{rv.percent_label}</div>
+        </div>
+    {/if}
+    <div class="shrink-0 w-7 h-px bg-(--rg-bd)"></div>
+    <button class="relative shrink-0 w-11 h-11 rounded-xl cursor-pointer" class:rg-rail-mini-on={rv.basket.on}
+            title={t("workshop.basket")} aria-label={t("workshop.basket")} onclick={Msg::Tags(TagsMsg::Basket)}>
+        {#if rv.basket.covers.is_empty()}
+            {#if rv.basket.count > 0}
+                <div class="w-full h-full rounded-xl flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)"><Icon icon="material-symbols:music-note-rounded" width={20} /></div>
+            {:else}
+                <div class="w-full h-full rounded-xl flex items-center justify-center border-[1.5px] border-(--rg-g) text-(--rg-g)"><Icon icon="material-symbols:add-rounded" width={20} /></div>
+            {/if}
+        {:else}
+            <img class="w-full h-full rounded-xl object-cover" src={cx.resources.cover_opt(&rv.basket.cover(0))} alt="">
+        {/if}
+        {#if rv.basket.count > 0}
+            <div class="rg-rail-badge absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{rv.basket.short}</div>
+        {/if}
+    </button>
+    {#if !rv.sections.is_empty()}<div class="shrink-0 w-7 h-px bg-(--rg-bd)"></div>{/if}
+    {#each rv.sections as s (s.severity)}
+        <div class="group relative shrink-0 w-10 h-10">
+            <button class="relative w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer overflow-visible" style:color={hex(s.color)}
+                    title={s.label.clone()} aria-label={s.label.clone()} onclick={Msg::Tags(TagsMsg::AuditPick(s.lines[0].index))}>
+                {#if s.forced}
+                    <div class="absolute inset-0 rounded-xl border" style:background_color={Color { alpha: 56, ..hex(s.color) }} style:border_color={Color { alpha: 128, ..hex(s.color) }}></div>
+                {:else}
+                    <div class="absolute inset-0 rounded-xl opacity-55 group-hover:opacity-100" style:background_color={Color { alpha: 56, ..hex(s.color) }}></div>
+                {/if}
+                <div class="relative flex"><Icon icon={s.icon} width={18} /></div>
+                <div class="rg-rail-badge absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10px] font-extrabold leading-none tabular-nums bg-(--rg-s2) text-(--rg-tx2)">{s.short}</div>
+            </button>
+            {#if s.forced}
+                <div class="absolute left-full -top-2.5 z-50 flex pl-3.5">{@include "WorkshopRailFlyout.ui"}</div>
+            {:else}
+                <div class="absolute left-full -top-2.5 z-50 hidden group-hover:flex pl-3.5">{@include "WorkshopRailFlyout.ui"}</div>
+            {/if}
+        </div>
+    {/each}
+</div>

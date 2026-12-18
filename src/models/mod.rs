@@ -7,6 +7,7 @@ pub(crate) mod albums;
 pub(crate) mod app;
 pub(crate) mod artists;
 pub(crate) mod feedback;
+pub(crate) mod file_drop;
 pub(crate) mod folders;
 pub(crate) mod genres;
 pub(crate) mod home;

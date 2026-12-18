@@ -44,6 +44,8 @@ pub mod audio_metadata {
         pub mod dff;
         pub mod dsf;
     }
+    #[cfg(test)]
+    pub mod test_mp3;
     pub mod tag_format {
         pub mod id3v2;
         pub mod revisions;
@@ -60,6 +62,7 @@ pub mod audio_metadata {
         pub mod injector;
         pub mod mp3_container;
         pub mod mp4_container;
+        pub mod tail_tags;
     }
 }
 
@@ -93,7 +96,10 @@ pub mod batch {
 }
 
 pub mod tag_audit {
+    pub mod albums;
     pub mod audit;
+    #[cfg(test)]
+    mod tests;
 }
 
 pub mod tag_clean {
@@ -208,10 +214,14 @@ pub mod subsonic {
     pub mod lyrics;
     pub mod stream;
 }
+pub mod album_split;
 pub mod cue;
 /// Listes de lecture en fichier (.m3u, .m3u8).
 pub mod playlist {
     pub mod m3u;
+    pub mod xspf;
+    #[cfg(test)]
+    mod xspf_tests;
 }
 /// Suivi d'écoute en ligne (ListenBrainz, Last.fm).
 pub mod scrobble {
@@ -232,6 +242,7 @@ pub mod system {
     pub mod gpu_sentinel;
     pub mod launch_args;
     pub mod media_controls;
+    pub mod program;
     pub mod remount;
     pub mod render_mode;
     pub mod sandbox;

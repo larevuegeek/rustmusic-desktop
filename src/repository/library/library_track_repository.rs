@@ -1,7 +1,9 @@
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
+use crate::models::quality::TrackSound;
 use crate::query::track::track_detail_row::TrackDetailRow;
+use crate::repository::library::library_album_repository::LibraryAlbumRepository;
 use crate::query::track::track_list_row::{TRACK_VIEW_FROM, TRACK_VIEW_SELECT};
 use crate::{entity::library::library_track::{LibraryTrack, LibraryTrackCreate, TrackArtistTagRow, TrackLocation}, query::track::track_list_row::TrackListRow};
 
@@ -9,8 +11,8 @@ use crate::{entity::library::library_track::{LibraryTrack, LibraryTrackCreate, T
 /// Filtres de l'onglet Morceaux au-delà de la recherche texte.
 #[derive(Default)]
 pub struct TrackFilters<'a> {
-    /// « hires » ou « lossless » (qui inclut le Hi-Res).
-    pub quality: Option<&'a str>,
+    /// Niveaux et formats des titres.
+    pub quality: Option<&'a TrackSound>,
     /// Seulement les titres aimés du profil de la bibliothèque.
     pub favorites: bool,
     pub genre: Option<&'a str>,
@@ -19,9 +21,6 @@ pub struct TrackFilters<'a> {
     /// Liste JSON des albums retenus (un niveau de qualité).
     pub albums: Option<&'a str>,
 }
-
-/// Formats sans perte, pour le filtre « Lossless ».
-const LOSSLESS_FORMATS: &str = "'FLAC','ALAC','WAV','AIFF','AIF','APE','WV','WAVPACK','TTA','DSF','DFF'";
 
 /// Clauses WHERE de l'onglet Morceaux : recherche (3 `?`), couverture, qualité, favoris, genre (1 `?`).
 /// Les liaisons suivent cet ordre : motif ×3 si recherche, puis genre.
@@ -37,11 +36,16 @@ fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilter
     } else {
         ""
     });
-    // Qualité, favoris, genre : critères d'une liste close, seul le genre est lié.
-    match extra.quality {
-        Some("hires") => cover_clause.push_str(" AND (lc.bits_per_sample > 16 OR COALESCE(lt.sample_rate, lc.sample_rate) > 48000)"),
-        Some("lossless") => cover_clause.push_str(&format!(" AND UPPER(lc.audio_format) IN ({})", LOSSLESS_FORMATS)),
-        _ => {}
+    // Qualité : écrite dans la clause (rangs entiers, formats aux guillemets doublés).
+    if let Some(sound) = extra.quality {
+        if !sound.ranks.is_empty() {
+            let ranks = sound.ranks.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+            cover_clause.push_str(&format!(" AND COALESCE({}, 0) IN ({ranks})", LibraryAlbumRepository::TRACK_QUALITY_RANK));
+        }
+        if !sound.formats.is_empty() {
+            let formats = sound.formats.iter().map(|f| format!("'{}'", f.replace('\'', "''"))).collect::<Vec<_>>().join(",");
+            cover_clause.push_str(&format!(" AND UPPER(lc.audio_format) IN ({formats})"));
+        }
     }
     // Paires (chemin, bibliothèque) des likes, calculées une fois : la sous-requête qui lisait
     // `lt.library_id` était refaite pour chaque piste (6 s sur 72 000 morceaux).
@@ -1146,11 +1150,6 @@ impl LibraryTrackRepository {
                 texts.push(genre.unwrap_or_default().to_string());
                 "EXISTS (SELECT 1 FROM library_track_genres g WHERE g.track_id = lt.id AND g.k = LOWER(?))".into()
             }
-            // `genre` porte alors la liste JSON des albums (onglet Qualité).
-            "albums" if genre.is_some() => {
-                texts.push(genre.unwrap_or_default().to_string());
-                "lt.library_album_id IN (SELECT value FROM json_each(?))".into()
-            }
             // L'année de l'album d'abord : c'est elle qui range les albums par décennie.
             "decennie" if decade.is_some() => "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) BETWEEN ? AND ? + 9".into(),
             "annee" if year.is_some() => "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) = ?".into(),
@@ -1337,6 +1336,14 @@ impl LibraryTrackRepository {
         .fetch_all(exec)
         .await
     }
+    /// Range une piste dans un album.
+    pub async fn set_album<'e, E>(exec: E, track_id: &str, album_id: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("UPDATE library_tracks SET library_album_id = ? WHERE id = ?").bind(album_id).bind(track_id).execute(exec).await.map(|_| ())
+    }
+
     /// Rattache toutes les pistes d'un album à un autre.
     pub async fn move_to_album<'e, E>(exec: E, from_album: &str, to_album: &str) -> Result<(), sqlx::Error>
     where
@@ -1439,6 +1446,35 @@ impl LibraryTrackRepository {
         .bind(profile_id)
         .fetch_all(exec)
         .await
+    }
+
+    /// Les premières pochettes de ces morceaux, dans leur ordre, une par album.
+    pub async fn covers_of(pool: &SqlitePool, ids: &[String], limit: usize) -> Vec<String> {
+        let mut covers: Vec<String> = Vec::new();
+        for lot in ids.chunks(200) {
+            let holes = vec!["?"; lot.len()].join(",");
+            let sql = format!(
+                "SELECT t.id, COALESCE(la.cover_url, c.thumbnail_path) FROM library_tracks t
+                 LEFT JOIN library_albums la ON la.id = t.library_album_id
+                 LEFT JOIN library_files f ON f.id = t.file_id
+                 LEFT JOIN library_cache c ON c.id = COALESCE(t.cache_id, f.cache_id)
+                 WHERE t.id IN ({holes})"
+            );
+            let mut query = sqlx::query_as::<_, (String, Option<String>)>(sqlx::AssertSqlSafe(sql));
+            for id in lot {
+                query = query.bind(id);
+            }
+            let found: std::collections::HashMap<String, Option<String>> = query.fetch_all(pool).await.unwrap_or_default().into_iter().collect();
+            for cover in lot.iter().filter_map(|id| found.get(id)?.clone()).filter(|c| !c.is_empty()) {
+                if !covers.contains(&cover) {
+                    covers.push(cover);
+                }
+                if covers.len() == limit {
+                    return covers;
+                }
+            }
+        }
+        covers
     }
 
     /// Piste, bibliothèque, artiste, album et artiste de l'album de chaque chemin connu.

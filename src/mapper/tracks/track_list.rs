@@ -6,7 +6,8 @@ use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Choice;
-use crate::models::app::Msg;
+use crate::models::app::{Field, Msg};
+use crate::models::shared::{Toolbar, ToolbarSearch, ToolbarSort};
 use crate::helper::library::genre_split::delimiters;
 use crate::mapper::shared::list_filters::{filters_view, PanelSpec, Toggle, Traits};
 use crate::models::shared::FiltersView;
@@ -32,7 +33,6 @@ impl TracksPage {
             library_id,
             sort: "title".into(),
             asc: true,
-            detailed: false,
             search: String::new(),
             sent: String::new(),
             search_gen: 0,
@@ -62,7 +62,7 @@ impl TracksPage {
             sort_dir: Some(if self.asc { "asc" } else { "desc" }.to_string()),
             filter: (!self.sent.is_empty()).then(|| self.sent.clone()),
             missing_cover: Some(false),
-            quality: None,
+            quality: self.filters.sound(),
             favorites: Some(self.filters.favorites),
             genre: None,
             years: None,
@@ -82,7 +82,7 @@ impl MusicApp {
     pub fn tracks_view(&self) -> Option<TracksView> {
         let page = self.views.tracks.as_ref()?;
         let start = usize::try_from(page.start).unwrap_or(0);
-        let mut table = self.track_table_at(&page.tracks, start, page.detailed, Some(&page.sort), page.asc, false);
+        let mut table = self.track_table_at(&page.tracks, start, Some(&page.sort), page.asc, false);
         // `scrollToIndex(anchor)` : la ligne d'ancre est la cible initiale de la zone.
         table.target = page.anchor.and_then(|i| usize::try_from(i).ok());
         let (sort_label, sort_icon) = SORTS
@@ -90,7 +90,7 @@ impl MusicApp {
             .find(|(k, ..)| *k == page.sort)
             .map(|(_, l, i)| (t(l), *i))
             .unwrap_or_else(|| (page.sort.trim_start_matches("tag:").trim_start_matches("custom:").to_string(), "material-symbols:sort-rounded"));
-        let sorts = SORTS
+        let sorts: Vec<Choice> = SORTS
             .iter()
             .map(|(k, l, i)| Choice {
                 label: t(l),
@@ -100,22 +100,22 @@ impl MusicApp {
                 icon_only: false,
             })
             .collect();
-        let densities = vec![
-            Choice {
-                label: t("tracks_view.compact"),
-                icon: "material-symbols:density-small-rounded".into(),
-                active: !page.detailed,
-                msg: Msg::Tracks(TracksMsg::Detailed(false)),
-                icon_only: true,
-            },
-            Choice {
-                label: t("tracks_view.detailed"),
-                icon: "material-symbols:density-medium-rounded".into(),
-                active: page.detailed,
-                msg: Msg::Tracks(TracksMsg::Detailed(true)),
-                icon_only: true,
-            },
-        ];
+        let bar = Toolbar {
+            search: Some(ToolbarSearch { value: page.search.clone(), placeholder: t("tracks_view.search"), clear: t("tracks_view.clear_filters"), field: Field::TracksSearch }),
+            sort: Some(ToolbarSort {
+                anchor: "tracks.sort",
+                open: self.popup("tracks.sort"),
+                label: sort_label,
+                icon: sort_icon.into(),
+                options: sorts,
+                arrow: Some(if page.asc { "material-symbols:arrow-upward-rounded" } else { "material-symbols:arrow-downward-rounded" }),
+                reverse: Some(Msg::Tracks(TracksMsg::Reverse)),
+            }),
+            columns: Some(Msg::Columns(ColumnsMsg::Open)),
+            density: self.density_choices(false),
+            select: Some(self.selecting()),
+            ..Default::default()
+        };
         let loaded = t_with(
             "tracks_view.loaded",
             &[
@@ -129,10 +129,7 @@ impl MusicApp {
             .collect();
         Some(TracksView {
             table,
-            sort_label,
-            sort_icon,
-            sorts,
-            densities,
+            bar,
             loaded,
             letters,
         })
@@ -153,12 +150,13 @@ impl MusicApp {
             toggles: vec![Toggle::Favorites("tracks_view.favorites_hint"), Toggle::NoCover("tracks_view.no_cover_hint")],
             albums: true,
             types: true,
+            axis: &[],
             live: nums("tracks_view.live_one", "tracks_view.live_n"),
             show: nums("tracks_view.show_one", "tracks_view.show_n"),
         };
         let pool = || {
             let delims = delimiters();
-            self.data.albums.iter().map(|a| Traits { weight: a.total_tracks, ..Traits::of_album(a, &delims) }).collect()
+            self.data.albums.iter().map(|a| Traits { weight: a.total_tracks, by_title: true, ..Traits::of_album(a, &delims) }).collect()
         };
         Some(filters_view(&page.filters, spec, self.data.genres.len(), open, &pool))
     }

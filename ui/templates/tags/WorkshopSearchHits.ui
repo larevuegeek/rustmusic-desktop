@@ -1,0 +1,11 @@
+{@const hits = self.basket_hits()}
+{#if hits.is_empty() && self.views.workshop.search.query.trim().chars().count() >= 2}
+    <div class="px-3 py-5 text-[13px] text-(--rg-mu)">{t("workshop.no_match")}</div>
+{/if}
+{#each hits as h (h.index)}
+    {#if h.picked}
+        <div class="flex items-center gap-3 px-2.5 py-2 rounded-[10px] bg-(--rg-hover)" role="option" aria-selected="true">{@include "WorkshopSearchHit.ui"}</div>
+    {:else}
+        <div class="flex items-center gap-3 px-2.5 py-2 rounded-[10px] transition-colors hover:bg-(--rg-hover)" role="option" aria-selected="false">{@include "WorkshopSearchHit.ui"}</div>
+    {/if}
+{/each}

@@ -1,0 +1,2 @@
+<div class="px-5 pt-4 text-[15px] font-semibold text-(--rg-tx)">{t("versions.prefer")}</div>
+{@const pn = (self.version_panel(), self.version_note())}{@include "PanelNote.ui"}

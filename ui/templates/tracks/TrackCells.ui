@@ -26,7 +26,7 @@
             {@include "TrackCover.ui"}
         </div>
     {:else if cell.widget == Widget::Cover}
-        <div class="shrink-0 rounded-md overflow-hidden shadow-[0_3px_10px_rgba(0,0,0,0.35)] h-10" style:width={crate::mapper::tracks::column_width(i, cell.width)}>
+        <div class="shrink-0 rounded-md overflow-hidden shadow-[0_3px_10px_rgba(0,0,0,0.35)]" class:h-10={!table.compact} class:h-8={table.compact} style:width={crate::mapper::tracks::column_width(i, cell.width)}>
             {@include "TrackCover.ui"}
         </div>
     {:else if cell.widget == Widget::Title && cell.flexible}
@@ -35,8 +35,19 @@
         <div class="shrink-0 min-w-0" style:width={crate::mapper::tracks::column_width(i, cell.width)}>{@include "TrackTitle.ui"}</div>
     {:else if cell.widget == Widget::Quality}
         <div class="shrink-0 flex items-center gap-1.5 whitespace-nowrap overflow-hidden" style:width={crate::mapper::tracks::column_width(i, cell.width)}>
-            {@include "TierBadge.ui"}
-            <div class="text-xs text-(--rg-mu2) truncate">{row.short}</div>
+            {#if let Some(v) = &row.version}
+                <button id={ElementId::named(&row.version_id())} class="-ml-1.5 h-7 px-1.5 min-w-0 flex items-center gap-1.5 rounded-[9px] cursor-pointer transition-colors hover:bg-(--rg-s2)"
+                        title={t("versions.change_song")} aria-label={t("versions.change_song")} aria-haspopup="menu" aria-expanded={v.1}
+                        onclick={Msg::Version(VersionMsg::Open(VersionScope::Song(v.0.clone()), TrackMenuAt::Named(row.version_id())))}>
+                    {@include "TierBadge.ui"}
+                    <div class="text-xs text-(--rg-mu2) truncate">{row.version_text()}</div>
+                    <div class="shrink-0 flex text-(--rg-mu)"><Icon icon="material-symbols:keyboard-arrow-down-rounded" width={14} /></div>
+                </button>
+            {/if}
+            {#if row.version.is_none()}
+                {@include "TierBadge.ui"}
+                <div class="text-xs text-(--rg-mu2) truncate">{row.short}</div>
+            {/if}
         </div>
     {:else if cell.widget == Widget::Rating}
         <div class="shrink-0 flex" style:width={crate::mapper::tracks::column_width(i, cell.width)}>{@include "StarRating.ui"}</div>

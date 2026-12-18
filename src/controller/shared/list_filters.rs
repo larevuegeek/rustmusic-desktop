@@ -10,6 +10,8 @@ impl MusicApp {
             Route::Library(Section::Albums) => self.views.albums.as_mut().map(|p| &mut p.filters),
             Route::Library(Section::Tracks) => self.views.tracks.as_mut().map(|p| &mut p.filters),
             Route::Library(Section::Artists) => self.views.artists.as_mut().map(|p| &mut p.filters),
+            Route::Genre(_) | Route::Decade(_) | Route::Composer(_) | Route::Mix(_) | Route::Quality(_) => self.views.genre.as_mut().map(|p| &mut p.filters),
+            Route::Playlist(_) | Route::Liked | Route::Recent => self.views.playlist.as_mut().map(|p| &mut p.filters),
             _ => None,
         };
         let Some(f) = filters else { return false };

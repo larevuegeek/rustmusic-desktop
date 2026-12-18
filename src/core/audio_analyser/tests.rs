@@ -36,6 +36,12 @@ fn tdat_alone_gives_no_year() {
     assert_eq!(year_of(METADATA_ID_ID3V2, vec![("TDAT", "2802", date("2802"))]), None);
 }
 
+/// Certains logiciels rangent la date entière dans TDAT.
+#[test]
+fn a_full_date_in_tdat_gives_the_year() {
+    assert_eq!(year_of(METADATA_ID_ID3V2, vec![("TDAT", "2019-08-23", date("2019-08-23"))]).as_deref(), Some("2019"));
+}
+
 #[test]
 fn full_dates_give_their_year() {
     let id3v24 = year_of(METADATA_ID_ID3V2, vec![("TDRC", "1983-02-28", date("1983-02-28"))]);

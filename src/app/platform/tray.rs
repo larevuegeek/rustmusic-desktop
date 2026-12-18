@@ -1,4 +1,4 @@
-use karbon_ui::window::{TrayEvent, TrayIcon, WindowChange, WindowCommand, WindowId};
+use karbon_ui::window::{TrayEvent, TrayIcon, WindowCommand, WindowId};
 
 use crate::app::music_app::MusicApp;
 use crate::models::app::Msg;
@@ -85,11 +85,6 @@ impl MusicApp {
             TrayEvent::MenuItem(_) => {}
         }
         false
-    }
-
-    /// Montrée, restaurée si réduite et passée au premier plan (menu de l'icône, relance).
-    pub(crate) fn show_main_window(&mut self) {
-        self.window_commands.push(WindowCommand::Change(WindowId::MAIN, WindowChange::Focus));
     }
 
     /// « Réduire dans la barre système » (activé par défaut) : fermer la fenêtre la masque.

@@ -48,6 +48,7 @@ impl MusicApp {
                     sub_playlists: false,
                     sub_cover: false,
                     pinned: None,
+                    siblings: 0,
                 });
                 return self.collection_menu_update(crate::models::library::CollectionMenuMsg::PlayAll);
             }
@@ -87,6 +88,10 @@ impl MusicApp {
             PlaylistMenuMsg::Export => {
                 let Some(m) = self.views.playlist_menu.take() else { return false };
                 self.ask(crate::models::layout::Choice::M3uExport(m.id));
+            }
+            PlaylistMenuMsg::Workshop => {
+                let Some(m) = self.views.playlist_menu.take() else { return false };
+                self.basket_add_source(CollectionSource::Playlist(m.id), m.name, crate::controller::tags::tag_basket::AddThen::Toast);
             }
             PlaylistMenuMsg::Close => self.views.playlist_menu = None,
         }

@@ -1,8 +1,7 @@
-//! L'inventaire « À corriger » : l'écran de l'atelier ouvert sans fichier.
+//! Le bilan « À corriger » du volet de l'atelier.
 
 use std::collections::HashSet;
 use crate::app::music_app::MusicApp;
-use karbon_ui::intl::t;
 use crate::commands::library::audit_command;
 
 impl MusicApp {
@@ -41,17 +40,5 @@ impl MusicApp {
                 true
             },
         );
-    }
-
-    /// Verse une catégorie dans l'atelier ; en sortir ramène à l'inventaire.
-    pub(crate) fn tags_audit_pick(&mut self, index: usize) -> bool {
-        let Some(g) = self.views.tag_audit.report.as_ref().and_then(|r| r.groups.get(index)) else { return false };
-        self.views.workshop_paths = Some(g.paths.clone());
-        self.views.workshop_source = Some(t(&format!("audit.kind.{}", g.kind)));
-        self.tags_open(None);
-        if let Some(p) = self.views.tags.as_mut() {
-            p.from_audit = true;
-        }
-        true
     }
 }

@@ -148,7 +148,7 @@ impl MusicApp {
         let visible = self.genres_visible();
         // Filtres par album : parts et barres rapportées aux titres qui les passent.
         let (total, max) = if page.filters.uses_facts() {
-            let kept = self.data.albums.iter().filter(|a| page.filters.album_passes(a)).map(|a| a.total_tracks).sum();
+            let kept = self.data.albums.iter().filter(|a| page.filters.album_passes(a)).map(|a| page.filters.album_tracks(a)).sum();
             (kept, visible.iter().map(|g| g.total_tracks).max().unwrap_or(1))
         } else {
             let total = if library.total_tracks > 0 { library.total_tracks } else { genres.iter().map(|g| g.total_tracks).sum() };

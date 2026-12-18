@@ -16,7 +16,8 @@
     {:else}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-center gap-2.5">
+            <ListToolbar bar={self.list_bar(None, None, qv.views.clone(), self.views.view_mode == ViewMode::Grid).without_select()}>
+                <div slot="gauche" class="flex flex-wrap items-center gap-1.5">
                 <div class="flex flex-wrap items-center gap-1.5" aria-label={t("quality_view.jump")}>
                     {#each qv.index as q (q.0.key())}
                         {#if page.only == Some(q.0)}
@@ -32,16 +33,15 @@
                         {/if}
                     {/each}
                 </div>
-                <div class="flex-1"></div>
-                <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={qv.views.clone()} />
-            </div>
+                </div>
+            </ListToolbar>
         </div>
 
         <div class="flex-1 relative min-h-0">
             <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
                 {#if self.views.view_mode == ViewMode::Grid}
                     {#each qv.tiers as tier (tier.tier.key())}
-                        <section class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-6 pb-8 border-b border-(--rg-line) last:border-b-0">
+                        <section class="grid  gap-x-5 gap-y-6.5 pt-6 pb-8 border-b border-(--rg-line) last:border-b-0" class:cards-s={self.card_size() == 0} class:cards-180={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                             {#each tier.tiles as tile (tile.pick.group.clone().unwrap_or_default())}
                                 <div class="relative min-w-0">{@include "QualityCard.ui"}</div>
                             {/each}

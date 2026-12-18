@@ -29,9 +29,8 @@ fn from_symphonia(path: &Path, ext: &str) -> Option<String> {
     hint.with_extension(ext);
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut format = get_probe().probe(&hint, mss, FormatOptions::default(), MetadataOptions::default()).ok()?;
-    crate::core::audio_metadata::tag_format::revisions::skip_id3v1(format.as_mut());
-    let metadata = format.metadata();
-    let revision = metadata.current()?;
+    let mut metadata = format.metadata();
+    let revision = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut metadata)?;
     revision
         .media
         .tags

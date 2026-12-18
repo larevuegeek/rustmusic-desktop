@@ -7,8 +7,6 @@ pub enum SettingsMsg {
     Restore,
     Toggle(&'static str),
     Set(&'static str, String),
-    /// Section de bibliothèque cochée ou décochée.
-    Tab(&'static str),
     /// Audio : relister les sorties, mode exclusif, qualité, Replay Gain, test du DAC.
     RefreshDevices,
     Exclusive(bool),

@@ -1,5 +1,4 @@
 use crate::models::genres::*;
-use crate::models::shared::FilterOption;
 use karbon_ui::ui::prelude::*;
 use crate::models::app::Choice;
 use crate::models::albums::AlbumTrack;
@@ -43,9 +42,6 @@ pub struct GenreView {
     pub has_tracks: bool,
     pub top_artists: Vec<(String, String)>,
     pub tabs: Vec<Choice>,
-    pub facets: crate::models::shared::FacetsView,
-    /// Filtres venus de la liste des genres, chacun retirable.
-    pub carried: Vec<FilterOption>,
     pub view: &'static str,
     pub album_sorts: Vec<Choice>,
     pub sorts: Vec<SortChoice>,

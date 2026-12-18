@@ -21,6 +21,10 @@ impl MusicApp {
                 return true;
             }
             "openSettings" => Msg::Go(Route::Settings(SettingsPage::General)),
+            "toggleWindow" => {
+                self.toggle_main_window();
+                return false;
+            }
             "toggleMini" => Msg::Mini(MiniMsg::Toggle),
             "zoomIn" => return self.zoom_step(1),
             "zoomOut" => return self.zoom_step(-1),

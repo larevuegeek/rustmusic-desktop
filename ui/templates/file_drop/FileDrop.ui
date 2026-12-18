@@ -1,0 +1,37 @@
+{#if let Some(drop) = self.file_drop_view()}
+<div class="absolute inset-0 z-[90] overflow-hidden bg-(--rg-bg) text-(--rg-tx) animate-[popin-fade-in_150ms_linear]" data-exit="popin-fade-out 150ms linear" role="group" aria-label={t("file_drop.add")}>
+    {#if let DropView::Zones(v) = &drop}
+        {#if let Some(ambient) = v.covers.first()}
+            <img class="drop-ambient absolute -inset-30 object-cover blur-[90px] saturate-[1.25]" src={cx.resources.cover_opt(&Some(ambient.clone()))} alt="">
+        {/if}
+        <div class="absolute inset-0 bg-(--drop-veil)"></div>
+        <div class="absolute inset-0 flex flex-col items-center justify-center px-10">
+            <h2 class="m-0 max-w-full truncate text-[40px] leading-[1.15] font-extrabold tracking-[-0.03em]">{v.title}</h2>
+            <div class="mt-2.5 max-w-full flex items-center gap-3 text-base text-(--rg-tx2)">
+                <div class="min-w-0 truncate">{v.subtitle}</div>
+                {#if let Some((tier, text)) = &v.quality}
+                    <div class="shrink-0 px-2.5 py-0.5 rounded-lg border text-[13px] font-bold whitespace-nowrap" class:tone-dsd={*tier == Tier::Dsd} class:tone-hires={*tier == Tier::Hires} class:tone-lossless={*tier == Tier::Lossless} class:tone-lossy={*tier == Tier::Lossy}>{text}</div>
+                {/if}
+            </div>
+            <div class="mt-8.5 w-full max-w-[980px] flex gap-5.5">
+                <DropZone title={v.play.clone()} detail={v.play_sub.clone()} on={v.left}>
+                    {#if v.playlists}
+                        {@include "DropFan.ui"}
+                    {:else}
+                        {@include "DropSleeve.ui"}
+                    {/if}
+                </DropZone>
+                <DropZone title={v.add.clone()} detail={v.add_sub.clone()} on={!v.left}>
+                    {@include "DropBoard.ui"}
+                </DropZone>
+            </div>
+            <div class="mt-7 flex items-center gap-2.25 text-[14.5px] text-(--rg-tx2)">
+                <div class="px-2.5 py-0.5 rounded-lg border border-(--drop-edge) bg-(--drop-glass) text-[13px] font-bold">{t("file_drop.escape")}</div>
+                <div>{t("file_drop.cancel")}</div>
+            </div>
+        </div>
+    {:else if let DropView::Refused(v) = &drop}
+        {@include "DropRefused.ui"}
+    {/if}
+</div>
+{/if}

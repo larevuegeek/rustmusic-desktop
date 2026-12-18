@@ -131,8 +131,7 @@ impl MusicApp {
                 self.views.sidebar.edit_tiles = on && !self.sidebar_collapsed;
             }
             SidebarMsg::DropTile(e) => {
-                let keys = moved(&self.library_tab_keys(), e.source as usize, e.target as usize, e.position == DropPosition::After);
-                self.set_library_tabs(&keys);
+                return self.tabs_update(crate::models::layout::TabsMsg::Drop(e));
             }
             SidebarMsg::HideTile(key) | SidebarMsg::ShowTile(key) => self.toggle_library_tab(key),
             SidebarMsg::Shift(i, up) => {

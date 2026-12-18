@@ -14,6 +14,7 @@ use crate::repository::library::library_files_repository::LibraryFilesRepository
 use crate::repository::library::track_path_repository::TrackPathRepository;
 use crate::service::library::album_folder::album_root;
 use crate::service::library::album_merge::recount_library;
+use crate::service::library::album_split;
 use crate::core::cue::virtual_path::{self, real_path};
 use crate::service::library::library_service::{audio_stamp, modified_secs};
 
@@ -114,7 +115,7 @@ async fn apply_relinks(pool: &SqlitePool, pairs: &[(FileFingerprint, String)], p
         let paths = LibraryAlbumRepository::track_paths(pool, &album).await.unwrap_or_default();
         let roots: HashSet<String> = paths.iter().map(|p| album_root(p)).collect();
         if let [root] = roots.into_iter().collect::<Vec<_>>().as_slice() {
-            if let Err(e) = LibraryAlbumRepository::set_album_dir(pool, &album, root).await {
+            if let Err(e) = album_split::set_folder(pool, &album, root).await {
                 log::warn!("📁 Dossier de l'album {album} non mis à jour : {e}");
             }
         }

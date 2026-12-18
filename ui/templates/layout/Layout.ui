@@ -1,6 +1,6 @@
 <main style:--profil={hex(&vm.profile_color)} class="w-screen h-screen flex flex-col bg-(--c-fond) dark:bg-zinc-950 text-gray-900 dark:text-gray-100 overflow-hidden
-             font-sans text-[16px]">
-    <Titlebar with_sidebar={!full_page} collapsed={self.sidebar_collapsed}
+             font-sans text-[16px]" onfiledrop={self.file_drop_handler()}>
+    <Titlebar with_sidebar={!full_page} collapsed={self.sidebar_collapsed} gone={self.sidebar_gone()}
               sidebar_toggle={self.visible("show_top_sidebar_toggle") || (!self.sidebar_collapsed && !self.sidebar_menu_shown(&vm))} mini={self.visible("show_top_mini")}
               controls={self.window_controls_style()} controls_left={self.window_controls_left()}>
         {#if self.visible("show_top_search") && self.search_centered()}
@@ -39,7 +39,7 @@
     </Titlebar>
 
     <div class="flex grow overflow-hidden relative">
-        {#if !full_page}
+        {#if !full_page && !self.sidebar_gone()}
             <div class="relative h-full shrink-0">
                 {@include "../sidebar/Sidebar.ui"}
             </div>
@@ -65,6 +65,8 @@
     {@include "../player/CoverZoom.ui"}
     {@include "../tracks/TrackMenu.ui"}
     {@include "../tracks/TrackColumnMenu.ui"}
+    {@include "TabMenu.ui"}
+    {@include "../quality/VersionMenu.ui"}
     {@include "../library/CollectionMenu.ui"}
     {@include "../sidebar/LibraryItemMenu.ui"}
     {@include "../radios/RadioMenu.ui"}
@@ -82,7 +84,10 @@
     {@include "TypedConfirm.ui"}
     {@include "../settings/audio/DeviceDetails.ui"}
     {@include "../albums/AlbumCoverSearch.ui"}
+    {@include "../albums/AlbumSplit.ui"}
+    {@include "../playlists/FoundPlaylists.ui"}
     {@include "../amp_remote/AmpRemote.ui"}
     {@include "../profiles/Profiles.ui"}
+    {@include "../file_drop/FileDrop.ui"}
     {@include "Boot.ui"}
 </main>

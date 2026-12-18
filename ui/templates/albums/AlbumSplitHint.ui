@@ -1,0 +1,13 @@
+{#if let Some(hint) = &page.split}
+    <div class="mb-4 flex items-center gap-3.5 py-3 pl-4 pr-3 rounded-[14px] border border-(--rg-gbd) bg-(--rg-gbg)" role="group" aria-label={hint.title.as_str()}>
+        <div class="shrink-0 flex text-(--rg-gtx)"><Icon icon="lucide:split" width={20} /></div>
+        <div class="flex-1 min-w-0">
+            <p class="m-0 text-sm font-bold text-(--rg-tx)">{hint.title}</p>
+            <p class="m-0 mt-0.5 text-[13px] text-(--rg-tx2)">{hint.text}</p>
+        </div>
+        <button class="shrink-0 h-9 px-4 rounded-full flex items-center text-[13px] font-bold whitespace-nowrap cursor-pointer bg-(--rg-g) text-(--rg-on-g) hover:brightness-110 transition"
+                onclick={Msg::AlbumSplit(AlbumSplitMsg::Open(page.id.clone(), av.title.clone()))}><div>{t("album_split.hint_open")}</div></button>
+        <button class="shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-hover) transition-colors"
+                aria-label={t("album_split.hint_off")} title={t("album_split.hint_off")} onclick={Msg::AlbumSplit(AlbumSplitMsg::HintOff)}><Icon icon="lucide:x" width={16} /></button>
+    </div>
+{/if}

@@ -85,13 +85,15 @@ pub async fn radio_play(app: AppHandle, state: State<'_, AppState>, profile_id: 
         live::start(&station.stream_url, station.bitrate).await?;
         *listening().lock().unwrap_or_else(|e| e.into_inner()) =
             Some(Listening { profile_id, station: station.name.clone(), stream_url: station.stream_url.clone(), last_title: None });
-        playback::play(app.clone(), PathBuf::from(live::LIVE_PATH)).await;
+        playback::play(app.clone(), PathBuf::from(live::LIVE_PATH), None).await;
     }
     if let Some(id) = radio_id {
         RadioRepository::set_played(&state.pool, id).await.map_err(AppError::from)?;
     }
     let pool = state.pool.clone();
     crate::app::platform::runtime::spawn(async move {
+        // Tout de suite, sans attendre le logo : l'appli peut être fermée entre-temps.
+        let _ = RadioRepository::record_recent(&pool, profile_id, &station, None).await;
         if let Some(uuid) = station.uuid.as_deref() {
             directory::count_click(uuid).await;
         }
@@ -123,7 +125,7 @@ pub async fn radio_go_live(app: AppHandle) -> Result<(), AppError> {
     }
     live::rewind_to_live();
     playback::stop_local();
-    playback::play(app, PathBuf::from(live::LIVE_PATH)).await;
+    playback::play(app, PathBuf::from(live::LIVE_PATH), None).await;
     Ok(())
 }
 

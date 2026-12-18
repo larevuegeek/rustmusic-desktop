@@ -72,6 +72,7 @@ impl MusicApp {
             TrackMenuMsg::NewPlaylist => return self.playlist_form_update(crate::models::playlists::PlaylistFormMsg::New(Some((x.id, x.path)))),
             TrackMenuMsg::Reveal => return self.handle(Msg::Reveal(x.path)),
             TrackMenuMsg::CopyPath => return self.handle(Msg::CopyText(x.path)),
+            TrackMenuMsg::Workshop => self.basket_add_paths(vec![x.path], x.title, x.thumbnail_path, crate::controller::tags::tag_basket::AddThen::Toast),
             TrackMenuMsg::Tags => return self.tag_editor_update(crate::models::tags::TagEditorMsg::Open(x.path)),
             TrackMenuMsg::Offline => {
                 if self.offline_held(&x.path) {

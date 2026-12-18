@@ -10,7 +10,7 @@
         {#if self.with_sidebar && self.sidebar_toggle}
             <div id="titlebar.sidebar" class="hidden md:flex">
                 <SidebarButton icon={if self.collapsed {"material-symbols:left-panel-open-outline-rounded"} else {"material-symbols:left-panel-close-outline-rounded"}}
-                               label={if self.collapsed {t("sidebar.expand")} else {t("sidebar.collapse")}}
+                               label={if self.gone {t("sidebar.show")} else if self.collapsed {t("sidebar.expand")} else {t("sidebar.collapse")}}
                                size={18} onclick={Msg::ToggleSidebar} />
             </div>
         {/if}

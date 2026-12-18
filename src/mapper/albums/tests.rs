@@ -1,5 +1,6 @@
 use super::album_detail::{disc_order, sort_tracks};
 use super::album_list::{albums_filterable, filter_albums};
+use super::album_split::{hint, proposal, window_order};
 use super::album_sort::{natural_cmp, read_sort_setting, sort_key, sort_letter, sort_setting, year_cmp};
 use crate::models::albums::AlbumsPage;
 use crate::models::shared::ListFilters;
@@ -134,6 +135,18 @@ fn rows_split_into_balanced_columns_read_top_to_bottom() {
 }
 
 #[test]
+fn a_cell_of_the_windowed_grid_holds_the_track_split_columns_puts_there() {
+    use super::row_columns::cell_index;
+    use super::split_columns;
+    for (len, n) in [(1, 3), (4, 3), (5, 2), (22, 3), (23, 3), (24, 3), (7, 1)] {
+        let columns = split_columns((0..len).collect::<Vec<_>>(), n);
+        let cells: Vec<usize> = (0..len).map(|cell| cell_index(cell, len, n)).collect();
+        let expected: Vec<usize> = (0..len).map(|cell| columns[cell % n][cell / n]).collect();
+        assert_eq!(cells, expected, "{len} morceaux, {n} colonnes");
+    }
+}
+
+#[test]
 fn undated_albums_come_last_whatever_the_direction() {
     assert_eq!(year_cmp(Some(1990), Some(2000), true), Ordering::Less);
     assert_eq!(year_cmp(Some(1990), Some(2000), false), Ordering::Greater);
@@ -159,4 +172,67 @@ fn see_all_appears_only_when_albums_overflow() {
     assert!(carousel_overflows(6, 1047.));
     assert!(!carousel_overflows(0, 500.));
     assert!(carousel_overflows(22, 2400.));
+}
+
+fn tagged(artist: &str, title: &str, year: &str, number: i32) -> TrackListRow {
+    TrackListRow { id: title.into(), artist: Some(artist.into()), album_artist: Some(artist.into()), title: title.into(), year: Some(year.into()), track_number: Some(number), disc_number: 1, ..Default::default() }
+}
+
+fn two_albums() -> Vec<TrackListRow> {
+    vec![tagged("U2", "Seconds", "1983", 2), tagged("Queen", "We Will Rock You", "1977", 1), tagged("U2", "War", "1983", 1), tagged("Queen", "Spread Your Wings", "1977", 2)]
+}
+
+#[test]
+fn the_split_window_lists_each_album_in_one_block() {
+    let names: Vec<String> = window_order(two_albums()).into_iter().map(|x| x.title).collect();
+    assert_eq!(names, ["We Will Rock You", "Spread Your Wings", "War", "Seconds"]);
+    // Un titre isolé (compilation) : l'ordre du disque.
+    let mut mixed = two_albums();
+    mixed.push(tagged("ABBA", "SOS", "1975", 3));
+    assert_eq!(window_order(mixed).last().unwrap().title, "SOS");
+}
+
+#[test]
+fn the_split_hint_names_the_albums_and_stays_silent_when_unsure() {
+    let text = hint(&two_albums()).expect("proposition sûre");
+    assert!(!text.title.is_empty() && !text.text.is_empty());
+    let same_year: Vec<TrackListRow> = two_albums().into_iter().map(|x| TrackListRow { year: Some("1977".into()), ..x }).collect();
+    assert!(hint(&same_year).is_none());
+}
+
+#[test]
+fn moved_tracks_join_the_chosen_album_and_empty_ones_vanish() {
+    let tracks = window_order(two_albums());
+    let found = proposal(&tracks);
+    let mut split = crate::models::albums::AlbumSplit {
+        album_id: "a".into(),
+        title: "Greatest Hits".into(),
+        groups: found.groups.clone(),
+        proposal: found,
+        tracks,
+        manual: false,
+        by_artist: false,
+        edited: false,
+        selected: [2].into(),
+        applying: false,
+    };
+    split.move_selected(Some(0));
+    assert_eq!(split.groups, [vec![0, 1, 2], vec![3]]);
+    assert!(split.selected.is_empty() && split.edited);
+    split.selected = [3].into();
+    split.move_selected(None);
+    assert_eq!(split.groups, [vec![0, 1, 2], vec![3]], "un album vidé disparaît");
+}
+
+#[test]
+fn equal_keys_fall_back_on_artist_album_disc_and_track() {
+    let t = |id: &str, artist: &str, album: &str, disc: i32, n: i32| TrackListRow {
+        id: id.into(), artist: Some(artist.into()), album: Some(album.into()), genre: Some("Rock".into()), disc_number: disc, track_number: Some(n), ..Default::default()
+    };
+    let mut l = vec![t("e", "Muse", "Absolution", 1, 2), t("d", "Muse", "Absolution", 1, 1), t("c", "Blur", "Parklife", 2, 1), t("b", "Blur", "Parklife", 1, 3), t("a", "Blur", "Blur", 1, 1)];
+    for asc in [true, false] {
+        sort_tracks(&mut l, "genre", asc);
+        let ids: Vec<&str> = l.iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c", "d", "e"], "asc = {asc}");
+    }
 }

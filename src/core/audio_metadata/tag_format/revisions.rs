@@ -1,65 +1,110 @@
-//! Choix des tags lus par symphonia quand un fichier en porte plusieurs blocs.
+//! Réunit les blocs de tags d'un fichier : chaque champ vient du meilleur bloc qui le porte.
 //!
-//! symphonia cherche les tags de fin de fichier (ID3v1, APE) avant ceux du début (ID3v2) :
-//! un MP3 qui porte un ID3v1 en plus de son ID3v2 présente donc d'abord l'ID3v1. Ce vieux
-//! bloc ne connaît que l'ISO-8859-1 et 30 caractères par champ (« Bonjour Vi?t Nam »), ni
-//! pochette ni Replay Gain : il ne sert que s'il est seul.
+//! symphonia les rend séparés, ceux de fin de fichier (ID3v1, APE) avant l'ID3v2. Ordre :
+//! tags propres au conteneur (Vorbis, MP4), ID3v2, APE, puis ID3v1 (30 caractères, latin-1).
 
-use symphonia::core::formats::FormatReader;
-use symphonia::core::meta::well_known::METADATA_ID_ID3V1;
-use symphonia::core::meta::MetadataRevision;
+use std::borrow::Cow;
+use std::sync::Arc;
 
-fn is_id3v1(revision: &MetadataRevision) -> bool {
-    revision.info.metadata == METADATA_ID_ID3V1
-}
-
-/// Écarte les révisions ID3v1 tant qu'une autre suit : `metadata().current()` rend
-/// ensuite les tags complets du fichier.
-pub fn skip_id3v1(format: &mut dyn FormatReader) {
-    let mut metadata = format.metadata();
-    while metadata.current().is_some_and(is_id3v1) && !metadata.is_latest() {
-        metadata.pop();
-    }
-}
+use symphonia::core::meta::well_known::{
+    METADATA_ID_APEV1, METADATA_ID_APEV2, METADATA_ID_FLAC, METADATA_ID_ID3V1, METADATA_ID_ISOMP4, METADATA_ID_MATROSKA, METADATA_ID_VORBIS_COMMENT,
+};
+use symphonia::core::meta::{Metadata, MetadataRevision, RawTag, RawValue, StandardTag, Tag};
 
 #[cfg(test)]
-mod tests {
-    use crate::core::audio_analyser::audio_analyser::AudioAnalyser;
+mod tests;
 
-    /// MP3 minimal : ID3v2.4 (titre UTF-8), dix trames muettes, puis un ID3v1 dont le titre
-    /// a perdu ses lettres hors ISO-8859-1.
-    fn mp3_with_both_tags(title: &str, latin1_title: &str) -> Vec<u8> {
-        let mut frame = vec![3u8];
-        frame.extend_from_slice(title.as_bytes());
-        let mut tag = b"TIT2".to_vec();
-        let size = frame.len() as u32;
-        tag.extend_from_slice(&[(size >> 21) as u8 & 0x7F, (size >> 14) as u8 & 0x7F, (size >> 7) as u8 & 0x7F, size as u8 & 0x7F, 0, 0]);
-        tag.extend_from_slice(&frame);
-        let mut file = b"ID3\x04\x00\x00".to_vec();
-        let size = tag.len() as u32;
-        file.extend_from_slice(&[(size >> 21) as u8 & 0x7F, (size >> 14) as u8 & 0x7F, (size >> 7) as u8 & 0x7F, size as u8 & 0x7F]);
-        file.extend_from_slice(&tag);
-        for _ in 0..10 {
-            let mut mpeg = vec![0u8; 417];
-            mpeg[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
-            file.extend_from_slice(&mpeg);
-        }
-        let mut v1 = [0u8; 128];
-        v1[..3].copy_from_slice(b"TAG");
-        v1[3..3 + latin1_title.len()].copy_from_slice(latin1_title.as_bytes());
-        v1[127] = 255;
-        file.extend_from_slice(&v1);
-        file
+/// Les tags du fichier, tous blocs réunis. Un bloc unique est rendu tel quel, sans copie.
+pub fn file_tags<'a>(metadata: &'a mut Metadata<'_>) -> Option<Cow<'a, MetadataRevision>> {
+    let mut blocks = Vec::new();
+    while let Some(block) = metadata.pop() {
+        blocks.push(block);
     }
+    let last = metadata.current()?;
+    if blocks.is_empty() && last.info.metadata != METADATA_ID_ID3V1 {
+        return Some(Cow::Borrowed(last));
+    }
+    blocks.push(last.clone());
+    blocks.sort_by_key(rank);
+    blocks.into_iter().map(flatten).reduce(complete).map(Cow::Owned)
+}
 
-    #[test]
-    fn id3v2_wins_over_a_trailing_id3v1() {
-        let dir = std::env::temp_dir().join(format!("rustmusic-id3v1-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("viet.mp3");
-        std::fs::write(&path, mp3_with_both_tags("Bonjour Việt Nam", "Bonjour Vi?t Nam")).unwrap();
-        let file = AudioAnalyser::analyse_audio_file(&path).unwrap();
-        assert_eq!(file.tags.title.as_deref(), Some("Bonjour Việt Nam"));
-        let _ = std::fs::remove_dir_all(&dir);
+fn rank(block: &MetadataRevision) -> u8 {
+    match block.info.metadata {
+        METADATA_ID_VORBIS_COMMENT | METADATA_ID_FLAC | METADATA_ID_ISOMP4 | METADATA_ID_MATROSKA => 0,
+        METADATA_ID_APEV1 | METADATA_ID_APEV2 => 2,
+        METADATA_ID_ID3V1 => 3,
+        _ => 1,
+    }
+}
+
+/// Tags et images de la piste ramenés au niveau du fichier, champs vides écartés.
+fn flatten(mut block: MetadataRevision) -> MetadataRevision {
+    for track in std::mem::take(&mut block.per_track) {
+        block.media.tags.extend(track.metadata.tags);
+        block.media.visuals.extend(track.metadata.visuals);
+    }
+    if block.info.metadata == METADATA_ID_ID3V1 {
+        clean_id3v1(&mut block.media.tags);
+    }
+    block.media.tags.retain(|tag| !is_blank(tag));
+    block
+}
+
+/// Ajoute à `best` les champs qui lui manquent.
+fn complete(mut best: MetadataRevision, other: MetadataRevision) -> MetadataRevision {
+    let known = best.media.tags.len();
+    for tag in other.media.tags {
+        if !best.media.tags[..known].iter().any(|found| same_field(found, &tag)) {
+            best.media.tags.push(tag);
+        }
+    }
+    if best.media.visuals.is_empty() {
+        best.media.visuals = other.media.visuals;
+    }
+    best
+}
+
+fn same_field(a: &Tag, b: &Tag) -> bool {
+    match (&a.std, &b.std) {
+        (Some(a), Some(b)) => std::mem::discriminant(a) == std::mem::discriminant(b),
+        (None, None) => free_name(&a.raw).eq_ignore_ascii_case(&free_name(&b.raw)),
+        _ => false,
+    }
+}
+
+/// `NOM` d'un tag libre : `NOM` (APE, Vorbis), `TXXX:NOM` ou `TXXX` et sa description (ID3).
+fn free_name(raw: &RawTag) -> String {
+    let described = raw.sub_fields.iter().flatten().next().filter(|_| raw.key.eq_ignore_ascii_case("TXXX"));
+    match described {
+        Some(field) => field.value.to_string(),
+        None => raw.key.rsplit(':').next().unwrap_or_default().to_string(),
+    }
+}
+
+fn is_blank(tag: &Tag) -> bool {
+    match (&tag.std, &tag.raw.value) {
+        (Some(StandardTag::TrackNumber(0)), _) => true,
+        (_, RawValue::String(text)) => text.trim_matches(['\0', ' ']).is_empty(),
+        _ => false,
+    }
+}
+
+/// Retire le remplissage par espaces, et ce qu'un bloc sans contenu ferait croire.
+fn clean_id3v1(tags: &mut Vec<Tag>) {
+    // En-tête « APETAGEX » dont le « TAG » tombe à 128 octets de la fin.
+    if tags.iter().any(|tag| matches!(&tag.std, Some(StandardTag::TrackTitle(title)) if title.as_str() == "EX\u{D0}\u{7}")) {
+        tags.clear();
+        return;
+    }
+    for tag in tags.iter_mut() {
+        let Some(StandardTag::TrackTitle(text) | StandardTag::Artist(text) | StandardTag::Album(text) | StandardTag::Comment(text)) = &mut tag.std else { continue };
+        *text = Arc::new(text.trim_end().to_string());
+        tag.raw.value = RawValue::String(text.clone());
+    }
+    // Bloc entièrement vide : le genre 0 (« Blues ») n'a pas été choisi.
+    let only_genre = tags.iter().all(|tag| is_blank(tag) || matches!(tag.std, Some(StandardTag::Genre(_))));
+    if only_genre {
+        tags.retain(|tag| !matches!(&tag.std, Some(StandardTag::Genre(genre)) if genre.as_str() == "Blues"));
     }
 }

@@ -350,11 +350,8 @@ fn decode_track(
         .map_err(|e| format!("probe: {e}"))?;
 
     // Replay Gain : tags lus ici, gain calculé à la promotion (réglages du moment).
-    crate::core::audio_metadata::tag_format::revisions::skip_id3v1(reader.as_mut());
-    let rg = reader
-        .metadata()
-        .current()
-        .map(replay_gain::from_metadata)
+    let rg = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut reader.metadata())
+        .map(|tags| replay_gain::from_metadata(&tags))
         .unwrap_or_default();
 
     let passage = crate::core::cue::passage::of(path);

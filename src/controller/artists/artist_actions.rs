@@ -9,7 +9,7 @@ impl MusicApp {
         self.backend.call(
             async move { library_command::get_tracks_by_artist(app.state(), library, artist_id).await.unwrap_or_default() },
             |me, tracks| {
-                me.enqueue_views(&tracks);
+                me.enqueue_views(&me.data.versions.shown(tracks, None));
                 true
             },
         );
@@ -22,6 +22,7 @@ impl MusicApp {
         self.backend.call(
             async move { library_command::get_tracks_by_artist(app.state(), library, artist_id).await.unwrap_or_default() },
             |me, tracks| {
+                let tracks = me.data.versions.shown(tracks, None);
                 if let Some(first) = tracks.first().map(|t| t.path.clone()) {
                     me.play_tracks_view(tracks, &first);
                 }

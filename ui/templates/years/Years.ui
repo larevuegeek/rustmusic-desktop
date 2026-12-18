@@ -16,7 +16,8 @@
     {:else}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-center gap-2.5">
+            <ListToolbar bar={self.list_bar(None, self.menu_sort("years.order", yv.order_label.clone(), yv.order_icon, yv.orders.clone()), yv.views.clone(), self.views.view_mode == ViewMode::Grid)}>
+                <div slot="gauche" class="flex flex-wrap items-center gap-1.5">
                 <div class="flex flex-wrap items-center gap-1.5" aria-label={t("years_view.jump")}>
                     {#each yv.index as d (d.0)}
                         {#if page.since == Some(d.0)}
@@ -32,20 +33,15 @@
                         {/if}
                     {/each}
                 </div>
-                <div class="flex-1"></div>
-                <div class="flex items-center gap-2.5">
-                    <MenuSelect anchor="years.order" open={self.popup("years.order")} label={yv.order_label.clone()} icon={yv.order_icon} options={yv.orders.clone()} />
-                    <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={yv.views.clone()} />
-                    <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
                 </div>
-            </div>
+            </ListToolbar>
         </div>
 
         <div class="flex-1 relative min-h-0">
             <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
                 {#if self.views.view_mode == ViewMode::Grid}
                     {#each yv.decades as dec (dec.d)}
-                        <section class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-6 pb-8 border-b border-(--rg-line) last:border-b-0">
+                        <section class="grid  gap-x-5 gap-y-6.5 pt-6 pb-8 border-b border-(--rg-line) last:border-b-0" class:cards-s={self.card_size() == 0} class:cards-180={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                             {#each dec.tiles as tile (tile.year.unwrap_or(0))}
                                 <div class="relative min-w-0">{@include "PeriodCard.ui"}</div>
                             {/each}

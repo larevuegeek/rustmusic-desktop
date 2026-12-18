@@ -145,6 +145,7 @@ impl MusicApp {
             toggles: vec![Toggle::NoPortrait("artists_view.no_portrait_hint")],
             albums: !by_composer,
             types: false,
+            axis: &[],
             live: nums("artists_view.live_one", "artists_view.live_n"),
             show: nums("artists_view.show_one", "artists_view.show_n"),
         };
@@ -197,16 +198,16 @@ impl MusicApp {
         let mode = self.artists_mode();
         let album_artists = self.data.artists.iter().filter(|a| a.total_albums > 0).count();
         let mut modes = vec![
-            ("artists", "composers_view.mode_artists", self.data.artists.len()),
-            ("album_artists", "composers_view.mode_album_artists", album_artists),
+            ("artists", "composers_view.mode_artists", "material-symbols:mic-external-on-outline-rounded", self.data.artists.len()),
+            ("album_artists", "composers_view.mode_album_artists", "material-symbols:album-outline-rounded", album_artists),
         ];
         if !page.composers.is_empty() {
-            modes.push(("composers", "composers_view.mode_composers", page.composers.len()));
+            modes.push(("composers", "composers_view.mode_composers", "material-symbols:stylus-note-rounded", page.composers.len()));
         }
         let placeholder = t_with(if by_composer { "composers_view.filter" } else { "artists_view.filter" }, &[("n", &intl::number(passing as i64))]);
         let modes = modes
             .into_iter()
-            .map(|(key, label, count)| ArtistMode { key, label: t(label), count: intl::number(count as i64), active: key == mode })
+            .map(|(key, label, icon, count)| ArtistMode { key, label: t(label), icon, count: intl::number(count as i64), active: key == mode })
             .collect();
         Some(ArtistsView {
             target: page.window.target_slot().and_then(|k| items.get(k)).map(|it| it.id.clone()),

@@ -18,6 +18,8 @@ pub struct AlbumDetailRow {
     pub thumbnail_path: Option<String>,  // fallback cache track si besoin
     pub total_tracks: i64,
     pub total_duration: f64,
+    /// Bandeau « semble en contenir deux » ignoré.
+    pub split_hint_off: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

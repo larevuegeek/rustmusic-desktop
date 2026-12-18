@@ -26,13 +26,9 @@ pub const SORTS: [(&str, &str, &str, bool); 4] = [
     ("scan", "folders_view.sort_scan", "material-symbols:sync-rounded", true),
 ];
 
-/// Sans profondeur connue au niveau du fichier : le DSD en or, le reste selon le format.
+/// Sans profondeur connue au niveau du fichier : selon le format.
 pub(crate) fn file_tier(format: &str) -> Tier {
-    if format == "dsf" || format == "dff" {
-        Tier::Hires
-    } else {
-        tier(Some(format), None, None)
-    }
+    tier(Some(format), None, None)
 }
 
 impl crate::models::folders::Crumb {
@@ -273,7 +269,7 @@ impl MusicApp {
             file_count: count(nb_files, "library_head.files_one", "library_head.files_n"),
             has_files: nb_files > 0,
             empty_folder: !is_root && page.entries.is_empty(),
-            no_match: if is_root { root_dirs.is_empty() && !self.data.library_dirs.is_empty() } else { total == 0 && !page.entries.is_empty() },
+            no_match: if is_root { root_dirs.is_empty() && !self.data.library_dirs.is_empty() } else { visible.is_empty() && !page.entries.is_empty() },
             placeholder: if is_root {
                 t_with("folders_view.filter_dirs", &[("n", &intl::number(self.data.library_dirs.len() as i64))])
             } else {

@@ -1,0 +1,21 @@
+<div class="rg-rail-flyout w-62.5 p-2 rounded-[14px] flex flex-col">
+    <div class="flex items-center gap-2.25 px-2.5 pt-1.5 pb-2">
+        {@include "WorkshopRailIcon.ui"}
+        <div class="min-w-0 truncate text-[13px] font-bold text-(--rg-tx)">{s.label}</div>
+    </div>
+    {#each s.lines as l (l.index)}
+        {#if l.on}
+            <button class="h-8.5 shrink-0 flex items-center gap-2 px-3 rounded-[9px] text-[13.5px] text-left cursor-pointer text-(--rg-tx) bg-(--rg-hover)"
+                    aria-current="true" onclick={Msg::Tags(TagsMsg::AuditPick(l.index))}>
+                <div class="flex-1 min-w-0 truncate font-semibold">{l.label}</div>
+                <div class="shrink-0 text-[12px] font-bold tabular-nums" style:color={hex(s.color)}>{l.count}</div>
+            </button>
+        {:else}
+            <button class="h-8.5 shrink-0 flex items-center gap-2 px-3 rounded-[9px] text-[13.5px] text-left cursor-pointer transition-colors text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                    onclick={Msg::Tags(TagsMsg::AuditPick(l.index))}>
+                <div class="flex-1 min-w-0 truncate">{l.label}</div>
+                <div class="shrink-0 text-[12px] font-semibold tabular-nums text-(--rg-mu)">{l.count}</div>
+            </button>
+        {/if}
+    {/each}
+</div>

@@ -1,0 +1,14 @@
+<div class="absolute inset-0 flex items-center justify-center p-6">
+    <div class="w-full max-w-[560px] px-11 pt-10 pb-10.5 rounded-[28px] flex flex-col items-center text-center bg-(--rg-carte) border border-(--rg-bd2) shadow-[0_24px_60px_-12px_rgba(0,0,0,0.3)]">
+        <div class="w-19 h-19 rounded-full flex items-center justify-center bg-(--rg-ambg) text-(--rg-am)"><Icon icon="lucide:file-x" width={34} /></div>
+        <h2 class="m-0 mt-5.5 text-[23px] font-extrabold tracking-[-0.02em]">{v.title}</h2>
+        <p class="m-0 mt-2 text-[15.5px] text-(--rg-tx2)">{v.text}</p>
+        {#if v.formats}
+            <div class="mt-5.5 flex flex-wrap justify-center gap-2">
+                {#each FORMATS as format (*format)}
+                    <div class="px-3.25 py-1.5 rounded-[10px] border border-(--rg-bd2) bg-(--rg-s2) text-sm font-semibold">{format}</div>
+                {/each}
+            </div>
+        {/if}
+    </div>
+</div>

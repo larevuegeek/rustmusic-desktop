@@ -3,7 +3,7 @@ use karbon_ui::intl::{self, t, t_count};
 use crate::app::music_app::MusicApp;
 use crate::entity::queue::queue_track::QueueTrack;
 use crate::models::app::{Menu, Status};
-use crate::models::player::{QueueNowPlayingView, QueuePanelView, QueueRowView};
+use crate::models::player::{QueueNowPlayingView, QueuePanelView, QueuePast, QueuePastView, QueueRowView};
 use crate::query::queue::queue_state_row::QueueStateRow;
 use crate::models::shared::ListWindow;
 
@@ -56,6 +56,50 @@ pub fn upcoming_total(queue: &QueueStateRow) -> usize {
     queue.tracks.len().saturating_sub(next_index(queue))
 }
 
+/// Titres avant le morceau en cours ; aucun sans morceau en cours.
+pub fn past_total(queue: &QueueStateRow) -> usize {
+    usize::try_from(queue.current_index).ok().filter(|i| *i < queue.tracks.len()).unwrap_or(0)
+}
+
+/// La section « Précédents », bâtie seulement dépliée ; `row` fait la ligne d'un titre.
+pub fn past_view<R>(
+    queue: &QueueStateRow,
+    past: &QueuePast,
+    label: impl Fn(usize) -> String,
+    row: impl Fn(usize, &QueueTrack) -> R,
+) -> QueuePastView<R> {
+    let total = past_total(queue);
+    let open = past.open && total > 0;
+    let range = if open { past.window.range(total) } else { 0..0 };
+    QueuePastView {
+        label: (total > 0).then(|| label(total)),
+        open,
+        follow: open && !past.moved,
+        view: past.window.view,
+        rows: range.clone().map(|i| row(i, &queue.tracks[i])).collect(),
+        total,
+        shown_from: range.start,
+    }
+}
+
+fn tracks_label(n: usize) -> String {
+    t_count(n as i64, "queue_panel.upcoming_one", "queue_panel.upcoming_n")
+}
+
+/// Une ligne du volet ; `current` est le rang du morceau en cours, −1 sans morceau.
+fn row_view(index: usize, current: i32, track: &QueueTrack) -> QueueRowView {
+    let rank = index as i32 - current;
+    QueueRowView {
+        index,
+        rank: if rank < 0 { format!("\u{2212}{}", -rank) } else { rank.to_string() },
+        queue_id: track.queue_id.clone(),
+        title: track.title.clone(),
+        artist: artist(track),
+        cover: track.cover.clone(),
+        duration: duration(track),
+    }
+}
+
 fn artist(track: &QueueTrack) -> String {
     track.artist.clone().unwrap_or_else(|| t("common.unknown_artist"))
 }
@@ -86,32 +130,31 @@ fn count_label(queue: &QueueStateRow, position: f64) -> String {
 }
 
 /// Le volet de la file : `current` est le morceau en cours, `position` l'endroit où il en est,
-/// `window` les titres à venir bâtis.
-pub fn panel(queue: &QueueStateRow, current: Option<&QueueTrack>, status: Status, position: f64, window: &ListWindow) -> QueuePanelView {
+/// `window` les titres à venir bâtis, `past` la section des précédents.
+pub fn panel(
+    queue: &QueueStateRow,
+    current: Option<&QueueTrack>,
+    status: Status,
+    position: f64,
+    window: &ListWindow,
+    past: &QueuePast,
+) -> QueuePanelView {
     let playing = status == Status::Playing;
-    let next = next_index(queue);
+    let at = queue.current_index;
     let total = upcoming_total(queue);
     QueuePanelView {
         playing,
         paused: status == Status::Paused,
         count: count_label(queue, position),
         has_tracks: !queue.tracks.is_empty(),
+        past: past_view(queue, past, tracks_label, |i, track| row_view(i, at, track)),
         now_playing: current.map(now_playing),
-        upcoming_count: (total > 0)
-            .then(|| t_count(total as i64, "queue_panel.upcoming_one", "queue_panel.upcoming_n")),
+        upcoming_count: (total > 0).then(|| tracks_label(total)),
         total,
         shown_from: window.range(total).start,
         upcoming: upcoming(queue, window)
             .into_iter()
-            .map(|(index, track)| QueueRowView {
-                index,
-                rank: index + 1 - next,
-                queue_id: track.queue_id.clone(),
-                title: track.title.clone(),
-                artist: artist(track),
-                cover: track.cover.clone(),
-                duration: duration(track),
-            })
+            .map(|(index, track)| row_view(index, at, track))
             .collect(),
     }
 }
@@ -121,7 +164,8 @@ impl MusicApp {
     pub fn queue_panel(&self) -> Option<QueuePanelView> {
         self.open(Menu::File).then(|| {
             let player = &self.data.player;
-            panel(&self.data.queue, self.data.current_track(), player.status, player.position, &self.views.queue_window)
+            let v = &self.views;
+            panel(&self.data.queue, self.data.current_track(), player.status, player.position, &v.queue_window, &v.queue_past)
         })
     }
 

@@ -258,6 +258,14 @@
                 {/if}
             </button>
             {@include "PipelinePopover.ui"}
+            {#if let Some(o) = self.playing_version()}
+                <button id={PLAYER_VERSION} class="shrink-0 h-5.5 pl-2 pr-1 flex items-center gap-0.5 rounded-full border whitespace-nowrap text-[10.5px] font-semibold cursor-pointer transition-colors version-pill" class:tone-dsd={o.tier == Tier::Dsd} class:tone-hires={o.tier == Tier::Hires} class:tone-lossless={o.tier == Tier::Lossless} class:tone-lossy={o.tier == Tier::Lossy}
+                        title={t("versions.change_song")} aria-label={t("versions.change_song")} aria-haspopup="menu" aria-expanded={self.version_open(&VersionScope::Playing)}
+                        onclick={Msg::Version(VersionMsg::Open(VersionScope::Playing, TrackMenuAt::Named(PLAYER_VERSION.into())))}>
+                    <div>{o.name}</div>
+                    <div class="flex opacity-70"><Icon icon="material-symbols:keyboard-arrow-up-rounded" width={14} /></div>
+                </button>
+            {/if}
 
             <div class="w-px h-3.5 shrink-0 bg-(--lc-trait) max-md:hidden" aria-hidden="true"></div>
 

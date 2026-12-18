@@ -25,6 +25,53 @@ use crate::core::audio_decoder::dsd::dsd_container::DsdContainerReader;
 /// Silence DoP émis à l'ouverture, le temps que le DAC verrouille le DSD.
 pub const WARMUP_S: f64 = 2.5;
 
+/// Certains DAC mettent plus de 4 s à s'ouvrir juste après avoir été rendus.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
+
+type RenderThread = JoinHandle<Result<(), String>>;
+
+/// Ouverture abandonnée en route : le pilote tient encore le DAC jusqu'à son retour.
+static ABANDONED: Mutex<Option<RenderThread>> = Mutex::new(None);
+
+/// Attend qu'une ouverture abandonnée ait rendu le DAC, sans rester pendu à un pilote figé.
+fn wait_for_abandoned(slot: &Mutex<Option<RenderThread>>, limit: Duration) {
+    let Some(thread) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
+    let began = Instant::now();
+    while !thread.is_finished() && began.elapsed() < limit {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Attend l'ouverture du DAC ; `is_stopped` (stop, autre morceau) l'interrompt.
+fn wait_until_open(
+    thread: RenderThread,
+    ctl: &DopRenderCtl,
+    is_stopped: &AtomicBool,
+    limit: Duration,
+    abandoned: &Mutex<Option<RenderThread>>,
+) -> Result<RenderThread, String> {
+    let began = Instant::now();
+    loop {
+        if ctl.started_ok.load(Ordering::Relaxed) {
+            return Ok(thread);
+        }
+        if thread.is_finished() {
+            // Le render est sorti avant de démarrer → erreur d'init.
+            return Err(match thread.join() {
+                Ok(Err(e)) => e,
+                _ => "render DoP terminé avant start".to_string(),
+            });
+        }
+        let stopped = is_stopped.load(Ordering::SeqCst);
+        if stopped || began.elapsed() > limit {
+            ctl.render_stop.store(true, Ordering::Relaxed);
+            *abandoned.lock().unwrap_or_else(|e| e.into_inner()) = Some(thread);
+            return Err(if stopped { "opening interrupted" } else { "timeout opening the DoP stream" }.to_string());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// Pilotage du render persistant, partagé avec le moteur.
 #[derive(Clone)]
 pub struct DopRenderCtl {
@@ -62,6 +109,12 @@ pub enum DopTarget {
 /// Instance globale unique du moteur DoP (persiste entre les pistes).
 static ENGINE: Mutex<Option<DopEngine>> = Mutex::new(None);
 
+/// Unique d'un moteur à l'autre : un watchdog ne doit pas fermer le suivant.
+fn next_generation() -> usize {
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 /// Un moteur vivant peut-il jouer ce DSD tel quel ? Il tient alors le DAC :
 /// inutile (et, sous Linux, impossible) de le sonder à nouveau.
 #[cfg_attr(target_os = "windows", allow(dead_code))] // Windows sonde sans ouvrir le DAC
@@ -98,6 +151,7 @@ pub fn begin_track_on_engine(
     device_name: String,
     target: DopTarget,
     is_paused: Arc<AtomicBool>,
+    is_stopped: &AtomicBool,
     decoder: Box<dyn DsdContainerReader + Send>,
     lsb_first: bool,
     seek_position: Arc<AtomicU64>,
@@ -115,7 +169,7 @@ pub fn begin_track_on_engine(
         if let Some(old) = guard.take() {
             old.stop();
         }
-        let engine = DopEngine::new(carrier_rate, channels, device_name, target, is_paused)?;
+        let engine = DopEngine::new(carrier_rate, channels, device_name, target, is_paused, is_stopped)?;
         *guard = Some(engine);
     }
 
@@ -137,7 +191,7 @@ pub fn end_current_track_on_engine(drain_now: bool) {
         match guard.as_mut() {
             Some(e) => {
                 e.end_current_track(drain_now);
-                Some(e.generation.load(Ordering::Relaxed))
+                Some(e.generation)
             }
             None => None,
         }
@@ -149,10 +203,7 @@ pub fn end_current_track_on_engine(drain_now: bool) {
             .spawn(move || {
                 std::thread::sleep(Duration::from_secs(5));
                 let mut guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-                let idle = guard
-                    .as_ref()
-                    .map(|e| e.generation.load(Ordering::Relaxed) == gen_at_end)
-                    .unwrap_or(false);
+                let idle = guard.as_ref().is_some_and(|e| e.generation == gen_at_end);
                 if idle {
                     if let Some(e) = guard.take() {
                         log::info!("💤 Moteur DoP inactif 5 s → fermeture (DAC libéré)");
@@ -170,6 +221,7 @@ pub fn teardown_engine() {
     if let Some(e) = ENGINE.lock().unwrap_or_else(|e| e.into_inner()).take() {
         e.stop();
     }
+    wait_for_abandoned(&ABANDONED, OPEN_TIMEOUT);
 }
 
 /// Handle d'une piste en cours dans le moteur : ce que le thread appelant
@@ -195,30 +247,31 @@ pub struct DopEngine {
 
     // Contrôle du render persistant.
     ctl: DopRenderCtl,
-    render_handle: Option<JoinHandle<Result<(), String>>>,
+    render_handle: Option<RenderThread>,
 
     // Décodeur courant (remplacé à chaque piste).
     decoder_stop: Arc<AtomicBool>,
     decoder_handle: Option<JoinHandle<()>>,
     decoder_done: Arc<AtomicBool>,
 
-    // Génération : incrémentée à chaque `begin_track`. Le watchdog d'inactivité
-    // l'utilise pour savoir si une nouvelle piste a démarré depuis sa mise en
-    // place (→ annuler le teardown).
-    generation: Arc<AtomicUsize>,
+    /// Renouvelée à chaque piste : le watchdog voit si une autre a démarré depuis.
+    generation: usize,
 }
 
 impl DopEngine {
     /// Crée le moteur et démarre le render persistant (ouvre le stream).
     /// `is_paused` est partagé avec l'`AudioPlayer` (pause globale).
-    /// Bloque brièvement (3 s max) le temps de confirmer l'ouverture du stream.
+    /// Bloque jusqu'à l'ouverture du stream (`OPEN_TIMEOUT` au plus), sauf `is_stopped`.
     pub fn new(
         carrier_rate: u32,
         channels: u16,
         device_name: String,
         target: DopTarget,
         is_paused: Arc<AtomicBool>,
+        is_stopped: &AtomicBool,
     ) -> Result<Self, String> {
+        wait_for_abandoned(&ABANDONED, OPEN_TIMEOUT);
+
         // Ring ~4 s de musique (tient le warm-up + marge). Capacité paire en
         // trames entières : pushes et pops restent alignés sur les canaux.
         let capacity = (carrier_rate as usize * channels as usize * 4).max(1 << 16);
@@ -271,26 +324,7 @@ impl DopEngine {
             })
             .map_err(|e| format!("spawn render DoP: {e}"))?;
 
-        // Attendre l'ouverture du stream (started_ok) ou l'échec (thread fini).
-        let start = Instant::now();
-        loop {
-            if ctl.started_ok.load(Ordering::Relaxed) {
-                break;
-            }
-            if render_handle.is_finished() {
-                // Le render est sorti avant de démarrer → erreur d'init.
-                let msg = match render_handle.join() {
-                    Ok(Err(e)) => e,
-                    _ => "render DoP terminé avant start".to_string(),
-                };
-                return Err(msg);
-            }
-            if start.elapsed() > Duration::from_secs(3) {
-                ctl.render_stop.store(true, Ordering::Relaxed);
-                return Err("timeout opening the DoP stream".to_string());
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        let render_handle = wait_until_open(render_handle, &ctl, is_stopped, OPEN_TIMEOUT, &ABANDONED)?;
 
         Ok(Self {
             carrier_rate,
@@ -302,7 +336,7 @@ impl DopEngine {
             decoder_stop: Arc::new(AtomicBool::new(false)),
             decoder_handle: None,
             decoder_done: Arc::new(AtomicBool::new(true)),
-            generation: Arc::new(AtomicUsize::new(0)),
+            generation: next_generation(),
         })
     }
 
@@ -340,8 +374,7 @@ impl DopEngine {
         self.ctl.seek_flush.store(false, Ordering::Relaxed);
         self.decoder_stop = Arc::new(AtomicBool::new(false));
         self.decoder_done = Arc::new(AtomicBool::new(false));
-        self.generation.fetch_add(1, Ordering::Relaxed);
-        seek_position.store(u64::MAX, Ordering::Relaxed);
+        self.generation = next_generation();
 
         // 4. Spawn du décodeur de la nouvelle piste (pousse dans le producer partagé).
         let carrier = self.carrier_rate;

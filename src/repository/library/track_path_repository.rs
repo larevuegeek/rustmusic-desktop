@@ -124,8 +124,10 @@ impl TrackPathRepository {
             let ignore = matches!(table, "queue_tracks" | "recent_files" | "track_liked");
             let sql = format!(
                 "UPDATE {} {table} SET {column} = ?2 || substr({column}, length(?1) + 1) \
-                 WHERE {column} = ?1 OR substr({column}, 1, length(?1) + 1) = ?1 || '/'",
+                 WHERE {column} = ?1 OR substr({column}, 1, length(?1) + 1) = ?1 || '/'{}",
                 if ignore { "OR IGNORE" } else { "" },
+                // Les albums séparés de ce dossier même : `<dossier>#split/2`.
+                if column == "album_dir" { " OR substr(album_dir, 1, length(?1) + 7) = ?1 || '#split/'" } else { "" },
             );
             // Tables et colonnes viennent de la liste fixe ci-dessus ; les chemins sont liés.
             let done = sqlx::query(sqlx::AssertSqlSafe(sql))

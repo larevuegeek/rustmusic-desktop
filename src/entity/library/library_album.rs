@@ -55,6 +55,40 @@ pub struct AlbumMergeRow {
     pub tag_album: Option<String>,
 }
 
+/// Un album et le dossier qui l'identifie, suffixe `#split/…` compris.
+#[derive(Debug, Clone, FromRow)]
+pub struct AlbumFamilyRow {
+    pub id: String,
+    pub library_id: i64,
+    pub artist_id: String,
+    pub title_normalized: String,
+    pub album_dir: String,
+    pub year: Option<i32>,
+}
+
+/// Ce que les tags d'une piste disent de son album, pour le séparer.
+#[derive(Debug, Clone, FromRow)]
+pub struct SplitTrackRow {
+    pub id: String,
+    pub artist_id: Option<String>,
+    pub album_artist: Option<String>,
+    pub year: Option<String>,
+    pub genre: Option<String>,
+    pub cover: Option<String>,
+}
+
+/// Un album issu d'une séparation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlbumSplitCreate {
+    pub id: String,
+    pub artist_id: String,
+    pub album_type: String,
+    pub album_dir: String,
+    pub year: Option<i32>,
+    pub genre: Option<String>,
+    pub cover_url: Option<String>,
+}
+
 /// Une piste d'un album distant, pour réunir les compilations éclatées par le serveur.
 #[derive(Debug, FromRow)]
 pub struct RemoteAlbumRow {

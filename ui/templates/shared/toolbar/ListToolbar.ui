@@ -1,0 +1,62 @@
+<div class="flex flex-wrap items-center gap-2.5">
+    <div class="flex-auto min-w-0 flex flex-wrap items-center gap-2.5">
+        {#if let Some(s) = &bar.search}
+            <SearchField class="w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink" value={s.value.clone()}
+                         placeholder={s.placeholder.clone()} clear_label={s.clear.clone()} field={s.field} />
+        {/if}
+        <slot name="recherche" />
+        {#if !bar.shows.is_empty()}
+            <div class="shrink-0 flex items-center gap-1" role="radiogroup" aria-label={t("list_toolbar.show")}>
+                {#each bar.shows as (i, o) (i)}
+                    {#if o.active}
+                        <button role="radio" aria-checked="true" class="h-8.5 pl-3 pr-1.5 flex items-center gap-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors
+                                       border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx)" onclick={o.msg.clone()}>
+                            <Icon icon={o.icon.as_str()} width={17} />
+                            <div>{o.label}</div>
+                            <div class="min-w-6 px-1.5 py-px rounded-full text-[11px] font-bold tabular-nums text-center bg-(--rg-g) text-(--rg-on-g)">{o.count}</div>
+                        </button>
+                    {:else}
+                        <button role="radio" aria-checked="false" class="h-8.5 pl-3 pr-1.5 flex items-center gap-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors
+                                       border border-transparent text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2)" onclick={o.msg.clone()}>
+                            <Icon icon={o.icon.as_str()} width={17} />
+                            <div>{o.label}</div>
+                            <div class="min-w-6 px-1.5 py-px rounded-full text-[11px] font-bold tabular-nums text-center bg-(--rg-s2) text-(--rg-mu)">{o.count}</div>
+                        </button>
+                    {/if}
+                {/each}
+            </div>
+        {/if}
+        <slot name="filtres" />
+        <slot name="gauche" />
+    </div>
+
+    <div class="shrink-0 flex flex-wrap items-center gap-2.5">
+        {#each bar.actions as (i, a) (i)}
+            <ToolbarButton icon={a.icon.clone()} title={a.title.clone()} pressed={a.pressed} onclick={a.msg.clone()} />
+        {/each}
+        {#if let Some(s) = &bar.sort}
+            <MenuSelect anchor={s.anchor} open={s.open} label={s.label.clone()} icon={s.icon.clone()}
+                        indicator={s.arrow.unwrap_or_default().to_string()} options={s.options.clone()}>
+                <div slot="fin">
+                    {#if let Some(m) = &s.reverse}
+                        <div class="h-px my-1 bg-(--rg-bd) dark:bg-[#2a312d]"></div>
+                        <MenuItem icon="material-symbols:swap-vert-rounded" onclick={m.clone()}>{t("tracks_view.reverse")}</MenuItem>
+                    {/if}
+                </div>
+            </MenuSelect>
+        {/if}
+        {#if !bar.views.is_empty()}
+            <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={bar.views.clone()} />
+        {/if}
+        {#if let Some(m) = &bar.columns}
+            <ToolbarButton icon="material-symbols:view-column-outline-rounded" title={t("tracks_view.columns")} onclick={m.clone()} />
+        {/if}
+        {#if !bar.density.is_empty()}
+            <SegmentedControl subtle label={t("list_toolbar.density")} options={bar.density.clone()} />
+        {/if}
+        {#if let Some(on) = bar.select}
+            <div class="hidden @7xl:flex"><ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={on} onclick={Msg::Selection(SelectionMsg::Toggle)} /></div>
+            <div class="flex @7xl:hidden"><ToolbarButton icon="material-symbols:select-check-box-rounded" title={t("albums_view.select")} pressed={on} onclick={Msg::Selection(SelectionMsg::Toggle)} /></div>
+        {/if}
+    </div>
+</div>

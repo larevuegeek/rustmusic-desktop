@@ -8,7 +8,8 @@ pub struct AlbumItem {
     pub artist: String,
     pub year: String,
     pub cover: Option<String>,
-    pub hires: Option<String>,
+    /// Mini badges, à partir de deux qualités.
+    pub versions: Vec<(crate::models::tracks::Tier, String)>,
     pub tracks: String,
     pub tracks_n: String,
     pub tracks_label: String,

@@ -25,6 +25,10 @@
                     onclick={Msg::PlaylistMenu(PlaylistMenuMsg::Export)}>
                 <div class="flex opacity-60"><Icon icon="material-symbols:download-rounded" width={15} /></div><div>{t("playlist.export_m3u")}</div>
             </button>
+            <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
+                    onclick={Msg::PlaylistMenu(PlaylistMenuMsg::Workshop)}>
+                <div class="flex text-(--rg-gtx)"><Icon icon="material-symbols:handyman-outline-rounded" width={15} /></div><div>{t("workshop.add_to")}</div>
+            </button>
         {/if}
         {#if let Some(on) = m.auto_export}
             {#if on}

@@ -3,6 +3,7 @@
 pub(crate) mod amp_remote;
 pub(crate) mod albums;
 pub(crate) mod artists;
+pub(crate) mod file_drop;
 pub(crate) mod folders;
 pub(crate) mod genres;
 pub(crate) mod handle;

@@ -26,6 +26,9 @@ pub fn to_queue(profile: i64, tracks: &[TrackListRow]) -> Vec<QueueTrack> {
 
 impl MusicApp {
     pub(crate) fn row_update(&mut self, msg: RowMsg) -> bool {
+        if let RowMsg::Range(section, range) = msg {
+            return self.rows_requested(section, range);
+        }
         let Some(tracks) = self.table_tracks() else {
             return false;
         };
@@ -63,12 +66,8 @@ impl MusicApp {
             RowMsg::Rate(i, stars) => {
                 let Some(track) = track(i) else { return false };
                 let rating = if track.rating == Some(stars) { None } else { Some(stars) };
-                let id = track.id.clone();
-                self.set_rating_in_views(&id, rating);
-                let app = self.backend.app.clone();
-                self.backend.fire(async move {
-                    let _ = crate::commands::library::library_command::set_track_rating(app.state(), id, rating).await;
-                });
+                let (id, path) = (track.id.clone(), track.path.clone());
+                self.rate_song(id, &path, rating);
             }
             RowMsg::Menu(i, at) => {
                 let Some(track) = track(i).cloned() else { return false };
@@ -94,6 +93,7 @@ impl MusicApp {
                     _ => self.tracks_sort_column(key),
                 };
             }
+            RowMsg::Range(..) => {}
         }
         true
     }
@@ -106,12 +106,12 @@ impl MusicApp {
             }
         }
         if let Some(page) = self.views.album.as_mut() {
-            for t in page.tracks.iter_mut().filter(|t| t.id == id) {
+            for t in page.tracks.iter_mut().chain(page.files.iter_mut()).filter(|t| t.id == id) {
                 t.rating = rating;
             }
         }
         if let Some(page) = self.views.artist.as_mut() {
-            for t in page.tracks.iter_mut().filter(|t| t.id == id) {
+            for t in page.tracks.iter_mut().chain(page.files.iter_mut()).filter(|t| t.id == id) {
                 t.rating = rating;
             }
         }

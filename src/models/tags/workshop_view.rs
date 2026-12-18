@@ -1,6 +1,11 @@
 use crate::models::tags::*;
 
 pub struct WorkshopView {
+    /// La sélection (sinon une catégorie du bilan), et vide.
+    pub basket: bool,
+    pub empty: bool,
+    /// Catégorie : icône et couleur de sa gravité, à la place de la pochette.
+    pub category: Option<(&'static str, &'static str)>,
     pub head_cover: Option<String>,
     pub source: String,
     pub artist: Option<String>,

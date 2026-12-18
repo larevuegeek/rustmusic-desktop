@@ -12,6 +12,12 @@ pub enum CollectionMenuMsg {
     /// Pochette choisie sur le disque.
     PickCover,
     EditTags,
+    /// Ses morceaux ajoutés à la sélection de l'atelier.
+    Workshop,
+    /// « Séparer cet album… »
+    Split,
+    /// « Réunir les albums »
+    Reunite,
     /// Le dossier de l'album, ou celui de l'artiste, dans l'Explorateur (le Finder).
     Reveal,
     /// Bibliothèque d'un serveur : tous les morceaux gardés hors ligne.

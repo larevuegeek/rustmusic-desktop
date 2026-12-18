@@ -23,8 +23,8 @@ use crate::mapper::albums::year_cmp;
 use crate::models::albums::ViewMode;
 use crate::query::album::album_list_row::AlbumListRow;
 use crate::query::artist::artist_list_row::ArtistListRow;
-use crate::models::shared::{Facet, ListWindow};
-use crate::mapper::shared::facet_filters::{filter_tracks, FacetSpec};
+use crate::models::shared::ListWindow;
+use crate::mapper::shared::list_filters::albums_by_id;
 
 /// Les cases de la mosaïque sans pochette : un dégradé dans la teinte du genre.
 pub fn genre_tiles(h: f32) -> [Vec<Background>; 4] {
@@ -63,7 +63,10 @@ impl GenrePage {
         use crate::models::library::CollectionSource;
         match self.period {
             _ if self.mix.is_some() => CollectionSource::Mix(self.name.clone()),
-            _ if self.quality.is_some() => CollectionSource::Albums(self.tracks.iter().filter_map(|t| t.album_id.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect()),
+            _ if self.quality.is_some() => CollectionSource::Albums {
+                ids: self.tracks.iter().filter_map(|t| t.album_id.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
+                tracks: self.tracks.iter().map(|t| t.id.clone()).collect(),
+            },
             _ if self.composer => CollectionSource::Composer(self.name.clone()),
             Some((decade, year)) => year.map_or(CollectionSource::Period(decade, decade + 9), |y| CollectionSource::Period(y, y)),
             None => CollectionSource::Genre(self.name.clone()),
@@ -85,8 +88,7 @@ impl GenrePage {
             sort_albums: "year",
             sort: if period.is_some() { "year".into() } else { "title".into() },
             asc: period.is_none(),
-            facets: Default::default(),
-            carried: Default::default(),
+            filters: Default::default(),
             window: ListWindow::default(),
         }
     }
@@ -115,7 +117,7 @@ pub(crate) fn genre_scope<'a>(page: &GenrePage, albums: &'a [AlbumListRow]) -> V
 pub(crate) fn genre_albums<'a>(page: &GenrePage, albums: &'a [AlbumListRow]) -> Vec<&'a AlbumListRow> {
     let delimiters = delimiters();
     let mut l = genre_scope(page, albums);
-    l.retain(|a| page.facets.album_passes(a, &delimiters, None) && page.carried.album_passes(a));
+    l.retain(|a| page.filters.album_passes(a, &delimiters));
     sort_page_albums(page, &mut l);
     l
 }
@@ -167,13 +169,14 @@ impl MusicApp {
     /// Les morceaux de la page qui passent ses filtres.
     pub(crate) fn genre_tracks(&self) -> Vec<&TrackListRow> {
         let Some(page) = self.views.genre.as_ref() else { return Vec::new() };
-        let mut l = filter_tracks(&page.facets, &page.tracks, &self.data.albums);
-        // Filtres de la liste : ceux de l'album du morceau, comme sur la carte du genre.
-        if page.carried.uses_facts() {
-            let index = crate::mapper::shared::facet_filters::albums_by_id(&self.data.albums);
-            l.retain(|x| x.album_id.as_deref().and_then(|id| index.get(id)).is_some_and(|a| page.carried.album_passes(a)));
+        let f = &page.filters;
+        if !f.is_active() {
+            return page.tracks.iter().collect();
         }
-        l
+        // Les rubriques de l'album du morceau, son niveau et son format à lui.
+        let index = albums_by_id(&self.data.albums);
+        let delimiters = delimiters();
+        page.tracks.iter().filter(|x| f.track_passes(x, x.album_id.as_deref().and_then(|id| index.get(id)).copied(), &delimiters, self.data.is_liked(&x.path))).collect()
     }
 
     /// Les morceaux dans l'ordre affiché.
@@ -222,7 +225,7 @@ impl MusicApp {
         let albums = self.genre_albums();
         let shown_tracks = self.genre_tracks().len();
         // L'en-tête décrit toute la fiche, sans ses filtres.
-        let filtered = page.facets.is_active() || page.carried.uses_facts();
+        let filtered = page.filters.is_active();
         let mut whole = genre_scope(page, &self.data.albums);
         sort_page_albums(page, &mut whole);
         let year_span = year_span(&whole);
@@ -275,7 +278,7 @@ impl MusicApp {
         let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), t(if n == 1 { one } else { many }));
         let duration: f64 = page.tracks.iter().map(|x| x.duration.unwrap_or(0.)).sum();
         let tab = |key: &'static str, label: String, n: usize, icon: &str| Choice {
-            label: format!("{label} · {}", intl::number(n as i64)),
+            label: { let _ = n; label },
             icon: icon.into(),
             active: view == key,
             msg: Msg::Genre(GenreMsg::View(key)),
@@ -287,22 +290,11 @@ impl MusicApp {
             tab("artistes", t(if page.composer { "composers_view.performers" } else { "library.artists" }), artists.len(), ARTISTS_ICON),
         ];
         // Un mix est d'abord une liste de morceaux.
+        let mut mode_counts = vec![intl::number(albums.len() as i64), intl::number(shown_tracks as i64), intl::number(artists.len() as i64)];
         if mix.is_some() {
             tabs.swap(0, 1);
+            mode_counts.swap(0, 1);
         }
-        let mode_counts = vec![intl::number(albums.len() as i64), intl::number(shown_tracks as i64), intl::number(artists.len() as i64)];
-        // Les filtres qui ne sont pas l'axe de la fiche.
-        let shown: &[Facet] = if page.quality.is_some() {
-            &[Facet::Genre, Facet::Year]
-        } else if page.mix.is_some() || page.composer {
-            &[Facet::Genre, Facet::Year, Facet::Quality]
-        } else if page.period.is_some() {
-            &[Facet::Genre, Facet::Quality]
-        } else {
-            &[Facet::Year, Facet::Quality]
-        };
-        let carried: Vec<&AlbumListRow> = whole.iter().copied().filter(|a| page.carried.album_passes(a)).collect();
-        let facets = self.facets_view(&page.facets, &carried, FacetSpec { shown, tracks: false, untagged: true });
         if page.composer {
             // ModeSwitch : libellé et nombre à part.
             let labels = [t("library.albums"), t("library.tracks"), t("composers_view.performers")];
@@ -312,7 +304,7 @@ impl MusicApp {
         }
         let album_sorts = [("year", "period_view.sort_year"), ("title", "period_view.sort_title"), ("artist", "period_view.sort_artist")]
             .into_iter()
-            .map(|(k, l)| Choice { label: t(l), icon: String::new(), active: page.sort_albums == k, msg: Msg::Genre(GenreMsg::SortAlbums(k)), icon_only: false })
+            .map(|(k, l)| Choice { label: t(l), icon: crate::mapper::shared::list_toolbar::sort_icon(k).into(), active: page.sort_albums == k, msg: Msg::Genre(GenreMsg::SortAlbums(k)), icon_only: false })
             .collect();
         let arrow = |k: &str| (page.sort == k).then_some(if page.asc { "material-symbols:arrow-upward-rounded" } else { "material-symbols:arrow-downward-rounded" });
         let order: [(&str, &str); 4] = if page.mix.is_some() {
@@ -358,18 +350,20 @@ impl MusicApp {
                         )
                         .filter(|s| !s.is_empty()),
                         duration: x.duration.map(intl::clock).unwrap_or_default(),
-                        liked: self.data.liked.contains(&x.path),
+                        liked: self.data.is_liked(&x.path),
                         in_progress: playing == Some(x.path.as_str()),
                         cloud: self.cloud_mark(&x.path),
                         unreachable: self.track_unreachable(&x.path),
                         artwork: true,
                         mark: false,
                         density: self.row_density(),
+                        version: None,
+                        path: x.path.clone(),
                     })
                     .collect();
             } else {
-                let mut tb = self.track_table(visible, false, Some(&page.sort), page.asc, false);
-                tb.window = Some((total, first, |r| Msg::Genre(GenreMsg::Range(r))));
+                let mut tb = self.track_table_at(visible, first, Some(&page.sort), page.asc, false);
+                tb.window = Some((total, first, 0));
                 table = Some(tb);
             }
         }
@@ -477,8 +471,6 @@ impl MusicApp {
             has_tracks: !page.tracks.is_empty(),
             top_artists: if page.period.is_some() { Vec::new() } else { all_artists.iter().take(3).map(|a| (a.id.clone(), a.name.clone())).collect() },
             tabs,
-            facets,
-            carried: page.carried.pills(|c| Msg::Genre(GenreMsg::Uncarry(Some(c)))),
             view,
             album_sorts,
             sorts,

@@ -98,6 +98,10 @@ impl MusicApp {
         if let Some(c) = &self.views.cover_search {
             out.extend(c.results.iter().filter_map(|h| h.thumb.clone()));
         }
+        out.extend(self.album_split_covers());
+        out.extend(self.file_drop_covers());
+        out.extend(self.found_playlists_covers());
+        out.extend(self.views.toasts.list.iter().filter_map(|t| t.cover.as_deref().map(crate::app::resources::assets::small_key)));
         if self.views.profiles.is_some() {
             out.extend(self.data.profiles.iter().filter_map(|p| p.avatar.clone()));
             out.extend(self.views.profiles.as_ref().and_then(|s| s.avatar.clone()));

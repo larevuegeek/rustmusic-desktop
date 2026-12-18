@@ -1,0 +1,118 @@
+<div class="w-full h-full min-h-0 overflow-hidden">
+<div class="w-67 h-full min-h-0 flex flex-col">
+    <div class="shrink-0 flex items-center gap-3 pl-5 pr-3.5 pt-4">
+        {#if !rv.remote}
+            <div class="relative shrink-0 w-11 h-11">
+                <ProgressRing percent={rv.percent} size={44.} thickness={4.5} />
+                <div class="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold tabular-nums text-(--rg-tx)">{rv.percent_label}</div>
+            </div>
+        {/if}
+        <div class="flex-1 min-w-0">
+            <div class="text-[19px] leading-tight font-extrabold tracking-[-0.02em] text-(--rg-tx) truncate">{t("workshop.short")}</div>
+            {#if !rv.remote}
+                <div class="flex gap-1 text-[12px] text-(--rg-mu) whitespace-nowrap">
+                    <div class="font-semibold text-(--rg-tx2)">{rv.to_review}</div>
+                    <div class="truncate">{t("workshop.rail_to_review")}</div>
+                </div>
+            {/if}
+        </div>
+        <button class="rg-rail-ghost w-8 h-8 shrink-0 rounded-[9px] flex items-center justify-center cursor-pointer transition-colors"
+                title={self.rail_toggle_label()} aria-label={self.rail_toggle_label()} aria-expanded="true" onclick={Msg::Tags(TagsMsg::Rail)}>
+            <Icon icon="material-symbols:left-panel-close-outline-rounded" width={18} />
+        </button>
+    </div>
+    {#if !rv.segments.is_empty()}
+        <div class="shrink-0 flex gap-0.5 mx-5 mt-3.5 h-1.5" aria-hidden="true">
+            {#each rv.segments as (i, sg) (i)}
+                <div class="h-full min-w-0.5 rounded-[3px]" style:width={Length::Percent(sg.1)} style:background_color={hex(sg.0)}></div>
+            {/each}
+        </div>
+    {/if}
+
+    <div class="shrink-0 mx-2.5 mt-4 flex items-center gap-2 py-3 pl-3.5 pr-3 rounded-2xl transition-colors" class:rg-rail-card-on={rv.basket.on} class:rg-rail-card={!rv.basket.on}>
+        <button class="flex-1 min-w-0 flex items-center gap-3.25 text-left cursor-pointer" onclick={Msg::Tags(TagsMsg::Basket)}>
+            {#if rv.basket.covers.is_empty()}
+                {#if rv.basket.count > 0}
+                    <div class="shrink-0 w-10.5 h-10.5 rounded-[11px] flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)"><Icon icon="material-symbols:music-note-rounded" width={20} /></div>
+                {:else}
+                    <div class="shrink-0 w-10.5 h-10.5 rounded-[11px] flex items-center justify-center border-[1.5px] border-(--rg-g) text-(--rg-g)"><Icon icon="material-symbols:add-rounded" width={20} /></div>
+                {/if}
+            {:else}
+                <div class="relative shrink-0 w-12 h-10.5">
+                    {#if rv.basket.covers.len() > 2}<img class="absolute left-1.5 -top-1 w-10.5 h-10.5 rounded-[9px] object-cover opacity-50" src={cx.resources.cover_opt(&rv.basket.cover(2))} alt="">{/if}
+                    {#if rv.basket.covers.len() > 1}<img class="absolute left-0.75 -top-0.5 w-10.5 h-10.5 rounded-[9px] object-cover opacity-80" src={cx.resources.cover_opt(&rv.basket.cover(1))} alt="">{/if}
+                    <img class="absolute left-0 top-0 w-10.5 h-10.5 rounded-[9px] object-cover shadow-[0_8px_18px_rgba(0,0,0,0.55)]" src={cx.resources.cover_opt(&rv.basket.cover(0))} alt="">
+                </div>
+            {/if}
+            <div class="flex-1 min-w-0">
+                <div class="text-[15px] leading-tight font-bold tracking-[-0.01em] text-(--rg-tx) truncate">{t("workshop.basket")}</div>
+                {#if rv.basket.on}
+                    <div class="mt-0.5 text-[12.5px] text-(--rg-gtx) truncate">{rv.basket.label}</div>
+                {:else}
+                    <div class="mt-0.5 text-[12.5px] text-(--rg-mu) truncate">{rv.basket.label}</div>
+                {/if}
+            </div>
+        </button>
+        {#if rv.basket.on}
+            <button class="shrink-0 w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer transition bg-(--rg-g) text-(--rg-on-g) hover:brightness-110"
+                    title={t("workshop.add")} aria-label={t("workshop.add")} onclick={Msg::Tags(TagsMsg::SearchOpen)}>
+                <Icon icon="material-symbols:add-rounded" width={18} />
+            </button>
+        {:else}
+            <button class="shrink-0 w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer transition-colors bg-(--rg-hover) text-(--rg-tx2) hover:text-(--rg-tx)"
+                    title={t("workshop.add")} aria-label={t("workshop.add")} onclick={Msg::Tags(TagsMsg::SearchOpen)}>
+                <Icon icon="material-symbols:add-rounded" width={18} />
+            </button>
+        {/if}
+    </div>
+
+    {#if !rv.remote}
+        <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-app pb-8">
+            <div class="flex items-center ml-5 mr-3.5 mt-4 text-[13px] font-bold text-(--rg-tx)">
+                <div class="flex-1 min-w-0 truncate">{t("workshop.rail_fix")}</div>
+                <button class="w-7 h-7 shrink-0 flex items-center justify-center rounded-lg cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                        title={t("audit.rescan")} aria-label={t("audit.rescan")} onclick={Msg::Tags(TagsMsg::AuditRefresh)}>
+                    {#if rv.loading}<div class="flex animate-spin"><Icon icon="lucide:refresh-cw" width={14} /></div>{:else}<Icon icon="lucide:refresh-cw" width={14} />{/if}
+                </button>
+            </div>
+            {#if let Some(e) = &rv.error}
+                <div class="mx-5 mt-2 flex items-start gap-2 text-[12.5px] text-red-600 dark:text-red-400">
+                    <div class="flex shrink-0"><Icon icon="material-symbols:error-outline-rounded" width={16} /></div>
+                    <div class="flex-1 min-w-0">{e}</div>
+                </div>
+            {:else if rv.loading && rv.sections.is_empty()}
+                <div class="flex flex-col gap-2 mx-5 mt-3">
+                    {#each [0, 1, 2, 3, 4, 5] as (i, _w) (i)}<div class="h-6 rounded-lg animate-pulse bg-(--rg-hover)"></div>{/each}
+                </div>
+            {:else if rv.all_good}
+                <div class="mx-2.5 mt-2 flex items-center gap-2.5 px-3 py-3 rounded-xl text-[13px] text-(--rg-tx2) bg-(--rg-hover)">
+                    <div class="flex shrink-0 text-(--rg-g)"><Icon icon="lucide:check-circle-2" width={18} /></div>
+                    <div class="flex-1 min-w-0">{t("audit.all_good")}</div>
+                </div>
+            {/if}
+            {#each rv.sections as s (s.severity)}
+                <div class="mx-5.5 mt-2.5 mb-0.75 text-[11.5px] font-semibold text-(--rg-mu2) truncate">{s.label}</div>
+                {#each s.lines as l (l.index)}
+                    {#if l.on}
+                        <button class="relative mx-2.5 h-8 shrink-0 flex items-center gap-2.5 pl-2 pr-2.5 rounded-[10px] text-[13.5px] text-left cursor-pointer text-(--rg-tx)"
+                                style:background_color={s.tint()} aria-current="true" onclick={Msg::Tags(TagsMsg::AuditPick(l.index))}>
+                            <div class="absolute inset-0 rounded-[10px] border pointer-events-none" style:border_color={Color { alpha: 71, ..hex(s.color) }}></div>
+                            <div class="absolute -left-2.5 top-2 w-0.75 h-4 rounded-r-[3px]" style:background_color={hex(s.color)}></div>
+                            {@include "WorkshopRailIcon.ui"}
+                            <div class="flex-1 min-w-0 truncate font-semibold">{l.label}</div>
+                            <div class="shrink-0 text-[12px] font-bold tabular-nums" style:color={hex(s.color)}>{l.count}</div>
+                        </button>
+                    {:else}
+                        <button class="relative mx-2.5 h-8 shrink-0 flex items-center gap-2.5 pl-2 pr-2.5 rounded-[10px] text-[13.5px] text-left cursor-pointer transition-colors text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-hover)"
+                                onclick={Msg::Tags(TagsMsg::AuditPick(l.index))}>
+                            {@include "WorkshopRailIcon.ui"}
+                            <div class="flex-1 min-w-0 truncate">{l.label}</div>
+                            <div class="shrink-0 text-[12px] font-semibold tabular-nums text-(--rg-mu)">{l.count}</div>
+                        </button>
+                    {/if}
+                {/each}
+            {/each}
+        </div>
+    {/if}
+</div>
+</div>

@@ -15,4 +15,6 @@ pub enum RowMsg {
     Sort(String),
     /// Menu du morceau : clic droit (position) ou bouton « … » (son nom).
     Menu(usize, crate::models::tracks::TrackMenuAt),
+    /// Lignes demandées par la grille fenêtrée d'une section de la page.
+    Range(usize, std::ops::Range<usize>),
 }

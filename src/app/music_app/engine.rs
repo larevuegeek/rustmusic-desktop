@@ -20,6 +20,14 @@ impl MusicApp {
                 self.show_main_window();
                 false
             }
+            Event::Window(WindowRequest::Hide) => {
+                self.hide_main_window();
+                false
+            }
+            Event::Window(WindowRequest::Toggle) => {
+                self.toggle_main_window();
+                false
+            }
             Event::Window(WindowRequest::CompactSize(..)) => false,
             Event::Exit(_) => {
                 self.exiting = true;
@@ -31,9 +39,7 @@ impl MusicApp {
                 crate::core::system::gpu_sentinel::disarm();
                 // Sinon la nouvelle instance passerait la main à celle-ci, qui se ferme.
                 crate::app::platform::single_instance::release();
-                if let Ok(exe) = std::env::current_exe() {
-                    let _ = std::process::Command::new(exe).spawn();
-                }
+                crate::core::system::program::relaunch();
                 self.exiting = true;
                 self.window_commands.push(WindowCommand::Exit);
                 false
@@ -50,6 +56,8 @@ impl MusicApp {
                 }
                 true
             }
+            "playback-failed" => self.resume_failed(payload.as_str().unwrap_or_default()),
+            "audio-output-lost" => self.output_lost(&payload),
             "network-player-lost" => {
                 self.network_player_lost(payload.as_str().unwrap_or_default().to_string());
                 true
@@ -84,7 +92,7 @@ impl MusicApp {
                         .map(|(i, _)| i);
                     self.data.player.announced_next = None;
                     if let Some(index) = next {
-                        self.data.queue.current_index = index as i32;
+                        self.queue_moved_to(index);
                         // Chemin vidé : `restore_current_track` le repose et recharge la fiche
                         // audio, la durée et les contrôles média (sinon la ligne d'état reste vide).
                         self.data.player.path = None;
@@ -186,6 +194,10 @@ impl MusicApp {
                 true
             }
             "library-dirs-unavailable" => self.library_unavailable(&payload),
+            "playlists-found" => {
+                self.playlists_found(&payload);
+                true
+            }
             "artist-image-ready" => {
                 let id = payload["artist_id"].as_str().unwrap_or_default().to_string();
                 let path = payload["image_url"].as_str().unwrap_or_default().to_string();
@@ -206,7 +218,7 @@ impl MusicApp {
                 self.offline_load();
                 false
             }
-            "podcasts-updated" | "radios-recent-updated" | "library-cue-split" => {
+            "podcasts-updated" | "radios-recent-updated" | "library-rechecked" => {
                 self.load_profile_data();
                 true
             }

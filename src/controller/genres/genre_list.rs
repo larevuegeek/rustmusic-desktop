@@ -83,7 +83,7 @@ impl MusicApp {
             GenresMsg::Open(name) => {
                 let carried = self.views.genres.as_ref().map(|p| p.filters.carried()).unwrap_or_default();
                 let mut page = GenrePage::new(name.clone(), None);
-                page.carried = carried;
+                page.filters = crate::models::shared::ListFilters { decades: carried.decades, tiers: carried.tiers, formats: carried.formats, ..Default::default() };
                 self.views.genre = Some(page);
                 self.collection_load();
                 return self.handle(Msg::Go(Route::Genre(name)));
@@ -153,8 +153,8 @@ impl MusicApp {
             async move { library_command::get_tracks_by_genre(app.state(), library, genre).await.unwrap_or_default() },
             move |me, mut tracks| {
                 if let Some(f) = &filters {
-                    let index = crate::mapper::shared::facet_filters::albums_by_id(&me.data.albums);
-                    tracks.retain(|x| x.album_id.as_deref().and_then(|id| index.get(id)).is_some_and(|a| f.album_passes(a)));
+                    let index = crate::mapper::shared::list_filters::albums_by_id(&me.data.albums);
+                    tracks.retain(|x| x.album_id.as_deref().and_then(|id| index.get(id)).is_some_and(|a| f.album_passes(a)) && f.track_sounds(x));
                 }
                 let tracks = if shuffle { crate::helper::random::random_sample(&tracks, tracks.len()) } else { tracks };
                 if let Some(first) = tracks.first().map(|t| t.path.clone()) {

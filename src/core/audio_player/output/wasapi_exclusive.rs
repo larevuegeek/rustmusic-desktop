@@ -84,6 +84,8 @@ pub struct WasapiExclusiveOutput {
     atomics: PlaybackAtomics,
     /// Levé par le moteur au premier tampon de cette piste.
     stream_ready: Arc<AtomicBool>,
+    /// Levé par le moteur si le DAC n'a pas pu être ouvert.
+    failed: Arc<AtomicBool>,
     /// Fin de cette piste pour le moteur.
     end: Arc<AtomicBool>,
 }
@@ -125,6 +127,7 @@ impl WasapiExclusiveOutput {
             .unwrap_or_else(|| "Device WASAPI inconnu".to_string());
 
         let stream_ready = Arc::new(AtomicBool::new(false));
+        let failed = Arc::new(AtomicBool::new(false));
         let end = Arc::new(AtomicBool::new(false));
         hand_over(format.clone(), preferred_device_name, TrackStream {
             source: Box::new(consumer),
@@ -143,9 +146,10 @@ impl WasapiExclusiveOutput {
                 output_channels: shared.output_channels,
             },
             stream_ready: stream_ready.clone(),
+            failed: failed.clone(),
         });
 
-        Ok(Self { format, device_name, atomics, stream_ready, end })
+        Ok(Self { format, device_name, atomics, stream_ready, failed, end })
     }
 }
 
@@ -162,6 +166,9 @@ impl AudioOutput for WasapiExclusiveOutput {
                 return Ok(());
             }
             std::thread::sleep(Duration::from_millis(2));
+        }
+        if self.failed.load(Ordering::Acquire) {
+            return Err(AudioOutputError::StartFailed("the DAC could not be opened in exclusive mode".into()));
         }
         let waited = began.elapsed();
         if waited >= SLOW_START {

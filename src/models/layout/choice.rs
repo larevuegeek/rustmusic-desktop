@@ -17,7 +17,7 @@ pub enum Choice {
     /// Sauvegarde des réglages et playlists : écrite, ou relue (aperçu avant import).
     BackupExport,
     BackupImport,
-    /// Listes .m3u d'un autre lecteur ; une playlist écrite en .m3u8.
+    /// Listes .m3u ou .xspf d'un autre lecteur ; une playlist écrite en .m3u8.
     M3uImport,
     M3uExport(i64),
     /// Pochette d'un album choisie sur le disque.

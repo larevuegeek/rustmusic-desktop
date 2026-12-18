@@ -22,6 +22,17 @@ pub struct FiltersView {
     pub genre_open: bool,
     pub genre_query: String,
     pub genre_msg: Msg,
+    /// Rubrique Genres affichée (pas sur la fiche d'un genre).
+    pub genre_shown: bool,
+    /// « Sans genre », sous la liste des genres.
+    pub untagged: Option<FilterToggle>,
+    /// Liste des années : résumé, champ replié, dépliée ou non, et ses choix.
+    pub year_sum: String,
+    pub year_on: bool,
+    pub year_field: String,
+    pub year_open: bool,
+    pub year_msg: Msg,
+    pub years: Vec<FilterOption>,
     pub reset_msg: Msg,
     /// Genres cochés d'abord, puis les plus fournis.
     pub genres: Vec<FilterOption>,

@@ -47,16 +47,7 @@ impl MusicApp {
                     match r {
                         Ok(o) => {
                             // `resync` : l'atelier suit les fichiers revenus à leur place.
-                            if let Some(p) = me.views.tags.as_mut() {
-                                for (from, to) in &o.moved {
-                                    if let Some(f) = p.files.iter_mut().find(|f| &f.path == from) {
-                                        f.path = to.clone();
-                                    }
-                                    if p.selected.remove(from) {
-                                        p.selected.insert(to.clone());
-                                    }
-                                }
-                            }
+                            me.tags_resync(&o.moved);
                             let Some(h) = me.history_state() else { return true };
                             h.working = None;
                             h.confirming = None;

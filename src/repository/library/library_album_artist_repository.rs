@@ -80,4 +80,17 @@ impl LibraryAlbumArtistRepository {
         .map(|_| ())
     }
 
+    /// Retire de l'album les artistes absents de cette liste.
+    pub async fn keep_only<'e, E>(exec: E, album_id: &str, artists: &[String]) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("DELETE FROM library_album_artists WHERE library_album_id = ? AND artist_id NOT IN (SELECT value FROM json_each(?))")
+            .bind(album_id)
+            .bind(serde_json::to_string(artists).unwrap_or_else(|_| "[]".into()))
+            .execute(exec)
+            .await
+            .map(|_| ())
+    }
+
 }

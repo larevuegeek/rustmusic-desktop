@@ -1,7 +1,8 @@
 use karbon_ui::intl::t;
 use crate::app::music_app::MusicApp;
+use super::{from_recent, from_view};
 use crate::core::radio::directory::RadioResult;
-use crate::entity::radio::radio::RadioView;
+use crate::entity::radio::radio::{RadioRecent, RadioView};
 use crate::models::radios::{RadioNow, RadioPhase};
 
 /// Cette favorite est cette station (même identifiant d'annuaire, ou même flux).
@@ -14,12 +15,36 @@ pub(crate) fn favorite_of<'a>(radios: &'a [RadioView], station: &RadioResult) ->
     radios.iter().find(|f| is_station(f, station))
 }
 
+/// La station de ce flux, prête à relancer : une favorite, sinon une des dernières écoutées.
+pub(crate) fn saved_station(url: &str, favorites: &[RadioView], recent: &[RadioRecent]) -> Option<RadioNow> {
+    let heard = recent.iter().find(|r| r.stream_url == url);
+    let (station, logo) = match favorites.iter().find(|f| f.stream_url == url) {
+        Some(f) => (from_view(f), f.logo_path.clone().or_else(|| heard.and_then(|r| r.logo_path.clone()))),
+        None => heard.map(|r| (from_recent(r), r.logo_path.clone()))?,
+    };
+    Some(RadioNow {
+        radio_id: favorite_of(favorites, &station).map(|f| f.id),
+        bitrate: station.bitrate,
+        station,
+        logo,
+        phase: RadioPhase::Stopped,
+        title: None,
+        behind_secs: 0.,
+        retries: 0,
+        polled: None,
+    })
+}
+
 /// En deçà de 3 s de retard, inutile de proposer le direct.
 const DELAY_SHOWN: f64 = 3.;
 
 impl RadioNow {
     pub fn playing(&self) -> bool {
         self.phase == RadioPhase::Playing
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.phase == RadioPhase::Stopped
     }
 
     pub fn connecting(&self) -> bool {
@@ -74,3 +99,6 @@ impl MusicApp {
         self.data.radios.len() > 1
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,9 +1,9 @@
-/// Un titre à venir dans le volet de la file.
+/// Un titre du volet de la file.
 pub struct QueueRowView {
     /// Rang dans la file entière (`Msg::PlayQueue`).
     pub index: usize,
-    /// Numéro affiché : 1 pour le titre suivant.
-    pub rank: usize,
+    /// Numéro affiché : « 1 » pour le titre suivant, « −1 » pour le précédent.
+    pub rank: String,
     /// Identifiant dans la file (`Msg::QueueRemove`, clé de la ligne).
     pub queue_id: String,
     pub title: String,

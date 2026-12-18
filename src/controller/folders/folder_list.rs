@@ -104,11 +104,9 @@ impl MusicApp {
                 if paths.is_empty() {
                     return false;
                 }
-                let folder = self.views.folders.as_ref().and_then(|p| p.breadcrumb.last().map(|(name, _)| name.clone()));
                 self.with_writable(paths, karbon_ui::intl::t("workshop.title"), move |me, paths| {
-                    me.views.workshop_paths = Some(paths);
-                    me.views.workshop_source = folder;
-                    me.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)))
+                    me.basket_add(paths);
+                    me.basket_open()
                 });
             }
             FoldersMsg::Range(range) => {

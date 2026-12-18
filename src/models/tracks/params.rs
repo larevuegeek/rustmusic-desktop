@@ -5,11 +5,11 @@ pub(crate) struct Params {
     pub(crate) sort_dir: Option<String>,
     pub(crate) filter: Option<String>,
     pub(crate) missing_cover: Option<bool>,
-    pub(crate) quality: Option<String>,
+    pub(crate) quality: Option<crate::models::quality::TrackSound>,
     pub(crate) favorites: Option<bool>,
     pub(crate) genre: Option<String>,
     pub(crate) years: Option<(i64, i64)>,
-    /// Liste JSON des albums d'un niveau de qualité.
+    /// Liste JSON des albums qui passent le panneau.
     pub(crate) albums: Option<String>,
     pub(crate) sort_by: Option<String>,
 }

@@ -5,32 +5,13 @@
     {#each self.views.tracks.iter() as page (page.library_id)}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
-            <div class="flex flex-wrap items-center gap-2.5">
-                <div class="order-1 flex-auto min-w-0 flex items-center gap-2.5">
-                    <SearchField class="w-65 @max-6xl:w-52 @max-4xl:w-44 min-w-36 shrink" value={page.search.clone()}
-                                 placeholder={t("tracks_view.search")} clear_label={t("tracks_view.clear_filters")} field={Field::TracksSearch} />
-
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        {#if let Some(fv) = self.track_filters_view(self.popup("tracks.filters"))}
-                            {@include "../shared/filters/FiltersPanel.ui"}
-                        {/if}
-                    </div>
+            <ListToolbar bar={tv.bar.clone()}>
+                <div slot="filtres" class="flex flex-wrap items-center gap-2.5">
+                    {#if let Some(fv) = self.track_filters_view(self.popup("tracks.filters"))}
+                        {@include "../shared/filters/FiltersPanel.ui"}
+                    {/if}
                 </div>
-
-                <div class="order-3 flex items-center gap-2.5">
-                    <MenuSelect anchor="tracks.sort" open={self.popup("tracks.sort")} label={tv.sort_label.clone()} icon={tv.sort_icon}
-                                indicator={if page.asc {"material-symbols:arrow-upward-rounded"} else {"material-symbols:arrow-downward-rounded"}}
-                                options={tv.sorts.clone()}>
-                        <div slot="fin">
-                            <div class="h-px my-1 bg-(--rg-bd) dark:bg-[#2a312d]"></div>
-                            <MenuItem icon="material-symbols:swap-vert-rounded" onclick={Msg::Tracks(TracksMsg::Reverse)}>{t("tracks_view.reverse")}</MenuItem>
-                        </div>
-                    </MenuSelect>
-                    <SegmentedControl subtle label={t("tracks_view.detailed")} options={tv.densities.clone()} />
-                    <ToolbarButton icon="material-symbols:view-column-outline-rounded" title={t("tracks_view.columns")} onclick={Msg::Columns(ColumnsMsg::Open)} />
-                    {@include "SelectionButtons.ui"}
-                </div>
-            </div>
+            </ListToolbar>
         </div>
 
         <div class="flex-1 relative min-h-0 flex flex-col">

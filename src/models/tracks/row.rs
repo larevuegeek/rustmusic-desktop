@@ -30,6 +30,8 @@ pub struct Row {
     pub tier_label: String,
     pub details: String,
     pub short: String,
+    /// Page album ou artiste, titre en plusieurs qualités : son fichier, et le menu ouvert ou non.
+    pub version: Option<(String, bool)>,
     pub rating: f64,
     pub rated: bool,
     pub cells: Vec<Cell>,

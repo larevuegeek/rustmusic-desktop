@@ -1,0 +1,17 @@
+<div class="relative w-56 h-56 mt-3 mr-14">
+    <div class="drop-vinyl absolute inset-1.5 flex items-center justify-center">
+        <svg viewBox="0 0 212 212" class="absolute inset-0 w-full h-full">
+            <circle cx="106" cy="106" r="106" fill="#0c0d0e" />
+            <circle cx="106" cy="106" r="105.5" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />
+            <g fill="none" stroke="#1d1f20" stroke-width="1.6">
+                <circle cx="106" cy="106" r="100" /><circle cx="106" cy="106" r="96" /><circle cx="106" cy="106" r="92" /><circle cx="106" cy="106" r="88" />
+                <circle cx="106" cy="106" r="84" /><circle cx="106" cy="106" r="80" /><circle cx="106" cy="106" r="76" /><circle cx="106" cy="106" r="72" />
+                <circle cx="106" cy="106" r="68" /><circle cx="106" cy="106" r="64" /><circle cx="106" cy="106" r="60" /><circle cx="106" cy="106" r="56" />
+                <circle cx="106" cy="106" r="52" /><circle cx="106" cy="106" r="48" /><circle cx="106" cy="106" r="44" />
+            </g>
+        </svg>
+        <div class="relative w-18.5 h-18.5 rounded-full overflow-hidden"><CoverTile covers={v.covers.clone()} icon="lucide:music" /></div>
+    </div>
+    <div class="absolute inset-0 rounded-[14px] overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.5)]"><CoverTile covers={v.covers.clone()} icon="lucide:music" icon_size={56.} /></div>
+    {@include "DropGo.ui"}
+</div>

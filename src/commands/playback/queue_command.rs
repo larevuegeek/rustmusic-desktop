@@ -143,6 +143,10 @@ pub async fn update_queue_state_repeat_mode(
     Ok(())
 }
 
+pub async fn update_queue_radio(state: State<'_, AppState>, profile_id: i64, radio_url: Option<String>) -> Result<(), AppError> {
+    QueueStateRepository::update_radio(&state.pool, profile_id, radio_url.as_deref()).await.map_err(AppError::from)
+}
+
 pub async fn remove_queue_track(
     state: State<'_, AppState>, 
     profile_id: i64,

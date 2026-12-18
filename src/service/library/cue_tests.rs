@@ -17,10 +17,10 @@ use crate::service::playlist::m3u_service;
 const THREE: &str = "REM GENRE Ambient\nREM DATE 2019\nPERFORMER \"Orbite\"\nTITLE \"Longue face\"\nFILE \"Album.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Départ\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Dérive\"\n    PERFORMER \"Nadir\"\n    INDEX 00 00:01:50\n    INDEX 01 00:02:00\n  TRACK 03 AUDIO\n    TITLE \"Retour\"\n    INDEX 01 00:05:00\n";
 
 /// Une bibliothèque vide en mémoire, et son dossier sur le disque.
-struct Bench {
-    pool: SqlitePool,
-    root: PathBuf,
-    covers: PathBuf,
+pub(super) struct Bench {
+    pub(super) pool: SqlitePool,
+    pub(super) root: PathBuf,
+    pub(super) covers: PathBuf,
     unreadable: Vec<PathBuf>,
 }
 
@@ -31,7 +31,7 @@ impl Drop for Bench {
 }
 
 impl Bench {
-    async fn new(name: &str) -> Self {
+    pub(super) async fn new(name: &str) -> Self {
         let base = std::env::temp_dir().join(format!("rustmusic-cue-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (root, covers) = (base.join("musique"), base.join("covers"));
@@ -51,7 +51,7 @@ impl Bench {
     }
 
     /// Écrit un fichier daté : deux écritures d'un même test ne tombent pas dans la même seconde.
-    fn write(&self, name: &str, content: &[u8], day: u64) -> PathBuf {
+    pub(super) fn write(&self, name: &str, content: &[u8], day: u64) -> PathBuf {
         let path = self.root.join(name.replace('/', std::path::MAIN_SEPARATOR_STR));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, content).unwrap();
@@ -60,10 +60,10 @@ impl Bench {
     }
 
     /// Un rescan complet, dans l'ordre de l'appli : listage, renommages, scan, retraits. Rend le nombre de fichiers en erreur.
-    async fn scan(&self) -> usize {
+    pub(super) async fn scan(&self) -> usize {
         let dir = self.root.to_str().unwrap().to_string();
         let mut l = Listing::default();
-        assert!(read_dir_deep_with_progress(&dir, &mut l.files, &mut l.sheets, &mut l.unreadable, &mut |_| true));
+        assert!(read_dir_deep_with_progress(&dir, &mut l, &mut |_| true));
         l.unreadable.extend(self.unreadable.iter().cloned());
         l.files.retain(|f| !self.unreadable.iter().any(|u| f.starts_with(u)));
         l.sheets.retain(|f| !self.unreadable.iter().any(|u| f.starts_with(u)));
@@ -84,7 +84,7 @@ impl Bench {
         self.tracks().await.into_iter().map(|(_, title, _)| title).collect()
     }
 
-    async fn count(&self, sql: &str) -> i64 {
+    pub(super) async fn count(&self, sql: &str) -> i64 {
         sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string())).fetch_one(&self.pool).await.unwrap()
     }
 
@@ -266,7 +266,7 @@ async fn an_unreadable_sheet_changes_nothing() {
     // Listée, mais disparue à la lecture : comme un partage qui décroche.
     let dir = b.root.to_str().unwrap().to_string();
     let mut l = Listing::default();
-    read_dir_deep_with_progress(&dir, &mut l.files, &mut l.sheets, &mut l.unreadable, &mut |_| true);
+    read_dir_deep_with_progress(&dir, &mut l, &mut |_| true);
     std::fs::remove_file(cue).unwrap();
     let task: &'static Task = Box::leak(Box::new(Task::new()));
     scan_files(&b.pool, 1, "d1", &b.covers, &l, &task.start().unwrap(), |_, _, _| {}).await.unwrap();

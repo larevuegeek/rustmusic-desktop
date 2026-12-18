@@ -83,15 +83,26 @@ pub fn run(app: AppHandle, events: Receiver<Event>) -> karbon_ui::Result<()> {
         }
     }
     let mut music = MusicApp::new(app, events);
+    // `/hide` : ouverte cachée, ou réduite sans barre système.
+    let hidden = crate::core::system::launch_args::starts_hidden();
+    options.visible = !hidden || karbon_ui::window::tray_available() == Some(false);
     // Fenêtre agrandie ou en plein écran à la dernière fermeture : rouverte ainsi, la
     // taille normale gardée pour la restauration.
     if let Some(g) = saved {
         use karbon_ui::window::{WindowChange, WindowCommand, WindowId};
-        if g.fullscreen {
-            music.window_commands.push(WindowCommand::Change(WindowId::MAIN, WindowChange::Fullscreen(true)));
-        } else if g.maximized {
-            music.window_commands.push(WindowCommand::Change(WindowId::MAIN, WindowChange::Maximized(true)));
+        let state = if g.fullscreen {
+            Some(WindowChange::Fullscreen(true))
+        } else {
+            g.maximized.then_some(WindowChange::Maximized(true))
+        };
+        if options.visible {
+            music.window_commands.extend(state.map(|s| WindowCommand::Change(WindowId::MAIN, s)));
+        } else {
+            music.shown_as = state;
         }
+    }
+    if hidden && options.visible {
+        music.hide_main_window();
     }
     // Fenêtre ouverte sur une page (`--page tracks`) : mesures de fluidité à la main.
     let args: Vec<String> = std::env::args().collect();

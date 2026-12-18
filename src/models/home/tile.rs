@@ -8,4 +8,6 @@ pub struct Tile {
     pub icon: &'static str,
     pub route: Route,
     pub active: bool,
+    /// Pastille du nombre (morceaux de la sélection de l'atelier).
+    pub badge: Option<String>,
 }

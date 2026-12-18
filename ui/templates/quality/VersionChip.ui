@@ -1,0 +1,15 @@
+{#if let Some(mark) = &track.version}
+    {#if mark.several}
+        {@const scope = VersionScope::Song(track.path.clone())}
+        {@const shown = mark.kept || self.version_open(&scope)}
+        <button id={ElementId::named(&track.version_id())} class="shrink-0 h-7 pl-1 pr-1.5 flex items-center gap-1.5 rounded-[9px] border text-xs font-bold whitespace-nowrap cursor-pointer transition-colors text-(--rg-tx) border-(--rg-bd2) bg-(--rg-carte) hover:bg-(--rg-s2) group-hover:flex"
+                class:hidden={!shown} title={t("versions.change_song")} aria-label={t("versions.change_song")} aria-haspopup="menu" aria-expanded={self.version_open(&scope)}
+                onclick={Msg::Version(VersionMsg::Open(scope.clone(), TrackMenuAt::Named(track.version_id())))}>
+            <QualityPlate tier={mark.tier} text={mark.plate.clone()} />
+            <div>{mark.text}</div>
+            <div class="flex text-(--rg-mu)"><Icon icon="material-symbols:keyboard-arrow-down-rounded" width={14} /></div>
+        </button>
+    {:else}
+        <div class="shrink-0" title={t("versions.only")}><QualityPlate tier={mark.tier} text={mark.plate.clone()} /></div>
+    {/if}
+{/if}

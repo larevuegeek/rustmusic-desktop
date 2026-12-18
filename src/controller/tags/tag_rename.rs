@@ -257,13 +257,14 @@ impl MusicApp {
 
     /// `resync` : l'atelier suit les fichiers déplacés.
     pub(crate) fn tags_resync(&mut self, moved: &[(String, String)]) {
-        let Some(p) = self.views.tags.as_mut() else { return };
-        for (from, to) in moved {
-            if let Some(f) = p.files.iter_mut().find(|f| &f.path == from) {
-                f.path = to.clone();
-            }
-            if p.selected.remove(from) {
-                p.selected.insert(to.clone());
+        for p in self.workshop_pages_mut() {
+            for (from, to) in moved {
+                if let Some(f) = p.files.iter_mut().find(|f| &f.path == from) {
+                    f.path = to.clone();
+                }
+                if p.selected.remove(from) {
+                    p.selected.insert(to.clone());
+                }
             }
         }
     }

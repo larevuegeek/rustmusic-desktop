@@ -1,0 +1,64 @@
+{#if let Some(v) = &self.album_split_view()}
+<div class="absolute inset-0 z-[70] flex items-center justify-center p-6 animate-[popin-fade-in_150ms_linear]" data-exit="popin-fade-out 150ms linear">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-default" onclick={Msg::AlbumSplit(AlbumSplitMsg::Close)}></div>
+    <div class="relative w-full max-w-[980px] max-h-[88vh] flex flex-col overflow-hidden rounded-3xl text-(--rg-tx) bg-(--rg-bg) border border-(--rg-bd2) shadow-[0_24px_60px_-12px_rgba(0,0,0,0.3)] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] animate-[popin-scale-in_180ms_cubic-bezier(0.33,1,0.68,1)]"
+         data-exit="popin-scale-out 180ms cubic-bezier(0.33, 1, 0.68, 1)" aria-label={v.title.as_str()}>
+        <div class="shrink-0 flex items-center gap-4 pt-6 pb-4.5 pl-7 pr-5.5">
+            <div class="shrink-0 w-13 h-13 rounded-[15px] flex items-center justify-center border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx)"><Icon icon="lucide:split" width={24} /></div>
+            <div class="flex-1 min-w-0">
+                <h2 class="m-0 truncate text-[23px] leading-[1.2] font-extrabold tracking-[-0.022em] text-(--rg-tx)" title={v.title.as_str()}>{v.title}</h2>
+                <p class="m-0 mt-1 text-sm text-(--rg-mu)">{v.subtitle}</p>
+            </div>
+            <div class="shrink-0 flex gap-1 p-1 rounded-full border border-(--rg-bd) bg-(--rg-carte)" role="radiogroup" aria-label={v.title.as_str()}>
+                {#if v.manual}
+                    <button role="radio" aria-checked="false" class="h-8.5 px-4 rounded-full flex items-center gap-2 text-[13.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) transition-colors"
+                            onclick={Msg::AlbumSplit(AlbumSplitMsg::Manual(false))}><Icon icon="lucide:wand-sparkles" width={15} /><div>{t("album_split.tab_auto")}</div></button>
+                    <button role="radio" aria-checked="true" class="h-8.5 px-4 rounded-full flex items-center text-[13.5px] font-semibold whitespace-nowrap bg-(--rg-s2) text-(--rg-tx)" onclick={Msg::Noop}><div>{t("album_split.tab_manual")}</div></button>
+                {:else}
+                    <button role="radio" aria-checked="true" class="h-8.5 px-4 rounded-full flex items-center gap-2 text-[13.5px] font-semibold whitespace-nowrap bg-(--rg-s2) text-(--rg-tx)" onclick={Msg::Noop}><Icon icon="lucide:wand-sparkles" width={15} /><div>{t("album_split.tab_auto")}</div></button>
+                    <button role="radio" aria-checked="false" class="h-8.5 px-4 rounded-full flex items-center text-[13.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) transition-colors"
+                            onclick={Msg::AlbumSplit(AlbumSplitMsg::Manual(true))}><div>{t("album_split.tab_manual")}</div></button>
+                {/if}
+            </div>
+            <button class="shrink-0 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
+                    aria-label={t("common.close")} title={t("common.close")} onclick={Msg::AlbumSplit(AlbumSplitMsg::Close)}><Icon icon="lucide:x" width={18} /></button>
+        </div>
+        {@include "AlbumSplitNote.ui"}
+        <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app [scrollbar-gutter:stable] pl-7 pr-4.5 pb-6">
+            <div class="flex flex-wrap items-start gap-4">
+                {#each v.groups as g (g.i)}{@include "AlbumSplitGroup.ui"}{/each}
+            </div>
+        </div>
+        <div class="shrink-0 min-h-18 flex flex-wrap items-center gap-2.5 py-3.5 pl-7 pr-5.5 border-t border-(--rg-bd) bg-(--rg-carte)">
+            {#if let Some(selected) = &v.selected}
+                <div class="text-sm font-bold whitespace-nowrap text-(--rg-gtx)">{selected}</div>
+                <div class="text-sm whitespace-nowrap text-(--rg-mu)">{t("album_split.move_to")}</div>
+                {#each v.groups as g (g.i)}
+                    {#if g.target}
+                        <button class="h-9.5 max-w-56 px-3.5 rounded-[10px] flex items-center gap-2 border border-(--rg-bd2) bg-(--rg-s2) text-(--rg-tx) text-[13.5px] font-semibold cursor-pointer hover:border-(--rg-g) transition-colors"
+                                onclick={Msg::AlbumSplit(AlbumSplitMsg::Move(g.i))}><div class="truncate">{g.name}</div></button>
+                    {/if}
+                {/each}
+                <button class="h-9.5 px-3.5 rounded-[10px] flex items-center gap-2 border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx) text-[13.5px] font-bold whitespace-nowrap cursor-pointer hover:border-(--rg-g) transition-colors"
+                        onclick={Msg::AlbumSplit(AlbumSplitMsg::MoveNew)}><Icon icon="lucide:plus" width={15} /><div>{t("album_split.new_album")}</div></button>
+                <div class="flex-1"></div>
+                <button class="h-9.5 px-3 rounded-[10px] flex items-center text-[13.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
+                        onclick={Msg::AlbumSplit(AlbumSplitMsg::Unselect)}><div>{t("actions.deselect_all")}</div></button>
+            {:else}
+                <div class="shrink-0 flex text-(--rg-gtx)"><Icon icon="lucide:shield-check" width={17} /></div>
+                <p class="m-0 flex-1 min-w-0 text-[13px] text-(--rg-mu)">{t("album_split.safe")}</p>
+                <button class="shrink-0 h-11 px-4.5 rounded-full flex items-center text-sm font-semibold whitespace-nowrap cursor-pointer text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
+                        onclick={Msg::AlbumSplit(AlbumSplitMsg::Close)}><div>{t("common.cancel")}</div></button>
+                {#if v.applying}
+                    <div class="shrink-0 h-11 px-6 rounded-full flex items-center gap-2 text-sm font-bold whitespace-nowrap bg-(--rg-g) text-(--rg-on-g) opacity-60"><div class="flex animate-spin"><Icon icon="lucide:loader-2" width={16} /></div><div>{v.confirm}</div></div>
+                {:else if v.ready}
+                    <button class="shrink-0 h-11 px-6 rounded-full flex items-center text-sm font-bold whitespace-nowrap cursor-pointer bg-(--rg-g) text-(--rg-on-g) shadow-[0_8px_20px_-6px_rgba(34,197,94,0.5)] hover:brightness-110 transition"
+                            onclick={Msg::AlbumSplit(AlbumSplitMsg::Apply)}><div>{v.confirm}</div></button>
+                {:else}
+                    <div class="shrink-0 h-11 px-6 rounded-full flex items-center text-sm font-bold whitespace-nowrap bg-(--rg-s2) text-(--rg-mu2)"><div>{v.confirm}</div></div>
+                {/if}
+            {/if}
+        </div>
+    </div>
+</div>
+{/if}

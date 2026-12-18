@@ -25,18 +25,6 @@ pub const SORTS: [(&str, &str, &str); 4] = [
     ("added", "albums_view.sort_added", "material-symbols:schedule-outline-rounded"),
 ];
 
-/// « 24/96 », « DSD64 », sinon rien.
-pub fn hires_label(bits: Option<i64>, rate: Option<i64>) -> Option<String> {
-    if bits == Some(1) {
-        return Some(crate::helper::audio::dsd_label(rate.map_or(0, |r| r as u32)));
-    }
-    let (b, r) = (bits?, rate?);
-    if b <= 16 && r <= 48_000 {
-        return None;
-    }
-    Some(format!("{b}/{}", r / 1000))
-}
-
 impl AlbumsPage {
     pub(crate) fn new(library_id: i64) -> Self {
         Self {
@@ -65,11 +53,15 @@ pub(crate) fn filter_albums<'a>(page: &AlbumsPage, albums: &'a [AlbumListRow]) -
         .map(|a| (a, sort_key(&a.title), sort_letter(&a.title)))
         .filter(|(a, ..)| search_hits(a, &q) && page.filters.album_passes(a, &delimiters))
         .collect();
+    // Départage commun : artiste, année, titre, puis l'id (ordre stable).
+    let tie = |x: &(&AlbumListRow, String, &str), y: &(&AlbumListRow, String, &str)| {
+        natural_cmp(&x.0.artist, &y.0.artist).then(x.0.year.unwrap_or(0).cmp(&y.0.year.unwrap_or(0))).then(natural_cmp(&x.1, &y.1)).then(x.0.id.cmp(&y.0.id))
+    };
     match page.sort.as_str() {
-        "artist" => list.sort_by(|x, y| natural_cmp(&x.0.artist, &y.0.artist).then(natural_cmp(&x.1, &y.1))),
-        "year" => list.sort_by(|x, y| y.0.year.unwrap_or(0).cmp(&x.0.year.unwrap_or(0)).then(natural_cmp(&x.1, &y.1))),
-        "added" => list.sort_by(|x, y| y.0.created_at.cmp(&x.0.created_at)),
-        _ => list.sort_by(|x, y| natural_cmp(&x.1, &y.1)),
+        "artist" => list.sort_by(tie),
+        "year" => list.sort_by(|x, y| y.0.year.unwrap_or(0).cmp(&x.0.year.unwrap_or(0)).then_with(|| tie(x, y))),
+        "added" => list.sort_by(|x, y| y.0.created_at.cmp(&x.0.created_at).then_with(|| tie(x, y))),
+        _ => list.sort_by(|x, y| natural_cmp(&x.1, &y.1).then_with(|| tie(x, y))),
     }
     list.into_iter().map(|(a, _, l)| (a, l)).collect()
 }

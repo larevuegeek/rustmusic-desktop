@@ -16,6 +16,7 @@ pub enum LibraryMsg {
     Covers(i64),
     Portraits,
     CheckArtists,
+    FoundPlaylists(i64),
     ImportExport,
     Rename(i64),
     MakeDefault(i64),

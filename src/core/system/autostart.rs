@@ -12,22 +12,13 @@ pub const NAME: &str = "RustMusic";
 /// Clé du réglage dans la table `settings`.
 pub const KEY: &str = "auto_start";
 
-/// Programme à lancer : l'AppImage elle-même (pas son point de montage temporaire), sinon
-/// l'exécutable courant.
-fn program() -> Result<std::path::PathBuf, String> {
-    if let Some(appimage) = std::env::var_os("APPIMAGE").filter(|p| !p.is_empty()) {
-        return Ok(appimage.into());
-    }
-    std::env::current_exe().map_err(|e| format!("current executable: {e}"))
-}
-
 /// Active ou retire le lancement au démarrage. Activé, l'entrée est réécrite : elle suit
 /// l'appli si elle a été déplacée ou mise à jour.
 pub fn set(enabled: bool) -> Result<(), String> {
     if crate::core::system::sandbox::flatpak_id().is_some() {
         return crate::core::system::sandbox::request_autostart(enabled);
     }
-    platform::set(enabled, &program()?)
+    platform::set(enabled, &crate::core::system::program::path()?)
 }
 
 #[cfg(target_os = "windows")]

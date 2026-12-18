@@ -1,0 +1,10 @@
+<div class="relative w-49 h-49 mt-3.5">
+    {#if let Some(cover) = v.covers.get(1)}
+        <div class="drop-fan drop-fan-left absolute inset-3 rounded-[14px] overflow-hidden"><CoverTile covers={vec![cover.clone()]} icon="lucide:list-music" /></div>
+    {/if}
+    {#if let Some(cover) = v.covers.get(2)}
+        <div class="drop-fan drop-fan-right absolute inset-3 rounded-[14px] overflow-hidden"><CoverTile covers={vec![cover.clone()]} icon="lucide:list-music" /></div>
+    {/if}
+    <div class="drop-fan absolute inset-0 rounded-[14px] overflow-hidden"><CoverTile covers={v.covers.first().cloned().into_iter().collect::<Vec<_>>()} icon="lucide:list-music" icon_size={56.} /></div>
+    {@include "DropGo.ui"}
+</div>

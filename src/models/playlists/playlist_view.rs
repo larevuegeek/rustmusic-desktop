@@ -1,4 +1,4 @@
-use crate::models::albums::AlbumTrack;
+use crate::models::albums::RowGrid;
 use crate::models::albums::SortChoice;
 use crate::models::tracks::Table;
 
@@ -14,7 +14,7 @@ pub struct PlaylistView {
     pub count: (String, String),
     pub duration: String,
     pub sorts: Vec<SortChoice>,
-    pub columns: Vec<Vec<AlbumTrack>>,
+    pub grid: Option<RowGrid>,
     pub table: Option<Table>,
     pub empty: (String, String),
     pub remove: Option<String>,

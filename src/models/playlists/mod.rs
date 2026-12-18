@@ -1,4 +1,6 @@
 pub(crate) mod field;
+pub(crate) mod found_playlists;
+pub(crate) mod found_playlists_view;
 pub(crate) mod group;
 pub(crate) mod group_head;
 pub(crate) mod group_view;
@@ -25,6 +27,8 @@ pub(crate) mod vocab;
 pub(crate) mod auto_export_msg;
 
 pub(crate) use field::*;
+pub(crate) use found_playlists::*;
+pub(crate) use found_playlists_view::*;
 pub(crate) use group::*;
 pub(crate) use group_head::*;
 pub(crate) use group_view::*;

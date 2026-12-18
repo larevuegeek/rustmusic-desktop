@@ -55,12 +55,16 @@ pub struct Views {
     pub device_details: Option<crate::models::settings::DeviceDetails>,
     /// La recherche de pochette chez Deezer.
     pub cover_search: Option<crate::models::albums::CoverSearch>,
+    /// La fenêtre « Séparer l'album ».
+    pub album_split: Option<crate::models::albums::AlbumSplit>,
+    /// La fenêtre « Playlists trouvées ».
+    pub found_playlists: Option<crate::models::playlists::FoundPlaylists>,
+    /// Les fichiers tirés au-dessus de la fenêtre.
+    pub file_drop: Option<crate::models::file_drop::FileDrop>,
     /// Le mode sélection des listes de morceaux.
     pub selection: Option<crate::models::tracks::Selection>,
-    /// Chemins envoyés à l'atelier de tags par la barre de sélection.
+    /// Chemins à verser dans la sélection de l'atelier à son ouverture (banc d'essai).
     pub workshop_paths: Option<Vec<String>>,
-    /// Nom de ce qui a envoyé ces chemins (le dossier), sinon « la sélection ».
-    pub workshop_source: Option<String>,
     /// Cartes de soutien et de mise à jour.
     pub banners: crate::models::layout::Banners,
     /// Le choix des colonnes du tableau des morceaux.
@@ -88,14 +92,21 @@ pub struct Views {
     pub tags: Option<crate::models::tags::WorkshopPage>,
     /// L'inventaire « À corriger » de l'atelier vide.
     pub tag_audit: crate::models::tags::TagAudit,
+    /// La sélection et la catégorie ouverte de l'atelier.
+    pub workshop: crate::models::tags::Workshop,
     /// Image agrandie : pochette du lecteur, d'un album, portrait d'un artiste.
     pub zoom: Option<crate::models::layout::ZoomedImage>,
     /// Menu du clic droit sur l'image agrandie.
     pub cover_menu: Option<crate::models::tracks::TrackMenuAt>,
     /// Menu du clic droit sur l'en-tête d'une colonne du tableau des morceaux.
     pub column_menu: Option<crate::models::tracks::ColumnMenu>,
+    pub tab_menu: Option<crate::models::layout::TabMenu>,
+    /// Le menu des qualités d'un album ou d'un titre.
+    pub version_menu: Option<crate::models::quality::VersionMenu>,
     /// Titres à venir bâtis dans le volet de la file (ou celui du mini-lecteur).
     pub queue_window: crate::models::shared::ListWindow,
+    /// Titres précédents de la file.
+    pub queue_past: crate::models::player::QueuePast,
     /// Le menu contextuel d'un morceau ouvert.
     pub track_menu: Option<crate::models::tracks::TrackMenu>,
     /// Le menu d'une collection (album, genre, playlist) ouvert.

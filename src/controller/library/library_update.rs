@@ -4,7 +4,9 @@ use crate::models::library::*;
 use crate::app::music_app::MusicApp;
 use crate::models::app::Route;
 use crate::models::app::Section;
+use crate::app::platform::app_state::AppState;
 use crate::commands::library::library_command;
+use crate::service::playlist::found_playlists;
 use crate::models::app::ScanProgress;
 
 /// Le menu « Gérer » d'une bibliothèque ouvert depuis la barre latérale.
@@ -15,14 +17,16 @@ impl MusicApp {
     pub(crate) fn load_library_dirs(&mut self) {
         let Some(id) = self.data.library_id else {
             self.data.library_dirs.clear();
+            self.data.found_playlists = 0;
             return;
         };
         let app = self.backend.app.clone();
         self.backend.call(
-            async move { library_command::get_library_dirs(app.state(), id).await },
-            move |me, dirs| {
+            async move { (library_command::get_library_dirs(app.state(), id).await, found_playlists::count(&app.state::<AppState>().pool, id).await) },
+            move |me, (dirs, found)| {
                 if me.data.library_id == Some(id) {
                     me.data.library_dirs = dirs.unwrap_or_default();
+                    me.data.found_playlists = found;
                 }
                 true
             },
@@ -112,6 +116,7 @@ impl MusicApp {
                     },
                 );
             }
+            LibraryMsg::FoundPlaylists(id) => return self.found_playlists_update(crate::models::playlists::FoundPlaylistsMsg::Open(id)),
             LibraryMsg::CheckArtists => return self.artist_check_update(crate::models::artists::ArtistCheckMsg::Start),
             LibraryMsg::MakeDefault(id) => {
                 let app = self.backend.app.clone();

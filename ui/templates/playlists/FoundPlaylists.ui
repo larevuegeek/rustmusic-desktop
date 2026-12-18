@@ -1,0 +1,38 @@
+{#if let Some(v) = &self.found_playlists_view()}
+<div class="absolute inset-0 z-[70] flex items-center justify-center p-6 animate-[popin-fade-in_150ms_linear]" data-exit="popin-fade-out 150ms linear">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm cursor-default" onclick={Msg::FoundPlaylists(FoundPlaylistsMsg::Close)}></div>
+    <div class="relative w-full max-w-[760px] max-h-[88vh] flex flex-col overflow-hidden rounded-3xl text-(--rg-tx) bg-(--rg-bg) border border-(--rg-bd2) shadow-[0_24px_60px_-12px_rgba(0,0,0,0.3)] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] animate-[popin-scale-in_180ms_cubic-bezier(0.33,1,0.68,1)]"
+         data-exit="popin-scale-out 180ms cubic-bezier(0.33, 1, 0.68, 1)" role="group" aria-label={v.title.as_str()}>
+        <div class="shrink-0 flex items-center gap-4 pt-6 pb-4 pl-7 pr-5.5">
+            <div class="shrink-0 w-13 h-13 rounded-[15px] flex items-center justify-center border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx)"><Icon icon="lucide:list-music" width={24} /></div>
+            <div class="flex-1 min-w-0">
+                <h2 class="m-0 truncate text-[23px] leading-[1.2] font-extrabold tracking-[-0.022em]">{v.title}</h2>
+                <p class="m-0 mt-1 truncate text-[14.5px] text-(--rg-mu)">{v.subtitle}</p>
+            </div>
+            <button class="shrink-0 w-10 h-10 rounded-full flex items-center justify-center cursor-pointer text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors" aria-label={t("common.close")}
+                    onclick={Msg::FoundPlaylists(FoundPlaylistsMsg::Close)}><Icon icon="lucide:x" width={18} /></button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto px-3 pb-3" role="group" aria-label={t("found_playlists.group")}>
+            {#if v.loading}
+                <div class="h-40 flex items-center justify-center gap-2.5 text-[14.5px] text-(--rg-mu)"><div class="flex animate-spin"><Icon icon="lucide:loader-2" width={18} /></div><div>{t("found_playlists.reading")}</div></div>
+            {/if}
+            {#each v.rows as row (row.id)}
+                {@include "FoundPlaylistRow.ui"}
+            {/each}
+        </div>
+        <div class="shrink-0 min-h-18 flex items-center gap-3 py-3.5 pl-7 pr-5.5 border-t border-(--rg-bd) bg-(--rg-carte)">
+            <p class="m-0 flex-1 min-w-0 text-[13.5px] leading-[1.45] text-(--rg-mu)">{t("found_playlists.note")}</p>
+            <button class="shrink-0 h-11 px-4.5 rounded-full flex items-center text-[14.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
+                    onclick={Msg::FoundPlaylists(FoundPlaylistsMsg::Close)}><div>{t("found_playlists.later")}</div></button>
+            {#if v.importing}
+                <div class="shrink-0 h-11 px-6 rounded-full flex items-center gap-2 text-[14.5px] font-bold whitespace-nowrap bg-(--rg-g) text-(--rg-on-g) opacity-60"><div class="flex animate-spin"><Icon icon="lucide:loader-2" width={16} /></div><div>{v.confirm}</div></div>
+            {:else if v.ready}
+                <button class="shrink-0 h-11 px-6 rounded-full flex items-center text-[14.5px] font-bold whitespace-nowrap cursor-pointer bg-(--rg-g) text-(--rg-on-g) shadow-[0_8px_20px_-6px_rgba(34,197,94,0.5)] hover:brightness-110 transition"
+                        onclick={Msg::FoundPlaylists(FoundPlaylistsMsg::Import)}><div>{v.confirm}</div></button>
+            {:else}
+                <div class="shrink-0 h-11 px-6 rounded-full flex items-center text-[14.5px] font-bold whitespace-nowrap bg-(--rg-s2) text-(--rg-mu2)"><div>{v.confirm}</div></div>
+            {/if}
+        </div>
+    </div>
+</div>
+{/if}

@@ -1,0 +1,18 @@
+<button class="w-full min-h-19 px-4 py-2.5 rounded-[14px] flex items-center gap-4 text-left transition-colors" class:found-row={!row.empty} role="checkbox" aria-checked={row.on} aria-label={row.name.as_str()} disabled={row.empty}
+        onclick={Msg::FoundPlaylists(FoundPlaylistsMsg::Toggle(row.id))}>
+    {#if row.on}
+        <div class="shrink-0 w-5.5 h-5.5 rounded-[7px] flex items-center justify-center bg-(--rg-g) text-(--rg-on-g)"><Icon icon="lucide:check" width={15} /></div>
+    {:else}
+        <div class="shrink-0 w-5.5 h-5.5 rounded-[7px] border-[1.5px] border-(--rg-mu)" class:opacity-50={row.empty}></div>
+    {/if}
+    <div class="shrink-0 w-13.5 h-13.5 rounded-[11px] overflow-hidden"><CoverTile covers={row.covers.clone()} icon={if row.empty { "lucide:list-x" } else { "lucide:list-music" }} icon_size={22.} /></div>
+    <div class="flex-1 min-w-0">
+        <div class="truncate text-base font-bold">{row.name}</div>
+        <div class="mt-0.5 truncate text-[13px] text-(--rg-mu)" title={row.file.as_str()}>{row.file}</div>
+    </div>
+    <div class="shrink-0 flex flex-col items-end">
+        <div class="text-[14.5px] font-semibold">{row.count}</div>
+        <div class="mt-0.5 text-[13px] text-(--rg-mu)" class:found-partial={!row.complete}>{row.state}</div>
+        <div class="mt-1.5 w-30 h-1 rounded-full overflow-hidden bg-(--rg-bd2)"><div class="h-1 rounded-full bg-(--rg-g)" class:found-partial-bar={!row.complete} style:width={Length::Percent(row.share)}></div></div>
+    </div>
+</button>

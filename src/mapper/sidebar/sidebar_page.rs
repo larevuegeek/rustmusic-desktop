@@ -17,8 +17,20 @@ pub const DRAG_PLAYLISTS: u64 = 0x5b_02;
 /// Groupe de glisser-déposer des tuiles de navigation (mode édition).
 pub const DRAG_TILES: u64 = 0x5b_03;
 
+/// Groupe de glisser-déposer des onglets dans les réglages.
+pub const DRAG_TABS: u64 = 0x5b_04;
+
+/// Poignée d'un onglet dans les réglages : l'ancre de son menu.
+pub fn tab_grip(key: &str) -> String {
+    format!("settings.tab.{key}")
+}
+
 impl MusicApp {
     /// Les onglets masqués que le mode édition des tuiles propose de rajouter.
+    pub fn sidebar_tiles(&self) -> Vec<crate::models::home::Tile> {
+        crate::mapper::home::home_genres::tiles(&self.data, self.route()).0
+    }
+
     pub fn sidebar_hidden_tiles(&self) -> Vec<crate::models::home::Tile> {
         crate::mapper::home::home_genres::hidden_tiles(&self.data, self.route())
     }
@@ -178,6 +190,37 @@ impl MusicApp {
                 Section::Pins => self.data.library_id.is_some(),
             })
             .collect()
+    }
+
+    /// Repliée, la barre n'aurait rien à montrer : ni bouton, ni onglet, ni section.
+    pub fn sidebar_empty_when_collapsed(&self) -> bool {
+        let data = &self.data;
+        // Bouton du haut masqué : celui qui la déplie est dans la barre (#89).
+        if !self.visible("show_top_sidebar_toggle") || self.tabs_in_sidebar() {
+            return false;
+        }
+        let sources = crate::mapper::home::sources(data);
+        if sources.len() > 1 {
+            return false;
+        }
+        let source = sources.get(self.source).and_then(|s| s.id);
+        let library = crate::mapper::home::libraries(data, source).iter().any(|b| Some(b.id) == data.library_id);
+        if library && self.visible("show_collapsed_library") {
+            return false;
+        }
+        if ["show_collapsed_folders", "show_collapsed_rescan", "show_collapsed_profile"].iter().any(|k| self.visible(k)) {
+            return false;
+        }
+        !self.sidebar_sections().into_iter().any(|s| match s {
+            Section::Playlists => !crate::mapper::home::sidebar_playlists(data, self.route()).is_empty(),
+            Section::Online => self.podcasts_enabled() || self.radios_enabled(),
+            Section::Pins => !self.sidebar_pins(PinKind::Album).is_empty() || !self.sidebar_pins(PinKind::Artist).is_empty(),
+        })
+    }
+
+    /// Repliée et vide, la barre disparaît : le bouton du haut la rouvre.
+    pub fn sidebar_gone(&self) -> bool {
+        self.sidebar_collapsed && !self.route().is_full_page() && self.sidebar_empty_when_collapsed()
     }
 
     /// Les podcasts épinglés, par titre.

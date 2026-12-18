@@ -1,5 +1,5 @@
-{#if let Some((count, start, on_range)) = table.window}
-    <k-virtual-grid count={count} start={start} onrange={move |r| on_range(r)} class="grid grid-cols-1 pt-1.5" style:vars={table.width_vars()}>
+{#if let Some((count, start, section)) = table.window}
+    <k-virtual-grid count={count} start={start} onrange={move |r| Msg::Row(RowMsg::Range(section, r))} class="grid grid-cols-1 pt-1.5" style:vars={table.width_vars()}>
         {@include "TrackRowsEach.ui"}
     </k-virtual-grid>
 {:else}

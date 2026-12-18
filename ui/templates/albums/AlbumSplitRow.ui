@@ -1,0 +1,11 @@
+<button class="w-full h-10 min-w-0 px-2.5 flex items-center gap-2.5 rounded-[10px] text-left cursor-pointer transition-colors hover:bg-(--rg-s2)"
+        class:rg-picked={row.on} role="checkbox" aria-checked={row.on} onclick={Msg::AlbumSplit(AlbumSplitMsg::Toggle(row.i))}>
+    {#if row.on}
+        <div class="shrink-0 w-4.5 h-4.5 rounded-md flex items-center justify-center bg-(--rg-g) text-(--rg-on-g)"><Icon icon="lucide:check" width={13} /></div>
+    {:else}
+        <div class="shrink-0 w-4.5 h-4.5 rounded-md border-[1.5px] border-(--rg-bd2)"></div>
+    {/if}
+    <div class="shrink-0 w-5 text-right text-[13px] text-(--rg-mu2)">{row.number}</div>
+    <div class="flex-1 min-w-0 truncate text-[13.5px] font-medium text-(--rg-tx)">{row.title}</div>
+    <div class="shrink-0 max-w-[38%] truncate text-[12.5px] text-(--rg-mu2)">{row.side}</div>
+</button>

@@ -9,10 +9,8 @@ use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Msg;
 use crate::models::app::Route;
-use crate::mapper::albums::hires_label;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
-use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumItem;
 use crate::models::artists::ArtistItem;
 use crate::mapper::tracks::format_bitrate;
@@ -64,7 +62,7 @@ pub fn sort_tracks(tracks: &mut [TrackListRow], key: &str, asc: bool) {
     tracks.sort_by(|a, b| {
         let (va, vb) = (read(a), read(b));
         let order = match (&va, &vb) {
-            (None, None) => return std::cmp::Ordering::Equal,
+            (None, None) => std::cmp::Ordering::Equal,
             (None, _) => return std::cmp::Ordering::Greater,
             (_, None) => return std::cmp::Ordering::Less,
             (Some(x), Some(y)) if numeric => {
@@ -73,8 +71,18 @@ pub fn sort_tracks(tracks: &mut [TrackListRow], key: &str, asc: bool) {
             }
             (Some(x), Some(y)) => natural_cmp(x, y),
         };
-        if asc { order } else { order.reverse() }
+        if asc { order } else { order.reverse() }.then_with(|| track_tiebreak(a, b))
     });
+}
+
+/// Départage commun : artiste, album, disque, piste, puis l'id (ordre stable).
+pub fn track_tiebreak(a: &TrackListRow, b: &TrackListRow) -> std::cmp::Ordering {
+    let text = |v: &Option<String>| v.clone().unwrap_or_default();
+    natural_cmp(&text(&a.artist), &text(&b.artist))
+        .then_with(|| natural_cmp(&text(&a.album), &text(&b.album)))
+        .then(a.disc_number.cmp(&b.disc_number))
+        .then(a.track_number.unwrap_or(i32::MAX).cmp(&b.track_number.unwrap_or(i32::MAX)))
+        .then_with(|| a.id.cmp(&b.id))
 }
 
 /// La meilleure piste de l'album, son palier et sa fiche.
@@ -172,7 +180,7 @@ pub fn album_item(a: &AlbumListRow) -> AlbumItem {
         artist: if a.artist.is_empty() { t("albums_view.unknown_artist") } else { a.artist.clone() },
         year: a.year.map(|y| y.to_string()).unwrap_or_default(),
         cover: a.cover_url.clone(),
-        hires: hires_label(a.max_bits, a.max_sample_rate),
+        versions: a.versions.iter().map(|(tier, text)| (crate::mapper::quality::version_menu::tier_tone(*tier), text.clone())).collect(),
         tracks: if n == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &n.to_string())]) },
         tracks_n: n.to_string(),
         tracks_label: t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }),
@@ -191,6 +199,11 @@ impl crate::models::albums::AlbumItem {
 }
 
 impl crate::models::albums::AlbumTrack {
+    /// Ancre du menu des qualités de la ligne.
+    pub fn version_id(&self) -> String {
+        format!("album.version.{}", self.i)
+    }
+
     /// Ancre du menu « … » de la ligne.
     pub fn more_id(&self) -> String {
         format!("album.more.{}", self.i)
@@ -272,7 +285,7 @@ impl MusicApp {
         }
         genres.truncate(4);
 
-        let playing = self.data.player.path.as_deref();
+        let playing = self.data.playing_in(&sorted);
         let density = self.row_density();
         let item = |i: usize, x: &TrackListRow, position: Option<usize>| AlbumTrack {
             i,
@@ -286,22 +299,26 @@ impl MusicApp {
             title: x.title.clone(),
             invite: x.artist.clone().filter(|a| *a != album.artist),
             duration: x.duration.map(intl::clock).unwrap_or_default(),
-            liked: self.data.liked.contains(&x.path),
+            liked: self.data.is_liked(&x.path),
             in_progress: playing == Some(x.path.as_str()),
             cloud: self.cloud_mark(&x.path),
             unreachable: self.track_unreachable(&x.path),
             artwork: !self.views.without_artwork,
             mark: false,
             density,
+            version: self.data.version_mark(x),
+            path: x.path.clone(),
         };
         // Disque par disque dans l'ordre du disque ; colonnes lues de haut en bas.
         let by_disc = page.sort.is_none();
-        let cols = self.row_columns();
-        let discs = disc_groups(&sorted, by_disc)
+        let mut before = 0;
+        let discs = if grid { disc_groups(&sorted, by_disc) } else { Vec::new() }
             .into_iter()
-            .map(|(n, indices)| {
-                let rows: Vec<AlbumTrack> = indices.into_iter().map(|i| item(i, &sorted[i], by_disc.then_some(i + 1))).collect();
-                Disc { n, label: t_with("album_view.disc", &[("n", &n.to_string())]), columns: split_columns(rows, cols) }
+            .enumerate()
+            .map(|(section, (n, indices))| {
+                let rows = self.row_grid(&page.windows, section, before, indices.len(), |k| item(indices[k], &sorted[indices[k]], by_disc.then_some(indices[k] + 1)));
+                before += indices.len();
+                Disc { n, label: t_with("album_view.disc", &[("n", &n.to_string())]), rows }
             })
             .collect();
         let arrow = |k: &str| {
@@ -316,7 +333,7 @@ impl MusicApp {
             SortChoice { key: "title", label: t("album_view.sort_title"), active: page.sort.as_deref() == Some("title"), arrow: arrow("title") },
             SortChoice { key: "duration", label: t("album_view.sort_duration"), active: page.sort.as_deref() == Some("duration"), arrow: arrow("duration") },
         ];
-        let table = (!grid).then(|| self.track_table(&sorted, false, page.sort.as_deref(), page.asc, page.sort.is_none()));
+        let table = (!grid).then(|| self.section_table(&page.windows, (0, 0), &sorted, page.sort.as_deref(), page.asc, page.sort.is_none()));
 
         let (date, label) = details(tracks);
         let output = date
@@ -385,6 +402,8 @@ impl MusicApp {
             tint,
             type_label: t(&format!("album_view.type_{type_key}")),
             quality: best_quality(tracks),
+            version: self.album_version(&page.id),
+            only_note: self.only_note(tracks),
             title: album.title.clone(),
             title_long: album.title.chars().count() > 40,
             artist: if album.artist.is_empty() { t("album_view.unknown_artist") } else { album.artist.clone() },
@@ -396,7 +415,7 @@ impl MusicApp {
             weight: if weight > 0 { karbon_ui::intl::bytes(weight as u64) } else { String::new() },
             count_n: intl::number(nb),
             count_label,
-            liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.liked.contains(&x.path)),
+            liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.is_liked(&x.path)),
             genres,
             sorts,
             multi: tracks.len() > 1,
@@ -420,7 +439,7 @@ impl MusicApp {
         let Some(v) = self.album_view() else { return Vec::new() };
         let mut paths: Vec<String> = v.cover.into_iter().chain(v.artist_portrait).collect();
         for d in &v.discs {
-            paths.extend(d.columns.iter().flatten().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
+            paths.extend(d.rows.rows.iter().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
         }
         if let Some(table) = &v.table {
             paths.extend(table.rows.iter().filter_map(|r| r.cover.as_deref().map(crate::app::resources::assets::small_key)));

@@ -32,15 +32,9 @@
     </div>
 
     <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3 border-t border-(--rg-line)">
-        <div class="flex flex-wrap items-center gap-2.5">
-            <SearchField class="w-65 @max-4xl:flex-1 min-w-36" value={self.views.playlists.search.clone()} placeholder={pv.placeholder.clone()}
-                         clear_label={t("genres_view.clear_filters")} field={Field::PlaylistsSearch} />
-            <SegmentedControl subtle label={t("playlists_view.kind")} options={pv.kinds.clone()} />
-            <div class="flex-1"></div>
-            <MenuSelect anchor="playlists.sort" open={self.popup("playlists.sort")} label={pv.sort_label.clone()} icon={pv.sort_icon} options={pv.sorts.clone()} />
-            <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
-            <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={pv.views.clone()} />
-        </div>
+        <ListToolbar bar={self.list_bar(Some((self.views.playlists.search.clone(), pv.placeholder.clone(), t("genres_view.clear_filters"), Field::PlaylistsSearch)), self.menu_sort("playlists.sort", pv.sort_label.clone(), pv.sort_icon, pv.sorts.clone()), pv.views.clone(), self.views.view_mode == ViewMode::Grid)}>
+            <div slot="gauche" class="flex items-center"><SegmentedControl subtle label={t("playlists_view.kind")} options={pv.kinds.clone()} /></div>
+        </ListToolbar>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pt-2 pb-16">
@@ -48,7 +42,7 @@
             <EmptyResult message={t("playlists_view.no_match")} clear_label={t("genres_view.clear_filters")} onclear={Some(Msg::Playlists(PlaylistsMsg::ClearFilters))} />
         {:else}
             {#if self.views.view_mode == ViewMode::Grid}
-                <div class="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-6 pt-2">
+                <div class="grid  gap-x-5 gap-y-6 pt-2" class:cards-s={self.card_size() == 0} class:cards-176={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                     {#each pv.shortcuts as p (p.key.as_str())}{@include "PlaylistTile.ui"}{/each}
                     {#each pv.groups as (k, g) (k)}
                         {#if let Some(title) = &g.0}

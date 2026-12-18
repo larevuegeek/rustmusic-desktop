@@ -8,4 +8,8 @@ pub struct Toast {
     pub message: Option<String>,
     /// Texte technique d'une erreur, en petit sous le message.
     pub detail: Option<String>,
+    /// Un bouton (« Annuler ») et son message.
+    pub action: Option<(String, crate::models::app::Msg)>,
+    /// Pochette à gauche du texte.
+    pub cover: Option<String>,
 }

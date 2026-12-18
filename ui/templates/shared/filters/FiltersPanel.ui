@@ -22,12 +22,14 @@
                 <div class="text-[12px] text-(--rg-mu)">{fv.live}</div>
             </div>
             <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pb-3.5" style:max_height={self.genres_popup_room()}>
-                <div class="px-5 pt-3 flex gap-1.5">
-                    {#each fv.toggles as (i, w) (i)}
-                        {@include "ToggleTile.ui"}
-                    {/each}
-                </div>
-                {#if fv.by_album}
+                {#if !fv.toggles.is_empty()}
+                    <div class="px-5 pt-3 flex gap-1.5">
+                        {#each fv.toggles as (i, w) (i)}
+                            {@include "ToggleTile.ui"}
+                        {/each}
+                    </div>
+                {/if}
+                {#if fv.genre_shown}
                     <div class="px-5 pt-4">
                         <div class="mb-2 flex items-baseline justify-between gap-2.5">
                             <div class="text-[12px] font-semibold text-(--rg-mu)">{t("albums_view.genres")}</div>
@@ -87,6 +89,21 @@
                                 <div class="flex shrink-0"><Icon icon="material-symbols:expand-more-rounded" width={19} /></div>
                             </button>
                         {/if}
+                        {#if let Some(u) = &fv.untagged}
+                            {#if u.on}
+                                <button class="mt-1.5 w-full h-9 px-3 flex items-center gap-2.5 rounded-[10px] text-[13px] font-semibold text-left cursor-pointer bg-(--rg-gbg) text-(--rg-tx)" role="checkbox" aria-checked="true" title={u.detail.as_str()} onclick={u.msg.clone()}>
+                                    <div class="w-4 h-4 shrink-0 flex items-center justify-center rounded-[5px] bg-(--rg-g) text-(--rg-on-g)"><Icon icon="material-symbols:check-rounded" width={13} /></div>
+                                    <div class="flex-1 min-w-0 truncate">{u.label}</div>
+                                    <div class="text-[11px] font-medium tabular-nums text-(--rg-mu)">{u.count}</div>
+                                </button>
+                            {:else}
+                                <button class="mt-1.5 w-full h-9 px-3 flex items-center gap-2.5 rounded-[10px] text-[13px] font-semibold text-left cursor-pointer transition-colors text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-s2)" role="checkbox" aria-checked="false" title={u.detail.as_str()} onclick={u.msg.clone()}>
+                                    <div class="w-4 h-4 shrink-0 rounded-[5px] border-[1.5px] border-(--rg-bd2)"></div>
+                                    <div class="flex-1 min-w-0 truncate">{u.label}</div>
+                                    <div class="text-[11px] font-medium tabular-nums text-(--rg-mu)">{u.count}</div>
+                                </button>
+                            {/if}
+                        {/if}
                     </div>
                 {/if}
                 {#if !fv.decades.is_empty()}
@@ -97,6 +114,56 @@
                                 {@include "DecadeChip.ui"}
                             {/each}
                         </div>
+                    </div>
+                {/if}
+                {#if !fv.years.is_empty()}
+                    <div class="px-5 pt-4">
+                        <div class="mb-2 flex items-baseline justify-between gap-2.5">
+                            <div class="text-[12px] font-semibold text-(--rg-mu)">{t("albums_view.years")}</div>
+                            {#if fv.year_on}
+                                <div class="text-[12px] font-bold text-(--rg-gtx)">{fv.year_sum}</div>
+                            {:else}
+                                <div class="text-[12px] font-bold text-(--rg-mu)">{fv.year_sum}</div>
+                            {/if}
+                        </div>
+                        {#if fv.year_open}
+                            <button class="w-full h-10.5 px-3 flex items-center gap-2.5 rounded-[10px] text-left cursor-pointer bg-(--rg-s2) text-(--rg-mu)" aria-expanded="true" onclick={fv.year_msg.clone()}>
+                                <div class="flex shrink-0"><Icon icon="material-symbols:calendar-month-outline-rounded" width={17} /></div>
+                                {#if fv.year_on}
+                                    <div class="flex-1 min-w-0 truncate text-[13px] font-semibold text-(--rg-tx)">{fv.year_field}</div>
+                                {:else}
+                                    <div class="flex-1 min-w-0 truncate text-[13px]">{fv.year_field}</div>
+                                {/if}
+                                <div class="flex shrink-0"><Icon icon="material-symbols:expand-less-rounded" width={19} /></div>
+                            </button>
+                            <div class="mt-1.5 h-41 overflow-y-auto scrollbar-app p-1 flex flex-col rounded-[10px] border border-(--rg-bd) bg-(--rg-s2)">
+                                {#each fv.years as (i, x) (i)}
+                                    {#if x.on}
+                                        <button class="shrink-0 w-full h-8 px-2 flex items-center gap-2.5 rounded-[7px] text-[13px] font-semibold text-left cursor-pointer text-(--rg-tx)" role="checkbox" aria-checked="true" onclick={x.msg.clone()}>
+                                            <div class="w-4 h-4 shrink-0 flex items-center justify-center rounded-[5px] bg-(--rg-g) text-(--rg-on-g)"><Icon icon="material-symbols:check-rounded" width={13} /></div>
+                                            <div class="flex-1 min-w-0 truncate tabular-nums">{x.label}</div>
+                                            <div class="text-[11px] font-medium tabular-nums text-(--rg-mu)">{x.count}</div>
+                                        </button>
+                                    {:else}
+                                        <button class="shrink-0 w-full h-8 px-2 flex items-center gap-2.5 rounded-[7px] text-[13px] font-semibold text-left cursor-pointer transition-colors text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-carte)" role="checkbox" aria-checked="false" onclick={x.msg.clone()}>
+                                            <div class="w-4 h-4 shrink-0 rounded-[5px] border-[1.5px] border-(--rg-bd2)"></div>
+                                            <div class="flex-1 min-w-0 truncate tabular-nums">{x.label}</div>
+                                            <div class="text-[11px] font-medium tabular-nums text-(--rg-mu)">{x.count}</div>
+                                        </button>
+                                    {/if}
+                                {/each}
+                            </div>
+                        {:else}
+                            <button class="w-full h-10.5 px-3 flex items-center gap-2.5 rounded-[10px] text-left cursor-pointer transition-colors bg-(--rg-s2) text-(--rg-mu) hover:text-(--rg-tx)" aria-expanded="false" onclick={fv.year_msg.clone()}>
+                                <div class="flex shrink-0"><Icon icon="material-symbols:calendar-month-outline-rounded" width={17} /></div>
+                                {#if fv.year_on}
+                                    <div class="flex-1 min-w-0 truncate text-[13px] font-semibold text-(--rg-tx)">{fv.year_field}</div>
+                                {:else}
+                                    <div class="flex-1 min-w-0 truncate text-[13px]">{fv.year_field}</div>
+                                {/if}
+                                <div class="flex shrink-0"><Icon icon="material-symbols:expand-more-rounded" width={19} /></div>
+                            </button>
+                        {/if}
                     </div>
                 {/if}
                 {#if !fv.types.is_empty()}

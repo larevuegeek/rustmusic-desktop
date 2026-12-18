@@ -21,6 +21,17 @@ fn split_path(path_part: &str) -> (&str, &str) {
     }
 }
 
+/// Un album séparé d'un autre du même dossier (#108) : `<dossier>#split/2`.
+pub const SPLIT_MARKER: &str = "#split/";
+
+/// (dossier, suffixe) ; suffixe vide pour un album ordinaire.
+pub fn split_dir(album_dir: &str) -> (&str, &str) {
+    match album_dir.rfind(SPLIT_MARKER) {
+        Some(i) if album_dir[i + SPLIT_MARKER.len()..].parse::<u32>().is_ok() => album_dir.split_at(i),
+        _ => (album_dir, ""),
+    }
+}
+
 /// Le dossier de l'album pour le fichier donné. Vide si le chemin n'en a pas.
 pub fn album_root(path_part: &str) -> String {
     let (folder, _) = split_path(real_path(path_part));
@@ -45,6 +56,13 @@ mod tests {
             album_root(r"S:\Musique\Daft Punk\1997 - Homework\01.flac"),
             r"S:\Musique\Daft Punk\1997 - Homework"
         );
+    }
+
+    #[test]
+    fn a_split_album_remembers_its_folder() {
+        assert_eq!(split_dir(r"S:\M\Hits#split/2"), (r"S:\M\Hits", "#split/2"));
+        assert_eq!(split_dir(r"S:\M\Hits"), (r"S:\M\Hits", ""));
+        assert_eq!(split_dir("/m/a#split/b"), ("/m/a#split/b", ""));
     }
 
     #[test]

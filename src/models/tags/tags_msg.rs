@@ -31,9 +31,22 @@ pub enum TagsMsg {
     Number,
     FillAlbumArtist,
     Leave,
-    /// Inventaire : verser une catégorie dans l'atelier, relancer l'analyse.
+    /// Inventaire : ouvrir une catégorie, relancer l'analyse.
     AuditPick(usize),
     AuditRefresh,
+    /// Montrer la sélection ; replier ou ouvrir le volet ; vider la sélection ; y verser
+    /// les fichiers cochés de la catégorie ; y verser un album à revoir.
+    Basket,
+    Rail,
+    Clear,
+    AddToBasket,
+    AddAlbum(String),
+    /// Recherche de la sélection : ouverte, saisie, touche, résultat ajouté, fermée.
+    SearchOpen,
+    SearchInput(String),
+    SearchKey(karbon_ui::ui::runtime::Key),
+    SearchAdd(usize),
+    SearchClose,
     KeepEditing,
     NoticeEnd(u64),
     /// Éléments à bâtir, demandés par la grille fenêtrée (`onrange`).

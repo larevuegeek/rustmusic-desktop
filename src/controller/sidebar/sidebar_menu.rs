@@ -53,15 +53,17 @@ impl MusicApp {
             ItemMsg::Play => {
                 let app = self.backend.app.clone();
                 let (kind, library, id) = (m.kind, m.library_id, m.id);
+                let cards = self.data.versions.cards_of(&id);
                 self.backend.call(
                     async move {
                         match kind {
-                            PinKind::Album => library_command::get_tracks_by_album(app.state(), library, id).await,
+                            PinKind::Album => Ok(crate::controller::quality::versions::album_files(&app, library, cards).await),
                             PinKind::Artist => library_command::get_tracks_by_artist(app.state(), library, id).await,
                         }
                     },
                     |me, r| match r {
                         Ok(tracks_list) if !tracks_list.is_empty() => {
+                            let tracks_list = me.data.versions.shown(tracks_list, None);
                             let first = tracks_list[0].path.clone();
                             me.play_tracks_view(tracks_list, &first);
                             true

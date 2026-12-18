@@ -20,8 +20,6 @@
                 <Icon icon="material-symbols:arrow-back-rounded" width={20} />
                 <div>{t("artist_view.back")}</div>
             </button>
-            <div class="flex-1"></div>
-            {@include "../shared/inputs/ViewSwitch.ui"}
         </div>
 
         <div class="relative flex flex-wrap items-end gap-8 pt-3 pb-7">
@@ -118,27 +116,13 @@
                 <div class="text-[13px] text-(--rg-mu)">{av.subtitle}</div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 pt-1 pb-3.5">
-                <div class="mr-auto flex gap-1 text-[13px] text-(--rg-mu)">
+            <div class="pt-1 pb-3.5">
+                <ListToolbar bar={self.detail_bar(self.detail_sort("artist.sort", &av.sorts, |k| Msg::Artist(ArtistMsg::Sort(k))), false).with_covers(self.views.view_mode == ViewMode::Grid, self.views.artist_artwork, Msg::Artist(ArtistMsg::Covers))}>
+                    <div slot="gauche" class="flex flex-wrap items-center gap-2.5">
+                <div class="flex gap-1 text-[13px] text-(--rg-mu)">
                     <div class="font-semibold text-(--rg-tx2)">{av.tracks_n.0}</div>
                     <div>{av.tracks_n.1}</div>
                     {#if !av.duration.is_empty()}<div>· {av.duration}</div>{/if}
-                </div>
-                <div class="flex shrink-0 p-0.75 rounded-[10px] border bg-(--rg-carte) border-(--rg-bd)" role="radiogroup" aria-label={t("common.sort")}>
-                    {#each av.sorts as s (s.key)}
-                        {#if s.active}
-                            <button role="radio" aria-checked="true" class="flex items-center justify-center gap-1 rounded-[7px] text-[13px] font-semibold cursor-pointer whitespace-nowrap h-7 px-3 bg-(--rg-s2) text-(--rg-tx)"
-                                    onclick={Msg::Artist(ArtistMsg::Sort(s.key.to_string()))}>
-                                <div>{s.label}</div>
-                                {#if let Some(a) = &s.arrow}<Icon icon={*a} width={14} />{/if}
-                            </button>
-                        {:else}
-                            <button role="radio" aria-checked="false" class="flex items-center justify-center gap-1 rounded-[7px] text-[13px] font-semibold cursor-pointer whitespace-nowrap h-7 px-3 text-(--rg-mu) hover:text-(--rg-tx)"
-                                    onclick={Msg::Artist(ArtistMsg::Sort(s.key.to_string()))}>
-                                <div>{s.label}</div>
-                            </button>
-                        {/if}
-                    {/each}
                 </div>
                 {#if let Some(open) = &av.all_open}
                     {#if *open}
@@ -147,15 +131,8 @@
                         <ToolbarButton icon="material-symbols:unfold-more-rounded" label={t("artist_view.expand_all")} onclick={Msg::Artist(ArtistMsg::ToggleAll)} />
                     {/if}
                 {/if}
-                <div class="flex items-center gap-2.5">
-                    {@include "../tracks/SelectionButtons.ui"}
-                    {#if self.views.view_mode == ViewMode::Grid}
-                        <DisplayMenu anchor="artist.display" open={self.popup("artist.display")} density={self.row_density()}
-                                     covers={Some(self.views.artist_artwork)} on_covers={Msg::Artist(ArtistMsg::Covers)} />
-                    {:else}
-                        <ToolbarButton icon="material-symbols:view-column-outline-rounded" label={t("album_view.columns")} title={t("tracks_view.columns")} onclick={Msg::Columns(ColumnsMsg::Open)} />
-                    {/if}
-                </div>
+                    </div>
+                </ListToolbar>
             </div>
 
             {#if !av.loading}
@@ -182,13 +159,7 @@
                     </div>
                 </div>
             {:else if self.views.view_mode == ViewMode::Grid}
-                <div class="flex gap-x-7 @max-[900px]:flex-col">
-                    {#each av.flat as (ci, column) (ci)}
-                        <div class="flex-1 @max-[900px]:flex-none flex flex-col gap-y-0.5 min-w-0">
-                            {#each column as track (track.i)}{@include "../albums/AlbumTrackRow.ui"}{/each}
-                        </div>
-                    {/each}
-                </div>
+                {#if let Some(grid) = &av.flat}{@include "../albums/AlbumTrackGrid.ui"}{/if}
             {:else}
                 {#if let Some(table) = &av.table}
                     {@include "../tracks/TrackTable.ui"}

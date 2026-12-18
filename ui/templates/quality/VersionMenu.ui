@@ -1,0 +1,38 @@
+{#if let Some(m) = &self.views.version_menu}
+{#if let Some(v) = self.version_menu_view()}
+{#if v.album}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="8" aria-label={v.hint.as_str()} onclose={Msg::Version(VersionMsg::Close)} class="rg-menu rg-versions w-89">
+        <div class="px-2.5 pt-1.5 pb-3">
+            <div class="truncate text-[15px] font-bold leading-[1.35] text-(--rg-tx)">{v.title}</div>
+            <div class="text-[12.5px] leading-[1.35] text-(--rg-mu)">{v.hint}</div>
+        </div>
+        <div class="flex flex-col gap-1">
+            {#each v.options as (i, o) (i)}
+                <button role="menuitemradio" aria-checked={o.active} class="w-full h-16 pl-2 pr-3.5 flex items-center gap-3 rounded-[13px] text-left cursor-pointer transition-colors version-option"
+                        class:version-active={o.active} onclick={Msg::Version(VersionMsg::Pick(i))}>
+                    <QualityPlate tier={o.tier} text={o.plate.clone()} size="lg" />
+                    <div class="flex-1 min-w-0">
+                        <div class="truncate text-[14.5px] font-bold leading-[1.35] text-(--rg-tx)">{o.name}</div>
+                        <div class="truncate text-[12.5px] leading-[1.35] text-(--rg-tx2)">{o.detail}</div>
+                    </div>
+                    <div class="shrink-0 text-[12.5px] tabular-nums text-(--rg-mu)">{o.size}</div>
+                    {#if o.active}<div class="shrink-0 flex" class:tick-dsd={o.tier == Tier::Dsd} class:tick-hires={o.tier == Tier::Hires} class:tick-lossless={o.tier == Tier::Lossless} class:tick-lossy={o.tier == Tier::Lossy}><Icon icon="material-symbols:check-rounded" width={20} /></div>{/if}
+                </button>
+            {/each}
+        </div>
+        <div class="mt-2 pt-2 pl-2.5 pr-1 flex items-center justify-between gap-3 border-t border-(--rg-bd) text-[12.5px] text-(--rg-mu)">
+            <div class="min-w-0 truncate">{v.preferred}</div>
+            <button role="menuitem" class="shrink-0 h-8 px-3 flex items-center rounded-[10px] font-semibold cursor-pointer transition-colors text-(--rg-gtx) hover:bg-(--rg-s2)" onclick={Msg::Version(VersionMsg::Settings)}><div>{t("versions.edit")}</div></button>
+        </div>
+    </k-popover>
+{:else if m.scope == VersionScope::Playing}
+    <k-popover anchor={m.at.anchor()} menu placement="top-start" offset="8" aria-label={v.hint.as_str()} onclose={Msg::Version(VersionMsg::Close)} class="rg-menu rg-versions-small w-66">
+        {@include "VersionChoices.ui"}
+    </k-popover>
+{:else}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-end" offset="6" aria-label={v.hint.as_str()} onclose={Msg::Version(VersionMsg::Close)} class="rg-menu rg-versions-small w-66">
+        {@include "VersionChoices.ui"}
+    </k-popover>
+{/if}
+{/if}
+{/if}

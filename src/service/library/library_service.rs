@@ -17,6 +17,7 @@ use crate::entity::library::library_dirs::{LibraryDir, LibraryDirCreate};
 use crate::entity::library::library_track::{LibraryTrack, LibraryTrackCreate};
 use crate::entity::library::library_track_artist::LibraryTrackArtistCreate;
 use crate::helper::files::reader::read_dir_deep_with_progress;
+pub use crate::helper::files::reader::Listing;
 use crate::helper::task::{Task, TaskToken};
 use crate::helper::library::thumbnail_helper::{migrate_old_thumbnails, thumbnail_saver};
 use crate::helper::string::string::{normalize_name, normalize_sort_name, plausible_year, split_artists};
@@ -36,9 +37,11 @@ use crate::entity::audio::audio_tags::AudioTags;
 use crate::entity::library::library_files::{LibraryFile, LibraryFileCreate};
 use crate::query::track::track_list_row::TrackListRow;
 use crate::service::library::album_folder::album_root;
+use crate::service::library::album_split;
 use crate::service::library::artist_split;
+use crate::service::playlist::found_playlists;
 use crate::service::library::cue_sheets::{Candidate, CueSheets, Lookup};
-use crate::service::library::cue_tracks;
+use crate::service::library::{cue_tracks, tag_check};
 use crate::core::cue::{resolve, sheet, virtual_path};
 use crate::repository::settings::settings_repository::SettingsRepository;
 
@@ -58,6 +61,34 @@ pub struct FileAnalysisResult {
     pub thumbnail_url: Option<String>,
     /// JSON gardé tel quel dans `library_cache.extra_tags` (bornes d'une piste CUE).
     pub extra_tags: Option<String>,
+}
+
+impl From<&FileAnalysisResult> for LibraryCacheCreate {
+    fn from(analysis: &FileAnalysisResult) -> Self {
+        let audio = &analysis.audio_file;
+        let tags = &audio.tags;
+        Self {
+            path: audio.path.clone(),
+            title: tags.title.clone(),
+            artist: tags.artist.clone(),
+            album: tags.album.clone(),
+            album_artist: tags.album_artist.clone(),
+            year: tags.year.clone(),
+            genre: tags.genre.clone(),
+            track_number: tags.track_number.map(|n| n as i32),
+            disc_number: tags.disc_number.map(|n| n as i32),
+            duration: Some(audio.duration as f64),
+            bitrate: Some(audio.bitrate as i32),
+            bits_per_sample: Some(audio.bits_per_sample as i32),
+            sample_rate: Some(audio.sample_rate as i32),
+            channels: Some(audio.channels as i32),
+            audio_format: Some(format!("{:?}", audio.audio_format)),
+            mime_type: None,
+            file_size: Some(audio.file_size as i64),
+            extra_tags: analysis.extra_tags.clone(),
+            thumbnail_path: analysis.thumbnail_url.clone(),
+        }
+    }
 }
 
 /// Pochettes de dossier (cover.jpg…) d'un import, cherchées une fois par dossier :
@@ -215,6 +246,44 @@ fn analyse_file_sync(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers
         log::error!("⛔ PANIC attrapé lors de l'analyse de : {}", path);
         Err(AppError::text(format!("panic during analysis of {path}")))
     })
+}
+
+/// Fichiers déposés sur la fenêtre, lus comme au scan (pistes CUE, pochettes partagées), hors de toute
+/// bibliothèque ; les illisibles sont sautés.
+pub(crate) fn analyse_dropped(files: &[PathBuf], sheets: &CueSheets, covers_dir: &PathBuf) -> Vec<Vec<FileAnalysisResult>> {
+    let covers = FolderCovers::default();
+    files
+        .par_iter()
+        .map(|file| {
+            analyse_file_sync(file, covers_dir, &covers).map(|whole| cut(whole, sheets.candidate(file))).unwrap_or_else(|e| {
+                log::warn!("Fichier déposé illisible {} : {e}", file.display());
+                Vec::new()
+            })
+        })
+        .collect()
+}
+
+/// Un fichier survolant la fenêtre : ses pistes et sa pochette en adresse `data:`, sans rien écrire.
+pub(crate) fn peek_dropped(file: &PathBuf, sheets: &CueSheets) -> (Vec<AudioFile>, Option<String>) {
+    let read = std::panic::catch_unwind(|| AudioAnalyser::analyse_audio_file(file).ok());
+    let Ok(Some(audio_file)) = read else { return (Vec::new(), None) };
+    let cover = audio_file.tags.attached_images.first().map(|i| i.image_src.clone()).filter(|s| !s.is_empty());
+    let whole = FileAnalysisResult {
+        path: file.to_string_lossy().into_owned(),
+        filename: file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        extension: String::new(),
+        size: 0,
+        file_modified: None,
+        audio_file,
+        thumbnail_url: None,
+        extra_tags: None,
+    };
+    (cut(whole, sheets.candidate(file)).into_iter().map(|a| a.audio_file).collect(), cover)
+}
+
+/// Un fichier seul, hors d'un scan.
+pub(super) fn analyse_one(file: &PathBuf, covers_dir: &PathBuf) -> Result<FileAnalysisResult, AppError> {
+    analyse_file_sync(file, covers_dir, &FolderCovers::default())
 }
 
 fn analyse_file_inner(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers) -> Result<FileAnalysisResult, AppError> {
@@ -401,12 +470,16 @@ pub async fn save_dir_to_library(
     Ok(tracks)
 }
 
-/// Fichiers audio et feuilles CUE d'un dossier, et ses sous-dossiers illisibles (leurs fichiers manquent à `files`).
-#[derive(Default)]
-pub struct Listing {
-    pub files: Vec<PathBuf>,
-    pub sheets: Vec<PathBuf>,
-    pub unreadable: Vec<PathBuf>,
+
+/// « 5 playlists trouvées », une seule fois pour chacune.
+pub async fn announce_playlists(app: &crate::app::AppHandle, pool: &SqlitePool, library_id: i64) {
+    match found_playlists::announce(pool, library_id).await {
+        Ok(Some((count, folder))) => {
+            let _ = app.emit("playlists-found", serde_json::json!({ "library_id": library_id, "count": count, "folder": folder }));
+        }
+        Ok(None) => {}
+        Err(e) => log::warn!("🎵 Playlists trouvées non lues : {e}"),
+    }
 }
 
 /// Liste les fichiers audio hors du runtime async ; `None` si l'import est arrêté.
@@ -423,19 +496,17 @@ pub async fn list_files(
                 library_id, directory: directory.clone(), found,
             });
         };
-        let mut files: Vec<PathBuf> = Vec::new();
-        let mut sheets: Vec<PathBuf> = Vec::new();
-        let mut unreadable: Vec<PathBuf> = Vec::new();
+        let mut listing = Listing::default();
         let mut last_one: Option<Instant> = None;
-        let complet = read_dir_deep_with_progress(&directory, &mut files, &mut sheets, &mut unreadable, &mut |found| {
+        let complet = read_dir_deep_with_progress(&directory, &mut listing, &mut |found| {
             if last_one.map_or(true, |t| t.elapsed() >= std::time::Duration::from_millis(100)) {
                 last_one = Some(Instant::now());
                 emit(found);
             }
             !IMPORT.is_cancel_requested()
         });
-        emit(files.len());
-        complet.then_some(Listing { files, sheets, unreadable })
+        emit(listing.files.len());
+        complet.then_some(listing)
     })
     .await
     .ok()
@@ -547,6 +618,13 @@ pub async fn save_files_to_library(
 
 
     crate::service::library::scan_finish::finish_scan(pool_api, library_id).await;
+    if let Err(e) = found_playlists::record(pool_api, library_id, &directory, listing).await {
+        log::warn!("🎵 Playlists de {directory} non notées : {e}");
+    }
+    // Dossier seul : sinon l'analyse de toute la bibliothèque l'annonce à sa fin.
+    if progression.is_none() && !cancelled {
+        announce_playlists(&app, pool_api, library_id).await;
+    }
 
     // Émettre l'événement de fin au frontend
     let _ = app.emit("import-complete", ImportComplete {
@@ -613,6 +691,7 @@ pub(crate) async fn scan_files(
     let index = LibraryFilesRepository::indexed_by_path(pool_api, library_id)
         .await
         .unwrap_or_default();
+    let first_import = index.is_empty();
     let recheck_key = checked_key(library_dir_id);
     let recheck = match SettingsRepository::get(pool_api, &recheck_key).await {
         Ok(None) if !index.is_empty() => LibraryFilesRepository::find_long_paths(pool_api, library_id, RECHECK_SECONDS).await.unwrap_or_default(),
@@ -723,6 +802,9 @@ pub(crate) async fn scan_files(
     }
     if !cancelled {
         let _ = SettingsRepository::set(pool_api, &recheck_key, "1").await;
+        if first_import {
+            tag_check::mark_checked(pool_api, library_id, library_dir_id).await;
+        }
     }
     Ok(ScanOutcome { tracks, skipped: skipped.len(), cancelled })
 }
@@ -864,23 +946,7 @@ pub(crate) async fn save_analysed_to_db(
     }
 
     // ─── Cache ───
-    let audio_format_string = format!("{:?}", analysis.audio_file.audio_format);
-    let data = LibraryCacheCreate {
-        path: analysis.audio_file.path.clone(),
-        title: analysis.audio_file.tags.title.clone(), artist: analysis.audio_file.tags.artist.clone(),
-        album: analysis.audio_file.tags.album.clone(), album_artist: analysis.audio_file.tags.album_artist.clone(),
-        year: analysis.audio_file.tags.year.clone(), genre: analysis.audio_file.tags.genre.clone(),
-        track_number: analysis.audio_file.tags.track_number.map(|n| n as i32),
-        disc_number: analysis.audio_file.tags.disc_number.map(|n| n as i32),
-        duration: Some(analysis.audio_file.duration as f64), bitrate: Some(analysis.audio_file.bitrate as i32),
-        bits_per_sample: Some(analysis.audio_file.bits_per_sample as i32),
-        sample_rate: Some(analysis.audio_file.sample_rate as i32), channels: Some(analysis.audio_file.channels as i32),
-        audio_format: Some(audio_format_string), mime_type: None,
-        file_size: Some(analysis.audio_file.file_size as i64), extra_tags: analysis.extra_tags.clone(),
-        thumbnail_path: analysis.thumbnail_url.clone(),
-    };
-
-    let library_cache = LibraryCacheRepository::upsert_library_cache(&mut *conn, data)
+    let library_cache = LibraryCacheRepository::upsert_library_cache(&mut *conn, (&analysis).into())
         .await?;
 
     let audio_tags = &analysis.audio_file.tags;
@@ -957,14 +1023,20 @@ pub(crate) async fn save_analysed_to_db(
     let album_dir = album_root(&library_file.path);
 
     if let Some(owner) = album_owner {
-        let album = LibraryAlbumRepository::insert_library_album(&mut *conn, LibraryAlbumCreate {
-            library_id, artist_id: owner.clone(), album_dir,
-            title: album_title.clone(), title_normalized: album_title_normalized,
-            year, genre, cover_url: analysis.thumbnail_url.clone(), album_type: Some("album".to_string()),
-        }).await?;
-        let album = switch_to_compilation(
-            &mut *conn, album, &owner, artist_album_id.is_some(), library_id,
+        let split = album_split::place(
+            &mut *conn, library_id, &album_title_normalized, &album_dir, &library_file.id, &owner, year,
         ).await?;
+        let album = match split {
+            Some(album) => album,
+            None => {
+                let album = LibraryAlbumRepository::insert_library_album(&mut *conn, LibraryAlbumCreate {
+                    library_id, artist_id: owner.clone(), album_dir,
+                    title: album_title.clone(), title_normalized: album_title_normalized,
+                    year, genre, cover_url: analysis.thumbnail_url.clone(), album_type: Some("album".to_string()),
+                }).await?;
+                switch_to_compilation(&mut *conn, album, &owner, artist_album_id.is_some(), library_id).await?
+            }
+        };
         library_album_id = Some(album.id.clone());
         library_album = Some(album);
     }
@@ -1217,14 +1289,20 @@ pub async fn save_track_to_library_tx(
         let album_dir = album_root(&library_file.path);
 
         if let Some(owner) = album_owner {
-            let album: LibraryAlbum = LibraryAlbumRepository::insert_library_album(&mut *conn, LibraryAlbumCreate {
-                library_id, artist_id: owner.clone(), album_dir,
-                title: album_title.clone(), title_normalized: album_title_normalized,
-                year, genre, cover_url: thumbnail_url.clone(), album_type: Some("album".to_string()),
-            }).await?;
-            let album = switch_to_compilation(
-                &mut *conn, album, &owner, artist_album_id.is_some(), library_id,
+            let split = album_split::place(
+                &mut *conn, library_id, &album_title_normalized, &album_dir, &library_file.id, &owner, year,
             ).await?;
+            let album: LibraryAlbum = match split {
+                Some(album) => album,
+                None => {
+                    let album = LibraryAlbumRepository::insert_library_album(&mut *conn, LibraryAlbumCreate {
+                        library_id, artist_id: owner.clone(), album_dir,
+                        title: album_title.clone(), title_normalized: album_title_normalized,
+                        year, genre, cover_url: thumbnail_url.clone(), album_type: Some("album".to_string()),
+                    }).await?;
+                    switch_to_compilation(&mut *conn, album, &owner, artist_album_id.is_some(), library_id).await?
+                }
+            };
             library_album_id = Some(album.id.clone());
             library_album = Some(album);
         }

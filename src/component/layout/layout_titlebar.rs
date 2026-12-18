@@ -13,6 +13,8 @@ pub struct Titlebar {
     pub with_sidebar: bool,
     /// La barre latérale est repliée : le bouton la déplie.
     pub collapsed: bool,
+    /// Repliée et vide, la barre est masquée : le bouton l'affiche.
+    pub gone: bool,
     /// Style des boutons de la fenêtre : `macos`, `windows` ou `linux`.
     pub controls: &'static str,
     /// Boutons de la fenêtre à gauche, avant la marque.

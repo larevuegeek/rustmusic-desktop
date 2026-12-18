@@ -5,8 +5,6 @@ use crate::mapper::tags::*;
 use std::collections::HashSet;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
-use crate::models::app::Msg;
-use crate::commands::library::library_command;
 use crate::commands::tags::tag_command;
 
 /// « 3 morceaux ».
@@ -59,75 +57,35 @@ impl WorkshopPage {
 }
 
 impl MusicApp {
-    /// Charge les titres d'un album, puis leurs tags lus dans les fichiers.
+    /// L'onglet Atelier : une sélection envoyée (barre de sélection, dossier, album) entre
+    /// dans la sélection, qui s'ouvre ; le bilan se relance.
     pub(crate) fn tags_open(&mut self, album: Option<String>) {
-        // Sélection envoyée à l'atelier (`tagWorkshop.load(paths)`) : la barre de sélection.
-        let paths = self.views.workshop_paths.take();
-        if paths.is_none() && self.views.tags.as_ref().is_some_and(|p| p.album == album && !p.files.is_empty()) {
-            // Retour à l'atelier (onglet, historique) : en sortir mène à l'inventaire.
-            if let Some(p) = self.views.tags.as_mut().filter(|p| p.album.is_none()) {
-                p.from_audit = true;
-            }
-            return;
+        if let Some(paths) = self.views.workshop_paths.take() {
+            self.workshop_show(WorkshopLot::Basket);
+            self.basket_add(paths);
+        } else if let Some(album) = album {
+            self.workshop_show(WorkshopLot::Basket);
+            let source = crate::models::library::CollectionSource::Album { id: album, artist: None };
+            self.basket_add_source(source, String::new(), crate::controller::tags::tag_basket::AddThen::Stay);
+        } else if self.views.tags.is_none() {
+            let lot = self.views.workshop.lot.clone();
+            self.workshop_show(lot);
         }
-        self.views.tags = Some(WorkshopPage {
-            album: album.clone(),
-            loading: album.is_some() || paths.is_some(),
-            shown: vec![0, 1, 2, 3, 5, 6],
-            panel: true,
-            ..Default::default()
-        });
-        if album.is_none() && paths.is_none() {
-            self.tags_audit_run();
-            return;
-        }
-        let app = self.backend.app.clone();
-        let library = self.data.library_id.unwrap_or(0);
-        let from_selection = self.views.workshop_source.take().unwrap_or_else(|| t("workshop.from_selection"));
-        self.backend.call(
-            async move {
-                let (source, paths) = match (album, paths) {
-                    (_, Some(paths)) => (from_selection, paths),
-                    (Some(album), None) => {
-                        let tracks_list = library_command::get_tracks_by_album(app.state(), library, album).await.unwrap_or_default();
-                        let source = tracks_list.first().and_then(|p| p.album.clone()).unwrap_or_else(|| t("workshop.title"));
-                        (source, tracks_list.into_iter().map(|p| p.path).collect())
-                    }
-                    (None, None) => (String::new(), Vec::new()),
-                };
-                (source, tag_command::read_workshop_tracks(paths).await.unwrap_or_default())
-            },
-            |me, (source, read_count)| {
-                let Some(p) = me.views.tags.as_mut() else { return false };
-                p.source = source;
-                p.loading = false;
-                p.files = read_count
-                    .into_iter()
-                    .map(|w| {
-                        let original = tag_values(&w.tags);
-                        WorkshopFile { path: w.path, original, edits: Default::default(), readable: w.readable && w.writable, cover: w.cover.map(Into::into), pending_cover: None }
-                    })
-                    .collect();
-                p.selected = p.files.iter().filter(|f| f.readable).map(|f| f.path.clone()).collect();
-                let paths = p.files.iter().map(|f| f.path.clone()).collect();
-                me.tags_load_covers(paths);
-                true
-            },
-        );
+        self.tags_audit_run();
     }
 
     /// Les pochettes, par paquets dans l'ordre de la liste : les premières lignes se
     /// remplissent d'abord. S'arrête si l'atelier est fermé.
-    pub(crate) fn tags_load_covers(&mut self, mut rest: Vec<String>) {
+    pub(crate) fn tags_load_covers(&mut self, id: u64, mut rest: Vec<String>) {
         const BATCH: usize = 48;
-        if rest.is_empty() || self.views.tags.is_none() {
+        if rest.is_empty() || self.workshop_page_mut(id).is_none() {
             return;
         }
         let batch: Vec<String> = rest.drain(..BATCH.min(rest.len())).collect();
         self.backend.call(
             async move { tag_command::read_workshop_covers(batch).await.unwrap_or_default() },
             move |me, covers| {
-                let Some(p) = me.views.tags.as_mut() else { return false };
+                let Some(p) = me.workshop_page_mut(id) else { return false };
                 let mut changed = false;
                 for (path, cover) in covers {
                     // Une pochette déjà posée (écrite entre-temps) n'est pas remplacée.
@@ -136,7 +94,7 @@ impl MusicApp {
                         changed = true;
                     }
                 }
-                me.tags_load_covers(rest);
+                me.tags_load_covers(id, rest);
                 changed
             },
         );
@@ -183,7 +141,7 @@ impl MusicApp {
 
     /// La saisie pas encore validée (case, panneau) passe avant toute autre action :
     /// sans Entrée, elle se perdait et « Écrire » restait éteint (#83).
-    fn tags_flush(&mut self) {
+    pub(crate) fn tags_flush(&mut self) {
         let Some(p) = self.views.tags.as_ref() else { return };
         let cell = p.editing.is_some();
         let fields: Vec<usize> = p.drafts.keys().copied().collect();
@@ -229,12 +187,47 @@ impl MusicApp {
     }
 
     pub(crate) fn tags_update(&mut self, msg: TagsMsg) -> bool {
+        use crate::controller::tags::tag_basket::AddThen;
         match msg {
             TagsMsg::AuditPick(i) => return self.tags_audit_pick(i),
             TagsMsg::AuditRefresh => {
                 self.tags_audit_run();
                 return true;
             }
+            TagsMsg::Basket => return self.basket_open(),
+            TagsMsg::Rail => {
+                let folded = !self.rail_folded();
+                self.views.workshop.flyout = None;
+                self.set_setting(crate::controller::tags::tag_basket::RAIL_KEY, if folded { "folded" } else { "open" });
+                return true;
+            }
+            TagsMsg::Clear => return self.basket_clear(),
+            TagsMsg::AddToBasket => return self.basket_take_checked(),
+            TagsMsg::AddAlbum(id) => {
+                self.views.workshop.search.added.insert(format!("album:{id}"));
+                self.basket_add_source(crate::models::library::CollectionSource::Album { id, artist: None }, String::new(), AddThen::Stay);
+                return true;
+            }
+            TagsMsg::SearchOpen => {
+                // La sélection vide a son champ ; sinon une fenêtre sous « Ajouter ».
+                self.workshop_show(WorkshopLot::Basket);
+                let empty = self.views.tags.as_ref().is_some_and(|p| p.files.is_empty());
+                let s = &mut self.views.workshop.search;
+                s.open = !empty && !s.open;
+                s.focus = s.focus.wrapping_add(1).max(1);
+                if !matches!(self.route(), crate::models::app::Route::Tags(_)) {
+                    return self.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)));
+                }
+                return true;
+            }
+            TagsMsg::SearchInput(q) => return self.basket_search(q),
+            TagsMsg::SearchKey(k) => return self.basket_search_key(k),
+            TagsMsg::SearchAdd(i) => return self.basket_search_add(i),
+            TagsMsg::SearchClose => {
+                self.views.workshop.search.open = false;
+                return true;
+            }
+            TagsMsg::Leave => return self.workshop_discard(),
             TagsMsg::CellKey(key) => return self.tags_cell_key(key),
             TagsMsg::FillColumn => return self.tags_fill_column(),
             TagsMsg::Draft(_) | TagsMsg::Suggest(..) | TagsMsg::SuggestClose | TagsMsg::Commit | TagsMsg::InspectorDraft(..) | TagsMsg::InspectorApply(_) => {}
@@ -399,26 +392,13 @@ impl MusicApp {
             }
             TagsMsg::FillAlbumArtist => return self.tags_fill_album_artist(),
             TagsMsg::Write => return self.tags_write(),
-            TagsMsg::Leave => {
-                let pending = p.readable().any(WorkshopFile::dirty);
-                if pending && !p.confirm_leave {
-                    p.confirm_leave = true;
-                    return true;
-                }
-                let album = p.album.clone();
-                let from_audit = p.from_audit;
-                self.views.tags = None;
-                if from_audit && album.is_none() {
-                    self.tags_open(None);
-                    return true;
-                }
-                return self.handle(match album {
-                    Some(a) => Msg::Go(crate::models::app::Route::Album(a)),
-                    None => Msg::Back,
-                });
+            TagsMsg::AuditPick(_) | TagsMsg::AuditRefresh | TagsMsg::CellKey(_) | TagsMsg::FillColumn | TagsMsg::Leave => {}
+            TagsMsg::Basket | TagsMsg::Rail | TagsMsg::Clear | TagsMsg::AddToBasket | TagsMsg::AddAlbum(_) => {}
+            TagsMsg::SearchOpen | TagsMsg::SearchInput(_) | TagsMsg::SearchKey(_) | TagsMsg::SearchAdd(_) | TagsMsg::SearchClose => {}
+            TagsMsg::KeepEditing => {
+                p.confirm_leave = false;
+                self.views.workshop.pending = None;
             }
-            TagsMsg::AuditPick(_) | TagsMsg::AuditRefresh | TagsMsg::CellKey(_) | TagsMsg::FillColumn => {}
-            TagsMsg::KeepEditing => p.confirm_leave = false,
             TagsMsg::Cleaned(n) => {
                 if n > 0 {
                     self.tags_say(t("workshop.cleaned").replace("{n}", &n.to_string()), true);
@@ -515,16 +495,17 @@ impl MusicApp {
             return false;
         }
         let written_items: HashSet<String> = items.iter().map(|i| i.path.clone()).collect();
+        let id = p.id;
         p.launching = true;
         p.error = None;
         let app = self.backend.app.clone();
         self.backend.call(async move { tag_command::write_tags_each(app.clone(), app.state(), items).await }, move |me, r| {
-            let Some(p) = me.views.tags.as_mut() else { return false };
+            let Some(p) = me.workshop_page_mut(id) else { return false };
             p.launching = false;
             match r {
                 Ok(job) => {
                     me.batch_begin(job, t("batch.writing_tags"));
-                    let Some(p) = me.views.tags.as_mut() else { return true };
+                    let Some(p) = me.workshop_page_mut(id) else { return true };
                     // Ce qui est écrit ne se défait plus ici.
                     p.undo.clear();
                     for f in p.files.iter_mut().filter(|f| written_items.contains(&f.path)) {

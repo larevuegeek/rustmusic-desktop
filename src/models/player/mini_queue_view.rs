@@ -2,6 +2,7 @@ use crate::models::player::*;
 
 /// L'onglet File du mini-lecteur (`mini/MiniQueue.ui`), textes déjà mis en forme.
 pub struct MiniQueueView {
+    pub past: QueuePastView<MiniQueueRow>,
     pub now_playing: Option<MiniQueueRow>,
     /// « Ensuite · 3 titres ».
     pub next_label: String,

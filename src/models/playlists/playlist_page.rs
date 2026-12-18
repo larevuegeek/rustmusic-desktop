@@ -19,4 +19,8 @@ pub struct PlaylistPage {
     pub sort: String,
     pub asc: bool,
     pub confirm: bool,
+    /// Le panneau Filtres : l'ordre affiché ne garde que ce qui le passe.
+    pub filters: crate::models::shared::ListFilters,
+    /// Lignes bâties autour de la vue.
+    pub windows: crate::models::shared::SectionWindows,
 }

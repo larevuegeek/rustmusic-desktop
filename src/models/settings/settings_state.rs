@@ -4,6 +4,9 @@ use std::collections::HashSet;
 pub struct SettingsState {
     pub search: String,
     pub replies: HashSet<&'static str>,
+    /// « Organiser les onglets » : demandé à l'ouverture de la page, puis le groupe amené à l'écran.
+    pub tabs_asked: bool,
+    pub show_tabs: bool,
     pub audio: crate::models::settings::AudioState,
     pub dlna: crate::models::settings::DlnaState,
     /// Place prise par les épisodes téléchargés.

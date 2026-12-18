@@ -1,0 +1,43 @@
+{#if let Some(m) = &self.views.tab_menu}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={t("settings.library_tabs")}
+               onclose={Msg::Tabs(TabsMsg::CloseMenu)}
+               class="w-60 py-1.5 bg-(--rg-s2) border border-(--rg-bd) dark:border-[#2a312d] rounded-xl shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)] overflow-hidden">
+        {#if let Some(key) = m.key}
+            {#if self.library_tab_keys().first() != Some(&key)}
+                <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) cursor-pointer hover:bg-green-500/15 hover:text-(--rg-gtx)"
+                        onclick={Msg::Tabs(TabsMsg::Shift(key, true))}>
+                    <div class="flex opacity-60"><Icon icon="material-symbols:arrow-back-rounded" width={15} /></div><div>{t("settings.tabs_left")}</div>
+                </button>
+            {:else}
+                <div role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) opacity-40">
+                    <div class="flex opacity-60"><Icon icon="material-symbols:arrow-back-rounded" width={15} /></div><div>{t("settings.tabs_left")}</div>
+                </div>
+            {/if}
+            {#if self.library_tab_keys().last() != Some(&key)}
+                <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) cursor-pointer hover:bg-green-500/15 hover:text-(--rg-gtx)"
+                        onclick={Msg::Tabs(TabsMsg::Shift(key, false))}>
+                    <div class="flex opacity-60"><Icon icon="material-symbols:arrow-forward-rounded" width={15} /></div><div>{t("settings.tabs_right")}</div>
+                </button>
+            {:else}
+                <div role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) opacity-40">
+                    <div class="flex opacity-60"><Icon icon="material-symbols:arrow-forward-rounded" width={15} /></div><div>{t("settings.tabs_right")}</div>
+                </div>
+            {/if}
+            {#if self.tab_hideable(key)}
+                <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) cursor-pointer hover:bg-green-500/15 hover:text-(--rg-gtx)"
+                        onclick={Msg::Tabs(TabsMsg::Hide(key))}>
+                    <div class="flex opacity-60"><Icon icon="material-symbols:visibility-off-outline-rounded" width={15} /></div><div>{t("settings.tabs_hide")}</div>
+                </button>
+            {:else}
+                <div role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) opacity-40">
+                    <div class="flex opacity-60"><Icon icon="material-symbols:visibility-off-outline-rounded" width={15} /></div><div>{t("settings.tabs_hide")}</div>
+                </div>
+            {/if}
+            <div class="h-px my-1 bg-(--rg-bd) dark:bg-[#2a312d]"></div>
+        {/if}
+        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left transition-colors text-(--rg-tx) cursor-pointer hover:bg-green-500/15 hover:text-(--rg-gtx)"
+                onclick={Msg::Tabs(TabsMsg::Organize)}>
+            <div class="flex opacity-60"><Icon icon="material-symbols:tune-rounded" width={15} /></div><div>{t("settings.tabs_organize")}</div>
+        </button>
+    </k-popover>
+{/if}

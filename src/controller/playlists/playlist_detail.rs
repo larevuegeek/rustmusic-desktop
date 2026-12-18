@@ -55,6 +55,8 @@ impl MusicApp {
                 sort: "order".into(),
                 asc: true,
                 confirm: false,
+                filters: Default::default(),
+                windows: Default::default(),
             });
         }
     }
@@ -179,9 +181,13 @@ impl MusicApp {
     pub(crate) fn playlist_update(&mut self, msg: PlaylistMsg) -> bool {
         match msg {
             PlaylistMsg::Sort(k) => return self.playlist_sort(k),
+            PlaylistMsg::Filter(m) => {
+                let Some(page) = self.views.playlist.as_mut() else { return false };
+                page.filters.apply(m);
+            }
             PlaylistMsg::PlayAll | PlaylistMsg::Shuffle => {
                 let tracks = if msg == PlaylistMsg::Shuffle {
-                    let l = self.views.playlist.as_ref().map(|p| p.tracks.clone()).unwrap_or_default();
+                    let l = self.playlist_sorted();
                     crate::helper::random::random_sample(&l, l.len())
                 } else {
                     self.playlist_sorted()

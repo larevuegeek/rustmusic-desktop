@@ -8,7 +8,10 @@ pub(crate) mod tag_rename;
 pub(crate) mod tag_source;
 pub(crate) mod tag_workshop;
 pub(crate) mod tag_audit;
+pub(crate) mod tag_basket;
 pub(crate) mod tag_writable;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use tag_workshop::*;
 pub(crate) use tag_source::*;

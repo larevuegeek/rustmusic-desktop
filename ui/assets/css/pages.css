@@ -75,3 +75,62 @@
     .rg-tt-modifiee { background: color-mix(in oklch, var(--rg-g) 8%, transparent); }
     .rg-tt-editeur { background: var(--rg-carte); }
 }
+
+/* Atelier : le volet, la carte « Ma sélection », la fenêtre d'une pastille, la sélection vide. */
+.rg-rail {
+    background: radial-gradient(420px 260px at 0% 0%, rgba(34, 197, 94, 0.10), rgba(34, 197, 94, 0) 70%), linear-gradient(180deg, #121815, #0d110f);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 12px 0 30px -18px rgba(0, 0, 0, 0.8);
+}
+.rg-rail-card {
+    background: rgba(255, 255, 255, 0.035);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.rg-rail-card:hover {
+    background: rgba(255, 255, 255, 0.055);
+}
+.rg-rail-card-on {
+    background: rgba(34, 197, 94, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.38);
+}
+.rg-rail-ghost {
+    color: var(--rg-mu2);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.03);
+}
+.rg-rail-ghost:hover {
+    color: var(--rg-tx);
+    background: rgba(255, 255, 255, 0.07);
+}
+.rg-rail-mini-on {
+    box-shadow: 0 0 0 2px var(--rg-g), 0 10px 24px -8px rgba(34, 197, 94, 0.5);
+}
+.rg-rail-badge {
+    box-shadow: 0 0 0 2px #0f1412;
+}
+.rg-rail-flyout {
+    background: #161b19;
+    border: 1px solid #2e3632;
+    box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.85);
+}
+.rg-ws-glow {
+    background: radial-gradient(760px 420px at 30% 0%, rgba(34, 197, 94, 0.07), rgba(34, 197, 94, 0) 70%);
+}
+@media (prefers-color-scheme: light) {
+    .rg-rail {
+        background: radial-gradient(420px 260px at 0% 0%, rgba(22, 163, 74, 0.09), rgba(22, 163, 74, 0) 70%), linear-gradient(180deg, #f4f2ec, #efece5);
+        border-right-color: var(--rg-bd);
+        box-shadow: none;
+    }
+    .rg-rail-card { background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px var(--rg-bd); }
+    .rg-rail-card:hover { background: #ffffff; }
+    .rg-rail-card-on {
+        background: rgba(22, 163, 74, 0.1);
+        box-shadow: inset 0 0 0 1px rgba(22, 163, 74, 0.42);
+    }
+    .rg-rail-ghost { border-color: var(--rg-bd); background: rgba(255, 255, 255, 0.6); }
+    .rg-rail-ghost:hover { background: #ffffff; }
+    .rg-rail-badge { box-shadow: 0 0 0 2px #f3f1eb; }
+    .rg-rail-flyout { background: var(--rg-carte); border-color: var(--rg-bd2); box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.22); }
+    .rg-ws-glow { background: radial-gradient(760px 420px at 30% 0%, rgba(22, 163, 74, 0.06), rgba(22, 163, 74, 0) 70%); }
+}

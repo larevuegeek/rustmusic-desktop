@@ -45,8 +45,8 @@ pub(crate) fn defaults(action: &str) -> &'static [&'static str] {
     }
 }
 
-/// Actions qui ont un raccourci global : celles de la lecture et du volume.
-pub const GLOBAL_ACTIONS: [(&str, &str); 8] = [
+/// Actions qui ont un raccourci global : lecture, volume et fenêtre.
+pub const GLOBAL_ACTIONS: [(&str, &str); 9] = [
     ("playPause", "settings.shortcut_play_pause"),
     ("next", "settings.shortcut_next"),
     ("previous", "settings.shortcut_previous"),
@@ -55,6 +55,7 @@ pub const GLOBAL_ACTIONS: [(&str, &str); 8] = [
     ("volumeUp", "settings.shortcut_volume_up"),
     ("volumeDown", "settings.shortcut_volume_down"),
     ("mute", "settings.shortcut_mute"),
+    ("toggleWindow", "settings.shortcut_toggle_window"),
 ];
 
 /// Une combinaison écrite comme les réglages la gardent : `Mod` pour Ctrl (⌘ sous macOS),

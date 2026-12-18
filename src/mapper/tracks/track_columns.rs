@@ -163,6 +163,7 @@ pub fn fixed() -> Vec<TableColumn> {
 
 pub(crate) fn t_tier(tier: Tier) -> String {
     t(match tier {
+        Tier::Dsd => "tracks_view.dsd",
         Tier::Hires => "tracks_view.hires",
         Tier::Lossless => "tracks_view.lossless",
         Tier::Lossy => "tracks_view.lossy",

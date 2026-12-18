@@ -1,6 +1,6 @@
 //! Listes .m3u / .m3u8 : lecture des chemins (relatifs, absolus ou `file://`) et écriture étendue (#EXTINF).
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::core::cue::virtual_path;
 
@@ -52,18 +52,52 @@ pub fn parse(text: &str, base: &Path) -> Vec<PathBuf> {
 }
 
 /// Une ligne de chemin ; `None` pour une adresse web.
-fn resolve(l: &str, base: &Path) -> Option<PathBuf> {
-    if let Some(rest) = l.strip_prefix("file://") {
-        // file:///C:/Musique/a%20b.flac ou file:///home/x/a.flac
-        let decoded = urlencoding::decode(rest).map(|s| s.into_owned()).unwrap_or_else(|_| rest.to_string());
-        let p = decoded.strip_prefix('/').filter(|s| s.as_bytes().get(1) == Some(&b':')).map(str::to_string).unwrap_or(decoded);
-        return Some(PathBuf::from(p));
+pub(super) fn resolve(l: &str, base: &Path) -> Option<PathBuf> {
+    if let Some(rest) = l.strip_prefix("file:") {
+        return Some(file_url(rest));
     }
     if l.contains("://") {
         return None;
     }
     let p = PathBuf::from(l.replace(['\\', '/'], std::path::MAIN_SEPARATOR_STR));
-    Some(if p.is_absolute() || l.as_bytes().get(1) == Some(&b':') { p } else { base.join(p) })
+    Some(if p.is_absolute() || has_drive(l) { p } else { base.join(p) })
+}
+
+/// Les `%20` d'une adresse ; laissés tels quels s'ils ne forment pas de l'UTF-8.
+pub(super) fn percent_decode(s: &str) -> String {
+    urlencoding::decode(s).map(|d| d.into_owned()).unwrap_or_else(|_| s.to_string())
+}
+
+/// « C:/… » ou « C:\… ».
+pub(super) fn has_drive(p: &str) -> bool {
+    matches!(p.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
+}
+
+/// Chemin d'une adresse `file:` : `///C:/a%20b.flac`, `///home/a.flac`, `//serveur/partage/a.flac`.
+fn file_url(rest: &str) -> PathBuf {
+    let decoded = percent_decode(rest);
+    let path = match decoded.strip_prefix("//") {
+        Some(p) if p.starts_with('/') || has_drive(p) => p.to_string(),
+        Some(p) => p.strip_prefix("localhost/").map_or_else(|| format!("//{p}"), |p| format!("/{p}")),
+        None => decoded,
+    };
+    let path = path.strip_prefix('/').filter(|p| has_drive(p)).unwrap_or(&path);
+    PathBuf::from(if cfg!(windows) { path.replace('/', "\\") } else { path.to_string() })
+}
+
+/// Le chemin à comparer : sans « .. » ni casse, avec les séparateurs du système.
+pub fn exact_key(path: &str) -> String {
+    let mut clean = PathBuf::new();
+    for part in Path::new(path).components() {
+        match part {
+            Component::ParentDir => {
+                clean.pop();
+            }
+            Component::CurDir => {}
+            part => clean.push(part),
+        }
+    }
+    clean.to_string_lossy().to_lowercase()
 }
 
 /// Liste étendue en UTF-8, chemins absolus.
@@ -138,6 +172,20 @@ mod tests {
         let got = parse("C:\\Musique\\a.flac\nfile:///D:/Musique/b%C3%A9.flac\n", Path::new("E:\\Listes"));
         assert_eq!(got[0], PathBuf::from("C:\\Musique\\a.flac".replace('\\', std::path::MAIN_SEPARATOR_STR)));
         assert_eq!(got[1], PathBuf::from("D:/Musique/bé.flac"));
+    }
+
+    #[test]
+    fn network_shares_and_paths_to_compare() {
+        let got = |url: &str| resolve(url, Path::new("/l")).unwrap().to_string_lossy().replace('\\', "/");
+        assert_eq!(got("file://nas/music/a%20b.flac"), "//nas/music/a b.flac");
+        assert_eq!(got("file://localhost/C:/a.flac"), "C:/a.flac");
+        assert_eq!(got("file://C:/a.flac"), "C:/a.flac");
+        assert_eq!(exact_key("/m/Listes/../Queen/./01.FLAC"), exact_key("/m/queen/01.flac"));
+        assert_ne!(exact_key("/m/Listes/../Queen/01.flac"), exact_key("/m/Listes/Queen/01.flac"));
+        #[cfg(windows)]
+        assert_eq!(exact_key(&resolve("file:///S:/Musique/a.flac", Path::new("")).unwrap().to_string_lossy()), exact_key(r"s:\musique\a.flac"));
+        #[cfg(windows)]
+        assert_eq!(exact_key(&resolve("file://nas/music/a.flac", Path::new("")).unwrap().to_string_lossy()), exact_key(r"\\NAS\music\a.flac"));
     }
 
     #[test]

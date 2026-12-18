@@ -76,6 +76,16 @@ impl CueSheets {
     }
 }
 
+impl CueSheets {
+    /// La feuille qui découpe ce fichier, s'il y en a une de lisible.
+    pub fn candidate(&self, audio: &Path) -> Option<&Candidate> {
+        match self.lookup(audio) {
+            Lookup::Found(candidate) => Some(candidate),
+            _ => None,
+        }
+    }
+}
+
 fn name_of(path: &Path) -> Option<&str> {
     path.file_name().and_then(|n| n.to_str())
 }

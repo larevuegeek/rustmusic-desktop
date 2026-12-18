@@ -15,8 +15,6 @@
 
         {#if album.checked == Some(true)}<div class="absolute inset-0 z-1 rounded-[10px] ring-3 ring-inset ring-(--rg-g) bg-(--rg-g)/15 pointer-events-none"></div>{/if}
         {#if let Some(checked) = album.checked}<div class="absolute left-2 top-2 z-3">{@include "../tracks/TrackSelectionCheck.ui"}</div>
-        {:else if let Some(hires) = &album.hires}
-            <div class="absolute left-2 top-2 z-2 px-1.5 py-0.5 rounded-[5px] text-[10px] font-bold tracking-[0.03em] bg-black/65 text-[#f3d38a]">{hires}</div>
         {/if}
         {#if album.checked.is_none()}
         <button class="absolute right-2 top-2 z-2 w-7.5 h-7.5 rounded-lg flex items-center justify-center cursor-pointer
@@ -39,5 +37,8 @@
         <div class="truncate text-(--rg-tx2)">{album.artist}</div>
         {#if !album.year.is_empty()}<div class="shrink-0">· {album.year}</div>{/if}
     </div>
-    <div class="-mt-2 text-xs text-(--rg-mu2)">{album.tracks}</div>
+    <div class="w-full -mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-(--rg-mu2)">
+        <div class="mr-0.5">{album.tracks}</div>
+        {#each album.versions as v (v.1.as_str())}<QualityPlate tier={v.0} text={v.1.clone()} />{/each}
+    </div>
 </button>

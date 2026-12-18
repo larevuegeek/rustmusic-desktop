@@ -32,6 +32,9 @@ impl MusicApp {
                     Ok(s) => me.data.settings = s,
                     Err(e) => log::error!("Réglages : {e}"),
                 }
+                for (k, v) in me.export_settings.clone() {
+                    me.data.settings.insert(k, v);
+                }
                 me.sidebar_collapsed = me.data.flag("sidebar_collapsed");
                 // L'aperçu garde son `--open player-collapsed`.
                 if !me.export {
@@ -74,7 +77,7 @@ impl MusicApp {
                 }
                 me.media_controls_sync();
                 if !me.export {
-                    me.split_cue_albums_later();
+                    me.recheck_files_later();
                 }
                 true
             },
@@ -82,28 +85,36 @@ impl MusicApp {
     }
 
     /// En arrière-plan, une fois l'appli affichée et un éventuel scan de démarrage lancé.
-    fn split_cue_albums_later(&self) {
+    fn recheck_files_later(&self) {
         let app = self.backend.app.clone();
         self.backend.call(
             async move {
                 tokio::time::sleep(std::time::Duration::from_secs(8)).await;
-                library_command::split_indexed_cue_albums(app.clone(), app.state()).await;
+                library_command::recheck_indexed_files(app.clone(), app.state()).await;
             },
             |_, ()| false,
         );
     }
 
     /// Commandes passées au lancement (`RustMusic /play`, `/next`…), sinon « Lancer la lecture
-    /// au démarrage » : le morceau en cours de la file repart.
+    /// au démarrage » : la radio retrouvée ou le morceau en cours de la file repart.
     pub(crate) fn run_launch_commands(&mut self) {
         let commands = crate::core::system::launch_args::take_launch_commands();
         if commands.is_empty() {
-            if self.data.flag("play_on_start") && self.data.current_track().is_some() && !self.playing() {
-                self.toggle_play();
+            if self.data.flag("play_on_start") && !self.playing() {
+                if self.data.player.radio.is_some() {
+                    self.radio_launch();
+                } else if self.data.current_track().is_some() {
+                    self.toggle_play();
+                }
             }
             return;
         }
         for command in commands {
+            // Sans clic de l'utilisateur, la radio attend le réseau.
+            if matches!(command.as_str(), "play" | "toggle") {
+                self.radio_launch();
+            }
             self.remote_command(&command);
         }
     }
@@ -142,14 +153,34 @@ impl MusicApp {
             },
         );
         let app = self.backend.app.clone();
+        let radios_on = self.data.flag("radios");
         self.backend.call(
-            async move { queue_command::get_queue(app.state(), profile).await },
-            |me, queue| {
+            async move {
+                let queue = queue_command::get_queue(app.state(), profile).await;
+                // La radio à retrouver se lit dans les favorites et les dernières écoutées.
+                let mut recent = Vec::new();
+                let mut radios = None;
+                if radios_on {
+                    radios = radio_command::get_radios(app.state(), profile).await.ok();
+                    if queue.as_ref().is_ok_and(|q| q.radio_url.is_some()) {
+                        recent = radio_command::get_radio_recent(app.state(), profile).await.unwrap_or_default();
+                    }
+                }
+                (queue, radios, recent)
+            },
+            |me, (queue, radios, recent)| {
+                if let Some(r) = radios {
+                    me.data.radios = r;
+                }
                 match queue {
                     Ok(q) => {
                         me.data.queue = q;
+                        let launching = std::mem::take(&mut me.launch_play_pending);
+                        if launching {
+                            me.radio_restore(&recent);
+                        }
                         me.restore_current_track();
-                        if std::mem::take(&mut me.launch_play_pending) {
+                        if launching {
                             me.run_launch_commands();
                         }
                     }
@@ -196,18 +227,6 @@ impl MusicApp {
                 |me, podcasts| {
                     if let Ok(p) = podcasts {
                         me.data.podcasts = p;
-                    }
-                    true
-                },
-            );
-        }
-        if self.data.flag("radios") {
-            let app = self.backend.app.clone();
-            self.backend.call(
-                async move { radio_command::get_radios(app.state(), profile).await },
-                |me, radios| {
-                    if let Ok(r) = radios {
-                        me.data.radios = r;
                     }
                     true
                 },
@@ -295,6 +314,7 @@ impl MusicApp {
         self.data.genres.clear();
         self.data.mix_genres.clear();
         self.data.albums.clear();
+        self.data.versions = Default::default();
         self.data.artists.clear();
         self.data.mixes.clear();
         self.data.random.clear();
@@ -305,8 +325,13 @@ impl MusicApp {
         };
         self.data.library_loading = true;
         let app = self.backend.app.clone();
+        let merge = self.merge_versions().then(|| self.version_policy());
         self.backend.call(
             async move {
+                let versions = match merge {
+                    Some(policy) => crate::controller::quality::versions::load_versions(&app, id, policy).await,
+                    None => Default::default(),
+                };
                 let stats = library_command::get_library_stats(app.state(), id).await;
                 let genres = library_command::get_genres(app.state(), id).await;
                 let mix_genres = library_command::get_mix_genres(app.state(), id).await;
@@ -314,16 +339,18 @@ impl MusicApp {
                 let artists = library_command::get_artists(app.state(), id).await;
                 let last_scan = library_command::get_library_last_scan(app.state(), id).await;
                 let random = library_command::get_mix_tracks(app.state(), id, "hasard".into(), None, None, None, 4).await;
-                (stats, genres, mix_genres, albums, artists, last_scan, random)
+                (stats, genres, mix_genres, (albums, versions), artists, last_scan, random)
             },
-            move |me, (stats, genres, mix_genres, albums, artists, last_scan, random)| {
+            move |me, (stats, genres, mix_genres, (albums, versions), artists, last_scan, random)| {
                 if me.data.library_id != Some(id) {
                     return false;
                 }
                 me.data.stats = stats.ok();
                 me.data.genres = genres.unwrap_or_default();
                 me.data.mix_genres = mix_genres.unwrap_or_default();
-                me.data.albums = albums.unwrap_or_default();
+                me.data.albums = versions.group_albums(albums.unwrap_or_default());
+                me.data.versions = versions;
+                me.versions_refresh();
                 me.data.artists = artists.unwrap_or_default();
                 me.data.last_scan = last_scan.ok().flatten();
                 me.data.random = random.unwrap_or_default();

@@ -11,6 +11,9 @@ pub struct AlbumView {
     pub tint: (f32, f32),
     pub type_label: String,
     pub quality: Option<(Tier, String)>,
+    /// Plusieurs qualités : celle qui se lit.
+    pub version: Option<crate::models::quality::VersionOption>,
+    pub only_note: Option<String>,
     pub title: String,
     pub title_long: bool,
     pub artist: String,

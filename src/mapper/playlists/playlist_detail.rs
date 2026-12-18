@@ -7,17 +7,29 @@ use karbon_ui::intl;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::mapper::albums::album_detail::sort_tracks;
-use crate::mapper::albums::split_columns;
 use crate::models::albums::AlbumTrack;
 use crate::models::albums::SortChoice;
 use crate::models::albums::ViewMode;
 use crate::query::track::track_list_row::TrackListRow;
+use crate::helper::library::genre_split::delimiters;
+use crate::mapper::shared::list_filters::{albums_by_id, filters_view, PanelSpec, Toggle, Traits};
+use crate::models::app::Msg;
+use crate::models::shared::FiltersView;
+use karbon_ui::intl::t_with;
 
 impl MusicApp {
-    /// L'ordre affiché : celui de la playlist (ou inversé), sinon une colonne.
+    /// L'ordre affiché : celui de la playlist (ou inversé), sinon une colonne ; seulement ce
+    /// qui passe les filtres.
     pub(crate) fn playlist_sorted(&self) -> Vec<TrackListRow> {
         let Some(page) = self.views.playlist.as_ref() else { return Vec::new() };
-        let mut l = page.tracks.clone();
+        let f = &page.filters;
+        let mut l = if f.is_active() {
+            let index = albums_by_id(&self.data.albums);
+            let delimiters = delimiters();
+            page.tracks.iter().filter(|x| f.track_passes(x, x.album_id.as_deref().and_then(|id| index.get(id)).copied(), &delimiters, self.data.is_liked(&x.path))).cloned().collect()
+        } else {
+            page.tracks.clone()
+        };
         if page.sort == "order" {
             if !page.asc {
                 l.reverse();
@@ -47,13 +59,12 @@ impl MusicApp {
             .into_iter()
             .map(|(k, l)| SortChoice { key: k, label: t(l), active: page.sort == k, arrow: arrow(k) })
             .collect();
-        let (mut columns, mut table) = (Vec::new(), None);
+        let (mut grid, mut table) = (None, None);
         if self.views.view_mode == ViewMode::Grid {
             let playing = self.data.player.path.as_deref();
-            let rows: Vec<AlbumTrack> = sorted
-                .iter()
-                .enumerate()
-                .map(|(i, x)| AlbumTrack {
+            grid = Some(self.row_grid(&page.windows, 0, 0, sorted.len(), |i| {
+                let x = &sorted[i];
+                AlbumTrack {
                     i,
                     number: (i + 1).to_string(),
                     numbered: true,
@@ -61,18 +72,19 @@ impl MusicApp {
                     title: x.title.clone(),
                     invite: Some([x.artist.clone(), x.album.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")).filter(|s| !s.is_empty()),
                     duration: x.duration.map(intl::clock).unwrap_or_default(),
-                    liked: self.data.liked.contains(&x.path),
+                    liked: self.data.is_liked(&x.path),
                     in_progress: playing == Some(x.path.as_str()),
                     cloud: self.cloud_mark(&x.path),
                     unreachable: self.track_unreachable(&x.path),
                     artwork: true,
                     mark: false,
                     density: self.row_density(),
-                })
-                .collect();
-            columns = split_columns(rows, self.row_columns());
+                    version: None,
+                    path: x.path.clone(),
+                }
+            }));
         } else {
-            table = Some(self.track_table(&sorted, false, (page.sort != "order").then_some(page.sort.as_str()), page.asc, page.sort == "order"));
+            table = Some(self.section_table(&page.windows, (0, 0), &sorted, (page.sort != "order").then_some(page.sort.as_str()), page.asc, page.sort == "order"));
         }
         let (playlist_id, pinned) = match page.route {
             Route::Playlist(id) => (Some(id), self.data.playlists.iter().find(|p| p.id == id).is_some_and(|p| p.pinned)),
@@ -106,7 +118,7 @@ impl MusicApp {
             count: (intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })),
             duration: if duration > 0. { intl::duration(duration) } else { String::new() },
             sorts,
-            columns,
+            grid,
             table,
             empty,
             remove,
@@ -118,11 +130,50 @@ impl MusicApp {
         })
     }
 
+    /// Le panneau Filtres, compté en titres de la playlist.
+    pub fn playlist_filters_view(&self, open: bool) -> Option<FiltersView> {
+        let page = self.views.playlist.as_ref()?;
+        let all = page.tracks.len() as i64;
+        let shown = if page.filters.is_active() { self.playlist_sorted().len() as i64 } else { all };
+        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let mut toggles = Vec::new();
+        if page.route != Route::Liked {
+            toggles.push(Toggle::Favorites("tracks_view.favorites_hint"));
+        }
+        toggles.push(Toggle::NoCover("tracks_view.no_cover_hint"));
+        toggles.push(Toggle::Untagged("albums_view.untagged_hint"));
+        let spec = PanelSpec {
+            anchor: "playlist.filters",
+            wrap: |m| Msg::Playlist(PlaylistMsg::Filter(m)),
+            unit: ("library_head.tracks_one", "library_head.tracks_n"),
+            toggles,
+            albums: true,
+            types: true,
+            axis: &[],
+            live: nums("tracks_view.live_one", "tracks_view.live_n"),
+            show: nums("tracks_view.show_one", "tracks_view.show_n"),
+        };
+        // Les albums des morceaux, chacun pesant ses titres dans la playlist.
+        let pool = || {
+            let delims = delimiters();
+            let mut per_album: Vec<(&str, i64)> = Vec::new();
+            for id in page.tracks.iter().filter_map(|x| x.album_id.as_deref()) {
+                match per_album.iter_mut().find(|(k, _)| *k == id) {
+                    Some(e) => e.1 += 1,
+                    None => per_album.push((id, 1)),
+                }
+            }
+            let index = albums_by_id(&self.data.albums);
+            per_album.into_iter().filter_map(|(id, n)| index.get(id).map(|a| Traits { weight: n, by_title: true, ..Traits::of_album(a, &delims) })).collect()
+        };
+        Some(filters_view(&page.filters, spec, self.data.genres.len(), open, &pool))
+    }
+
     pub(crate) fn playlist_covers(&self) -> Vec<String> {
         let Some(v) = self.playlist_view() else { return Vec::new() };
         let small = crate::app::resources::assets::small_key;
         let mut paths: Vec<String> = if v.covers.len() >= 4 { v.covers.iter().map(|c| small(c)).collect() } else { v.covers.iter().take(1).cloned().collect() };
-        paths.extend(v.columns.iter().flatten().filter_map(|x| x.cover.as_deref().map(small)));
+        paths.extend(v.grid.iter().flat_map(|g| &g.rows).filter_map(|x| x.cover.as_deref().map(small)));
         if let Some(tb) = &v.table {
             paths.extend(tb.rows.iter().filter_map(|r| r.cover.as_deref().map(small)));
         }

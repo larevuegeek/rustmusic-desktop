@@ -63,7 +63,7 @@ impl MusicApp {
 
     /// Le fichier est dans les titres likés.
     pub fn is_liked(&self, path: &str) -> bool {
-        self.data.liked.contains(path)
+        self.data.is_liked(path)
     }
 
     /// La pochette du morceau courant.

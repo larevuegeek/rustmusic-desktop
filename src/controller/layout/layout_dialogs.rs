@@ -103,7 +103,7 @@ impl MusicApp {
             Choice::BackupImport => FileDialog::open_file()
                 .title(t("settings.import_dialog_title"))
                 .filter(t("settings.export_file_type"), &["json"]),
-            Choice::M3uImport => FileDialog::open_files().title(t("playlists_view.import_m3u")).filter("M3U", &["m3u", "m3u8"]),
+            Choice::M3uImport => FileDialog::open_files().title(t("playlists_view.import_m3u")).filter("M3U, XSPF", &["m3u", "m3u8", "xspf"]),
             Choice::M3uExport(id) => {
                 let name = self.data.playlists.iter().find(|p| p.id == *id).map(|p| p.name.as_str()).unwrap_or("playlist");
                 FileDialog::save_file()
@@ -155,7 +155,7 @@ impl MusicApp {
             Choice::OpmlExport => self.opml_export(first),
             Choice::BackupExport => self.backup_export(first),
             Choice::BackupImport => self.backup_preview(first),
-            Choice::M3uImport => self.m3u_import(paths),
+            Choice::M3uImport => self.playlists_import(paths, false),
             Choice::M3uExport(id) => self.m3u_export(id, first),
             Choice::AlbumCover(album) => self.album_cover_from_file(album, first),
             Choice::TagImage(replace) => self.tag_editor_add_image(first, replace),
@@ -231,19 +231,31 @@ impl MusicApp {
     }
 
     /// Import, bibliothèque rechargée, bilan.
-    pub(crate) fn importer(&mut self, library: i64, redirect: bool, paths: Vec<String>, folder: bool) {
+    pub(crate) fn importer(&mut self, library: i64, redirect: bool, mut paths: Vec<String>, folder: bool) {
+        if folder {
+            paths.truncate(1);
+            return self.import_paths(library, redirect, paths, Vec::new());
+        }
+        self.import_paths(library, redirect, Vec::new(), paths);
+    }
+
+    /// Des dossiers, suivis ensuite par la bibliothèque, puis des fichiers seuls.
+    pub(crate) fn import_paths(&mut self, library: i64, redirect: bool, folders: Vec<String>, files: Vec<String>) {
+        let folder = !folders.is_empty();
         if redirect {
             self.open_library(library);
         }
         let app = self.backend.app.clone();
         self.backend.call(
             async move {
-                if folder {
-                    let first = paths.into_iter().next().unwrap_or_default();
-                    library_command::add_directory(app.clone(), app.state(), library, first).await
-                } else {
-                    library_command::add_files(app.clone(), app.state(), library, paths).await
+                let mut added = Vec::new();
+                for dir in folders {
+                    added.extend(library_command::add_directory(app.clone(), app.state(), library, dir).await?);
                 }
+                if !files.is_empty() {
+                    added.extend(library_command::add_files(app.clone(), app.state(), library, files).await?);
+                }
+                Ok::<_, crate::helper::error::app_error::AppError>(added)
             },
             move |me, result| {
                 match result {
@@ -255,7 +267,7 @@ impl MusicApp {
                     }
                     Err(e) => {
                         use crate::helper::error::app_error::{AppError, ErrorCode};
-                        let error = AppError::from(e);
+                        let error: AppError = e;
                         let busy = error == ErrorCode::ImportBusy.into();
                         let key = if error == ErrorCode::ServerLibraryLocalFiles.into() {
                             ErrorCode::ServerLibraryLocalFiles.key()

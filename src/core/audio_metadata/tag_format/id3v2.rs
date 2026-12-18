@@ -605,7 +605,7 @@ fn clean_genre(raw: &str) -> String {
 }
 
 /// ID3v1 genre table (a subset is enough — covers the genres still seen in real files).
-fn id3v1_genre_name(n: u8) -> Option<&'static str> {
+pub fn id3v1_genre_name(n: u8) -> Option<&'static str> {
     const GENRES: &[(u8, &str)] = &[
         (0, "Blues"), (1, "Classic Rock"), (2, "Country"), (3, "Dance"),
         (4, "Disco"), (5, "Funk"), (6, "Grunge"), (7, "Hip-Hop"),

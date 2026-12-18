@@ -276,12 +276,10 @@ impl MusicApp {
     fn fix_workshop(&mut self) -> bool {
         let Some(s) = self.fix_state() else { return false };
         let paths: Vec<String> = s.files.iter().map(|f| f.path.clone()).collect();
-        let folder = std::path::Path::new(&s.path).parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().to_string());
         self.views.popin = None;
         self.with_writable(paths, t("workshop.title"), move |me, paths| {
-            me.views.workshop_paths = Some(paths);
-            me.views.workshop_source = folder;
-            me.handle(crate::models::app::Msg::Go(crate::models::app::Route::Tags(None)))
+            me.basket_add(paths);
+            me.basket_open()
         });
         true
     }

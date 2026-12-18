@@ -207,7 +207,7 @@ impl MusicApp {
             return true;
         }
         let Some(page) = self.views.tracks.as_mut() else { return false };
-        let mut reload = true;
+        let reload = true;
         match msg {
             TracksMsg::Sort(key) => {
                 page.sort = key;
@@ -217,10 +217,6 @@ impl MusicApp {
             TracksMsg::Reverse => {
                 page.asc = !page.asc;
                 self.menu = None;
-            }
-            TracksMsg::Detailed(on) => {
-                page.detailed = on;
-                reload = false;
             }
             TracksMsg::Filter(_) => unreachable!("traité plus haut"),
             TracksMsg::ClearFilters => {

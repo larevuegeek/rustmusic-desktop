@@ -16,17 +16,19 @@
         {/if}
         {#each vm.tiles as tile (tile.key)}
             {#if tile.active}
-                <button class="flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
+                <button class="relative flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
                                text-xs font-semibold w-12 h-12 text-center bg-(--sb-gbg) border-(--sb-gbd) text-(--sb-g)"
                         aria-current="page" onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()} aria-label={tile.label.clone()}>
                     <Icon icon={tile.icon} width={22} thick />
+                    {#if let Some(b) = &tile.badge}<div class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</div>{/if}
                 </button>
             {:else}
-                <button class="flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
+                <button class="relative flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
                                text-xs font-semibold w-12 h-12 text-center
                                bg-(--sb-s1) border-(--sb-bd) text-(--sb-tx2) hover:border-(--sb-bd2) hover:text-(--sb-tx)"
                         onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()} aria-label={tile.label.clone()}>
                     <Icon icon={tile.icon} width={22} thick />
+                    {#if let Some(b) = &tile.badge}<div class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</div>{/if}
                 </button>
             {/if}
         {/each}
@@ -53,18 +55,20 @@
         {/if}
         {#each vm.tiles as tile (tile.key)}
             {#if tile.active}
-                <button class="flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
+                <button class="relative flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
                                text-xs font-semibold h-16.5 px-1 text-center bg-(--sb-gbg) border-(--sb-gbd) text-(--sb-g)"
                         aria-current="page" onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()} aria-label={tile.label.clone()}>
                     <Icon icon={tile.icon} width={22} thick />
+                    {#if let Some(b) = &tile.badge}<div class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</div>{/if}
                     <span class="max-w-full truncate w-auto">{tile.label}</span>
                 </button>
             {:else}
-                <button class="flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
+                <button class="relative flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
                                text-xs font-semibold h-16.5 px-1 text-center
                                bg-(--sb-s1) border-(--sb-bd) text-(--sb-tx2) hover:border-(--sb-bd2) hover:text-(--sb-tx)"
                         onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()} aria-label={tile.label.clone()}>
                     <Icon icon={tile.icon} width={22} thick />
+                    {#if let Some(b) = &tile.badge}<div class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</div>{/if}
                     <span class="max-w-full truncate w-auto">{tile.label}</span>
                 </button>
             {/if}

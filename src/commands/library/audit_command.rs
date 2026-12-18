@@ -13,6 +13,9 @@
 use serde::Serialize;
 use crate::app::State;
 
+use std::collections::HashMap;
+
+use crate::core::tag_audit::albums::{worst_albums, AlbumOf};
 use crate::core::tag_audit::audit::{self, TrackRow};
 use crate::repository::library::library_audit_repository::LibraryAuditRepository;
 use crate::app::platform::app_state::AppState;
@@ -31,12 +34,27 @@ pub struct AuditGroupView {
     pub samples: Vec<String>,
 }
 
+/// Un album à revoir, proposé par l'atelier vide.
+#[derive(Debug, Serialize, Clone)]
+pub struct AuditAlbum {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub cover: Option<String>,
+    pub count: usize,
+    /// Son constat le plus fréquent, et sa gravité.
+    pub kind: String,
+    pub severity: String,
+}
+
 /// Ce que l'écran « à corriger » affiche.
 #[derive(Debug, Serialize)]
 pub struct AuditReport {
     /// Nombre de morceaux passés en revue — le dénominateur de tout le reste.
     pub scanned: usize,
     pub groups: Vec<AuditGroupView>,
+    /// Les albums qui ont le plus à corriger.
+    pub albums: Vec<AuditAlbum>,
 }
 
 /// Passe une bibliothèque en revue.
@@ -52,6 +70,20 @@ pub async fn audit_library(
         .map_err(AppError::from)?;
 
     let scanned = rows.len();
+    let albums: HashMap<String, AlbumOf> = rows
+        .iter()
+        .filter_map(|r| {
+            let id = r.album_id.clone()?;
+            let cover = r.thumbnail_path.clone().filter(|p| !p.trim().is_empty());
+            let album = AlbumOf {
+                id,
+                title: r.album_title.clone().or_else(|| r.album.clone()).unwrap_or_default(),
+                artist: r.album_artist_name.clone().or_else(|| r.album_artist.clone()).or_else(|| r.artist.clone()).unwrap_or_default(),
+                cover,
+            };
+            Some((r.path.clone(), album))
+        })
+        .collect();
 
     let tracks: Vec<TrackRow> = rows
         .into_iter()
@@ -75,9 +107,13 @@ pub async fn audit_library(
     // Le calcul est purement local et peut porter sur cinquante mille lignes :
     // sur la boucle asynchrone, il figerait tout le reste de l'application le
     // temps de s'exécuter.
-    let groups = tokio::task::spawn_blocking(move || audit::analyse(&tracks))
-        .await
-        .map_err(AppError::from)?;
+    let (groups, worst) = tokio::task::spawn_blocking(move || {
+        let groups = audit::analyse(&tracks);
+        let worst = worst_albums(&groups, &albums, 5);
+        (groups, worst)
+    })
+    .await
+    .map_err(AppError::from)?;
 
     Ok(AuditReport {
         scanned,
@@ -89,6 +125,18 @@ pub async fn audit_library(
                 count: g.paths.len(),
                 paths: g.paths,
                 samples: g.samples,
+            })
+            .collect(),
+        albums: worst
+            .into_iter()
+            .map(|w| AuditAlbum {
+                id: w.album.id,
+                title: w.album.title,
+                artist: w.album.artist,
+                cover: w.album.cover,
+                count: w.count,
+                kind: w.kind.to_string(),
+                severity: w.severity.as_str().to_string(),
             })
             .collect(),
     })

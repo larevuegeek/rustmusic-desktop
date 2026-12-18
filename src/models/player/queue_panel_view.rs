@@ -11,6 +11,7 @@ pub struct QueuePanelView {
     pub count: String,
     /// La file contient des titres (bouton « Vider »).
     pub has_tracks: bool,
+    pub past: QueuePastView<QueueRowView>,
     pub now_playing: Option<QueueNowPlayingView>,
     /// « 11 à venir », absent quand rien ne suit le morceau en cours.
     pub upcoming_count: Option<String>,

@@ -11,4 +11,6 @@ pub enum PlaylistMsg {
     Redraw,
     /// Retire le morceau (rang dans l'ordre affiché) de la playlist, des likes.
     Remove(usize),
+    /// Un geste du panneau Filtres.
+    Filter(crate::models::shared::FilterMsg),
 }

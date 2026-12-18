@@ -1,5 +1,5 @@
 use crate::models::app::Route;
-use crate::models::albums::AlbumTrack;
+use crate::models::albums::RowGrid;
 use crate::models::tracks::Table;
 use crate::models::tracks::Tier;
 
@@ -16,6 +16,6 @@ pub struct GroupView {
     pub open: bool,
     /// Marge au-dessus : `mt-2` (premier), `mt-7` (après un groupe ouvert), `mt-1`.
     pub space: u8,
-    pub columns: Vec<Vec<AlbumTrack>>,
+    pub rows: Option<RowGrid>,
     pub table: Option<Table>,
 }

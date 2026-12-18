@@ -9,6 +9,7 @@ pub(crate) mod tag_source;
 pub(crate) mod tag_source_view;
 pub(crate) mod tag_workshop;
 pub(crate) mod tag_audit;
+pub(crate) mod workshop_rail;
 pub(crate) mod workshop_suggest;
 #[cfg(test)]
 mod tests;

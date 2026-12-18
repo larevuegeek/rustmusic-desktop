@@ -42,16 +42,23 @@ fn queue_row(index: usize, track: &QueueTrack) -> MiniQueueRow {
     }
 }
 
+/// « Précédents · 1 titre », « Précédents · {n} titres ».
+fn past_label(n: usize) -> String {
+    if n == 1 { t("mini.past_one") } else { t("mini.past_count").replace("{n}", &n.to_string()) }
+}
+
 /// L'onglet File : `current` est le morceau en cours, `window` les titres à venir bâtis,
-/// `next_label` l'en-tête « Ensuite · 3 titres ».
+/// `past` la section des précédents, `next_label` l'en-tête « Ensuite · 3 titres ».
 pub fn queue_view(
     queue: &crate::query::queue::queue_state_row::QueueStateRow,
     current: Option<&QueueTrack>,
     window: &crate::models::shared::ListWindow,
+    past: &QueuePast,
     next_label: String,
 ) -> MiniQueueView {
-    use crate::mapper::player::queue::{upcoming, upcoming_total};
+    use crate::mapper::player::queue::{past_view, upcoming, upcoming_total};
     MiniQueueView {
+        past: past_view(queue, past, past_label, queue_row),
         now_playing: current.map(|track| queue_row(0, track)),
         next_label,
         can_clear: upcoming_total(queue) > 0 && current.is_some(),
@@ -145,7 +152,8 @@ impl MusicApp {
     /// L'onglet File, quand il est ouvert.
     pub fn mini_queue(&self) -> Option<MiniQueueView> {
         (self.views.mini.tab == Some(MiniTab::Queue)).then(|| {
-            queue_view(&self.data.queue, self.data.current_track(), &self.views.queue_window, self.mini_next_label())
+            let v = &self.views;
+            queue_view(&self.data.queue, self.data.current_track(), &v.queue_window, &v.queue_past, self.mini_next_label())
         })
     }
 
@@ -175,7 +183,7 @@ impl MusicApp {
             .player
             .path
             .as_ref()
-            .is_some_and(|p| self.data.liked.contains(p))
+            .is_some_and(|p| self.data.is_liked(p))
     }
 
     /// L'épisode d'un podcast n'a pas de « J'aime ».

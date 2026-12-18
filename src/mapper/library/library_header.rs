@@ -294,6 +294,11 @@ impl MusicApp {
                 t("artist_split.menu_desc"),
                 LibraryMsg::CheckArtists,
             ));
+            if open && self.data.found_playlists > 0 {
+                let mut found = action("lucide:list-music", t("found_playlists.menu"), t("found_playlists.menu_sub"), LibraryMsg::FoundPlaylists(id));
+                found.count = Some(intl::number(self.data.found_playlists));
+                first.push(found);
+            }
             let mut io = action(
                 "material-symbols:swap-vert-rounded",
                 t("library_head.import_export"),

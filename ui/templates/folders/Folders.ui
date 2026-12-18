@@ -5,32 +5,20 @@
     {#each self.views.folders.iter() as page (page.library_id)}
     <div class="flex flex-col h-full">
         <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 pt-3 pb-2">
-            <div class="flex flex-wrap @3xl:flex-nowrap items-center gap-2">
-                <SearchField class="flex-1 min-w-40 max-w-72" value={page.search.clone()} placeholder={fv.placeholder.clone()} clear_label={t("folders_view.clear")} field={Field::PageSearch} />
+            <ListToolbar bar={if !fv.is_root && !page.entries.is_empty() { self.list_bar(Some((page.search.clone(), fv.placeholder.clone(), t("folders_view.clear"), Field::PageSearch)), self.menu_sort("folders.sort", fv.sort_label.clone(), fv.sort_icon, fv.sorts.clone()), fv.views.clone(), self.views.view_mode == ViewMode::Grid).with_action(if page.without_covers {"material-symbols:photo-library-outline-rounded"} else {"material-symbols:photo-library-rounded"}, t("folders_view.covers"), !page.without_covers, Msg::Folders(FoldersMsg::Covers)) } else { self.list_bar(Some((page.search.clone(), fv.placeholder.clone(), t("folders_view.clear"), Field::PageSearch)), self.menu_sort("folders.sort", fv.sort_label.clone(), fv.sort_icon, fv.sorts.clone()), fv.views.clone(), self.views.view_mode == ViewMode::Grid) }}>
+                <div slot="gauche" class="flex flex-wrap items-center gap-2">
                 {#if !fv.is_root && fv.has_files}
                     <button class="h-8.5 px-3 flex items-center gap-1.5 rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx) shrink-0"
                             title={t("folders_view.play_folder")} onclick={Msg::Folders(FoldersMsg::PlayFolder)}>
-                        <div class="text-(--rg-g)"><Icon icon="material-symbols:play-arrow-rounded" width={18} /></div><div class="@max-5xl:hidden">{t("folders_view.play_folder")}</div>
+                        <div class="text-(--rg-g)"><Icon icon="material-symbols:play-arrow-rounded" width={18} /></div><div class="@max-7xl:hidden">{t("folders_view.play_folder")}</div>
                     </button>
-                    <button class="h-8.5 px-3 flex items-center gap-1.5 rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx) shrink-0"
-                            title={t("workshop.fix_tags")} onclick={Msg::Folders(FoldersMsg::EditTags)}>
-                        <Icon icon="material-symbols:table-edit-outline-rounded" width={18} /><div class="@max-5xl:hidden">{t("workshop.fix_tags")}</div>
+                    <button class="w-9 h-9 flex items-center justify-center rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx) shrink-0"
+                            title={t("workshop.fix_tags")} aria-label={t("workshop.fix_tags")} onclick={Msg::Folders(FoldersMsg::EditTags)}>
+                        <Icon icon="material-symbols:table-edit-outline-rounded" width={18} />
                     </button>
                 {/if}
-                <div class="flex-1 min-w-0"></div>
-                <div class="shrink-0 flex items-center gap-2">
-                    <MenuSelect anchor="folders.sort" open={self.popup("folders.sort")} label={fv.sort_label.clone()} icon={fv.sort_icon} options={fv.sorts.clone()} />
-                    {#if !fv.is_root && !page.entries.is_empty()}
-                        {#if page.without_covers}
-                            <ToolbarButton icon="material-symbols:photo-library-outline-rounded" label={t("folders_view.covers")} title={t("folders_view.covers_hint")} onclick={Msg::Folders(FoldersMsg::Covers)} />
-                        {:else}
-                            <ToolbarButton icon="material-symbols:photo-library-rounded" pressed label={t("folders_view.covers")} title={t("folders_view.covers_hint")} onclick={Msg::Folders(FoldersMsg::Covers)} />
-                        {/if}
-                    {/if}
-                    <SegmentedControl subtle label={t("albums_view.grid_or_list")} options={fv.views.clone()} />
-                    <ToolbarButton icon="material-symbols:select-check-box-rounded" label={t("albums_view.select")} title={t("albums_view.select")} pressed={self.selecting()} onclick={Msg::Selection(SelectionMsg::Toggle)} />
                 </div>
-            </div>
+            </ListToolbar>
 
             {#if !fv.is_root}
                 <div class="mt-3 flex items-center gap-3 min-w-0">
@@ -101,17 +89,17 @@
                 {:else}
                     {#if self.views.view_mode == ViewMode::Grid}
                         {#if fv.total > 0}
-                            <k-virtual-grid count={fv.total} start={fv.shown_from} onrange={|r| Msg::Folders(FoldersMsg::Range(r))} class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-4">
+                            <k-virtual-grid count={fv.total} start={fv.shown_from} onrange={|r| Msg::Folders(FoldersMsg::Range(r))} class="grid  gap-x-4 gap-y-5 pt-4" class:cards-s={self.card_size() == 0} class:cards-168={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                                 {#each fv.dirs as entry (entry.path.as_str())}<div class="min-w-0" memo={crate::mapper::folders::folder_list::entry_key(entry, cx.resources, true)}>{@include "DirTile.ui"}</div>{/each}
                             </k-virtual-grid>
                         {/if}
                         {#if fv.files_total > 0}
                             {#if fv.total == 0}
-                                <k-virtual-grid count={fv.files_total} start={fv.files_from} onrange={|r| Msg::Folders(FoldersMsg::FilesRange(r))} class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-4">
+                                <k-virtual-grid count={fv.files_total} start={fv.files_from} onrange={|r| Msg::Folders(FoldersMsg::FilesRange(r))} class="grid  gap-x-4 gap-y-5 pt-4" class:cards-s={self.card_size() == 0} class:cards-168={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                                     {#each fv.files as entry (entry.path.as_str())}<div class="min-w-0" memo={crate::mapper::folders::folder_list::entry_key(entry, cx.resources, true)}>{@include "FileTile.ui"}</div>{/each}
                                 </k-virtual-grid>
                             {:else}
-                                <k-virtual-grid count={fv.files_total} start={fv.files_from} onrange={|r| Msg::Folders(FoldersMsg::FilesRange(r))} class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-x-4 gap-y-5 pt-7">
+                                <k-virtual-grid count={fv.files_total} start={fv.files_from} onrange={|r| Msg::Folders(FoldersMsg::FilesRange(r))} class="grid  gap-x-4 gap-y-5 pt-7" class:cards-s={self.card_size() == 0} class:cards-168={self.card_size() == 1} class:cards-l={self.card_size() == 2}>
                                     {#each fv.files as entry (entry.path.as_str())}<div class="min-w-0" memo={crate::mapper::folders::folder_list::entry_key(entry, cx.resources, true)}>{@include "FileTile.ui"}</div>{/each}
                                 </k-virtual-grid>
                             {/if}

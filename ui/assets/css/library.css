@@ -35,3 +35,11 @@
   0%, 100% { height: 8px; }
   50% { height: 16px; }
 }
+/* Grilles de cartes : petites, moyennes (largeur propre à chaque liste), grandes. */
+.cards-s { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.cards-160 { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.cards-168 { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.cards-176 { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
+.cards-180 { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.cards-190 { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.cards-l { grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); }

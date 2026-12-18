@@ -1,4 +1,6 @@
-{#if r.custom() == "audio-outputs"}
+{#if r.custom() == "library-tabs"}
+    {@include "SettingsTabs.ui"}
+{:else if r.custom() == "audio-outputs"}
     {@include "audio/Outputs.ui"}
 {:else if r.custom() == "output-mode"}
     {@include "audio/OutputMode.ui"}
@@ -8,6 +10,8 @@
     {@const pn = (self.quality_panel(), self.quality_note())}{@include "audio/PanelNote.ui"}
 {:else if r.custom() == "replay-gain"}
     {@const pn = (self.replay_gain_panel(), self.replay_gain_note())}{@include "audio/PanelNote.ui"}
+{:else if r.custom() == "preferred-quality"}
+    {@include "audio/PreferredQuality.ui"}
 {:else if r.custom() == "dlna-active"}
     <div class="flex items-center gap-4 px-5 py-4 leading-[1.2]">
         <div class="relative shrink-0 flex w-2.5 h-2.5">

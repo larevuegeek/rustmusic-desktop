@@ -17,9 +17,29 @@
     </div>
 </div>
 
-<div class="relative z-10 flex-1 min-h-0 w-full overflow-y-auto scrollbar-app px-3 pb-16">
+{#if let Some(past_count) = &q.past.label}
+    <button class="relative z-20 shrink-0 w-full h-11 pl-5 pr-7.75 flex items-center justify-between cursor-pointer border-b border-white/6 hover:bg-white/6 transition-colors"
+            aria-expanded={q.past.open} onclick={Msg::QueuePast}>
+        <div class="flex items-center gap-2 text-white/55">
+            <div class="text-[11px] font-bold uppercase tracking-[0.15em]">{t("queue_panel.past")}</div>
+            {#if q.past.open}<Icon icon="lucide:chevron-up" width={14} />{:else}<Icon icon="lucide:chevron-down" width={14} />{/if}
+        </div>
+        <div class="text-[11px] font-semibold tabular-nums text-white/45">{past_count}</div>
+    </button>
+{/if}
+
+{#each [q.past.view] as view (view)}
+<div class="relative z-10 flex-1 min-h-0 w-full overflow-y-auto scrollbar-app px-3 pb-16" onscroll={|s: ScrollMetrics| Msg::QueueScrolled(s.offset)}>
+    {#if q.past.open}
+        <k-virtual-grid count={q.past.total} start={q.past.shown_from} onrange={|r| Msg::QueuePastRange(r)} class="grid grid-cols-1 w-full gap-y-0.5 pt-1">
+            {#each q.past.rows as row (row.queue_id.as_str())}
+                {@const past = true}{@include "QueueRow.ui"}
+            {/each}
+        </k-virtual-grid>
+    {/if}
     {#if let Some(now) = &q.now_playing}
-        <div class="mt-3 mb-3 mx-2 flex items-center gap-3.5 rounded-2xl p-3 bg-white/8" class:lg:hidden={stage}>
+        {#each [self.data.queue.current_index] as at (at)}
+        <div class="scroll-mt-[248px] mt-3 mb-3 mx-2 flex items-center gap-3.5 rounded-2xl p-3 bg-white/8" class:lg:hidden={stage && !q.past.open} style:scroll_into_view={q.past.follow}>
             <div class="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-white/10 shadow-[0_2px_12px_rgba(0,0,0,0.4)]">
                 <img class="h-full w-full object-cover" src={cx.resources.cover_opt(&now.cover)} alt="">
             </div>
@@ -41,6 +61,7 @@
                 <div class="text-[11px] font-semibold tabular-nums text-white/55">{now.duration}</div>
             </div>
         </div>
+        {/each}
     {/if}
 
     {#if let Some(count) = &q.upcoming_count}
@@ -50,24 +71,7 @@
         </div>
         <k-virtual-grid count={q.total} start={q.shown_from} onrange={|r| Msg::QueueRange(r)} class="grid grid-cols-1 w-full gap-y-0.5">
             {#each q.upcoming as row (row.queue_id.as_str())}
-                <div class="group relative flex items-center gap-3 rounded-[10px] p-2 transition-colors duration-200 hover:bg-white/8 cursor-pointer"
-                     onclick={Msg::PlayQueue(row.index)}>
-                    <div class="w-5 text-center text-[11px] font-semibold tabular-nums text-white/45">{row.rank}</div>
-                    <div class="h-10 w-10 shrink-0 overflow-hidden rounded-[7px] bg-white/10">
-                        <img class="h-full w-full object-cover" src={cx.resources.cover_small(&row.cover)} alt="">
-                    </div>
-                    <div class="min-w-0 flex-1 flex flex-col justify-center gap-0.75">
-                        <div class="truncate text-[14px] font-medium text-white/90 group-hover:text-white" title={row.title.as_str()}>{row.title}</div>
-                        <div class="truncate text-[12px] text-white/55">{row.artist}</div>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                        <div class="w-10 text-right text-[12px] tabular-nums text-white/50 transition-opacity duration-200 group-hover:opacity-0">{row.duration}</div>
-                        <button class="flex h-7 w-7 items-center justify-center rounded-lg opacity-0 group-hover:opacity-100 bg-white/8 hover:bg-red-500/20 hover:text-red-300 transition-all duration-200 cursor-pointer text-white/60"
-                                title={t("queue_panel.remove")} aria-label={t("queue_panel.remove")} onclick={Msg::QueueRemove(row.queue_id.clone())}>
-                            <Icon icon="mynaui:trash" width={13} />
-                        </button>
-                    </div>
-                </div>
+                {@const past = false}{@include "QueueRow.ui"}
             {/each}
         </k-virtual-grid>
     {:else if q.now_playing.is_none()}
@@ -86,3 +90,4 @@
         </div>
     {/if}
 </div>
+{/each}

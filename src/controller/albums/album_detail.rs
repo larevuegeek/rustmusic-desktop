@@ -19,6 +19,7 @@ impl MusicApp {
             self.views.album = Some(AlbumPage {
                 id: id.clone(),
                 album: None,
+                files: Vec::new(),
                 tracks: Vec::new(),
                 loading_state: true,
                 error: false,
@@ -26,23 +27,28 @@ impl MusicApp {
                 asc: true,
                 others_by_year: self.views.album.as_ref().is_none_or(|p| p.others_by_year),
                 similar: Vec::new(),
+                split: None,
                 similar_artists: Vec::new(),
+                windows: Default::default(),
             });
         }
         let app = self.backend.app.clone();
-        let aid = id.clone();
+        let cards = self.data.versions.cards_of(&id);
         self.backend.call(
             async move {
-                let album = library_command::get_album(app.state(), aid.clone()).await.ok();
-                let tracks = library_command::get_tracks_by_album(app.state(), library, aid).await.unwrap_or_default();
+                let album = library_command::get_album(app.state(), cards[0].clone()).await.ok();
+                let tracks = crate::controller::quality::versions::album_files(&app, library, cards).await;
                 (album, tracks)
             },
             move |me, (album, tracks)| {
                 let Some(page) = me.views.album.as_mut().filter(|p| p.id == id) else { return false };
                 page.loading_state = false;
                 page.error = album.is_none();
+                let local = !tracks.iter().any(|x| crate::service::external_server::track_service::is_remote(&x.path));
+                page.split = album.as_ref().filter(|a| local && !a.split_hint_off).and_then(|_| crate::mapper::albums::album_split::hint(&tracks));
                 page.album = album;
-                page.tracks = tracks;
+                page.tracks = me.data.versions.shown(tracks.clone(), None);
+                page.files = tracks;
                 me.album_draw_neighbours();
                 true
             },
@@ -86,7 +92,7 @@ impl MusicApp {
             return false;
         }
         let total = paths.len();
-        let liked = paths.iter().filter(|p| self.data.liked.contains(*p)).count();
+        let liked = paths.iter().filter(|p| self.data.is_liked(p)).count();
         let fill = |key: &str, n: usize| t(key).replace("{n}", &n.to_string()).replace("{total}", &total.to_string()).replace("{name}", &name);
         let popin = if liked == total {
             Popin::confirm(t("playlist_page.liked_title"), fill("album_view.fav_remove_confirm", total), t("album_view.fav_remove_button"), t("common.cancel"), true, Msg::LikeMany(paths, false))
@@ -102,18 +108,23 @@ impl MusicApp {
     pub(crate) fn like_many(&mut self, paths: Vec<String>, like: bool) {
         let Some(profile) = self.data.profile_id() else { return };
         for path in paths {
-            let already = self.data.liked.contains(&path);
-            let app = self.backend.app.clone();
-            if like && !already {
+            if like && !self.data.is_liked(&path) {
                 self.data.liked.insert(path.clone());
+                let app = self.backend.app.clone();
                 self.backend.fire(async move {
                     let _ = crate::commands::playlist::playlist_command::add_track_liked(app.state(), path, profile).await;
                 });
-            } else if !like && already {
-                self.data.liked.remove(&path);
-                self.backend.fire(async move {
-                    let _ = crate::commands::playlist::playlist_command::remove_track_liked(app.state(), path, profile).await;
-                });
+            } else if !like {
+                // Le J'aime vaut pour toutes les qualités du titre.
+                for path in self.data.versions.paths_of(&path) {
+                    if !self.data.liked.remove(&path) {
+                        continue;
+                    }
+                    let app = self.backend.app.clone();
+                    self.backend.fire(async move {
+                        let _ = crate::commands::playlist::playlist_command::remove_track_liked(app.state(), path, profile).await;
+                    });
+                }
             }
         }
     }

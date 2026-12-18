@@ -11,6 +11,7 @@ use crate::commands::app::settings_command;
 impl MusicApp {
     /// À l'ouverture d'une page : ce qu'elle lit du moteur.
     pub(crate) fn settings_open(&mut self, page: SettingsPage) {
+        self.views.settings.show_tabs = std::mem::take(&mut self.views.settings.tabs_asked);
         match page {
             SettingsPage::Audio => self.settings_audio_load(),
             SettingsPage::Network => self.settings_network_load(),
@@ -61,7 +62,6 @@ impl MusicApp {
                 // Les effets propres à chaque clé (sortie exclusive, podcasts…) : `ToggleSetting`.
                 return self.handle(Msg::ToggleSetting(key, on));
             }
-            SettingsMsg::Tab(key) => self.toggle_library_tab(key),
             SettingsMsg::ClearHistory(kind, ok) => return self.settings_clear_history(kind, ok),
             SettingsMsg::Scrobble(m) => return self.settings_scrobble_update(m),
             m @ (SettingsMsg::ShortcutEdit(_)
@@ -124,6 +124,11 @@ impl MusicApp {
                 self.data.player.media_unavailable = false;
                 self.media_controls_sync();
             }
+            "preferred_quality" => {
+                self.data.versions.policy = self.version_policy();
+                self.versions_refresh();
+            }
+            "merge_versions" => self.load_library_data(),
             "global_hotkeys" | "global_shortcuts" => self.global_hotkeys_sync(),
             // Paroles rechargées pour suivre le réglage.
             "lyrics_synced_only" => {

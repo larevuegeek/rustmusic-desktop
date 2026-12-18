@@ -268,7 +268,19 @@ impl MusicApp {
         let all_selected = !readable_shown.is_empty() && readable_shown.iter().all(|f| p.selected.contains(&f.path));
         let some_selected = readable_shown.iter().any(|f| p.selected.contains(&f.path));
 
+        // Une catégorie du bilan : l'icône et la couleur de sa gravité.
+        let category = match &p.lot {
+            WorkshopLot::Category(kind) => {
+                let groups = self.views.tag_audit.report.as_ref().map(|r| r.groups.as_slice()).unwrap_or_default();
+                let severity = groups.iter().find(|g| g.kind == *kind).map_or("essential", |g| g.severity.as_str());
+                Some(crate::mapper::tags::tag_audit::severity_style(severity))
+            }
+            WorkshopLot::Basket => None,
+        };
         Some(WorkshopView {
+            basket: p.lot == WorkshopLot::Basket,
+            empty: p.files.is_empty(),
+            category,
             head_cover: p.files.iter().find_map(|f| f.shown_cover()),
             source: p.source.clone(),
             artist: common(crate::mapper::tags::ALBUM_ARTIST).or_else(|| common(ARTIST)),
@@ -388,11 +400,13 @@ impl MusicApp {
 
     /// Les vignettes affichées par l'atelier : en-tête, panneau et lignes bâties.
     pub(crate) fn workshop_covers(&self) -> Vec<String> {
-        let Some(p) = self.views.tags.as_ref() else { return Vec::new() };
+        let mut seen = HashSet::new();
+        // Les pochettes empilées de la carte « Ma sélection », puis la sélection vide.
+        let rail: Vec<String> = self.rail_view().basket.covers.into_iter().chain(self.rail_covers()).collect();
+        let Some(p) = self.views.tags.as_ref() else { return rail };
         let head = p.files.iter().find_map(|f| f.shown_cover());
         let panel = p.targets().into_iter().find_map(|f| f.shown_cover());
         let rows = p.window_lines().into_iter().filter_map(|f| f.shown_cover());
-        let mut seen = HashSet::new();
-        head.into_iter().chain(panel).chain(rows).filter(|c| seen.insert(c.clone())).collect()
+        head.into_iter().chain(panel).chain(rows).chain(rail).filter(|c| seen.insert(c.clone())).collect()
     }
 }

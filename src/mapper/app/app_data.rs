@@ -22,6 +22,8 @@ impl Default for PlayerState {
             pipeline: None,
             seek_when_ready: None,
             stale_output: false,
+            pause_seq: 0,
+            resuming_at: None,
             volume_before_mute: 80,
             announced_next: None,
             media_sent: None,
@@ -47,6 +49,7 @@ impl Default for QueueStateRow {
             current_index: -1,
             is_shuffled: false,
             repeat_mode: "off".into(),
+            radio_url: None,
             tracks: Vec::new(),
         }
     }

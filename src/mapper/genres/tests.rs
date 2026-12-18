@@ -11,6 +11,10 @@ fn titles(list: &[&AlbumListRow]) -> Vec<String> {
     list.iter().map(|a| a.title.clone()).collect()
 }
 
+fn sound(raw: &str) -> crate::models::quality::AlbumQualities {
+    raw.to_string().into()
+}
+
 #[test]
 fn a_genre_keeps_its_albums_whatever_the_case() {
     let albums = [album("1", "Nevermind", Some(1991), Some("Rock")), album("2", "Kind of Blue", Some(1959), Some("Jazz")), album("3", "In Utero", Some(1993), Some("ROCK"))];
@@ -80,16 +84,15 @@ fn genre_facts_keep_each_album_once_per_split_genre() {
     use super::genre_filters::genre_facts;
     use crate::models::quality::QualityTier;
     let mut a = album("a", "A", Some(1994), Some("Rock; Pop; rock"));
-    a.quality_min = Some(5);
-    a.formats = Some("FLAC, dsf".into());
-    let b = AlbumListRow { formats: Some("MP3".into()), ..album("b", "B", Some(2031), Some("rock")) };
+    a.qualities = sound("6|DSF|1|2822400|0|1;5|FLAC|24|96000|0|9");
+    let b = AlbumListRow { qualities: sound("3|MP3|0|44100|320|9"), ..album("b", "B", Some(2031), Some("rock")) };
     let c = album("c", "C", Some(1300), Some("Pop"));
     let albums = [a, b, c, album("d", "D", Some(1980), None)];
     let facts = genre_facts(&albums, ";");
     let rock = &facts["rock"];
     assert_eq!(rock.iter().map(|x| x.decade).collect::<Vec<_>>(), [Some(1990), Some(2030)]);
-    assert_eq!(rock[0].tier, QualityTier::HiRes);
-    assert_eq!(rock[0].formats, ["FLAC", "DSF"]);
+    assert_eq!(rock[0].album.qualities.tiers(), [QualityTier::Dsd, QualityTier::HiRes]);
+    assert_eq!(rock[0].album.qualities.formats(), ["DSF", "FLAC"]);
     // Un tag « 1300 » ne fait pas une décennie.
     assert_eq!(facts["pop"].iter().map(|x| x.decade).collect::<Vec<_>>(), [Some(1990), None]);
     assert_eq!(facts.len(), 2);
@@ -101,8 +104,7 @@ fn filters_combine_choices_of_a_group_with_or_and_groups_with_and() {
     use crate::models::genres::GenreFilters;
     use crate::models::quality::QualityTier;
     let mut a = album("a", "A", Some(1994), Some("Rock"));
-    a.quality_min = Some(4);
-    a.formats = Some("FLAC".into());
+    a.qualities = sound("4|FLAC|16|44100|0|9");
     let albums = [a];
     let facts = genre_facts(&albums, ";");
     let rock = facts.get("rock");
@@ -124,9 +126,9 @@ fn every_group_must_hold_on_the_same_album() {
     use crate::models::quality::QualityTier;
     // Un album DSD des années 2010 et un album CD des années 90.
     let mut dsd = album("a", "A", Some(2015), Some("Jazz"));
-    dsd.quality_min = Some(6);
+    dsd.qualities = sound("6|DSF|1|2822400|0|9");
     let mut cd = album("b", "B", Some(1994), Some("Jazz"));
-    cd.quality_min = Some(4);
+    cd.qualities = sound("4|FLAC|16|44100|0|9");
     let albums = [dsd, cd];
     let facts = genre_facts(&albums, ";");
     let f = GenreFilters { decades: vec![1990], tiers: vec![QualityTier::Dsd], ..Default::default() };
@@ -139,14 +141,27 @@ fn every_group_must_hold_on_the_same_album() {
 
 #[test]
 fn a_genre_page_keeps_the_filters_carried_from_the_list() {
-    use crate::models::genres::GenreFilters;
     use crate::models::quality::QualityTier;
+    use crate::models::shared::ListFilters;
     let mut dsd = album("1", "Kind of Blue", Some(1959), Some("Jazz"));
-    dsd.quality_min = Some(6);
+    dsd.qualities = sound("6|DSF|1|2822400|0|9");
     let albums = [dsd, album("2", "Mingus Ah Um", Some(1959), Some("Jazz"))];
     let mut page = GenrePage::new("jazz".into(), None);
-    page.carried = GenreFilters { tiers: vec![QualityTier::Dsd], ..Default::default() };
+    page.filters = ListFilters { tiers: vec![QualityTier::Dsd], ..Default::default() };
     assert_eq!(titles(&genre_albums(&page, &albums)), ["Kind of Blue"]);
+}
+
+#[test]
+fn each_page_hides_the_group_that_defines_it() {
+    use super::genre_page_filters::page_axis;
+    use crate::mapper::shared::list_filters::Group;
+    let genre = GenrePage::new("jazz".into(), None);
+    assert_eq!(page_axis(&genre), [Group::Genre]);
+    let period = GenrePage::new("1990".into(), Some((1990, None)));
+    assert_eq!(page_axis(&period), [Group::Decade]);
+    let mut composer = GenrePage::new("Bach".into(), None);
+    composer.composer = true;
+    assert!(page_axis(&composer).is_empty());
 }
 
 #[test]
@@ -166,4 +181,17 @@ fn a_composer_sorts_its_albums_by_title_or_year_undated_last() {
     assert_eq!(titles(&genre_albums(&page, &albums)), ["Cello Suites", "Art of Fugue", "Brandenburg Concertos", "Goldberg Variations"]);
     page.sort_albums = "title";
     assert_eq!(titles(&genre_albums(&page, &albums)), ["Art of Fugue", "Brandenburg Concertos", "Cello Suites", "Goldberg Variations"]);
+}
+
+/// Un album 24 bits avec un bonus MP3 : le niveau et le format doivent tenir sur les mêmes titres.
+#[test]
+fn tier_and_format_hold_on_the_same_tracks() {
+    use crate::models::genres::GenreFilters;
+    use crate::models::quality::QualityTier;
+    let mut a = album("a", "A", Some(2024), Some("Pop"));
+    a.qualities = sound("5|FLAC|24|44100|0|13;3|MP3|0|44100|320|1");
+    let of = |tiers: Vec<QualityTier>, formats: &[&str]| GenreFilters { tiers, formats: formats.iter().map(|f| f.to_string()).collect(), ..Default::default() };
+    assert!(of(vec![QualityTier::HiRes], &["FLAC"]).album_passes(&a) && !of(vec![QualityTier::HiRes], &["MP3"]).album_passes(&a));
+    assert_eq!(of(vec![QualityTier::HiRes], &[]).album_tracks(&a), 13);
+    assert_eq!(of(vec![], &["MP3"]).album_tracks(&a), 1);
 }

@@ -54,7 +54,7 @@ impl MusicApp {
         self.collection_load();
     }
 
-    /// `quality/[tier]` : les titres des albums d'un niveau, ou d'un de ses groupes.
+    /// `quality/[tier]` : les titres d'un niveau, ou d'un de ses groupes.
     pub(crate) fn quality_detail_open(&mut self, pick: crate::models::quality::QualityPick) {
         if !self.views.genre.as_ref().is_some_and(|p| p.quality.as_ref() == Some(&pick)) {
             let mut page = GenrePage::new(pick.label(), None);
@@ -107,8 +107,8 @@ impl MusicApp {
         page.loading = false;
         page.error = false;
         let (name, period, composer, quality) = (page.name.clone(), page.period, page.composer, page.quality.clone());
-        // Un niveau de qualité : ses albums, classés en mémoire.
-        let album_ids: Option<Vec<String>> = quality.as_ref().map(|q| self.data.albums.iter().filter(|a| q.matches(a)).map(|a| a.id.clone()).collect());
+        // Un niveau de qualité : ses albums, classés en mémoire ; seuls les titres de ce niveau restent.
+        let album_ids: Option<Vec<String>> = quality.as_ref().map(|q| self.data.albums.iter().filter(|a| q.matches(a)).flat_map(|a| self.data.versions.cards_of(&a.id)).collect());
         let app = self.backend.app.clone();
         let g = name.clone();
         self.backend.call(
@@ -127,7 +127,11 @@ impl MusicApp {
                     None => library_command::get_tracks_by_genre(app.state(), library, g).await,
                 }
             },
-            move |me, result| {
+            move |me, mut result| {
+                if let (Some(pick), Ok(tracks)) = (&quality, &mut result) {
+                    let index = crate::mapper::shared::list_filters::albums_by_id(&me.data.albums);
+                    tracks.retain(|x| pick.keeps(x, x.album_id.as_deref().and_then(|id| index.get(me.data.versions.main_of(id))).copied()));
+                }
                 let Some(page) = me.views.genre.as_mut().filter(|p| p.name == name && p.period == period && p.composer == composer && p.quality == quality) else { return false };
                 page.loading = true;
                 match result {
@@ -197,15 +201,10 @@ impl MusicApp {
                     self.set_setting(COMPOSER_ALBUM_SORT, k);
                 }
             }
-            GenreMsg::Uncarry(c) => {
-                let f = &mut page.carried;
-                match c {
-                    None => *f = Default::default(),
-                    Some(Carried::Decade(d)) => f.toggle_decade(d),
-                    Some(Carried::Tier(x)) => f.toggle_tier(x),
-                    Some(Carried::Format(x)) => f.toggle_format(x),
+            GenreMsg::Filter(m) => {
+                if page.filters.apply(m) {
+                    page.window.reset();
                 }
-                page.window.reset();
             }
             _ => {}
         }

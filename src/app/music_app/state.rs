@@ -55,6 +55,8 @@ pub struct MusicApp {
     pub(crate) launch_scan_pending: bool,
     /// Commandes de lancement (`/play`…) et « Lancer la lecture au démarrage » pas encore traitées.
     pub(crate) launch_play_pending: bool,
+    /// Ouverte cachée (`/hide`) : l'état (agrandie, plein écran) à lui rendre au premier affichage.
+    pub(crate) shown_as: Option<karbon_ui::window::WindowChange>,
     pub search: String,
     /// Résultat en surbrillance.
     pub suggestion: Option<usize>,
@@ -88,6 +90,8 @@ pub struct MusicApp {
     pub export_offset: f32,
     /// Messages rejoués après la route (`--folder` : ouvrir ce dossier…).
     pub export_msgs: Vec<Msg>,
+    /// Aperçu : réglages posés sur ceux lus, sans les enregistrer (« --setting clé=valeur »).
+    pub export_settings: Vec<(String, String)>,
     pub export_popup: Option<&'static str>,
     /// Export : réponses données aux dialogues de fichiers (« --pick backup-import:<chemin> »).
     pub export_picks: Vec<(crate::models::layout::Choice, String)>,
@@ -160,6 +164,7 @@ impl MusicApp {
             export_route: None,
             export_offset: 0.,
             export_msgs: Vec::new(),
+            export_settings: Vec::new(),
             export_popup: None,
             export_picks: Vec::new(),
             export_radio: None,
@@ -168,6 +173,7 @@ impl MusicApp {
             export_toast: false,
             export_boot: false,
             export_skeleton: false,
+            shown_as: None,
             tray_player: None,
             tray_sent: None,
             tray_closed_at: None,

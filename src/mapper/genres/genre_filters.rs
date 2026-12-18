@@ -10,23 +10,22 @@ use crate::helper::library::genre_split::{delimiters, split_genres_with};
 use crate::helper::string::string::hue;
 use crate::mapper::genres::genre_detail::short_decade;
 use crate::mapper::genres::genre_list::{mosaic, sort_genres};
-use crate::mapper::quality::quality_tier::album_tier;
+use crate::mapper::quality::quality_tier::{track_format, track_tier};
 use crate::models::app::Msg;
 use crate::models::genres::*;
 use crate::models::shared::FilterOption;
 use crate::models::quality::QualityTier;
 use crate::query::album::album_list_row::AlbumListRow;
+use crate::query::track::track_list_row::TrackListRow;
 use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 
 /// Lignes de la liste de recherche.
 const MAX_HITS: usize = 8;
 
-/// Ce qu'un album apporte aux filtres : sa décennie, son niveau, ses formats.
+/// Ce qu'un album apporte aux filtres : sa décennie, et ses titres par niveau et format.
 pub(crate) struct AlbumFacts<'a> {
     pub(crate) decade: Option<i32>,
-    pub(crate) tier: QualityTier,
-    pub(crate) formats: Vec<String>,
     pub(crate) album: &'a AlbumListRow,
 }
 
@@ -35,8 +34,6 @@ impl<'a> AlbumFacts<'a> {
         Self {
             // Années plausibles seulement : un tag « 1300 » ne fait pas une décennie.
             decade: a.year.filter(|y| (1900..2200).contains(y)).map(|y| y - y.rem_euclid(10)),
-            tier: album_tier(a),
-            formats: a.formats.as_deref().unwrap_or_default().split(',').map(|f| f.trim().to_uppercase()).filter(|f| !f.is_empty()).collect(),
             album: a,
         }
     }
@@ -85,6 +82,14 @@ pub(crate) fn genre_facts<'a>(albums: &'a [AlbumListRow], delimiters: &str) -> H
     map
 }
 
+/// Un choix du panneau, retiré par sa pastille.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Picked {
+    Decade(i32),
+    Tier(QualityTier),
+    Format(String),
+}
+
 impl GenreFilters {
     pub fn count(&self) -> usize {
         usize::from(self.min_step > 0) + self.decades.len() + self.tiers.len() + self.formats.len()
@@ -97,9 +102,11 @@ impl GenreFilters {
     /// L'album passe les filtres, sauf le groupe `skip` : un choix par groupe suffit
     /// (ou), et chaque groupe compte (et).
     pub(crate) fn album_ok(&self, a: &AlbumFacts, skip: Skip) -> bool {
+        // Le niveau et le format se jugent sur les mêmes titres.
+        let tiers: &[QualityTier] = if skip == Skip::Tier { &[] } else { &self.tiers };
+        let formats: &[String] = if skip == Skip::Format { &[] } else { &self.formats };
         (skip == Skip::Decade || self.decades.is_empty() || a.decade.is_some_and(|d| self.decades.contains(&d)))
-            && (skip == Skip::Tier || self.tiers.is_empty() || self.tiers.contains(&a.tier))
-            && (skip == Skip::Format || self.formats.is_empty() || a.formats.iter().any(|x| self.formats.contains(x)))
+            && ((tiers.is_empty() && formats.is_empty()) || a.album.qualities.tracks(tiers, formats) > 0)
     }
 
     /// Le genre a au moins un album qui passe tous les groupes à la fois.
@@ -116,14 +123,24 @@ impl GenreFilters {
         !self.uses_facts() || self.album_ok(&AlbumFacts::of(a), Skip::None)
     }
 
+    /// Les titres de l'album aux niveaux et formats choisis.
+    pub(crate) fn album_tracks(&self, a: &AlbumListRow) -> i64 {
+        if self.tiers.is_empty() && self.formats.is_empty() { a.total_tracks } else { a.qualities.tracks(&self.tiers, &self.formats) }
+    }
+
+    /// Le titre est à un niveau et dans un format choisis.
+    pub(crate) fn track_sounds(&self, x: &TrackListRow) -> bool {
+        (self.tiers.is_empty() || self.tiers.contains(&track_tier(x))) && (self.formats.is_empty() || self.formats.contains(&track_format(x)))
+    }
+
     /// Une pastille par décennie, niveau et format choisis ; `msg` : celui qui la retire.
-    pub(crate) fn pills(&self, msg: impl Fn(Carried) -> Msg) -> Vec<FilterOption> {
-        let pill = |label: String, c: Carried| FilterOption { label, tag: String::new(), detail: String::new(), count: String::new(), on: true, msg: msg(c), hue: 0. };
+    pub(crate) fn pills(&self, msg: impl Fn(Picked) -> Msg) -> Vec<FilterOption> {
+        let pill = |label: String, c: Picked| FilterOption { label, tag: String::new(), detail: String::new(), count: String::new(), on: true, msg: msg(c), hue: 0. };
         let mut decades = self.decades.clone();
         decades.sort_unstable();
-        let decades = decades.into_iter().map(|d| pill(t_with("home.decade_name", &[("d", &short_decade(d as i64))]), Carried::Decade(d)));
-        let tiers = self.tiers.iter().map(|x| pill(x.name(), Carried::Tier(*x)));
-        let formats = self.formats.iter().map(|x| pill(x.clone(), Carried::Format(x.clone())));
+        let decades = decades.into_iter().map(|d| pill(t_with("home.decade_name", &[("d", &short_decade(d as i64))]), Picked::Decade(d)));
+        let tiers = self.tiers.iter().map(|x| pill(x.name(), Picked::Tier(*x)));
+        let formats = self.formats.iter().map(|x| pill(x.clone(), Picked::Format(x.clone())));
         decades.chain(tiers).chain(formats).collect()
     }
 
@@ -155,15 +172,15 @@ fn narrowed(g: &GenreView, facts: Option<&Facts>, filters: &GenreFilters) -> Gen
     let mut artists: Vec<(&str, i64)> = Vec::new();
     for a in &albums {
         match artists.iter_mut().find(|(n, _)| *n == a.artist) {
-            Some((_, k)) => *k += a.total_tracks,
-            None => artists.push((&a.artist, a.total_tracks)),
+            Some((_, k)) => *k += filters.album_tracks(a),
+            None => artists.push((&a.artist, filters.album_tracks(a))),
         }
     }
     artists.sort_by_key(|(_, k)| std::cmp::Reverse(*k));
     GenreView {
         name: g.name.clone(),
         total_albums: albums.len() as i64,
-        total_tracks: albums.iter().map(|a| a.total_tracks).sum(),
+        total_tracks: albums.iter().map(|a| filters.album_tracks(a)).sum(),
         covers: albums.iter().filter_map(|a| a.cover_url.clone()).take(4).collect(),
         top_artists: artists.into_iter().filter(|(n, _)| !n.is_empty()).take(3).map(|(n, _)| n.to_string()).collect(),
         last_played_at: g.last_played_at.clone(),
@@ -256,9 +273,9 @@ impl MusicApp {
         }
         pills.extend(f.pills(|c| {
             Msg::Genres(match c {
-                Carried::Decade(d) => GenresMsg::Decade(d),
-                Carried::Tier(x) => GenresMsg::Tier(x),
-                Carried::Format(x) => GenresMsg::Format(x),
+                Picked::Decade(d) => GenresMsg::Decade(d),
+                Picked::Tier(x) => GenresMsg::Tier(x),
+                Picked::Format(x) => GenresMsg::Format(x),
             })
         }));
         if page.without_genre {
@@ -286,7 +303,7 @@ impl MusicApp {
             pills,
             kept: if f.uses_facts() && !page.without_genre {
                 let kept: Vec<&AlbumListRow> = self.data.albums.iter().filter(|a| f.album_passes(a)).collect();
-                let (n, a) = (kept.iter().map(|a| a.total_tracks).sum::<i64>(), kept.len() as i64);
+                let (n, a) = (kept.iter().map(|a| f.album_tracks(a)).sum::<i64>(), kept.len() as i64);
                 let pl = |n: i64, one: &str, many: &str| format!("{} {}", intl::number(n), t(if n == 1 { one } else { many }));
                 format!("{} · {}", pl(n, "library_head.tracks_one", "library_head.tracks_n"), pl(a, "library_head.albums_one", "library_head.albums_n"))
             } else {
@@ -338,9 +355,9 @@ impl MusicApp {
         let pool = self.genres_matching(page, facts, Skip::Tier);
         view.tiers = QualityTier::ALL
             .into_iter()
-            .filter(|x| *x != QualityTier::Unknown && every(&|a| a.tier == *x))
+            .filter(|x| *x != QualityTier::Unknown && every(&|a| a.album.qualities.has_tier(*x)))
             .map(|x| {
-                let n = pool.iter().filter(|g| has(g, Skip::Tier, &|a| a.tier == x)).count() as i64;
+                let n = pool.iter().filter(|g| has(g, Skip::Tier, &|a| a.album.qualities.tracks(&[x], &f.formats) > 0)).count() as i64;
                 FilterOption { tag: x.short().into(), detail: x.rule(), count: genres_n(n), hue: x.hue(), ..opt(x.name(), f.tiers.contains(&x), Msg::Genres(GenresMsg::Tier(x))) }
             })
             .collect();
@@ -348,9 +365,9 @@ impl MusicApp {
         // Formats, les plus répandus d'abord.
         let pool = self.genres_matching(page, facts, Skip::Format);
         let mut formats: Vec<(String, i64)> = Vec::new();
-        for x in facts.map(|m| m.values().flatten().flat_map(|a| a.formats.iter().cloned()).collect::<Vec<_>>()).unwrap_or_default() {
+        for x in facts.map(|m| m.values().flatten().flat_map(|a| a.album.qualities.formats()).collect::<Vec<_>>()).unwrap_or_default() {
             if !formats.iter().any(|(k, _)| *k == x) {
-                let n = pool.iter().filter(|g| has(g, Skip::Format, &|a| a.formats.contains(&x))).count() as i64;
+                let n = pool.iter().filter(|g| has(g, Skip::Format, &|a| a.album.qualities.tracks(&f.tiers, std::slice::from_ref(&x)) > 0)).count() as i64;
                 formats.push((x, n));
             }
         }

@@ -19,4 +19,6 @@ pub struct AlbumTrack {
     pub mark: bool,
     /// Hauteur de la ligne (menu « ⋯ » des pages album et artiste).
     pub density: super::RowDensity,
+    pub version: Option<crate::models::quality::VersionMark>,
+    pub path: String,
 }

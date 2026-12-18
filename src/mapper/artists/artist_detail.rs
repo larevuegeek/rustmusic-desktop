@@ -19,7 +19,7 @@ use crate::models::albums::SortChoice;
 use crate::mapper::albums::natural_cmp;
 use crate::mapper::albums::sort_key;
 use crate::mapper::albums::year_cmp;
-use crate::mapper::albums::{carousel_overflows, split_columns};
+use crate::mapper::albums::carousel_overflows;
 use crate::models::albums::AlbumItem;
 use crate::models::albums::ViewMode;
 use crate::models::artists::ArtistItem;
@@ -166,7 +166,7 @@ impl MusicApp {
             carousel
         });
 
-        let playing = self.data.player.path.as_deref();
+        let playing = self.data.playing_in(tracks);
         let density = self.row_density();
         let line = |i: usize, x: &TrackListRow, number: String, invite: Option<String>| AlbumTrack {
             i,
@@ -176,33 +176,32 @@ impl MusicApp {
             title: x.title.clone(),
             invite,
             duration: x.duration.map(intl::clock).unwrap_or_default(),
-            liked: self.data.liked.contains(&x.path),
+            liked: self.data.is_liked(&x.path),
             in_progress: playing == Some(x.path.as_str()),
             cloud: self.cloud_mark(&x.path),
             unreachable: self.track_unreachable(&x.path),
             artwork: self.views.artist_artwork,
             mark: false,
             density,
+            version: self.data.version_mark(x),
+            path: x.path.clone(),
         };
         let invite_of = |x: &TrackListRow| x.artist.clone().filter(|a| *a != artist.name);
-        let cols = self.row_columns();
-
         let mut groups = Vec::new();
-        let (mut flat, mut table, mut head) = (Vec::new(), None, None);
+        let (mut flat, mut table, mut head) = (None, None, None);
         if group {
-            let mut offset = 0;
+            let (mut offset, mut before) = (0, 0);
             let mut previous_open = None;
-            for g in self.artist_groups() {
+            for (section, g) in self.artist_groups().into_iter().enumerate() {
                 let open = page.open_items.contains(&g.key);
-                let rows: Vec<AlbumTrack> = g
-                    .tracks_list
-                    .iter()
-                    .enumerate()
-                    .map(|(k, x)| line(offset + k, x, x.track_number.map(|n| n.to_string()).unwrap_or_else(|| (k + 1).to_string()), invite_of(x)))
-                    .collect();
-                let columns = split_columns(rows, cols);
+                let rows = (grid && open).then(|| {
+                    self.row_grid(&page.windows, section, before, g.tracks_list.len(), |k| {
+                        let x = &g.tracks_list[k];
+                        line(offset + k, x, x.track_number.map(|n| n.to_string()).unwrap_or_else(|| (k + 1).to_string()), invite_of(x))
+                    })
+                });
                 let group_table = (!grid && open).then(|| {
-                    let mut tb = self.track_table(&g.tracks_list, false, None, true, true);
+                    let mut tb = self.section_table(&page.windows, (section, before), &g.tracks_list, None, true, true);
                     for r in tb.rows.iter_mut() {
                         r.n += offset;
                     }
@@ -228,30 +227,29 @@ impl MusicApp {
                         (Some(false), RowDensity::Airy) => 2,
                         (Some(false), _) => 1,
                     },
-                    columns,
+                    rows,
                     table: group_table,
                     key: g.key,
                 });
                 previous_open = Some(open);
                 offset += g.tracks_list.len();
+                if open {
+                    before += g.tracks_list.len();
+                }
             }
             if !grid && !page.tracks.is_empty() {
-                head = Some(self.track_table(&[], false, None, true, true));
+                head = Some(self.track_table(&[], None, true, true));
             }
         } else {
             let order = self.artist_order();
             if grid {
-                let rows: Vec<AlbumTrack> = order
-                    .iter()
-                    .enumerate()
-                    .map(|(i, x)| {
+                flat = Some(self.row_grid(&page.windows, 0, 0, order.len(), |i| {
+                        let x = &order[i];
                         let subline = [x.album.clone(), x.year.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
                         line(i, x, (i + 1).to_string(), Some(subline).filter(|s| !s.is_empty()))
-                    })
-                    .collect();
-                flat = split_columns(rows, cols);
+                }));
             } else {
-                table = Some(self.track_table(&order, false, Some(&page.sort), page.asc, false));
+                table = Some(self.section_table(&page.windows, (0, 0), &order, Some(&page.sort), page.asc, false));
             }
         }
 
@@ -304,7 +302,7 @@ impl MusicApp {
             duration: if duration_s > 0. { intl::duration(duration_s) } else { String::new() },
             years,
             decades,
-            liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.liked.contains(&x.path)),
+            liked_all: !tracks.is_empty() && tracks.iter().all(|x| self.data.is_liked(&x.path)),
             has_tracks: !tracks.is_empty(),
             composer: page.composer.as_ref().map(|(name, n)| {
                 let n = *n as i64;
@@ -338,13 +336,13 @@ impl MusicApp {
         for g in &v.groups {
             paths.extend(g.cover.clone());
             if g.open {
-                paths.extend(g.columns.iter().flatten().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
+                paths.extend(g.rows.iter().flat_map(|r| &r.rows).filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
                 if let Some(tb) = &g.table {
                     paths.extend(tb.rows.iter().filter_map(|r| r.cover.as_deref().map(crate::app::resources::assets::small_key)));
                 }
             }
         }
-        paths.extend(v.flat.iter().flatten().filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
+        paths.extend(v.flat.iter().flat_map(|g| &g.rows).filter_map(|x| x.cover.as_deref().map(crate::app::resources::assets::small_key)));
         if let Some(tb) = &v.table {
             paths.extend(tb.rows.iter().filter_map(|r| r.cover.as_deref().map(crate::app::resources::assets::small_key)));
         }

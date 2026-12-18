@@ -7,7 +7,8 @@
             <button class="flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-medium
                            cursor-pointer whitespace-nowrap transition-colors
                            border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    aria-current="page" onclick={Msg::Go(Route::Home)} title={t("nav.home")}>
+                    aria-current="page" onclick={Msg::Go(Route::Home)} title={t("nav.home")}
+                    oncontextmenu={|r: ContextMenuRequest| Msg::Tabs(TabsMsg::Menu(None, TrackMenuAt::from_request(&r)))}>
                 <Icon icon="material-symbols:home-outline-rounded" width={14} />
                 <span class="hidden sm:inline">{t("nav.home")}</span>
             </button>
@@ -15,7 +16,8 @@
             <button class="flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-medium
                            cursor-pointer whitespace-nowrap transition-colors
                            border border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800/60"
-                    onclick={Msg::Go(Route::Home)} title={t("nav.home")}>
+                    onclick={Msg::Go(Route::Home)} title={t("nav.home")}
+                    oncontextmenu={|r: ContextMenuRequest| Msg::Tabs(TabsMsg::Menu(None, TrackMenuAt::from_request(&r)))}>
                 <Icon icon="material-symbols:home-outline-rounded" width={14} />
                 <span class="hidden sm:inline">{t("nav.home")}</span>
             </button>
@@ -28,17 +30,21 @@
                 <button class="flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-medium
                                cursor-pointer whitespace-nowrap transition-colors
                                border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                        aria-current="page" onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()}>
+                        aria-current="page" onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()}
+                        oncontextmenu={{ let key = tile.key; move |r: ContextMenuRequest| Msg::Tabs(TabsMsg::Menu(Some(key), TrackMenuAt::from_request(&r))) }}>
                     <Icon icon={tile.icon} width={14} />
                     <span class="hidden sm:inline">{tile.label}</span>
+                    {#if let Some(b) = &tile.badge}<span class="min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</span>{/if}
                 </button>
             {:else}
                 <button class="flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-medium
                                cursor-pointer whitespace-nowrap transition-colors
                                border border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800/60"
-                        onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()}>
+                        onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()}
+                        oncontextmenu={{ let key = tile.key; move |r: ContextMenuRequest| Msg::Tabs(TabsMsg::Menu(Some(key), TrackMenuAt::from_request(&r))) }}>
                     <Icon icon={tile.icon} width={14} />
                     <span class="hidden sm:inline">{tile.label}</span>
+                    {#if let Some(b) = &tile.badge}<span class="min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</span>{/if}
                 </button>
             {/if}
         {/each}

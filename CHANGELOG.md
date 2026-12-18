@@ -1,5 +1,88 @@
 # Changelog
 
+## [0.5.10] - 2026-12-18
+
+### Nouveautés
+- **Séparer un album fusionné** (#108) : deux albums du même titre rangés dans le même dossier
+  ne restent plus réunis de force. « Séparer cet album… » dans le menu « ⋯ » propose un
+  découpage (par artiste et par année) ou laisse répartir les titres à la main ; un bandeau le
+  signale sur la page album quand le découpage est sûr. « Annuler » et « Réunir les albums »
+  reviennent en arrière, les fichiers ne sont jamais modifiés et la séparation est gardée aux
+  analyses suivantes. Merci à @pdg-31415.
+- **Afficher ou masquer la fenêtre d'un raccourci** (#109) : un raccourci global au choix, ou
+  la commande `/showhide` ; `/hide` démarre RustMusic dans la barre système. Merci à @FabiRich.
+- **La radio retrouvée au lancement** (#110) : la station écoutée à la fermeture revient dans
+  le lecteur, prête à relancer, et repart seule avec « Lancer la lecture au démarrage » ou
+  `/play`, même si le réseau arrive après. « Reprendre là où je m'étais arrêté » vaut pour les
+  morceaux, les épisodes et les radios. Merci à @FabiRich.
+- **Titres précédents dans la file** (#111) : une section repliée au-dessus du titre en cours,
+  dans la file et le mini-lecteur ; un clic sur un titre y revient et la file continue à
+  partir de lui. Merci à @FabiRich.
+- **Libérer la carte son en pause, aussi en exclusif et en DSD natif** (#107) : après 15 s de
+  pause, le DAC est rendu au système sous Windows, Linux et macOS ; la reprise relance le
+  morceau au même endroit. Merci à @backtracker pour l'idée.
+- **Tags des MP3 lus champ par champ** (#112) : ID3v2 d'abord, puis le bloc APE, puis
+  l'ID3v1. Les MP3 déjà importés et incomplets sont relus une fois au lancement, note et
+  J'aime gardés. Merci à @pdg-31415.
+- **Déposer des fichiers sur la fenêtre** (#116, Windows) : fichiers, dossiers et playlists
+  glissés depuis l'explorateur montrent leur pochette, leur titre et leur qualité ; à gauche
+  « Lire maintenant », à droite « Ajouter à la file », ou « Importer et lire » et « Importer
+  seulement » pour des playlists. Rien n'entre dans la bibliothèque sans un clic sur
+  « Ajouter à… ». Merci à @flowirin.
+- **Playlists trouvées et playlists VLC** (#116) : les playlists rencontrées pendant l'analyse
+  d'un dossier sont annoncées une fois, puis proposées dans une fenêtre avec la part de titres
+  retrouvés (« Playlists trouvées » dans le menu Gérer). Les `.xspf` de VLC s'importent comme
+  les `.m3u`, dans l'ordre, même si le dossier a changé de disque. Une playlist sans aucun
+  titre de la bibliothèque n'est plus créée vide.
+- **Qualité : un album à chaque niveau où il a des titres** : « Hi-Res » revient dès qu'un
+  titre 24 bits existe, même si l'album contient aussi du MP3 ou du 16 bits ; la page du
+  niveau, la lecture et le mix ne prennent que ces titres.
+- **Un album en plusieurs qualités sur une seule fiche** : chaque titre listé une fois, la
+  qualité se choisit sur la page album, titre par titre au survol, ou pour le titre en cours
+  dans la barre d'état, sans perdre la position. Note et J'aime communs, titres présents dans
+  une seule qualité gardés et signalés. Réglages « Réunir les qualités d'un même album » et
+  « Qualité préférée » dans Paramètres › Audio ; petits badges sous le nom dans les listes
+  d'albums ; Hi-Res en doré, DSD en violet.
+- **Filtres sur les fiches** : bouton Filtres sur les pages d'un genre, d'une période, d'un
+  compositeur, d'un mix, d'un niveau de qualité et des playlists, avec le panneau des listes
+  sans l'axe de la page. Les années se choisissent une à une en plus des décennies, et « Sans
+  genre » devient une case sous les genres.
+- **Une barre d'outils commune** aux listes et aux fiches, toujours rangée de la même façon ;
+  densité en trois niveaux (Compacte, Standard, Aérée) pour les lignes et les cartes ;
+  « Tout sélectionner » dans la barre du bas ; tris départagés pour un ordre stable.
+- **Atelier d'un seul tenant** : un volet réunit « Ma sélection » et les catégories à corriger,
+  sans perdre les modifications en cours ; il se replie (Ctrl B) en colonne d'icônes en
+  glissant. Recherche d'un album, d'un artiste ou d'un morceau (Ctrl F) quand la sélection est
+  vide, et « Ajouter à l'Atelier » dans les menus.
+- **Ordre des onglets de la bibliothèque** modifiable sans les tuiles : dans Paramètres ›
+  Apparence, ou au clic droit sur un onglet. Les onglets de la page Artistes prennent le style
+  de ceux de la bibliothèque.
+- **Barre latérale vide masquée** : repliée et sans rien à montrer, elle disparaît et le
+  contenu prend toute la largeur ; le bouton du haut la rouvre.
+
+### Corrections
+- **Longues playlists** : l'application ne se ferme plus à l'ouverture d'une playlist, d'un
+  album ou d'un artiste de plus de 600 titres environ. Une page trop lourde ramène à la page
+  précédente avec un message, au lieu de fermer RustMusic.
+- **Clic après défilement** dans les morceaux d'un genre, d'une période ou d'un compositeur :
+  le bon titre est lancé.
+- **Sortie audio** : message de nouveau affiché quand une sortie disparaît, échec signalé
+  quand le DAC exclusif est déjà pris à la reprise. DSD natif : un DAC lent à s'ouvrir n'est
+  plus abandonné, une lecture relancée juste après un arrêt n'est plus coupée.
+- **Tags MP3** (#112) : titre, artiste et album lus de nouveau quand mp3gain a ajouté son bloc
+  APE, champs de l'ID3v1 gardés à l'enregistrement, champ vidé retiré de tous les blocs, année
+  lue dans une date complète.
+- **Menu de l'icône de barre système grisé sous GNOME** (#113) : Pause, Suivant et Quitter
+  répondent de nouveau. Merci à @AJPoulter.
+- **Pas de relance après une mise à jour sous Linux** (#114) : la relance, la réinitialisation
+  et le lancement au démarrage visent le nouveau programme, et l'AppImage elle-même. Effet à
+  partir de la mise à jour suivante. Merci à @AJPoulter.
+- **Vue Dossiers en grille** (#115) : les morceaux d'un dossier sans sous-dossier s'affichent
+  de nouveau. Merci à @flowirin.
+- **Import d'une playlist** : deux morceaux de même dossier et de même nom (« CD1/01.flac »)
+  ne se confondent plus, adresses `file://`, relatives et partages réseau compris.
+- karbon-ui 0.3.51.
+
 ## [0.5.9] - 2026-12-15
 
 ### Nouveautés

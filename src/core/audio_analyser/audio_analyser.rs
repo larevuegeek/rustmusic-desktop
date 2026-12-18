@@ -185,8 +185,9 @@ impl AudioAnalyser {
         let mut cover_found: bool = false;
         let mut cue_sheet: Option<String> = None;
 
-        crate::core::audio_metadata::tag_format::revisions::skip_id3v1(format.as_mut());
-        if let Some(metadata_rev) = format.metadata().current() {
+        let mut metadata = format.metadata();
+        if let Some(file_tags) = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut metadata) {
+            let metadata_rev = file_tags.as_ref();
             let itunes = matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::AAC | AudioFormat::ALAC);
             tags = Self::tags_reader(tags, metadata_rev, itunes);
             cue_sheet = Self::cue_sheet_tag(metadata_rev);
@@ -290,8 +291,8 @@ impl AudioAnalyser {
                         let delimiters = crate::helper::library::genre_split::delimiters();
                         tags.genre = Some(crate::helper::library::genre_split::add_genre_value(tags.genre.take(), &v.to_string(), &delimiters));
                     }
-                    // TDAT (ID3v2.3) est un jour-mois « JJMM », jamais une année (#99).
-                    StandardTag::RecordingDate(_) if tag.raw.key.eq_ignore_ascii_case("TDAT") => {}
+                    // TDAT (ID3v2.3) est un jour-mois « JJMM », pas une année (#99), sauf date entière.
+                    StandardTag::RecordingDate(_) if tag.raw.key.eq_ignore_ascii_case("TDAT") && tag.raw.value.to_string().trim().len() <= 4 => {}
                     // 0.5 "Date" → 0.6 décliné en ReleaseDate/RecordingDate/…
                     StandardTag::ReleaseDate(v) | StandardTag::RecordingDate(v) => {
                         if tags.year.is_none() {

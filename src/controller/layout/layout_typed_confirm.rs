@@ -43,9 +43,7 @@ impl MusicApp {
                         // La base sera recréée par les migrations : relancer l'application.
                         Ok(()) => {
                             crate::app::platform::single_instance::release();
-                            if let Ok(exe) = std::env::current_exe() {
-                                let _ = std::process::Command::new(exe).spawn();
-                            }
+                            crate::core::system::program::relaunch();
                             me.handle(Msg::Quit);
                         }
                         Err(e) => {

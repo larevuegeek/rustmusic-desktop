@@ -1,5 +1,7 @@
 <div class="relative w-full h-full">
-    {#if entry.tier == Tier::Hires}
+    {#if entry.tier == Tier::Dsd}
+        <div class="w-full h-full text-[#a873e8]">{@include "FileArtSvg.ui"}</div>
+    {:else if entry.tier == Tier::Hires}
         <div class="w-full h-full text-[#eaa82a]">{@include "FileArtSvg.ui"}</div>
     {:else if entry.tier == Tier::Lossless}
         <div class="w-full h-full text-[#2fae5c]">{@include "FileArtSvg.ui"}</div>

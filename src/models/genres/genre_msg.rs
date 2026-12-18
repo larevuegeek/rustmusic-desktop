@@ -11,14 +11,6 @@ pub enum GenreMsg {
     Year(Option<i64>),
     PlayAll,
     Shuffle,
-    /// Retire un filtre venu de la liste des genres (`None` : tous).
-    Uncarry(Option<Carried>),
-}
-
-/// Un filtre de la liste des genres porté sur la fiche.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Carried {
-    Decade(i32),
-    Tier(crate::models::quality::QualityTier),
-    Format(String),
+    /// Un geste du panneau Filtres.
+    Filter(crate::models::shared::FilterMsg),
 }

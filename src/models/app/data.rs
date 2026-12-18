@@ -31,6 +31,8 @@ pub struct Data {
     pub genres: Vec<GenreView>,
     pub mix_genres: Vec<GenreMix>,
     pub albums: Vec<crate::query::album::album_list_row::AlbumListRow>,
+    /// Les albums présents en plusieurs qualités.
+    pub versions: crate::models::quality::AlbumVersions,
     pub artists: Vec<crate::query::artist::artist_list_row::ArtistListRow>,
     pub mixes: HashMap<String, MixDraw>,
     /// Quatre morceaux au hasard pour compléter « Ensuite » (`get_mix_tracks hasard`).
@@ -63,6 +65,8 @@ pub struct Data {
     pub recent_searches: Vec<crate::entity::search::recent_search::RecentSearch>,
     /// Les dossiers de la bibliothèque choisie (en-tête, menu « Gérer »).
     pub library_dirs: Vec<crate::entity::library::library_dirs::LibraryDir>,
+    /// Playlists trouvées dans ces dossiers, pas encore importées.
+    pub found_playlists: i64,
     /// La page ouverte hors accueil et ses données.
     pub page: Option<crate::models::tracks::Page>,
     /// Événements du moteur dont l'interface ne fait rien encore : le dernier, affiché

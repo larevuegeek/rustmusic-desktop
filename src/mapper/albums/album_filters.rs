@@ -23,6 +23,7 @@ impl MusicApp {
             toggles: vec![Toggle::NoCover("albums_view.no_cover_hint"), Toggle::Untagged("albums_view.untagged_hint")],
             albums: true,
             types: true,
+            axis: &[],
             live: nums("albums_view.live_one", "albums_view.live_n"),
             show: nums("albums_view.show_one", "albums_view.show_n"),
         };

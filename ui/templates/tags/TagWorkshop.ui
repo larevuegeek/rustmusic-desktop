@@ -1,28 +1,34 @@
-<div class="relative flex flex-col h-full min-h-0 min-w-0 overflow-hidden bg-(--rg-champ) text-(--rg-tx)">
+<div class="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-(--rg-champ) text-(--rg-tx)">
+{@const rv = self.rail_view()}
+<div class="rg-rail relative z-20 shrink-0 h-full min-h-0 transition-[width] duration-200 ease-out" class:w-16={rv.folded} class:w-67={!rv.folded}>{#if rv.folded}{@include "WorkshopRailFolded.ui"}{:else}{@include "WorkshopRail.ui"}{/if}</div>
+<div class="relative flex-1 flex flex-col min-h-0 min-w-0">
 {#if let Some(wv) = self.workshop_view()}
 {#if self.views.tags.as_ref().is_some_and(|p| p.loading)}
     <div class="flex-1 flex items-center justify-center text-(--rg-g)"><Spinner width={26.} /></div>
-{:else if wv.rows.is_empty() && !wv.only_issues && !self.library_remote()}
-    {@include "TagAudit.ui"}
-{:else if wv.rows.is_empty() && !wv.only_issues}
+{:else if wv.basket && wv.empty}
+    {@include "WorkshopEmpty.ui"}
+{:else if wv.empty}
     <div class="flex-1 flex flex-col items-center justify-center gap-3 text-(--rg-mu)">
         <Icon icon="material-symbols:sell-outline-rounded" width={34} />
-        <p class="m-0 text-sm">{t("workshop.title")}</p>
+        <p class="m-0 text-sm">{wv.source}</p>
     </div>
 {:else}
-    <div class="shrink-0 flex items-center gap-3 px-5 py-3">
-        <button class="w-9 h-9 shrink-0 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors text-(--rg-tx2) hover:bg-(--rg-carte) hover:text-(--rg-tx)"
-                title={t("workshop.back")} aria-label={t("workshop.back")} onclick={Msg::Tags(TagsMsg::Leave)}>
-            <Icon icon="material-symbols:arrow-back-rounded" width={22} />
-        </button>
-        <div class="relative w-11 h-11 shrink-0 rounded-[9px] overflow-hidden bg-(--rg-s2) shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
-            {#if wv.head_cover.is_some()}
-                <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&wv.head_cover)} alt="">
-            {:else}
-                <div class="absolute inset-0 flex items-center justify-center text-(--rg-mu2)"><Icon icon="material-symbols:hide-image-outline-rounded" width={22} /></div>
-            {/if}
-        </div>
-        <div class="flex-1 min-w-0">
+    <div class="shrink-0 flex flex-wrap items-center gap-3 px-5 py-3">
+        {#if let Some(c) = wv.category}
+            <div class="relative w-11 h-11 shrink-0 rounded-[11px] flex items-center justify-center overflow-hidden" style:color={hex(c.1)}>
+                <div class="absolute inset-0" style:background_color={Color { alpha: 36, ..hex(c.1) }}></div>
+                <div class="relative flex"><Icon icon={c.0} width={22} /></div>
+            </div>
+        {:else}
+            <div class="relative w-11 h-11 shrink-0 rounded-[9px] overflow-hidden bg-(--rg-s2) shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
+                {#if wv.head_cover.is_some()}
+                    <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&wv.head_cover)} alt="">
+                {:else}
+                    <div class="absolute inset-0 flex items-center justify-center text-(--rg-mu2)"><Icon icon="material-symbols:hide-image-outline-rounded" width={22} /></div>
+                {/if}
+            </div>
+        {/if}
+        <div class="flex-1 min-w-52">
             <h1 class="m-0 text-[18px] leading-tight font-extrabold tracking-[-0.01em] truncate" title={t("workshop.title")}>{wv.source}</h1>
             <div class="mt-0.5 flex gap-x-2 text-[12.5px] text-(--rg-mu) min-w-0">
                 {#if let Some(a) = &wv.artist}<div class="font-semibold text-(--rg-tx2) truncate">{a}</div><div>·</div>{/if}
@@ -30,7 +36,49 @@
                 <div class="whitespace-nowrap">{wv.files_label}</div>
             </div>
         </div>
-        <div class="shrink-0 flex items-center gap-2">
+        {#if wv.basket}
+            <div class="shrink-0 flex items-center gap-1.5">
+                <button id="workshop.add" class="h-10 pl-3 pr-3.5 rounded-[10px] flex items-center gap-1.5 text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors border border-(--rg-bd) bg-(--rg-carte) text-(--rg-tx2) hover:text-(--rg-tx) hover:border-(--rg-bd2)"
+                        aria-haspopup="listbox" aria-expanded={self.views.workshop.search.open} onclick={Msg::Tags(TagsMsg::SearchOpen)}>
+                    <Icon icon="material-symbols:add-rounded" width={18} />
+                    <div>{t("workshop.add")}</div>
+                </button>
+                <button class="w-10 h-10 shrink-0 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors border border-(--rg-bd) bg-(--rg-carte) text-(--rg-mu) hover:text-(--rg-tx) hover:border-(--rg-bd2)"
+                        title={t("workshop.clear")} aria-label={t("workshop.clear")} onclick={Msg::Tags(TagsMsg::Clear)}>
+                    <Icon icon="material-symbols:playlist-remove-rounded" width={20} />
+                </button>
+            </div>
+            {#if self.views.workshop.search.open}
+                <k-popover anchor="workshop.add" placement="bottom-start" offset="8" aria-label={t("workshop.add")}
+                           onclose={Msg::Tags(TagsMsg::SearchClose)} class="rg-menu p-0 w-105 overflow-hidden">
+                    <div class="p-2.5 border-b border-(--rg-bd)">
+                        <div class="rg-field h-10 flex items-center gap-2 pl-3 pr-2 rounded-[10px] border border-(--rg-bd) bg-(--rg-champ) cursor-text">
+                            <div class="flex shrink-0 text-(--rg-mu)"><Icon icon="material-symbols:search-rounded" width={18} /></div>
+                            <input class="flex-1 min-w-0 h-9 p-0 bg-transparent border-0 outline-0 text-sm text-(--rg-tx) placeholder:text-(--rg-ph)"
+                                   id={format!("workshop-pop-{}", self.views.workshop.search.focus).as_str()} autofocus={true}
+                                   type="text" value={self.views.workshop.search.query.as_str()} oninput={|v: String| Msg::Tags(TagsMsg::SearchInput(v))}
+                                   onkeydown={|k| Msg::Tags(TagsMsg::SearchKey(k))} placeholder={t("workshop.search_placeholder")} aria-label={t("workshop.search_placeholder")}>
+                            {#if !self.views.workshop.search.query.is_empty()}
+                                <ClearButton msg={Msg::Tags(TagsMsg::SearchInput(String::new()))} />
+                            {/if}
+                        </div>
+                    </div>
+                    <div class="flex flex-col p-1.5 max-h-90 overflow-y-auto scrollbar-app">
+                        {#if self.views.workshop.search.query.trim().is_empty()}
+                            <div class="px-3 py-4 text-[13px] text-(--rg-mu)">{t("workshop.search_hint")}</div>
+                        {/if}
+                        {@include "WorkshopSearchHits.ui"}
+                    </div>
+                </k-popover>
+            {/if}
+        {:else}
+            <button class="h-10 shrink min-w-0 pl-3 pr-3.5 rounded-[10px] flex items-center gap-1.5 text-[13.5px] font-semibold whitespace-nowrap cursor-pointer transition border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx) hover:brightness-110"
+                    title={t("workshop.add_checked")} onclick={Msg::Tags(TagsMsg::AddToBasket)}>
+                <div class="flex shrink-0"><Icon icon="material-symbols:playlist-add-rounded" width={19} /></div>
+                <div class="truncate">{t("workshop.add_checked")}</div>
+            </button>
+        {/if}
+        <div class="shrink-0 ml-auto flex items-center gap-2">
             {#if wv.changes > 0}
                 <div class="h-10 flex items-center gap-2 pl-3 pr-1 rounded-[10px] border border-(--rg-gbd) bg-(--rg-gbg) text-[13px] whitespace-nowrap text-(--rg-tx2)">
                     <div class="w-2 h-2 rounded-full bg-(--rg-g) shadow-[0_0_0_4px_rgba(34,197,94,0.15)]"></div>
@@ -109,4 +157,5 @@
     </div>
 {/if}
 {/if}
+</div>
 </div>
