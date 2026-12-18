@@ -260,6 +260,7 @@ pub async fn rescan_library(
             if let Err(e) = crate::service::library::missing_files::remove_missing_files(&state.pool, library_id, &dir.path, &listing.files, &listing.unreadable).await {
                 log::warn!("📁 Fichiers disparus de {} non retirés : {e}", dir.path);
             }
+            crate::service::library::library_service::import_discovered_playlists(&state.pool, library_id, &listing.playlists).await;
         }
     }
 

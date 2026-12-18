@@ -402,7 +402,7 @@ pub async fn save_dir_to_library(
     Ok(tracks)
 }
 
-async fn import_discovered_playlists(pool: &SqlitePool, library_id: i64, playlists: &[PathBuf]) {
+pub(crate) async fn import_discovered_playlists(pool: &SqlitePool, library_id: i64, playlists: &[PathBuf]) {
     if playlists.is_empty() {
         return;
     }
