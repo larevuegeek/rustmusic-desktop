@@ -426,6 +426,10 @@ impl Application for MusicApp {
         self.key_pressed(press)
     }
 
+    fn files_dropped(&mut self, paths: Vec<std::path::PathBuf>) -> bool {
+        self.handle_dropped_paths(paths)
+    }
+
     fn tray_event(&mut self, event: karbon_ui::window::TrayEvent) -> bool {
         let changed = self.tray_handle(event);
         self.tray_sync();

@@ -185,21 +185,74 @@ impl MusicApp {
         );
     }
 
+    fn play_opened_files(&mut self, files: Vec<AudioFile>) -> bool {
+        if files.is_empty() {
+            return false;
+        }
+        let tracks_list: Vec<QueueTrack> = files.iter().map(|f| track(&f.path, f)).collect();
+        let first = tracks_list[0].path.clone();
+        self.play_list(tracks_list, &first);
+        let n = files.len();
+        let key = if n == 1 { "notify.files_to_playlist_one" } else { "notify.files_to_playlist_n" };
+        self.toast(ToastKind::Success, t("notify.playlist_updated"), Some(t(key).replace("{n}", &intl::number(n as i64))));
+        self.cache_files(files);
+        true
+    }
+
     /// Une file neuve dans l'ordre du dossier, puis le cache.
     pub(crate) fn play_folder(&mut self, folder: String) {
-        self.backend.call(async move { player_command::open_files(folder).await }, move |me, files| {
-            if files.is_empty() {
-                return false;
-            }
-            let tracks_list: Vec<QueueTrack> = files.iter().map(|f| track(&f.path, f)).collect();
-            let first = tracks_list[0].path.clone();
-            me.play_list(tracks_list, &first);
-            let n = files.len();
-            let key = if n == 1 { "notify.files_to_playlist_one" } else { "notify.files_to_playlist_n" };
-            me.toast(ToastKind::Success, t("notify.playlist_updated"), Some(t(key).replace("{n}", &intl::number(n as i64))));
-            me.cache_files(files);
-            true
+        self.backend.call(async move { player_command::open_files(folder).await }, |me, files| {
+            me.play_opened_files(files)
         });
+    }
+
+    /// Fichiers, dossiers ou playlists déposés sur la fenêtre depuis l'explorateur système.
+    pub(crate) fn handle_dropped_paths(&mut self, paths: Vec<std::path::PathBuf>) -> bool {
+        let mut playlists = Vec::new();
+        let mut audio_paths = Vec::new();
+        let mut dirs = Vec::new();
+
+        for p in paths {
+            if p.is_dir() {
+                dirs.push(p);
+            } else if p.extension().is_some_and(|e| {
+                e.eq_ignore_ascii_case("xspf") || e.eq_ignore_ascii_case("m3u") || e.eq_ignore_ascii_case("m3u8")
+            }) {
+                playlists.push(p.to_string_lossy().into_owned());
+            } else if crate::helper::files::audio_formats::is_audio_path(&p) {
+                audio_paths.push(p);
+            }
+        }
+
+        let had_playlists = !playlists.is_empty();
+        if had_playlists {
+            self.m3u_import(playlists);
+        }
+        if !audio_paths.is_empty() {
+            self.backend.call(
+                async move {
+                    crate::app::platform::runtime::spawn_blocking(move || {
+                        audio_paths
+                            .iter()
+                            .filter_map(|p| crate::core::audio_analyser::audio_analyser::AudioAnalyser::analyse_audio_file(p).ok())
+                            .collect::<Vec<_>>()
+                    })
+                    .await
+                    .unwrap_or_default()
+                },
+                |me, files| me.play_opened_files(files),
+            );
+            return true;
+        }
+        if let Some(dir) = dirs.first() {
+            self.play_folder(dir.to_string_lossy().into_owned());
+            return true;
+        }
+        if !had_playlists {
+            self.toast(ToastKind::Info, t("system.drop_no_audio"), Some(t("system.drop_no_audio_desc")));
+            return true;
+        }
+        true
     }
 
     /// `create_library_cache` de chaque fichier lu, avec sa vignette s'il porte une image.
