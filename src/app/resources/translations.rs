@@ -6,14 +6,29 @@ use std::sync::{Once, OnceLock};
 use karbon_ui::intl::{self, Catalog, Locale};
 
 /// Les langues de l'interface ; la première sert de repli à une clé manquante.
-const SOURCES: [(&str, &str); 6] = [
-    ("fr", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/fr.json"))),
-    ("en", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/en.json"))),
-    ("es", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/es.json"))),
-    ("de", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/de.json"))),
-    ("it", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/it.json"))),
-    ("zh", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/zh.json"))),
+const SOURCES: [(&str, &str, &str); 7] = [
+    ("fr", "Français", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/fr.json"))),
+    ("en", "English", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/en.json"))),
+    ("es", "Español", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/es.json"))),
+    ("de", "Deutsch", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/de.json"))),
+    ("it", "Italiano", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/it.json"))),
+    ("zh", "简体中文", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/zh.json"))),
+    ("ru", "Русский", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/translations/ru.json"))),
 ];
+
+// Locale::parse renvoie l'anglais pour une langue inconnue de Karbon.
+// Écarter ces langues avant l'ajout au catalogue pour préserver la table anglaise.
+fn sources() -> impl Iterator<Item = (Locale, &'static str, &'static str)> {
+    SOURCES.into_iter().filter_map(|(tag, label, text)| {
+        let locale = Locale::parse(tag);
+        (locale.tag() == tag).then_some((locale, label, text))
+    })
+}
+
+/// Langues disponibles dans le sélecteur et pour le choix automatique.
+pub(crate) fn languages() -> impl Iterator<Item = (&'static str, &'static str)> {
+    sources().map(|(locale, label, _)| (locale.tag(), label))
+}
 
 /// Langue de l'interface quand aucune n'est choisie : la première des langues préférées
 /// du système que l'appli connaît ; sinon l'anglais.
@@ -25,7 +40,7 @@ pub fn system_language() -> &'static str {
 fn pick_language(tags: &[String]) -> &'static str {
     tags.iter()
         .filter_map(|tag| crate::core::system::system_language::primary_subtag(tag))
-        .find_map(|code| SOURCES.iter().find(|(c, _)| *c == code).map(|(c, _)| *c))
+        .find_map(|code| languages().find(|(c, _)| *c == code).map(|(c, _)| c))
         .unwrap_or("en")
 }
 
@@ -35,14 +50,14 @@ pub fn set_language(code: &str) {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
         let mut catalog = Catalog::new();
-        for (tag, text) in SOURCES {
-            if let Err(e) = catalog.add(Locale::parse(tag), text) {
-                log::error!("Traductions {tag} illisibles : {e}");
+        for (locale, _, text) in sources() {
+            if let Err(e) = catalog.add(locale, text) {
+                log::error!("Traductions {} illisibles : {e}", locale.tag());
             }
         }
         intl::set_catalog(catalog);
     });
-    let code = SOURCES.iter().find(|(c, _)| *c == code).map_or_else(system_language, |(c, _)| c);
+    let code = languages().find(|(c, _)| *c == code).map_or_else(system_language, |(c, _)| c);
     intl::set_locale(Locale::parse(code));
 }
 
@@ -75,12 +90,50 @@ mod tests {
     #[test]
     fn every_language_has_its_own_table() {
         let mut catalog = Catalog::new();
-        for (tag, text) in SOURCES {
-            catalog.add(Locale::parse(tag), text).unwrap();
+        for (locale, _, text) in sources() {
+            catalog.add(locale, text).unwrap();
         }
-        assert_eq!(catalog.locales().len(), SOURCES.len());
+        let has_russian = Locale::parse("ru").tag() == "ru";
+        assert_eq!(catalog.locales().len(), SOURCES.len() - usize::from(!has_russian));
         assert_eq!(catalog.get(Locale::parse("en"), "nav.home"), Some("Home"));
         assert_ne!(catalog.get(Locale::parse("zh"), "nav.home"), Some("Home"));
         assert_eq!(Locale::parse("zh").relative_time_short(3 * 60), "3 分钟前");
+
+        let preferred = pick_language(&["ru-RU".into(), "de-DE".into()]);
+        let russian = languages().find(|(tag, _)| *tag == "ru");
+        if has_russian {
+            assert_eq!(russian, Some(("ru", "Русский")));
+            assert_eq!(preferred, "ru");
+            assert_eq!(catalog.get(Locale::parse("ru-RU"), "nav.home"), Some("Главная"));
+        } else {
+            assert_eq!(russian, None);
+            assert_eq!(preferred, "de");
+        }
+    }
+
+    #[test]
+    fn russian_covers_the_english_catalog_and_standalone_months() {
+        use serde_json::Value;
+
+        fn check(en: &Value, ru: &Value, path: &str) {
+            if let Some(entries) = en.as_object() {
+                for (key, value) in entries {
+                    check(value, &ru[key], &format!("{path}.{key}"));
+                }
+            } else {
+                assert!(ru.as_str().is_some_and(|s| !s.trim().is_empty()), "{path}");
+            }
+        }
+
+        let read = |code: &str| -> Value {
+            let (_, _, text) = SOURCES.iter().find(|(tag, _, _)| *tag == code).unwrap();
+            serde_json::from_str(text).unwrap()
+        };
+        let ru = read("ru");
+        check(&read("en"), &ru, "ru");
+        for month in 1..=12 {
+            let name = &ru["dates"]["month_standalone"][month.to_string()];
+            assert!(name.as_str().is_some_and(|s| !s.trim().is_empty()), "{month}");
+        }
     }
 }

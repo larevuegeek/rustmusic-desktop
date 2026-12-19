@@ -71,7 +71,13 @@ pub fn day_month_year(day: u32, month: u32, year: i32) -> String {
 
 /// « mars 2024 », « March 2024 ».
 pub fn month_year(month: u32, year: i32) -> String {
-    t_with("dates.month_year", &[("month", &month_name(month)), ("y", &year.to_string())])
+    // En russe, le mois seul est au nominatif (« декабрь 2024 », « 5 декабря 2024 »).
+    let name = if karbon_ui::intl::locale().tag() == "ru" {
+        t(&format!("dates.month_standalone.{month}"))
+    } else {
+        month_name(month)
+    };
+    t_with("dates.month_year", &[("month", &name), ("y", &year.to_string())])
 }
 
 #[cfg(test)]

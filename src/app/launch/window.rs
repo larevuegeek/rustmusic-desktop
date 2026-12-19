@@ -1,6 +1,7 @@
 //! Ouverture de la fenêtre principale.
 
 use crate::app::*;
+use crate::app::resources::translations;
 use crate::mapper::app::app_data::page_route;
 use std::sync::mpsc::Receiver;
 use karbon_ui::{platform, window::WindowOptions};
@@ -17,8 +18,8 @@ pub(crate) const WINDOW_ICON: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFES
 
 /// Ouvre la fenêtre principale et rend la main à sa fermeture.
 pub fn run(app: AppHandle, events: Receiver<Event>) -> karbon_ui::Result<()> {
-    // Langue par défaut (traductions et formats de `karbon_ui::intl`) jusqu'aux réglages.
-    crate::app::resources::translations::set_language("fr");
+    // Langue du système en attendant la lecture des réglages.
+    translations::set_language(translations::system_language());
     // Petites préférences de l'interface, gardées
     // dans `ui-local.json` du dossier de données.
     karbon_ui::storage::open_local(crate::app::platform::paths::app_data_dir().join("ui-local.json"));

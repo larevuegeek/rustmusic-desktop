@@ -47,7 +47,7 @@ Merci de t'intéresser au projet ! Voici les éléments à connaître avant de p
 ### Internationalisation
 
 - **Toute string visible utilisateur doit passer par `t("key")`**, `t_with("key", &[("n", …)])` ou `t_count(n, "key_one", "key_n")` (`karbon_ui::intl`, catalogue installé par `src/app/resources/translations.rs`)
-- Ajoute la clé dans les **5 fichiers** de `ui/translations/` (`fr.json`, `en.json`, `de.json`, `es.json`, `it.json`) — un fichier non synchronisé est rejeté
+- Ajoute chaque clé commune dans les **7 fichiers** de `ui/translations/` (`fr.json`, `en.json`, `de.json`, `es.json`, `it.json`, `zh.json`, `ru.json`). Une langue peut aussi avoir ses propres formes grammaticales, comme `dates.month_standalone` en russe.
 - Garde la structure hiérarchique cohérente (`settings.audio_quality_*`, etc.)
 
 ### SQL
