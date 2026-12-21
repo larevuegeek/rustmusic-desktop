@@ -12,3 +12,14 @@ pub struct Card {
     pub cover_path: Option<String>,
     pub launch: Launch,
 }
+
+/// Un groupe du panneau : la file, les derniers écoutés ou du hasard, chacun sous son titre.
+#[derive(Debug, Clone)]
+pub struct CardGroup {
+    pub key: &'static str,
+    /// « Ensuite », « Récemment joués »…
+    pub label: String,
+    /// Rang de sa première carte dans le panneau : le plafond vaut pour tous les groupes.
+    pub start: usize,
+    pub cards: Vec<Card>,
+}

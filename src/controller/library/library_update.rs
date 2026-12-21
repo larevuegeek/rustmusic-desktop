@@ -69,6 +69,8 @@ impl MusicApp {
             LibraryMsg::Primary => match self.route() {
                 Route::Library(Section::Tracks) => self.tracks_play_all(),
                 Route::Library(Section::Albums | Section::Artists | Section::Genres | Section::Years | Section::Quality) => self.random_mix(),
+                // Dossiers d'un serveur : rien à importer, un mix comme ailleurs.
+                Route::Library(Section::Folders) if !self.is_local_library() => self.random_mix(),
                 // « Créer un mix », comme la carte de la page.
                 Route::Library(Section::Mixes) => {
                     return self.smart_update(crate::models::playlists::SmartMsg::Open(None, true));

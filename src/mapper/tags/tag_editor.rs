@@ -1,5 +1,6 @@
 //! L'éditeur de tags : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::tags::*;
 use karbon_ui::intl::t;
 use crate::models::layout::Popin;
@@ -38,7 +39,7 @@ pub fn summary(e: &TagEditor) -> String {
     let n = e.changed();
     let mut parts = Vec::new();
     if n > 0 {
-        parts.push(format!("{n} {}", t(if n > 1 { "tags.changed_other" } else { "tags.changed_one" })));
+        parts.push(format!("{n} {}", plural::count(n, "tags.changed_one", "tags.changed_other")));
     }
     if e.media_dirty() {
         parts.push(t("tags.media_changed"));

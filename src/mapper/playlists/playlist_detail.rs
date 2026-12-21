@@ -1,6 +1,7 @@
 //! La fiche d'une playlist : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::playlists::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -15,7 +16,6 @@ use crate::helper::library::genre_split::delimiters;
 use crate::mapper::shared::list_filters::{albums_by_id, filters_view, PanelSpec, Toggle, Traits};
 use crate::models::app::Msg;
 use crate::models::shared::FiltersView;
-use karbon_ui::intl::t_with;
 
 impl MusicApp {
     /// L'ordre affiché : celui de la playlist (ou inversé), sinon une colonne ; seulement ce
@@ -102,8 +102,7 @@ impl MusicApp {
         };
         let tint = covers.first().and_then(|c| self.assets.as_ref()?.covers.get(c)).map(|img| img.dominant_hue()).unwrap_or((150., 0.));
         let confirm = page.confirm.then(|| {
-            let key = if n == 1 { "playlist_page.delete_confirm_one" } else { "playlist_page.delete_confirm_n" };
-            let text = t(key).replace("{n}", &intl::number(n));
+            let text = plural::count(n, "playlist_page.delete_confirm_one", "playlist_page.delete_confirm_n");
             let (a, b) = text.split_once("{name}").map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or((text.clone(), String::new()));
             (a, b)
         });
@@ -115,7 +114,7 @@ impl MusicApp {
             icon: page.icon.clone(),
             tint,
             covers,
-            count: (intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })),
+            count: (intl::number(n), plural::count(n, "library_head.tracks_one", "library_head.tracks_n")),
             duration: if duration > 0. { intl::duration(duration) } else { String::new() },
             sorts,
             grid,
@@ -135,7 +134,7 @@ impl MusicApp {
         let page = self.views.playlist.as_ref()?;
         let all = page.tracks.len() as i64;
         let shown = if page.filters.is_active() { self.playlist_sorted().len() as i64 } else { all };
-        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let nums = |one: &str, many: &str| plural::count_with(shown, one, many, &[("total", &intl::number(all))]);
         let mut toggles = Vec::new();
         if page.route != Route::Liked {
             toggles.push(Toggle::Favorites("tracks_view.favorites_hint"));

@@ -1,5 +1,5 @@
+use crate::helper::plural;
 use crate::models::tracks::*;
-use karbon_ui::intl;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
@@ -12,13 +12,43 @@ use crate::query::track::track_list_row::TrackListRow;
 use crate::models::library::CollectionSource;
 use crate::controller::library::collection_menu::source_tracks;
 use crate::mapper::albums::album_list::album_source;
+use crate::app::AppHandle;
+use crate::helper::error::app_error::AppError;
 
 /// « 1 morceau sélectionné » / « n morceaux sélectionnés ».
 pub fn count_label(n: usize, one: &str, many: &str) -> String {
-    t(if n == 1 { one } else { many }).replace("{n}", &intl::number(n as i64))
+    plural::count(n, one, many)
+}
+
+/// Verse ces morceaux (id, chemin) dans la playlist : (ajoutés, premier refus).
+pub(crate) async fn add_all_to_playlist(app: AppHandle, id: i64, items: Vec<(String, String)>) -> (usize, Option<AppError>) {
+    let (mut added, mut error) = (0, None);
+    for (track_id, path) in items {
+        match playlist_command::add_track_to_playlist(app.state(), id, Some(track_id), Some(path)).await {
+            Ok(()) => added += 1,
+            Err(e) => {
+                error.get_or_insert(e);
+            }
+        }
+    }
+    (added, error)
 }
 
 impl MusicApp {
+    /// L'avis d'un ajout de plusieurs morceaux à une playlist : le vrai compte, et la raison des refus.
+    pub(crate) fn toast_added(&mut self, name: &str, added: usize, total: usize, error: Option<AppError>) {
+        let done = count_label(added, "notify.added_to_one", "notify.added_to_n").replace("{name}", name);
+        match error {
+            Some(e) if added == 0 => self.toast_error(t("notify.added_none").replace("{name}", name), e),
+            Some(e) => {
+                let refused = count_label(total - added, "notify.refused_one", "notify.refused_n");
+                let toast = crate::models::layout::Toast { id: 0, kind: ToastKind::Warning, title: t("notify.added"), message: Some(format!("{done} · {refused}")), detail: Some(e.message()), action: None, cover: None };
+                self.toast_push(toast, 6000);
+            }
+            None => self.toast(ToastKind::Success, t("notify.added"), Some(done)),
+        }
+    }
+
     /// Un clic de ligne en mode sélection : coche ou décoche.
     pub(crate) fn selection_toggle_row(&mut self, i: usize, track: Option<TrackListRow>) -> bool {
         let Some(s) = self.views.selection.as_mut() else { return false };
@@ -41,7 +71,7 @@ impl MusicApp {
                 Some(self.genres_visible().iter().map(|g| CollectionSource::Genre(g.name.clone())).collect())
             }
             Route::Playlists => Some(self.playlists_visible().iter().map(|p| CollectionSource::Playlist(p.id)).collect()),
-            Route::Library(Section::Folders) if self.views.folders.as_ref().is_some_and(|f| f.path.is_none()) => {
+            Route::Library(Section::Folders) if self.views.folders.as_ref().is_some_and(|f| f.path.is_none() && !f.is_remote) => {
                 Some(self.folders_root_dirs().iter().map(|d| CollectionSource::Folder(d.path.clone())).collect())
             }
             Route::Library(Section::Years) => Some(self.years_sources()),
@@ -112,25 +142,21 @@ impl MusicApp {
             }
             SelectionMsg::AddTo(id) => {
                 let name = self.data.playlists.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
-                self.views.selection = None;
+                if let Some(s) = self.views.selection.as_mut() {
+                    s.playlists_open = false;
+                }
                 let app = self.backend.app.clone();
                 let items: Vec<(String, String)> = tracks.iter().map(|t| (t.id.clone(), t.path.clone())).collect();
-                self.backend.call(
-                    async move {
-                        let mut added = 0;
-                        for (track_id, path) in items {
-                            if playlist_command::add_track_to_playlist(app.state(), id, Some(track_id), Some(path)).await.is_ok() {
-                                added += 1;
-                            }
-                        }
-                        added
-                    },
-                    move |me, added: usize| {
+                let total = items.len();
+                self.backend.call(add_all_to_playlist(app, id, items), move |me, (added, error)| {
+                    // Rien d'ajouté : la sélection reste, pour réessayer ailleurs.
+                    if added > 0 {
+                        me.views.selection = None;
                         me.load_playlists();
-                        me.toast(ToastKind::Success, t("notify.added"), Some(count_label(added, "notify.added_to_one", "notify.added_to_n").replace("{name}", &name)));
-                        true
-                    },
-                );
+                    }
+                    me.toast_added(&name, added, total, error);
+                    true
+                });
             }
             SelectionMsg::EditTags => {
                 let paths: Vec<String> = tracks.into_iter().map(|t| t.path).collect();

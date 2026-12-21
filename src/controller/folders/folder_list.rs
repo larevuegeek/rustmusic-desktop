@@ -11,10 +11,30 @@ impl MusicApp {
             self.views.folders = None;
             return;
         };
+        let is_remote = self.data.library().is_some_and(|l| l.server_id.is_some());
         if !self.views.folders.as_ref().is_some_and(|p| p.library_id == library) {
-            self.views.folders = Some(FoldersPage { library_id: library, sort: "name", ..Default::default() });
+            self.views.folders = Some(FoldersPage { library_id: library, sort: "name", is_remote, loading: is_remote, ..Default::default() });
+        }
+        if is_remote {
+            self.folders_load_remote(library);
         }
         self.load_library_dirs();
+    }
+
+    /// Bibliothèque d'un serveur : l'arbre de ses chemins, relu à chaque ouverture (synchro faite entre-temps).
+    fn folders_load_remote(&mut self, library: i64) {
+        let app = self.backend.app.clone();
+        self.backend.call(async move { library_command::load_remote_tree(app.state(), library).await }, move |me, tree| {
+            let Some(page) = me.views.folders.as_mut().filter(|p| p.library_id == library) else { return false };
+            match tree {
+                Ok(tree) => page.remote = Some(std::sync::Arc::new(tree)),
+                Err(e) => log::warn!("[dossiers] arbre du serveur : {e}"),
+            }
+            page.loading = false;
+            let dir = page.path.clone().unwrap_or_default();
+            page.entries = page.remote.as_ref().map(|t| t.list(&dir)).unwrap_or_default();
+            true
+        });
     }
 
     pub(crate) fn folders_navigate(&mut self, path: String, name: String) {
@@ -33,6 +53,14 @@ impl MusicApp {
         match page.breadcrumb.iter().position(|(_, p)| *p == path) {
             Some(i) => page.breadcrumb.truncate(i + 1),
             None => page.breadcrumb.push((name, path.clone())),
+        }
+        // Serveur : lu dans l'arbre (en attente de lui s'il n'est pas encore là).
+        if page.is_remote {
+            if let Some(tree) = page.remote.clone() {
+                page.entries = tree.list(&path);
+                page.loading = false;
+            }
+            return;
         }
         let app = self.backend.app.clone();
         let p = path.clone();
@@ -126,7 +154,8 @@ impl MusicApp {
             FoldersMsg::Root => {
                 page.path = None;
                 page.breadcrumb.clear();
-                page.entries.clear();
+                // Serveur : la racine de son arbre ; disque : les dossiers importés.
+                page.entries = page.remote.as_ref().map(|t| t.list("")).unwrap_or_default();
                 page.search.clear();
                 page.window.reset();
                 page.files_window.reset();

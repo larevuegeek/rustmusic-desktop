@@ -1,4 +1,5 @@
 //! Progression d'un import ou d'un scan : chargeur de la bibliothèque et barre d'état.
+use crate::helper::plural;
 use crate::models::app::{Data, ScanProgress};
 use crate::models::library::ImportProgressView;
 use karbon_ui::intl::{self, t, t_with};
@@ -35,8 +36,7 @@ pub(crate) fn import_progress(data: &Data, elapsed: Duration) -> Option<ImportPr
         t_with("system.task_rescan", &[("name", &library_name)])
     };
     let counter = if s.listing {
-        let key = if s.found == 1 { "system.files_found_one" } else { "system.files_found_n" };
-        t_with(key, &[("n", &intl::number(s.found))])
+        plural::count(s.found, "system.files_found_one", "system.files_found_n")
     } else if s.total > 0 {
         format!("{} / {}", intl::number(s.current), intl::number(s.total))
     } else {

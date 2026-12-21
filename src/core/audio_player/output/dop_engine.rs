@@ -12,7 +12,7 @@
 #![cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -27,6 +27,17 @@ pub const WARMUP_S: f64 = 2.5;
 
 /// Certains DAC mettent plus de 4 s à s'ouvrir juste après avoir été rendus.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Sans morceau ni préparation pendant ce délai, le DAC est rendu.
+const IDLE_CLOSE: Duration = Duration::from_secs(5);
+
+/// Musique d'avance : couvre un disque qui cale (synchro iCloud, disque lent).
+const RING_S: usize = 20;
+/// Plafond de la réserve (64 Mo) : un DSD256 en garde un peu moins.
+const RING_MAX_SAMPLES: usize = 16 << 20;
+
+/// Silence plus court que ça : pas un trou de lecture (saut, refill ordinaire).
+const MIN_STALL: Duration = Duration::from_millis(300);
 
 type RenderThread = JoinHandle<Result<(), String>>;
 
@@ -139,6 +150,94 @@ pub fn engine_device_name() -> Option<String> {
     ENGINE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|e| e.device_name.clone())
 }
 
+/// Préparations de morceau en cours : le DAC reste tenu tant qu'il y en a.
+static HOLDS: AtomicUsize = AtomicUsize::new(0);
+/// Dernière fin de morceau ou de préparation, en ms depuis `epoch()`.
+static LAST_ACTIVITY_MS: AtomicU64 = AtomicU64::new(0);
+
+fn epoch() -> Instant {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    *EPOCH.get_or_init(Instant::now)
+}
+
+fn touch_activity() {
+    LAST_ACTIVITY_MS.store(epoch().elapsed().as_millis() as u64, Ordering::SeqCst);
+}
+
+fn idle_for() -> Duration {
+    let now = epoch().elapsed().as_millis() as u64;
+    Duration::from_millis(now.saturating_sub(LAST_ACTIVITY_MS.load(Ordering::SeqCst)))
+}
+
+/// Tient le DAC le temps d'ouvrir un morceau : un disque lent ne le fait pas rendre.
+#[must_use]
+pub struct EngineHold(());
+
+pub fn hold() -> EngineHold {
+    HOLDS.fetch_add(1, Ordering::SeqCst);
+    EngineHold(())
+}
+
+impl Drop for EngineHold {
+    fn drop(&mut self) {
+        // Le délai repart de la fin de la préparation.
+        touch_activity();
+        HOLDS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Watch {
+    /// Une autre piste a démarré : rien à fermer.
+    Leave,
+    Wait,
+    Close,
+}
+
+fn watch_verdict(same_track: bool, holds: usize, idle: Duration) -> Watch {
+    if !same_track {
+        Watch::Leave
+    } else if holds > 0 || idle < IDLE_CLOSE {
+        Watch::Wait
+    } else {
+        Watch::Close
+    }
+}
+
+/// Taille de la réserve, en trames entières.
+fn ring_capacity(carrier_rate: u32, channels: u16) -> usize {
+    let ch = channels.max(1) as usize;
+    let wanted = (carrier_rate as usize * ch * RING_S).min(RING_MAX_SAMPLES);
+    (wanted / ch * ch).max(1 << 16)
+}
+
+/// Repère les trous de lecture : position figée alors que la musique devrait avancer.
+pub struct StallWatch {
+    last_frames: usize,
+    since: Option<Instant>,
+}
+
+impl StallWatch {
+    pub fn new() -> Self {
+        Self { last_frames: 0, since: None }
+    }
+
+    /// `expected` : ni pause, ni warm-up, ni fichier fini. Rend la durée d'un trou refermé.
+    pub fn observe(&mut self, frames: usize, expected: bool, now: Instant) -> Option<Duration> {
+        let moved = frames != self.last_frames;
+        self.last_frames = frames;
+        if !expected {
+            self.since = None;
+            return None;
+        }
+        if !moved {
+            self.since.get_or_insert(now);
+            return None;
+        }
+        self.since.take().map(|s| now - s).filter(|d| *d >= MIN_STALL)
+    }
+}
+
 /// Démarre une piste sur le moteur global : réutilise le moteur vivant s'il
 /// est compatible (carrier + canaux + device), sinon en crée un nouveau sur
 /// `target` (après avoir arrêté l'ancien). Retourne `(handle, warmup_needed)` où
@@ -185,6 +284,7 @@ pub fn begin_track_on_engine(
 /// Programme un **watchdog** : si aucune nouvelle piste ne démarre dans les 5 s
 /// (= vrai arrêt utilisateur, pas un changement de piste), on ferme le moteur
 /// pour libérer le DAC (sinon il resterait locké en exclusif indéfiniment).
+/// Un morceau en préparation (`hold`) repousse la fermeture.
 pub fn end_current_track_on_engine(drain_now: bool) {
     let gen = {
         let mut guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
@@ -197,17 +297,32 @@ pub fn end_current_track_on_engine(drain_now: bool) {
         }
     };
 
+    touch_activity();
     if let Some(gen_at_end) = gen {
         std::thread::Builder::new()
             .name("rustmusic-dop-watchdog".into())
             .spawn(move || {
-                std::thread::sleep(Duration::from_secs(5));
-                let mut guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
-                let idle = guard.as_ref().is_some_and(|e| e.generation == gen_at_end);
-                if idle {
-                    if let Some(e) = guard.take() {
-                        log::info!("💤 Moteur DoP inactif 5 s → fermeture (DAC libéré)");
-                        e.stop();
+                let mut told = false;
+                loop {
+                    std::thread::sleep(Duration::from_millis(250));
+                    let mut guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
+                    let same = guard.as_ref().is_some_and(|e| e.generation == gen_at_end);
+                    let holds = HOLDS.load(Ordering::SeqCst);
+                    match watch_verdict(same, holds, idle_for()) {
+                        Watch::Leave => return,
+                        Watch::Wait => {
+                            if holds > 0 && !told && idle_for() >= IDLE_CLOSE {
+                                told = true;
+                                log::info!("⏳ Moteur DoP gardé : le morceau suivant tarde à s'ouvrir");
+                            }
+                        }
+                        Watch::Close => {
+                            if let Some(e) = guard.take() {
+                                log::info!("💤 Moteur DoP inactif 5 s → fermeture (DAC libéré)");
+                                e.stop();
+                            }
+                            return;
+                        }
                     }
                 }
             })
@@ -272,10 +387,8 @@ impl DopEngine {
     ) -> Result<Self, String> {
         wait_for_abandoned(&ABANDONED, OPEN_TIMEOUT);
 
-        // Ring ~4 s de musique (tient le warm-up + marge). Capacité paire en
-        // trames entières : pushes et pops restent alignés sur les canaux.
-        let capacity = (carrier_rate as usize * channels as usize * 4).max(1 << 16);
-        let ring = HeapRb::<i32>::new(capacity);
+        // Trames entières : pushes et pops restent alignés sur les canaux.
+        let ring = HeapRb::<i32>::new(ring_capacity(carrier_rate, channels));
         let (producer, consumer) = ring.split();
         let producer = Arc::new(Mutex::new(producer));
 
@@ -413,7 +526,7 @@ impl DopEngine {
     /// stream : le render se met à écrire du silence (DAC reste locké).
     ///
     /// `drain_now = true` (stop utilisateur) : on JETTE immédiatement la musique
-    /// déjà bufferisée (jusqu'à ~4 s) → l'audio se tait tout de suite. `false`
+    /// déjà bufferisée (jusqu'à ~20 s) → l'audio se tait tout de suite. `false`
     /// (fin naturelle) : on laisse la petite queue se jouer (transition douce).
     pub fn end_current_track(&mut self, drain_now: bool) {
         if drain_now {

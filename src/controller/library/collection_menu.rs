@@ -1,6 +1,6 @@
+use crate::helper::plural;
 use crate::models::albums::AlbumSplitMsg;
 use crate::models::library::*;
-use karbon_ui::intl;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
 use crate::models::app::Msg;
@@ -8,13 +8,12 @@ use crate::models::app::Route;
 use crate::models::tracks::TrackMenuAt;
 use crate::models::layout::ToastKind;
 use crate::commands::library::{album_split_command, library_command, pin_command};
-use crate::commands::playlist::playlist_command;
 use crate::query::track::track_list_row::TrackListRow;
 use crate::app::AppHandle;
 
 /// « 3 morceaux ajoutés à … » : clé `_one` ou `_n`.
 pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
-    t(if n == 1 { one } else { many }).replace("{n}", &intl::number(n as i64))
+    plural::count(n, one, many)
 }
 
 /// Les morceaux d'un album (dans l'ordre des disques ; `cards` : ses fiches réunies), d'un artiste, d'un genre, d'un dossier…
@@ -164,22 +163,13 @@ impl MusicApp {
                 let name = self.data.playlists.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
                 self.collection_with_tracks(m.source, move |me, tracks_list| {
                     let app = me.backend.app.clone();
-                    me.backend.call(
-                        async move {
-                            let mut added_items = 0;
-                            for x in tracks_list {
-                                if playlist_command::add_track_to_playlist(app.state(), id, Some(x.id), Some(x.path)).await.is_ok() {
-                                    added_items += 1;
-                                }
-                            }
-                            added_items
-                        },
-                        move |me, added_items| {
-                            me.toast(ToastKind::Success, t("notify.added"), Some(count(added_items, "notify.added_to_one", "notify.added_to_n").replace("{name}", &name)));
-                            me.load_playlists();
-                            true
-                        },
-                    );
+                    let items: Vec<(String, String)> = tracks_list.into_iter().map(|x| (x.id, x.path)).collect();
+                    let total = items.len();
+                    me.backend.call(crate::controller::tracks::track_selection::add_all_to_playlist(app, id, items), move |me, (added, error)| {
+                        me.toast_added(&name, added, total, error);
+                        me.load_playlists();
+                        true
+                    });
                     false
                 });
             }

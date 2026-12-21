@@ -123,15 +123,19 @@
     </div>
 
     {#if tier >= 2 && !vm.up_next.is_empty()}
+    {@const cap = if tier == 3 { 4 } else { 3 }}
     <div class="ensuite-panneau relative self-center min-w-0 rounded-2xl p-3.5">
+        {#each vm.up_next.iter().filter(|g| g.start < cap) as (gi, g) (g.key)}
+        {#if gi > 0}<div class="h-px mx-1.5 mt-2 mb-3 bg-black/8 dark:bg-white/10"></div>{/if}
         <div class="flex items-center justify-between gap-3 px-1.5 mb-1.5">
-            <div class="text-[11.5px] font-bold uppercase tracking-[0.11em] text-[#5e625d] dark:text-white/60 truncate min-w-0">{t("home.up_next")}</div>
+            <div class="text-[11.5px] font-bold uppercase tracking-[0.11em] text-[#5e625d] dark:text-white/60 truncate min-w-0" title={g.label.as_str()}>{g.label}</div>
+            {#if g.key == "queue"}
             <button class="shrink-0 text-[12px] font-semibold text-accent-700 hover:text-accent-800 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer transition-colors"
                     onclick={Msg::Menu(Menu::File)}><div>{t("home.see_queue")}</div></button>
+            {/if}
         </div>
         <div class="flex flex-col">
-            {#each vm.up_next as (i, c) (c.key.as_str())}
-                {#if i < if tier == 3 { 4 } else { 3 }}
+            {#each g.cards.iter().take(cap - g.start) as (_i, c) (c.key.as_str())}
                 <button class="group grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 text-left
                                rounded-xl px-1.5 py-1.5 cursor-pointer w-full min-w-0
                                hover:bg-black/[0.04] dark:hover:bg-white/[0.07] transition-colors duration-150"
@@ -151,8 +155,8 @@
                     <span class="text-[12px] font-mono [.home-maquette_&]:font-(family-name:--font-mono) tabular-nums text-[#5e625d] group-hover:text-[#1a1c1a]
                                  dark:text-white/45 dark:group-hover:text-white/80 transition-colors whitespace-nowrap">{c.duration_label}</span>
                 </button>
-                {/if}
             {/each}
         </div>
+        {/each}
     </div>
     {/if}

@@ -6,12 +6,11 @@ use crate::commands::playlist::export_command;
 use crate::models::layout::{Popin, PopinBody, PopinSize, ToastKind};
 use crate::models::settings::ImportPreview;
 use crate::service::export::import_service::ImportOptions;
-use karbon_ui::intl::{self, t};
+use karbon_ui::intl::t;
 
 /// « 3 playlists » : la clé `_one` ou `_n` selon le nombre.
 fn count(n: usize, key: &str) -> String {
-    let key = if n == 1 { format!("{key}_one") } else { format!("{key}_n") };
-    t(&key).replace("{n}", &intl::number(n as i64))
+    crate::helper::plural::count(n, &format!("{key}_one"), &format!("{key}_n"))
 }
 
 impl MusicApp {

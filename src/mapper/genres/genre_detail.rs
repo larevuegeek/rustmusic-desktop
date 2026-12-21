@@ -1,5 +1,6 @@
 //! La fiche d'un genre : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::genres::*;
 use crate::helper::library::genre_split::{delimiters, split_genres_with};
 use karbon_ui::ui::prelude::*;
@@ -275,7 +276,7 @@ impl MusicApp {
                     .collect(),
             }
         });
-        let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), t(if n == 1 { one } else { many }));
+        let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), plural::count(n, one, many));
         let duration: f64 = page.tracks.iter().map(|x| x.duration.unwrap_or(0.)).sum();
         let tab = |key: &'static str, label: String, n: usize, icon: &str| Choice {
             label: { let _ = n; label },

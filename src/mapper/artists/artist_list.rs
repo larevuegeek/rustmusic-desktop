@@ -1,6 +1,7 @@
 //! La liste des artistes : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::artists::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -137,7 +138,7 @@ impl MusicApp {
         let entries = self.artist_entries(page);
         let all = entries.len() as i64;
         let shown = self.artists_filtered().len() as i64;
-        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let nums = |one: &str, many: &str| plural::count_with(shown, one, many, &[("total", &intl::number(all))]);
         let spec = PanelSpec {
             anchor: "artists.filters",
             wrap: |m| Msg::Artists(ArtistsMsg::Filter(m)),

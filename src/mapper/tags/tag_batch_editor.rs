@@ -1,3 +1,4 @@
+use crate::helper::plural;
 use crate::models::tags::*;
 use serde_json::{json, Map, Value};
 use karbon_ui::intl::t;
@@ -14,14 +15,13 @@ impl BatchEditor {
     /// « 2 champs seront effacés · 12 fichiers ».
     pub fn erase_warning(&self) -> String {
         let n = self.erasing();
-        let key = if n > 1 { "tags.fields_will_be_erased" } else { "tags.field_will_be_erased" };
-        format!("{n} {} · {} {}", t(key), self.paths.len(), t("tags.files"))
+        format!("{n} {} · {} {}", crate::helper::plural::count(n, "tags.field_will_be_erased", "tags.fields_will_be_erased"), self.paths.len(), t("tags.files"))
     }
 
     /// « 3 champs modifiés », dès qu'un champ change.
     pub fn changed_label(&self) -> Option<String> {
         let n = self.changed();
-        (n > 0).then(|| format!("{n} {}", t(if n > 1 { "tags.changed_other" } else { "tags.changed_one" })))
+        (n > 0).then(|| format!("{n} {}", plural::count(n, "tags.changed_one", "tags.changed_other")))
     }
 
     /// « Appliquer à 12 ».

@@ -117,9 +117,10 @@ pub(crate) fn statut(data: &Data) -> Statut {
 
 pub(crate) const UP_NEXT_TOTAL: usize = 4;
 
-/// La file, puis les derniers écoutés, puis du hasard.
-pub(crate) fn up_next(data: &Data, details: &Record) -> Vec<Card> {
-    let mut cards: Vec<Card> = data
+/// La file, puis les derniers écoutés, puis du hasard, chacun sous son titre :
+/// la file épuisée, rien n'est présenté comme « Ensuite » (#119).
+pub(crate) fn up_next(data: &Data, details: &Record) -> Vec<CardGroup> {
+    let queue: Vec<Card> = data
         .upcoming()
         .filter(|(_, t)| !t.title.trim().is_empty() && t.title != "Inconnu")
         .take(UP_NEXT_TOTAL)
@@ -138,11 +139,16 @@ pub(crate) fn up_next(data: &Data, details: &Record) -> Vec<Card> {
     for (_, t) in data.upcoming().take(UP_NEXT_TOTAL) {
         seen.insert(t.path.as_str());
     }
-    for r in data.recent.iter().filter(|r| !seen.contains(r.path.as_str())) {
-        if cards.len() >= UP_NEXT_TOTAL {
+    let mut left = UP_NEXT_TOTAL - queue.len();
+    let mut recent = Vec::new();
+    for r in data.recent.iter() {
+        if recent.len() >= left {
             break;
         }
-        cards.push(Card {
+        if !seen.insert(r.path.as_str()) {
+            continue;
+        }
+        recent.push(Card {
             key: format!("r:{}", r.path),
             title: display_title(r.title.as_deref(), &r.path, &karbon_ui::intl::t("common.unknown_title")),
             artist_name: readable_artists(r.artist.as_deref()).unwrap_or_default(),
@@ -152,17 +158,17 @@ pub(crate) fn up_next(data: &Data, details: &Record) -> Vec<Card> {
             launch: Launch::Recent(r.path.clone()),
         });
     }
-    let already: HashSet<String> = cards.iter().map(|c| c.key.clone()).collect();
-    for t in data.random.iter().filter(|t| !seen.contains(t.path.as_str())) {
-        if cards.len() >= UP_NEXT_TOTAL {
+    left -= recent.len();
+    let mut random = Vec::new();
+    for t in data.random.iter() {
+        if random.len() >= left {
             break;
         }
-        let key = format!("h:{}", t.path);
-        if already.contains(&key) {
+        if !seen.insert(t.path.as_str()) {
             continue;
         }
-        cards.push(Card {
-            key,
+        random.push(Card {
+            key: format!("h:{}", t.path),
             title: t.title.clone(),
             artist_name: readable_artists(t.artist.as_deref()).unwrap_or_default(),
             duration: t.duration.unwrap_or(0.),
@@ -171,5 +177,15 @@ pub(crate) fn up_next(data: &Data, details: &Record) -> Vec<Card> {
             launch: Launch::Random(t.path.clone()),
         });
     }
-    cards
+    let mut groups = Vec::new();
+    let mut start = 0;
+    for (key, label, cards) in [("queue", "home.up_next", queue), ("recent", "home.recently_played", recent), ("random", "home.random_pick", random)] {
+        if cards.is_empty() {
+            continue;
+        }
+        let len = cards.len();
+        groups.push(CardGroup { key, label: karbon_ui::intl::t(label), start, cards });
+        start += len;
+    }
+    groups
 }

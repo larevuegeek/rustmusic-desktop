@@ -1,3 +1,4 @@
+use crate::helper::plural;
 use crate::models::playlists::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl::t;
@@ -76,8 +77,7 @@ impl MusicApp {
                     |me, r| {
                         match r {
                             Ok(n) => {
-                                let key = if n == 1 { "servers.offline_added_one" } else { "servers.offline_added_n" };
-                                me.toast(ToastKind::Success, t("servers.offline_keep"), Some(t(key).replace("{n}", &n.to_string())));
+                                me.toast(ToastKind::Success, t("servers.offline_keep"), Some(plural::count(n, "servers.offline_added_one", "servers.offline_added_n")));
                             }
                             Err(e) => me.toast_error(t("notify.error"), e),
                         }

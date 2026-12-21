@@ -192,7 +192,7 @@ impl MusicApp {
             let label = match shown {
                 1 => t("home.size_s"),
                 n if n >= cols => t("home.size_full"),
-                n => t_with("home.size_n", &[("n", &n.to_string())]),
+                n => crate::helper::plural::count(n, "home.size_n", "home.size_n"),
             };
             let edit = &mut self.views.home_edit;
             edit.live_sizes.get_or_insert_with(Default::default).insert(r.key, size);

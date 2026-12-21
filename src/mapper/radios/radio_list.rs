@@ -1,6 +1,7 @@
 //! Les radios : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::radios::*;
 use crate::mapper::radios::*;
 use crate::app::music_app::MusicApp;
@@ -156,7 +157,7 @@ impl MusicApp {
             active,
             count: (!self.data.radios.is_empty()).then(|| {
                 let n = self.data.radios.len();
-                (intl::number(n as i64), t(if n == 1 { "radios.favorites_one" } else { "radios.favorites_n" }))
+                (intl::number(n as i64), plural::count(n, "radios.favorites_one", "radios.favorites_n"))
             }),
             input: page.input.clone(),
             address: is_address(&page.input),

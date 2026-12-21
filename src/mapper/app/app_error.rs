@@ -156,12 +156,12 @@ mod tests {
         key.split('.').try_fold(root, |v, part| v.get(part))
     }
 
-    /// Chaque message d'erreur existe dans les six langues.
+    /// Chaque message d'erreur existe dans les sept langues.
     #[test]
     fn every_error_key_is_translated_in_every_language() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/translations");
         let keys: Vec<&str> = ErrorCode::ALL.iter().map(|c| c.key()).chain(FAMILY_KEYS).collect();
-        for lang in ["fr", "en", "de", "es", "it", "zh"] {
+        for lang in ["fr", "en", "de", "es", "it", "zh", "ru"] {
             let text = std::fs::read_to_string(dir.join(format!("{lang}.json"))).unwrap();
             let root: serde_json::Value = serde_json::from_str(&text).unwrap();
             let missing: Vec<_> = keys.iter().filter(|k| lookup(&root, k).and_then(|v| v.as_str()).is_none_or(|s| s.trim().is_empty())).collect();

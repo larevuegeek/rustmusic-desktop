@@ -1,6 +1,6 @@
+use crate::helper::plural;
 use crate::models::podcasts::*;
 use crate::app::music_app::MusicApp;
-use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
 use crate::models::app::Menu;
 use crate::mapper::podcasts::episode_date;
@@ -105,8 +105,8 @@ impl MusicApp {
             title_long: p.title.chars().count() > 32,
             author: p.author.clone().filter(|a| !a.is_empty()),
             cover: p.cover_path.clone(),
-            episodes_n: format!("{} {}", intl::number(p.episode_count), t(if p.episode_count == 1 { "podcasts.episodes_one" } else { "podcasts.episodes_n" })),
-            unplayed: (unplayed > 0).then(|| t_with(if unplayed == 1 { "podcasts.unplayed_one" } else { "podcasts.unplayed_n" }, &[("n", &intl::number(unplayed as i64))])),
+            episodes_n: plural::number_word(p.episode_count, "podcasts.episodes_one", "podcasts.episodes_n"),
+            unplayed: (unplayed > 0).then(|| plural::count(unplayed, "podcasts.unplayed_one", "podcasts.unplayed_n")),
             latest: p.latest_at.as_deref().map(|d| t_with("podcasts.latest_on", &[("date", &episode_date(Some(d)))])),
             to_listen: to_listen.map(|e| e.id),
             resume,

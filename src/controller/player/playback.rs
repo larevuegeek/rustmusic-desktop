@@ -156,6 +156,9 @@ impl MusicApp {
         let resumed = path.clone();
         self.backend.call(
             async move {
+                // Le DAC DSD reste tenu le temps d'ouvrir le suivant, même sur un disque lent.
+                #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+                let _hold = crate::core::audio_player::output::dop_engine::hold();
                 // Un morceau en cours : le moteur basculerait lecture/pause au lieu de changer
                 // de fichier (`playback::play`).
                 player_command::stop_play().await;

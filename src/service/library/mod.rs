@@ -14,6 +14,7 @@ pub mod library_service;
 pub mod missing_files;
 pub mod move_service;
 pub mod relocate;
+pub mod remote_folders;
 pub mod scan_finish;
 pub mod tag_check;
 pub mod track_sort_title;

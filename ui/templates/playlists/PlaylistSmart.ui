@@ -124,14 +124,14 @@
                             <button class="relative h-18 flex flex-col items-center justify-center rounded-xl border cursor-pointer transition-colors border-(--rg-g) bg-(--rg-creux-on)"
                                     aria-pressed="true" onclick={Msg::Smart(SmartMsg::Size(n))}>
                                 <div class="text-[22px] font-extrabold leading-none tabular-nums text-(--rg-gtx)">{n}</div>
-                                <div class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{t("library_head.tracks_n")}</div>
+                                <div class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{crate::helper::plural::count(n, "library_head.tracks_one", "library_head.tracks_n")}</div>
                                 <div class="absolute top-2 right-2 flex text-(--rg-g)"><Icon icon="material-symbols:check-circle-rounded" width={18} /></div>
                             </button>
                         {:else}
                             <button class="relative h-18 flex flex-col items-center justify-center rounded-xl border cursor-pointer transition-colors border-(--rg-bd) bg-(--rg-creux) hover:border-(--rg-bd2)"
                                     aria-pressed="false" onclick={Msg::Smart(SmartMsg::Size(n))}>
                                 <div class="text-[22px] font-extrabold leading-none tabular-nums text-(--rg-tx)">{n}</div>
-                                <div class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{t("library_head.tracks_n")}</div>
+                                <div class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{crate::helper::plural::count(n, "library_head.tracks_one", "library_head.tracks_n")}</div>
                             </button>
                         {/if}
                     {/each}

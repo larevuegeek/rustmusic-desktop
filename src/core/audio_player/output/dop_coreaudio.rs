@@ -56,7 +56,8 @@ use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, StreamTrait};
 use objc2_core_audio::{
-    kAudioDevicePropertyAvailableNominalSampleRates, kAudioDevicePropertyHogMode,
+    kAudioDevicePropertyAvailableNominalSampleRates, kAudioDevicePropertyBufferFrameSize,
+    kAudioDevicePropertyHogMode,
     kAudioDevicePropertyNominalSampleRate, kAudioDevicePropertyStreamConfiguration,
     kAudioDevicePropertyStreams, kAudioHardwarePropertyDevices, kAudioObjectPropertyElementMain,
     kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput,
@@ -201,6 +202,17 @@ pub(super) fn nominal_rate(id: AudioDeviceID) -> Option<f64> {
     );
     let mut rate = 0.0f64;
     unsafe { get_fixed(id, &addr, &mut rate) }.then_some(rate)
+}
+
+/// Tampon IO du device, en trames (`None` si illisible).
+fn io_buffer_frames(id: AudioDeviceID) -> Option<u32> {
+    let addr = prop(
+        kAudioDevicePropertyBufferFrameSize,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain,
+    );
+    let mut frames = 0u32;
+    unsafe { get_fixed(id, &addr, &mut frames) }.then_some(frames)
 }
 
 /// Profondeur du format PHYSIQUE le plus fin parmi les flux de sortie du
@@ -538,6 +550,9 @@ pub fn run_coreaudio_dop_render(
     let mut scratch: Vec<i32> = Vec::new();
     let warmup_frames = (carrier_rate as f64 * WARMUP_S) as usize;
     let mut warmed = 0usize;
+    // Erreurs du flux (Xrun compris), comptées pour le journal de fermeture.
+    let errors = Arc::new(AtomicUsize::new(0));
+    let cb_errors = errors.clone();
 
     let config = cpal::StreamConfig {
         channels,
@@ -597,9 +612,8 @@ pub fn run_coreaudio_dop_render(
                 // Même throttling que le chemin CPAL classique : un DAC en
                 // exclusif peut cracher des centaines d'erreurs/s sans que la
                 // lecture soit réellement compromise.
-                let errors = Arc::new(AtomicUsize::new(0));
                 move |err| {
-                    let n = errors.fetch_add(1, Ordering::Relaxed);
+                    let n = cb_errors.fetch_add(1, Ordering::Relaxed);
                     if n == 0 || (n < 1000 && n % 100 == 0) || n % 1000 == 0 {
                         log::error!("❌ [DoP CoreAudio] erreur stream (#{}): {:?}", n + 1, err);
                     }
@@ -637,9 +651,10 @@ pub fn run_coreaudio_dop_render(
     }
 
     ctl.started_ok.store(true, Ordering::Relaxed);
+    let io_frames = io_buffer_frames(device_id).map_or("?".to_string(), |n| n.to_string());
     log::info!(
         "🎚️  Stream CoreAudio DoP ouvert : device {device_id} @ {carrier_rate} Hz / \
-         {channels} ch (f32 → 24-bit exact, moteur persistant)"
+         {channels} ch (f32 → 24-bit exact, moteur persistant, tampon IO {io_frames} trames)"
     );
 
     while !ctl.render_stop.load(Ordering::Relaxed) {
@@ -650,7 +665,8 @@ pub fn run_coreaudio_dop_render(
     silence_only.store(true, Ordering::Relaxed);
     std::thread::sleep(Duration::from_millis(60));
     drop(stream);
-    log::info!("⏹  CoreAudio DoP : stream fermé (device {device_id})");
+    let errors = errors.load(Ordering::Relaxed);
+    log::info!("⏹  CoreAudio DoP : stream fermé (device {device_id}, {errors} erreur(s) du flux)");
     Ok(())
 }
 

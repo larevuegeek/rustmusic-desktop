@@ -1,5 +1,6 @@
 //! Panneau Filtres des fiches genre, période, compositeur, mix et niveau de qualité.
 
+use crate::helper::plural;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use crate::helper::library::genre_split::delimiters;
@@ -9,7 +10,6 @@ use crate::models::app::Msg;
 use crate::models::genres::{GenreMsg, GenrePage};
 use crate::models::shared::FiltersView;
 use karbon_ui::intl;
-use karbon_ui::intl::t_with;
 
 /// Les rubriques qui définissent la fiche, cachées.
 pub(crate) fn page_axis(page: &GenrePage) -> &'static [Group] {
@@ -35,7 +35,7 @@ impl MusicApp {
             (self.genre_tracks().len() as i64, page.tracks.len() as i64)
         };
         let keys = if albums_tab { ("albums_view", "library_head.albums_one", "library_head.albums_n") } else { ("tracks_view", "library_head.tracks_one", "library_head.tracks_n") };
-        let nums = |what: &str| t_with(&format!("{}.{what}_{}", keys.0, if shown == 1 { "one" } else { "n" }), &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let nums = |what: &str| plural::count_with(shown, &format!("{}.{what}_one", keys.0), &format!("{}.{what}_n", keys.0), &[("total", &intl::number(all))]);
         let axis = page_axis(page);
         let mut toggles = Vec::new();
         if !albums_tab {

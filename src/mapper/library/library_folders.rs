@@ -6,11 +6,7 @@ use karbon_ui::intl::t;
 use crate::entity::library::library_dirs::LibraryDir;
 
 pub(crate) fn nb(n: i64, one: &str, many: &str) -> String {
-    if n == 1 {
-        t(one)
-    } else {
-        t(many).replace("{n}", &intl::number(n))
-    }
+    crate::helper::plural::count(n, one, many)
 }
 
 impl LibraryFolders {

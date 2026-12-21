@@ -16,7 +16,8 @@ pub struct ViewModel {
     pub liked: bool,
     pub details: Record,
     pub statut: Statut,
-    pub up_next: Vec<Card>,
+    /// Le panneau « Ensuite » : la file, puis les derniers écoutés et du hasard, par groupe.
+    pub up_next: Vec<CardGroup>,
     pub greeting: String,
     pub first_name: String,
     /// « Bonsoir, David ».

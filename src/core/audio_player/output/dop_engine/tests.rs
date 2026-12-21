@@ -169,3 +169,51 @@ fn a_track_starts_at_the_requested_position() {
     let expected = DopEncoder::new(2, true).encode_blocks(&[vec![42; 4], vec![42; 4]])[0];
     assert_eq!(first, (expected >> 16) as u8, "le son part de 42 s");
 }
+
+/// Disque lent : le morceau suivant tarde à s'ouvrir, le DAC n'est pas rendu.
+#[test]
+fn a_track_being_prepared_keeps_the_dac() {
+    assert_eq!(watch_verdict(true, 1, Duration::from_secs(30)), Watch::Wait);
+}
+
+#[test]
+fn an_idle_engine_is_closed_after_five_seconds() {
+    assert_eq!(watch_verdict(true, 0, Duration::from_secs(4)), Watch::Wait);
+    assert_eq!(watch_verdict(true, 0, IDLE_CLOSE), Watch::Close);
+}
+
+#[test]
+fn the_watchdog_leaves_a_newer_track() {
+    assert_eq!(watch_verdict(false, 0, Duration::from_secs(60)), Watch::Leave);
+}
+
+#[test]
+fn the_ring_holds_twenty_seconds_of_dsd64_in_whole_frames() {
+    let capacity = ring_capacity(176_400, 2);
+    assert_eq!(capacity, 176_400 * 2 * 20);
+    assert_eq!(ring_capacity(1_411_200, 6) % 6, 0);
+    assert!(ring_capacity(1_411_200, 2) <= RING_MAX_SAMPLES);
+}
+
+#[test]
+fn a_frozen_position_is_reported_once_it_moves_again() {
+    let t0 = Instant::now();
+    let mut watch = StallWatch::new();
+    assert_eq!(watch.observe(100, true, t0), None);
+    assert_eq!(watch.observe(100, true, t0 + Duration::from_millis(50)), None);
+    assert_eq!(watch.observe(100, true, t0 + Duration::from_secs(5)), None);
+    let gap = watch.observe(200, true, t0 + Duration::from_millis(5050)).unwrap();
+    assert_eq!(gap, Duration::from_secs(5));
+}
+
+#[test]
+fn pauses_and_short_refills_are_not_gaps() {
+    let t0 = Instant::now();
+    let mut watch = StallWatch::new();
+    watch.observe(100, true, t0);
+    watch.observe(100, true, t0 + Duration::from_millis(50));
+    assert_eq!(watch.observe(200, true, t0 + Duration::from_millis(150)), None);
+    watch.observe(200, true, t0 + Duration::from_millis(200));
+    watch.observe(200, false, t0 + Duration::from_secs(10));
+    assert_eq!(watch.observe(300, true, t0 + Duration::from_secs(11)), None);
+}

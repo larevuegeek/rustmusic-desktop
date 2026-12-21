@@ -1,5 +1,6 @@
 //! La liste des genres : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::genres::*;
 use karbon_ui::ui::prelude::*;
 use crate::models::app::Choice;
@@ -113,7 +114,7 @@ impl MusicApp {
         let (tiles, fade) = mosaic(h, chroma, color);
         let covers = std::array::from_fn(|k| g.covers.get(k).cloned());
         let part = g.total_tracks as f64 / total.max(1) as f64 * 100.;
-        let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+        let pl = |n: i64, one: &str, many: &str| plural::count(n, one, many);
         let carry = self.views.genres.as_ref().is_some_and(|p| p.filters.uses_facts());
         let open = match () {
             _ if special => Msg::Genres(GenresMsg::OpenUntagged),

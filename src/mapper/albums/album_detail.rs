@@ -1,6 +1,7 @@
 //! La fiche d'un album : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::albums::*;
 use crate::helper::library::genre_split::split_genres;
 use std::collections::HashMap;
@@ -181,9 +182,9 @@ pub fn album_item(a: &AlbumListRow) -> AlbumItem {
         year: a.year.map(|y| y.to_string()).unwrap_or_default(),
         cover: a.cover_url.clone(),
         versions: a.versions.iter().map(|(tier, text)| (crate::mapper::quality::version_menu::tier_tone(*tier), text.clone())).collect(),
-        tracks: if n == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &n.to_string())]) },
+        tracks: plural::count(n, "home.track_one", "home.tracks_n"),
         tracks_n: n.to_string(),
-        tracks_label: t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }),
+        tracks_label: plural::count(n, "library_head.tracks_one", "library_head.tracks_n"),
         duration: intl::duration(a.total_duration),
         compilation: a.album_type == "compilation",
         open: Msg::Go(Route::Album(a.id.clone())),
@@ -270,7 +271,7 @@ impl MusicApp {
         let duration_s = Some(tracks.iter().map(|x| x.duration.unwrap_or(0.)).sum::<f64>()).filter(|d| *d > 0.).unwrap_or(album.total_duration);
         let weight: i64 = tracks.iter().map(|x| x.file_size.unwrap_or(x.size)).sum();
         let nb = if tracks.is_empty() { album.total_tracks } else { tracks.len() as i64 };
-        let count_label = t(if nb == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" });
+        let count_label = plural::count(nb, "library_head.tracks_one", "library_head.tracks_n");
         let mut genres: Vec<String> = Vec::new();
         for x in tracks {
             for g in x.genre.as_deref().map(split_genres).unwrap_or_default() {
@@ -360,7 +361,7 @@ impl MusicApp {
             let mut c = self.carousel(
                 "autres",
                 if album.artist.is_empty() { t("album_view.other_albums_same") } else { t_with("album_view.other_albums", &[("a", &album.artist)]) },
-                format!("{} {}", intl::number(l.len() as i64), t(if l.len() == 1 { "library_head.albums_one" } else { "library_head.albums_n" })),
+                format!("{} {}", intl::number(l.len() as i64), plural::count(l.len(), "library_head.albums_one", "library_head.albums_n")),
                 l.into_iter().map(album_item).collect(),
             );
             c.by_year = Some(page.others_by_year);

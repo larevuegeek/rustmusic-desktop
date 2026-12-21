@@ -16,4 +16,7 @@ pub struct FoldersPage {
     pub window: ListWindow,
     /// Fichiers en grille.
     pub files_window: ListWindow,
+    /// Bibliothèque d'un serveur : ses dossiers viennent de l'arbre virtuel, pas du disque.
+    pub is_remote: bool,
+    pub remote: Option<std::sync::Arc<crate::service::library::remote_folders::RemoteTree>>,
 }

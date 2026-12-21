@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.5.11] - 2026-12-21
+
+### Nouveautés
+- **RustMusic en russe** : « Русский » dans Paramètres › Général, choisi d'office sur un
+  système en russe. Nombres accordés selon les trois formes du russe (1 трек, 3 трека,
+  5 треков, 21 трек), mois au bon cas dans les dates. Merci à @lsnsk pour la demande.
+- **Vue Dossiers des bibliothèques distantes** : avec un serveur RustMusic, Subsonic,
+  Navidrome, Jellyfin, Emby ou DLNA, la vue Dossiers montre l'arborescence du serveur au lieu
+  d'une page vide. Les bibliothèques déjà synchronisées sont relues une fois en entier pour
+  l'obtenir. Merci à willremi.
+
+### Corrections
+- **Coupures en DSD natif** (macOS surtout) : quand le disque ou iCloud tarde à livrer le
+  fichier, la réserve de lecture tient maintenant 20 s au lieu de 4 s environ, et le DAC reste
+  ouvert pendant qu'un morceau suivant met du temps à s'ouvrir, au lieu d'être fermé en route.
+  Un silence dû au disque est écrit dans le journal.
+- **Menu de l'icône de barre système sous GNOME** (#113) : plus de curseur d'attente pendant
+  une quinzaine de secondes après un choix dans le menu, et le titre affiché suit le morceau
+  suivant quand il démarre seul. Merci à @AJPoulter.
+- **« À suivre » sur l'accueil** (#119) : plus de titres déjà écoutés après une reprise de la
+  lecture. La file vient d'abord, puis des titres écoutés récemment et un choix au hasard,
+  chacun sous son intitulé ; « Voir la file » n'accompagne que la file. Merci à @AJPoulter.
+- **Ajouter une sélection à une playlist** : la liste des playlists de la barre de sélection
+  s'affiche de nouveau, et propose les playlists de la source des morceaux (locale ou serveur).
+  Un message prévient quand aucun titre n'a pu être ajouté, ou seulement une partie.
+  Merci à willremi.
+- karbon-ui 0.3.54.
+
 ## [0.5.10] - 2026-12-18
 
 ### Nouveautés

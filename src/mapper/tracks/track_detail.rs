@@ -1,5 +1,6 @@
 //! Le modèle de vue de la fiche d'un morceau.
 
+use crate::helper::plural;
 use crate::models::tracks::*;
 use chrono::{DateTime, Datelike, Utc};
 use crate::app::music_app::MusicApp;
@@ -139,7 +140,7 @@ impl MusicApp {
         let listen = if track.play_count == 0 {
             t("track_view.never_played")
         } else {
-            let times = t(if track.play_count == 1 { "track_view.played_once" } else { "track_view.played_n" }).replace("{n}", &intl::number(track.play_count));
+            let times = plural::count(track.play_count, "track_view.played_once", "track_view.played_n");
             match &track.last_played_at {
                 Some(d) => format!("{times} · {}", elapsed_seconds(&d.to_rfc3339(), Utc::now()).map(intl::relative_time).unwrap_or_default()),
                 None => times,
@@ -183,7 +184,7 @@ impl MusicApp {
             let n = album.map(|a| a.total_tracks).unwrap_or(page.album.len() as i64);
             let sub = [
                 album.and_then(|a| a.year).map(|y| y.to_string()),
-                Some(format!("{} {}", intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }))),
+                Some(format!("{} {}", intl::number(n), plural::count(n, "library_head.tracks_one", "library_head.tracks_n"))),
                 album.filter(|a| a.total_duration > 0.).map(|a| intl::duration(a.total_duration)),
             ];
             cards.push(LinkCard {
@@ -204,9 +205,9 @@ impl MusicApp {
                     format!(
                         "{} {} · {} {}",
                         intl::number(a.total_albums),
-                        t(if a.total_albums == 1 { "library_head.albums_one" } else { "library_head.albums_n" }),
+                        plural::count(a.total_albums, "library_head.albums_one", "library_head.albums_n"),
                         intl::number(a.total_tracks),
-                        t(if a.total_tracks == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })
+                        plural::count(a.total_tracks, "library_head.tracks_one", "library_head.tracks_n")
                     )
                 }),
                 route: Route::Artist(id.clone()),
@@ -243,7 +244,7 @@ impl MusicApp {
         let cols = self.row_columns();
         let same = (lines.len() > 1).then(|| {
             (
-                format!("{} · {} {}", track.album.clone().unwrap_or_default(), intl::number(page.album.len() as i64), t("library_head.tracks_n")),
+                format!("{} · {}", track.album.clone().unwrap_or_default(), plural::number_word(page.album.len(), "library_head.tracks_one", "library_head.tracks_n")),
                 split_columns(lines, cols),
                 Route::Album(track.album_id.clone().unwrap_or_default()),
             )

@@ -139,6 +139,7 @@ fn music_hint(lang: &str) -> &'static str {
         "es" => "música",
         "de" => "Musik",
         "it" => "musica",
+        "ru" => "музыка",
         _ => "music",
     }
 }

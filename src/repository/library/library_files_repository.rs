@@ -201,6 +201,31 @@ impl LibraryFilesRepository {
             .await
     }
 
+    /// Chemins sur le serveur des fichiers d'une bibliothèque distante, par chemin `remote://`.
+    pub async fn server_paths<'e, E>(exec: E, library_id: i64) -> Result<std::collections::HashMap<String, Option<String>>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as("SELECT path, server_path FROM library_files WHERE library_id = ?")
+            .bind(library_id)
+            .fetch_all(exec)
+            .await?;
+        Ok(rows.into_iter().collect())
+    }
+
+    pub async fn set_server_path<'e, E>(exec: E, library_id: i64, path: &str, server_path: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("UPDATE library_files SET server_path = ? WHERE library_id = ? AND path = ?")
+            .bind(server_path)
+            .bind(library_id)
+            .bind(path)
+            .execute(exec)
+            .await
+            .map(|_| ())
+    }
+
     pub async fn delete_by_id<'e, E>(exec: E, id: &str) -> Result<(), sqlx::Error>
     where
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,

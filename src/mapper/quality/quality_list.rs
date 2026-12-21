@@ -1,5 +1,6 @@
 //! L'onglet Qualité : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::app::music_app::MusicApp;
 use crate::mapper::genres::genre_list::mosaic;
 use crate::mapper::quality::quality_tier::album_mixed;
@@ -56,11 +57,10 @@ fn quality_tile(tier: QualityTier, group: Option<String>, albums: &[&AlbumListRo
     let (tiles, fade) = mosaic(tier.hue(), tier.chroma(), color);
     let pick = QualityPick { tier, group: group.clone() };
     let tracks: i64 = albums.iter().map(|a| pick.tracks(a)).sum();
-    let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+    let pl = |n: i64, one: &str, many: &str| plural::count(n, one, many);
     let mixed = albums.iter().filter(|a| album_mixed(a)).count();
     let sub = match (&group, mixed) {
-        (None, 1) => t("quality_view.mixed_one"),
-        (None, n) if n > 1 => t_with("quality_view.mixed_n", &[("n", &intl::number(n as i64))]),
+        (None, n) if n > 0 => plural::count(n, "quality_view.mixed_one", "quality_view.mixed_n"),
         _ => top_artists(albums, 3).join(", "),
     };
     let label = group.clone().unwrap_or_else(|| tier.name());
@@ -87,7 +87,7 @@ impl MusicApp {
         let grid = self.views.view_mode == ViewMode::Grid;
         let by = albums_by_tier(&self.data.albums);
         let index = by.iter().map(|(tier, _)| (*tier, tier.name(), tier.hue())).collect();
-        let pl = |n: i64, one: &str, many: &str| (intl::number(n), t(if n == 1 { one } else { many }));
+        let pl = |n: i64, one: &str, many: &str| (intl::number(n), plural::count(n, one, many));
         let tiers = by
             .into_iter()
             .filter(|(tier, _)| page.only.is_none_or(|o| o == *tier))

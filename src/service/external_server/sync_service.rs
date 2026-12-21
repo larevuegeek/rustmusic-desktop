@@ -242,6 +242,11 @@ async fn run(pool: &SqlitePool, covers_dir: &Path, library_id: i64, token: &Task
         }
     }
     if !cancelled {
+        match apply_server_paths(pool, server_id, library_id, &songs).await {
+            Ok(n) if n > 0 => log::info!("☁️  {n} chemin(s) du serveur noté(s)"),
+            Ok(_) => {}
+            Err(e) => log::warn!("☁️  Chemins du serveur non notés : {e}"),
+        }
         match apply_added_dates(pool, server_id, library_id, &songs).await {
             Ok(n) if n > 0 => log::info!("☁️  {n} date(s) d'ajout du serveur appliquée(s)"),
             Ok(_) => {}
@@ -300,7 +305,31 @@ async fn apply_added_dates(pool: &SqlitePool, server_id: i64, library_id: i64, s
     Ok(changes.len())
 }
 
-async fn fetch_cover(server: &crate::core::remote::Backend, id: &str, covers_dir: &Path) -> Option<String> {
+/// Chemin de chaque fichier sur le serveur (vide s'il n'en donne pas), pour la vue Dossiers.
+/// Seuls les écarts sont écrits : un morceau inchangé n'est ni réenregistré ni retéléchargé.
+async fn apply_server_paths(pool: &SqlitePool, server_id: i64, library_id: i64, songs: &[RemoteSong]) -> Result<usize, sqlx::Error> {
+    let known = LibraryFilesRepository::server_paths(pool, library_id).await?;
+    let changes: Vec<(String, &str)> = songs
+        .iter()
+        .filter_map(|s| {
+            let path = song_path(server_id, s);
+            let wanted = s.server_path.as_deref().map(str::trim).unwrap_or("");
+            let stored = known.get(&path)?;
+            (stored.as_deref() != Some(wanted)).then_some((path, wanted))
+        })
+        .collect();
+    if changes.is_empty() {
+        return Ok(0);
+    }
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    for (path, server_path) in &changes {
+        LibraryFilesRepository::set_server_path(&mut *tx, library_id, path, server_path).await?;
+    }
+    tx.commit().await?;
+    Ok(changes.len())
+}
+
+async fn fetch_cover(server:&crate::core::remote::Backend, id: &str, covers_dir: &Path) -> Option<String> {
     let bytes = server.cover_art(id, 600).await?;
     let dir = covers_dir.to_path_buf();
     tokio::task::spawn_blocking(move || thumbnail_saver(&dir, &bytes, false).ok()).await.ok().flatten()
@@ -324,6 +353,8 @@ async fn remove_missing(pool: &SqlitePool, library_id: i64, seen: &HashSet<Strin
 
 #[cfg(test)]
 mod added_tests;
+#[cfg(test)]
+mod path_tests;
 
 #[cfg(test)]
 mod tests {

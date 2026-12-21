@@ -1,5 +1,6 @@
 //! L'accueil : salutation, chiffres, reprise de l'écoute, à suivre, mix, récents.
 
+use crate::helper::plural;
 use crate::models::home::*;
 use crate::mapper::player::outputs::{network_outputs, outputs};
 use crate::mapper::search::search_autocomplete::results;
@@ -47,9 +48,9 @@ pub(crate) fn stats(data: &Data) -> Vec<Stat> {
         return Vec::new();
     };
     vec![
-        Stat { n: intl::number(s.total_tracks), label: karbon_ui::intl::t("home.stat_tracks"), route: Route::Library(Section::Tracks) },
-        Stat { n: intl::number(s.total_albums), label: karbon_ui::intl::t("home.stat_albums"), route: Route::Library(Section::Albums) },
-        Stat { n: intl::number(s.total_artists), label: karbon_ui::intl::t("home.stat_artists"), route: Route::Library(Section::Artists) },
+        Stat { n: intl::number(s.total_tracks), label: plural::count(s.total_tracks, "home.stat_tracks", "home.stat_tracks"), route: Route::Library(Section::Tracks) },
+        Stat { n: intl::number(s.total_albums), label: plural::count(s.total_albums, "home.stat_albums", "home.stat_albums"), route: Route::Library(Section::Albums) },
+        Stat { n: intl::number(s.total_artists), label: plural::count(s.total_artists, "home.stat_artists", "home.stat_artists"), route: Route::Library(Section::Artists) },
     ]
 }
 
@@ -215,7 +216,7 @@ impl ViewModel {
         let library_summary = current_library
             .first()
             .map(|b| {
-                let count = intl::t_with("sidebar.libraries_n", &[("n", &libraries.len().to_string())]);
+                let count = plural::count(libraries.len(), "sources.library_one", "sidebar.libraries_n");
                 format!("{} · {count}", b.tracks_count)
             })
             .unwrap_or_default();
@@ -256,15 +257,12 @@ impl ViewModel {
         let new_items: i64 = data.podcasts.iter().map(|p| p.new_count).sum();
         let podcasts_detail = if data.podcasts.is_empty() {
             intl::t("sidebar.podcasts_none")
-        } else if new_items == 1 {
-            format!("1 {}", intl::t("podcasts.new_one"))
         } else {
-            format!("{} {}", intl::number(new_items), intl::t("podcasts.new_n"))
+            plural::number_word(new_items, "podcasts.new_one", "podcasts.new_n")
         };
         let radios_detail = match data.radios.len() {
             0 => intl::t("sidebar.radios_none"),
-            1 => format!("1 {}", intl::t("radios.favorites_one")),
-            n => format!("{} {}", intl::number(n as i64), intl::t("radios.favorites_n")),
+            n => plural::number_word(n, "radios.favorites_one", "radios.favorites_n"),
         };
         let radio_logo = data
             .radios
@@ -360,7 +358,7 @@ impl ViewModel {
             p.as_deref().filter(|p| !p.is_empty())
         }
         out.extend(opt(&self.details.cover_path));
-        for c in &self.up_next {
+        for c in self.up_next.iter().flat_map(|g| &g.cards) {
             out.extend(opt(&c.cover_path));
         }
         for a in &self.recently_added {

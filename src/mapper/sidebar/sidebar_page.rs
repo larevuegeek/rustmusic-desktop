@@ -1,10 +1,10 @@
 //! La barre latérale : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::sidebar::*;
 use karbon_ui::ui::prelude::{Anchor, ElementId};
 use crate::models::tracks::TrackMenuAt;
 use crate::entity::library::library_pin::LibraryPinView;
-use karbon_ui::intl;
 use crate::app::music_app::MusicApp;
 use crate::models::app::Menu;
 use crate::models::app::Msg;
@@ -46,8 +46,7 @@ pub fn pin_subtitle(pin: &LibraryPinView) -> String {
 }
 
 pub fn new_count_label(n: i64) -> String {
-    let key = if n == 1 { "podcasts.new_one" } else { "podcasts.new_n" };
-    format!("{} {}", intl::number(n), karbon_ui::intl::t(key))
+    plural::number_word(n, "podcasts.new_one", "podcasts.new_n")
 }
 
 /// Aperçu hors écran (`--open …`) : menus et mode de la barre. `sb-pl:<id>` (« … » d'une

@@ -31,7 +31,7 @@ pub(crate) fn proposed(album: &AlbumDetail, track: &AlbumTrack, field: &str) -> 
 }
 
 pub fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n > 1 { t(many) } else { t(one) })
+    format!("{n} {}", crate::helper::plural::count(n, one, many))
 }
 
 pub fn duration(s: u32) -> String {

@@ -1,10 +1,11 @@
 //! Les statistiques de la bibliothèque : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::library::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
 use crate::helper::color::hex;
-use karbon_ui::intl::{t, t_with};
+use karbon_ui::intl::t;
 use crate::mapper::tracks::format_bitrate;
 use crate::models::app::{Msg, Route};
 
@@ -45,7 +46,7 @@ impl MusicApp {
     pub fn stats_view(&self) -> Option<StatsView> {
         let s = self.data.stats.as_ref()?;
         let color = hex(self.data.profile.as_ref().map(|p| p.color.as_str()).unwrap_or("#22c55e"));
-        let tracks_label = |n: i64| if n == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &intl::number(n))]) };
+        let tracks_label = |n: i64| plural::count(n, "home.track_one", "home.tracks_n");
 
         let kicker = match self.data.library() {
             Some(l) => format!("{} · {}", t("library_head.kicker"), l.name),
@@ -122,7 +123,7 @@ impl MusicApp {
                     title: p.title.clone(),
                     artist: p.artist.clone(),
                     cover: p.thumbnail_path.clone(),
-                    count: t_with(if p.play_count > 1 { "stats.plays_n" } else { "stats.plays_one" }, &[("n", &p.play_count.to_string())]),
+                    count: plural::count(p.play_count, "stats.plays_one", "stats.plays_n"),
                     pct: p.play_count as f32 / max_played as f32 * 100.,
                 })
                 .collect(),

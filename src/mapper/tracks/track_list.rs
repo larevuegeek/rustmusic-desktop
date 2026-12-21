@@ -1,6 +1,7 @@
 //! La liste des morceaux : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::tracks::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -142,7 +143,7 @@ impl MusicApp {
         let page = self.views.tracks.as_ref()?;
         let all = self.data.stats.as_ref().map(|s| s.total_tracks).unwrap_or_else(|| self.data.albums.iter().map(|a| a.total_tracks).sum());
         let shown = page.total;
-        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let nums = |one: &str, many: &str| plural::count_with(shown, one, many, &[("total", &intl::number(all))]);
         let spec = PanelSpec {
             anchor: "tracks.filters",
             wrap: |m| Msg::Tracks(TracksMsg::Filter(m)),

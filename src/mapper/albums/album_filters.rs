@@ -1,5 +1,6 @@
 //! Panneau Filtres des albums.
 
+use crate::helper::plural;
 use crate::app::music_app::MusicApp;
 use crate::helper::library::genre_split::delimiters;
 use crate::mapper::shared::list_filters::{filters_view, PanelSpec, Toggle, Traits};
@@ -8,14 +9,13 @@ use crate::models::app::Msg;
 use crate::models::shared::FiltersView;
 use crate::query::album::album_list_row::AlbumListRow;
 use karbon_ui::intl;
-use karbon_ui::intl::t_with;
 
 impl MusicApp {
     pub fn album_filters_view(&self, open: bool) -> Option<FiltersView> {
         let page = self.views.albums.as_ref()?;
         let all = self.data.albums.len() as i64;
         let shown = self.albums_filtered().len() as i64;
-        let nums = |one: &str, many: &str| t_with(if shown == 1 { one } else { many }, &[("n", &intl::number(shown)), ("total", &intl::number(all))]);
+        let nums = |one: &str, many: &str| plural::count_with(shown, one, many, &[("total", &intl::number(all))]);
         let spec = PanelSpec {
             anchor: "albums.filters",
             wrap: |m| Msg::Albums(AlbumsMsg::Filter(m)),

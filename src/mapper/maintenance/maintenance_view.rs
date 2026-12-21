@@ -1,6 +1,7 @@
 //! L'écran de mise à jour du démarrage et les séparateurs de genres, aussi montrés dans
 //! Réglages › Stockage.
 
+use crate::helper::plural;
 use karbon_ui::intl::{self, t, t_with};
 
 use crate::app::music_app::MusicApp;
@@ -30,7 +31,7 @@ pub(crate) fn delimiter_pills(chosen: &str, disabled: bool, msg: impl Fn(char) -
 }
 
 fn tracks_label(n: i64) -> String {
-    format!("{} {}", intl::number(n), t(if n == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" }))
+    format!("{} {}", intl::number(n), plural::count(n, "library_head.tracks_one", "library_head.tracks_n"))
 }
 
 fn push_text(out: &mut Vec<TagSegment>, text: &str) {
@@ -78,8 +79,7 @@ impl MusicApp {
         let total = intl::number(q.combined.len() as i64);
         let summary = match tags {
             0 => t("genre_split.summary_none"),
-            1 => t_with("genre_split.summary_one", &[("total", &total), ("tracks", &tracks_label(tracks))]),
-            _ => t_with("genre_split.summary", &[("tags", &intl::number(tags)), ("total", &total), ("tracks", &tracks_label(tracks))]),
+            _ => plural::count_with(tags, "genre_split.summary_one", "genre_split.summary", &[("tags", &intl::number(tags)), ("total", &total), ("tracks", &tracks_label(tracks))]),
         };
         Some(GenreQuestionView {
             pills: delimiter_pills(chosen, false, |c| Msg::Maintenance(MaintenanceMsg::Delimiter(c))),

@@ -60,7 +60,7 @@
                         aria-current="page" onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()} aria-label={tile.label.clone()}>
                     <Icon icon={tile.icon} width={22} thick />
                     {#if let Some(b) = &tile.badge}<div class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</div>{/if}
-                    <span class="max-w-full truncate w-auto">{tile.label}</span>
+                    {#if tile.label.chars().count() > 10}<span class="max-w-full truncate w-auto text-[11px] tracking-tight">{tile.label}</span>{:else}<span class="max-w-full truncate w-auto">{tile.label}</span>{/if}
                 </button>
             {:else}
                 <button class="relative flex flex-col items-center justify-center gap-1 rounded-xl border cursor-pointer transition-colors
@@ -69,7 +69,7 @@
                         onclick={Msg::Go(tile.route.clone())} title={tile.label.clone()} aria-label={tile.label.clone()}>
                     <Icon icon={tile.icon} width={22} thick />
                     {#if let Some(b) = &tile.badge}<div class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1.25 flex items-center justify-center rounded-full text-[10.5px] font-extrabold leading-none tabular-nums bg-(--rg-g) text-(--rg-on-g)">{b}</div>{/if}
-                    <span class="max-w-full truncate w-auto">{tile.label}</span>
+                    {#if tile.label.chars().count() > 10}<span class="max-w-full truncate w-auto text-[11px] tracking-tight">{tile.label}</span>{:else}<span class="max-w-full truncate w-auto">{tile.label}</span>{/if}
                 </button>
             {/if}
         {/each}

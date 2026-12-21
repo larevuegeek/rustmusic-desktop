@@ -1,17 +1,17 @@
+use crate::helper::plural;
 use crate::models::artists::*;
 use karbon_ui::intl;
-use karbon_ui::intl::t;
 use crate::models::app::Msg;
 use crate::models::app::Route;
 use crate::query::artist::artist_list_row::ArtistListRow;
 use crate::service::library::composer::ComposerView;
 
 pub(crate) fn nb(n: i64, one: &str, many: &str) -> String {
-    format!("{n} {}", t(if n == 1 { one } else { many }))
+    format!("{n} {}", plural::count(n, one, many))
 }
 
 pub(crate) fn label(n: i64, one: &str, many: &str) -> String {
-    t(if n == 1 { one } else { many })
+    plural::count(n, one, many)
 }
 
 /// `ArtistAvatar` (`two`) : initiales du premier et du dernier mot, teinte du nom.

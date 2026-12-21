@@ -1,6 +1,7 @@
 //! La fiche d'un artiste : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::artists::*;
 use crate::helper::library::genre_split::split_genres;
 use std::collections::HashMap;
@@ -107,7 +108,7 @@ impl MusicApp {
         let duration_s = Some(tracks.iter().map(|x| x.duration.unwrap_or(0.)).sum::<f64>()).filter(|d| *d > 0.).unwrap_or(artist.total_duration);
         let nb_albums = if page.loading_albums { own.len() as i64 } else { artist.total_albums };
         let track_count = if page.loading_tracks { tracks.len() as i64 } else { artist.total_tracks };
-        let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+        let pl = |n: i64, one: &str, many: &str| plural::count(n, one, many);
         let ans: Vec<i32> = own.iter().filter_map(|a| a.year).filter(|y| *y > 0).collect();
         let year = |y: i32| (y.to_string(), crate::mapper::years::year_list::year_open(i64::from(y)));
         let years = match (ans.iter().min(), ans.iter().max()) {

@@ -1,6 +1,7 @@
 //! Panneau Filtres des listes (albums, morceaux, artistes) : genres, décennies, types,
 //! niveaux, formats et bascules ; chaque rubrique se recompte sur ce qui passe les autres.
 
+use crate::helper::plural;
 use std::collections::HashMap;
 use crate::helper::library::genre_split::split_genres_with;
 use crate::mapper::genres::genre_detail::short_decade;
@@ -238,7 +239,7 @@ fn options<K>(keys: &[K], counts: &[i64], on: impl Fn(&K) -> bool, label: impl F
 pub(crate) fn filters_view(f: &ListFilters, spec: PanelSpec, all_genres: usize, open: bool, pool: &dyn Fn() -> Vec<Traits>) -> FiltersView {
     let wrap = spec.wrap;
     let unit = spec.unit;
-    let units = move |n: i64| format!("{} {}", intl::number(n), t(if n == 1 { unit.0 } else { unit.1 }));
+    let units = move |n: i64| format!("{} {}", intl::number(n), plural::count(n, unit.0, unit.1));
 
     // Pastilles des filtres actifs, chacune retire le sien.
     let pill = |label: String, m: FilterMsg| FilterOption::new(label, true, wrap(m));
@@ -273,8 +274,7 @@ pub(crate) fn filters_view(f: &ListFilters, spec: PanelSpec, all_genres: usize, 
         by_album: spec.albums,
         genre_sum: match f.genres.len() {
             0 => t("albums_view.genres_all"),
-            1 => t("albums_view.genres_one"),
-            n => t_with("albums_view.genres_n", &[("n", &intl::number(n as i64))]),
+            n => plural::count(n, "albums_view.genres_one", "albums_view.genres_n"),
         },
         genre_on: !f.genres.is_empty(),
         genre_placeholder: t_with("albums_view.genre_search", &[("n", &intl::number(all_genres as i64))]),
@@ -286,8 +286,7 @@ pub(crate) fn filters_view(f: &ListFilters, spec: PanelSpec, all_genres: usize, 
         untagged: None,
         year_sum: match f.years.len() {
             0 => t("albums_view.years_all"),
-            1 => t("albums_view.years_one"),
-            n => t_with("albums_view.years_n", &[("n", &intl::number(n as i64))]),
+            n => plural::count(n, "albums_view.years_one", "albums_view.years_n"),
         },
         year_on: !f.years.is_empty(),
         year_field: String::new(),

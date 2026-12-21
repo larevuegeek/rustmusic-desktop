@@ -45,7 +45,7 @@ fn years(tracks: &[&TrackListRow]) -> Option<String> {
 }
 
 fn counted(n: usize, one: &str, many: &str) -> String {
-    t_with(if n == 1 { one } else { many }, &[("n", &intl::number(n as i64))])
+    crate::helper::plural::count(n, one, many)
 }
 
 /// Le bandeau, seulement quand la proposition est sûre.
@@ -67,7 +67,7 @@ pub(crate) fn hint(tracks: &[TrackListRow]) -> Option<SplitHint> {
     let list = format!("{} {} {last}", before.join(", "), t("smart.and"));
     let n = names.len();
     Some(SplitHint {
-        title: if n == 2 { t("album_split.hint_two") } else { t_with("album_split.hint_n", &[("n", &n.to_string())]) },
+        title: if n == 2 { t("album_split.hint_two") } else { counted(n, "album_split.hint_n", "album_split.hint_n") },
         text: t_with("album_split.hint_text", &[("list", &list)]),
     })
 }
@@ -140,7 +140,8 @@ impl MusicApp {
             .collect();
         Some(SplitView {
             title: t_with("album_split.title", &[("title", &s.title)]),
-            subtitle: counted(s.tracks.len(), "album_split.subtitle_one", "album_split.subtitle_n"),
+            // « un seul titre » : 1 seulement, pas le « one » russe de 21.
+            subtitle: if s.tracks.len() == 1 { t("album_split.subtitle_one") } else { counted(s.tracks.len(), "album_split.subtitle_n", "album_split.subtitle_n") },
             manual: s.manual,
             note: s.note(),
             groups,

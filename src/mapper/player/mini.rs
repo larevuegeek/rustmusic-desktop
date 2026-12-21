@@ -1,6 +1,7 @@
 //! Ce que les gabarits du mini et du micro-lecteur lisent : format et qualité du morceau,
 //! état de la chaîne audio, titres de la file, paroles ; tailles du mode et état de départ.
 
+use crate::helper::plural;
 use karbon_ui::intl::{self, t};
 use karbon_ui::storage;
 use karbon_ui::ui::prelude::Color;
@@ -44,7 +45,7 @@ fn queue_row(index: usize, track: &QueueTrack) -> MiniQueueRow {
 
 /// « Précédents · 1 titre », « Précédents · {n} titres ».
 fn past_label(n: usize) -> String {
-    if n == 1 { t("mini.past_one") } else { t("mini.past_count").replace("{n}", &n.to_string()) }
+    plural::count(n, "mini.past_one", "mini.past_count")
 }
 
 /// L'onglet File : `current` est le morceau en cours, `window` les titres à venir bâtis,
@@ -198,12 +199,7 @@ impl MusicApp {
 
     /// « Ensuite · 1 titre », « Ensuite · {n} titres ».
     pub fn mini_next_label(&self) -> String {
-        let n = self.data.upcoming().count();
-        if n == 1 {
-            t("mini.next_one")
-        } else {
-            t("mini.next_count").replace("{n}", &n.to_string())
-        }
+        plural::count(self.data.upcoming().count(), "mini.next_one", "mini.next_count")
     }
 
     /// Titres à venir, en cours compris (pastille de l'onglet File).

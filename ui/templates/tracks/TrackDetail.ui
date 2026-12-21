@@ -116,9 +116,9 @@
                                     {:else if tv.rating >= star - 0.5}
                                         <div class="absolute inset-y-0 left-0 w-2.75 overflow-hidden pointer-events-none text-amber-700 dark:text-[#e8c46a]"><Icon icon="mynaui:star-solid" width={22} /></div>
                                     {/if}
-                                    <button class="absolute inset-y-0 left-0 w-1/2 cursor-pointer" aria-label={t_with("actions.stars_n", &[("n", &(star - 0.5).to_string())])}
+                                    <button class="absolute inset-y-0 left-0 w-1/2 cursor-pointer" aria-label={crate::helper::plural::stars(star - 0.5)}
                                             onclick={Msg::Track(TrackMsg::Rate(star - 0.5))}><div class="w-full h-full"></div></button>
-                                    <button class="absolute inset-y-0 right-0 w-1/2 cursor-pointer" aria-label={t_with("actions.stars_n", &[("n", &star.to_string())])}
+                                    <button class="absolute inset-y-0 right-0 w-1/2 cursor-pointer" aria-label={crate::helper::plural::stars(star)}
                                             onclick={Msg::Track(TrackMsg::Rate(star))}><div class="w-full h-full"></div></button>
                                 </div>
                             {/each}

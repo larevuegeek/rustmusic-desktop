@@ -49,6 +49,7 @@ impl Backend {
                     if !relay.post(move |me| {
                         let changed = me.on_engine(event);
                         me.tray_sync();
+                        me.tray_menu_sync();
                         changed
                     }) {
                         break;
@@ -70,6 +71,7 @@ impl Backend {
                     tick.post(|me| {
                         let changed = me.tick();
                         me.tray_sync();
+                        me.tray_menu_sync();
                         changed
                     });
                 }
@@ -99,6 +101,8 @@ impl Backend {
                 let before = app.history.current().clone();
                 let changed = then(app, value);
                 app.tray_sync();
+                // Linux : le menu de l'icône suit aussi le moteur (morceau enchaîné, #113).
+                app.tray_menu_sync();
                 // Navigation décidée à la réponse (l'atelier après la vérification des fichiers) :
                 // la page se charge comme après un clic.
                 app.follow_route(&before) || changed

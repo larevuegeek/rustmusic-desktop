@@ -1,3 +1,4 @@
+use crate::helper::plural;
 use crate::models::podcasts::*;
 use karbon_ui::ui::prelude::Color;
 use crate::app::music_app::MusicApp;
@@ -58,7 +59,7 @@ impl MusicApp {
                 title: title.clone(),
                 cover: cover.clone(),
                 color: color(*id),
-                subline: format!("{} {} · {}", intl::number(items.len() as i64), t(if items.len() == 1 { "podcasts.episodes_one" } else { "podcasts.episodes_n" }), size(*group_size)),
+                subline: format!("{} {} · {}", intl::number(items.len() as i64), plural::count(items.len(), "podcasts.episodes_one", "podcasts.episodes_n"), size(*group_size)),
                 confirm: page.confirm == Some((None, Some(*id))),
                 items: items
                     .iter()
@@ -82,7 +83,7 @@ impl MusicApp {
         DownloadsView {
             loading: page.list.is_none(),
             empty: list.is_empty(),
-            episodes: (intl::number(list.len() as i64), t(if list.len() == 1 { "podcasts.episodes_one" } else { "podcasts.episodes_n" })),
+            episodes: (intl::number(list.len() as i64), plural::count(list.len(), "podcasts.episodes_one", "podcasts.episodes_n")),
             total: size(total),
             listens: intl::number(listens.len() as i64),
             recoverable: (!listens.is_empty()).then(|| t_with("podcasts.reclaimable", &[("size", &size(listens_size))])),

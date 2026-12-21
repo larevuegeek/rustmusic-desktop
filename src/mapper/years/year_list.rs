@@ -1,5 +1,6 @@
 //! Les années : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::years::*;
 use crate::models::app::Choice;
 use std::collections::HashMap;
@@ -111,7 +112,7 @@ fn period_tile(d: i64, year: Option<i64>, albums: &[&AlbumListRow], (open, check
     let color = Color::oklch(0.7, 0.17, h, 1.);
     let (tiles, fade) = mosaic(h, 1., color);
     let tracks: i64 = albums.iter().map(|a| a.total_tracks).sum();
-    let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+    let pl = |n: i64, one: &str, many: &str| plural::count(n, one, many);
     let decade = short_decade(d);
     PeriodTile {
         decade: d,
@@ -161,7 +162,7 @@ impl MusicApp {
         let page = self.views.years.as_ref()?;
         let grid = self.views.view_mode == ViewMode::Grid;
         let by = albums_by_decade(&self.data.albums, page.recent_items);
-        let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), t(if n == 1 { one } else { many }));
+        let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), plural::count(n, one, many));
         let index = by
             .iter()
             .map(|(d, _)| (*d, t_with("home.decade_short", &[("d", &short_decade(*d))]), decade_hue(*d), t_with("home.decade_name", &[("d", &short_decade(*d))])))
@@ -186,7 +187,7 @@ impl MusicApp {
                     hue: decade_hue(d),
                     name: t_with("home.decade_name", &[("d", &short_decade(d))]),
                     albums_n: pl(albums.len(), "library_head.albums_one", "library_head.albums_n"),
-                    tracks_n: (intl::number(tracks_count), t(if tracks_count == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })),
+                    tracks_n: (intl::number(tracks_count), plural::count(tracks_count, "library_head.tracks_one", "library_head.tracks_n")),
                     artists_n: pl(artists.len(), "library_head.artists_one", "library_head.artists_n"),
                     chips: (d..d + 10)
                         .map(|yy| {

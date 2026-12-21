@@ -239,7 +239,7 @@ impl MusicApp {
         match size.span(cols) {
             _ if size == crate::mapper::home::Size::Xl => t("home.size_full"),
             1 => t("home.size_s"),
-            n => karbon_ui::intl::t_with("home.size_n", &[("n", &n.to_string())]),
+            n => crate::helper::plural::count(n, "home.size_n", "home.size_n"),
         }
     }
 }

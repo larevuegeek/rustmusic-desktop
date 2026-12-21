@@ -1,5 +1,6 @@
 //! La liste des playlists : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::playlists::*;
 use crate::models::app::Choice;
 use crate::models::app::Route;
@@ -127,7 +128,7 @@ impl MusicApp {
                 checked: None,
             });
         }
-        let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), t(if n == 1 { one } else { many }));
+        let pl = |n: usize, one: &str, many: &str| (intl::number(n as i64), plural::count(n, one, many));
         let pinned_items = all_items.iter().filter(|p| p.pinned).count();
         let kinds = [("toutes", "playlists_view.kind_all"), ("classiques", "playlists_view.kind_classic"), ("auto", "playlists_view.kind_smart")]
             .into_iter()

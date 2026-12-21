@@ -3,6 +3,8 @@ use crate::models::app::Choice;
 
 pub struct FoldersView {
     pub is_root: bool,
+    /// Racine d'une bibliothèque distante : rien au-dessus.
+    pub at_top: bool,
     pub roots: Vec<RootItem>,
     pub dirs: Vec<EntryItem>,
     pub files: Vec<EntryItem>,

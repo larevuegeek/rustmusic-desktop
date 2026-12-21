@@ -1,6 +1,6 @@
+use crate::helper::plural;
 use crate::models::layout::*;
 use crate::app::music_app::MusicApp;
-use karbon_ui::intl;
 use karbon_ui::intl::t;
 use crate::models::app::Route;
 use crate::models::layout::ToastKind;
@@ -195,8 +195,7 @@ impl MusicApp {
             let first = tracks_list[0].path.clone();
             me.play_list(tracks_list, &first);
             let n = files.len();
-            let key = if n == 1 { "notify.files_to_playlist_one" } else { "notify.files_to_playlist_n" };
-            me.toast(ToastKind::Success, t("notify.playlist_updated"), Some(t(key).replace("{n}", &intl::number(n as i64))));
+            me.toast(ToastKind::Success, t("notify.playlist_updated"), Some(plural::count(n, "notify.files_to_playlist_one", "notify.files_to_playlist_n")));
             me.cache_files(files);
             true
         });
@@ -262,8 +261,7 @@ impl MusicApp {
                     Ok(tracks_list) if tracks_list.is_empty() => return false,
                     Ok(tracks_list) => {
                         let n = tracks_list.len();
-                        let key = if n == 1 { "notify.tracks_added_one" } else { "notify.tracks_added_n" };
-                        me.toast(ToastKind::Success, t("notify.files_added"), Some(t(key).replace("{n}", &intl::number(n as i64))));
+                        me.toast(ToastKind::Success, t("notify.files_added"), Some(plural::count(n, "notify.tracks_added_one", "notify.tracks_added_n")));
                     }
                     Err(e) => {
                         use crate::helper::error::app_error::{AppError, ErrorCode};

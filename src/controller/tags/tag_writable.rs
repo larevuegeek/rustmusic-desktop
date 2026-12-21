@@ -22,7 +22,7 @@ impl MusicApp {
                     return true;
                 }
                 if kept.len() < total {
-                    me.toast(ToastKind::Info, title.clone(), Some(format!("{} {}", total - kept.len(), t("tags.skipped_unsupported"))));
+                    me.toast(ToastKind::Info, title.clone(), Some(format!("{} {}", total - kept.len(), crate::helper::plural::count(total - kept.len(), "tags.skipped_unsupported", "tags.skipped_unsupported"))));
                 }
                 then(me, kept)
             },

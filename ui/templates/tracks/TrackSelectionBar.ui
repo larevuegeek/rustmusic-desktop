@@ -18,7 +18,8 @@
             <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer text-(--rg-tx2) hover:text-(--rg-tx) hover:bg-(--rg-s2) transition-colors"
                     onclick={Msg::Selection(SelectionMsg::PlaylistMenu)}><Icon icon="lucide:list-music" width={13} /><div>{t("sidebar.playlist")}</div></button>
             {#if sel.playlists_open}
-                <div class="absolute bottom-full left-0 mb-2 z-20 w-48 py-1 bg-(--rg-carte) border border-(--rg-bd) rounded-xl shadow-2xl shadow-black/30 max-h-48 overflow-y-auto scrollbar-app">
+                <div class="absolute bottom-full left-0 mb-2 z-20 w-48 py-1 bg-(--rg-carte) border border-(--rg-bd) rounded-xl shadow-2xl shadow-black/30">
+                    <div class="max-h-48 overflow-y-auto scrollbar-app flex flex-col">
                     {@const pls = self.selection_playlists()}
                     {#if pls.is_empty()}
                         <p class="m-0 text-xs text-(--rg-mu) text-center py-3">{t("menu.no_playlist")}</p>
@@ -31,6 +32,7 @@
                             <div class="ml-auto text-[10px] text-(--rg-mu2)">{pl.4}</div>
                         </button>
                     {/each}
+                    </div>
                 </div>
             {/if}
         </div>

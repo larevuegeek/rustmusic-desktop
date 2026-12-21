@@ -1,6 +1,7 @@
 //! La page de recherche : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::search::*;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
@@ -48,12 +49,12 @@ impl MusicApp {
         // Le meilleur résultat : un album d'abord, sinon un morceau, un artiste, un compositeur.
         let top = albums.first().or(tracks.first()).or(artists.first()).or(composers.first()).cloned();
         let mut counts = vec![
-            (intl::number(tracks.len() as i64), t("library.tracks").to_lowercase()),
-            (intl::number(albums.len() as i64), t("library.albums").to_lowercase()),
-            (intl::number(artists.len() as i64), t("library.artists").to_lowercase()),
+            (intl::number(tracks.len() as i64), plural::count(tracks.len(), "library.tracks", "library.tracks").to_lowercase()),
+            (intl::number(albums.len() as i64), plural::count(albums.len(), "library.albums", "library.albums").to_lowercase()),
+            (intl::number(artists.len() as i64), plural::count(artists.len(), "library.artists", "library.artists").to_lowercase()),
         ];
         if !composers.is_empty() {
-            counts.push((intl::number(composers.len() as i64), t("composers_view.mode_composers").to_lowercase()));
+            counts.push((intl::number(composers.len() as i64), plural::count(composers.len(), "composers_view.mode_composers", "composers_view.mode_composers").to_lowercase()));
         }
         let mut filtres = vec![Choice { label: t("search.tab_all"), icon: String::new(), active: page.filtre == "all", msg: Msg::SearchPage(SearchMsg::Filter("all")), icon_only: false }];
         use crate::mapper::genres::genre_detail::{ALBUMS_ICON, ARTISTS_ICON, TRACKS_ICON};

@@ -2,6 +2,7 @@
 //! niveaux, formats), tirés des albums ; une nouvelle décennie ou un nouveau format
 //! apparaît de lui-même.
 
+use crate::helper::plural;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
@@ -262,7 +263,7 @@ impl MusicApp {
         let f = &page.filters;
         let all = self.data.genres.len() as i64;
         let shown = if page.without_genre { 0 } else { self.genres_visible().len() as i64 };
-        let n_label = |n: i64, one: &str, many: &str| t_with(if n == 1 { one } else { many }, &[("n", &intl::number(n)), ("total", &intl::number(all))]);
+        let n_label = |n: i64, one: &str, many: &str| plural::count_with(n, one, many, &[("total", &intl::number(all))]);
         let untagged = self.data.albums.iter().filter(|a| a.genre.as_deref().is_none_or(|g| g.trim().is_empty())).count() as i64;
         let opt = |label: String, on: bool, msg: Msg| FilterOption { label, tag: String::new(), detail: String::new(), count: String::new(), on, msg, hue: 0. };
 
@@ -298,13 +299,13 @@ impl MusicApp {
             decades: Vec::new(),
             tiers: Vec::new(),
             formats: Vec::new(),
-            untagged: (untagged > 0).then(|| t_with(if untagged == 1 { "genres_view.untagged_one" } else { "genres_view.untagged_n" }, &[("n", &intl::number(untagged))])),
+            untagged: (untagged > 0).then(|| plural::count(untagged, "genres_view.untagged_one", "genres_view.untagged_n")),
             untagged_on: page.without_genre,
             pills,
             kept: if f.uses_facts() && !page.without_genre {
                 let kept: Vec<&AlbumListRow> = self.data.albums.iter().filter(|a| f.album_passes(a)).collect();
                 let (n, a) = (kept.iter().map(|a| f.album_tracks(a)).sum::<i64>(), kept.len() as i64);
-                let pl = |n: i64, one: &str, many: &str| format!("{} {}", intl::number(n), t(if n == 1 { one } else { many }));
+                let pl = |n: i64, one: &str, many: &str| format!("{} {}", intl::number(n), plural::count(n, one, many));
                 format!("{} · {}", pl(n, "library_head.tracks_one", "library_head.tracks_n"), pl(a, "library_head.albums_one", "library_head.albums_n"))
             } else {
                 String::new()
@@ -327,9 +328,9 @@ impl MusicApp {
         let (kept, mut hidden): (Vec<&GenreView>, Vec<&GenreView>) = pool.into_iter().partition(|g| g.total_tracks >= min);
         hidden.sort_by(|a, b| b.total_tracks.cmp(&a.total_tracks).then(a.name.cmp(&b.name)));
         let n = |x: usize| intl::number(x as i64);
-        view.min_kept = (n(kept.len()), t(if kept.len() == 1 { "genres_view.hide_kept_one" } else { "genres_view.hide_kept_n" }));
+        view.min_kept = (n(kept.len()), plural::count(kept.len(), "genres_view.hide_kept_one", "genres_view.hide_kept_n"));
         if !hidden.is_empty() {
-            view.min_hidden = (n(hidden.len()), t(if hidden.len() == 1 { "genres_view.hide_hidden_one" } else { "genres_view.hide_hidden_n" }));
+            view.min_hidden = (n(hidden.len()), plural::count(hidden.len(), "genres_view.hide_hidden_one", "genres_view.hide_hidden_n"));
         }
         let names = hidden.iter().take(3).map(|g| format!("{} ({})", g.name, intl::number(g.total_tracks))).collect::<Vec<_>>().join(", ");
         view.min_names = match hidden.len() {
@@ -350,7 +351,7 @@ impl MusicApp {
             .map(|(d, n)| FilterOption { count: intl::number(*n), ..opt(short_decade(*d as i64), f.decades.contains(d), Msg::Genres(GenresMsg::Decade(*d))) })
             .collect();
 
-        let genres_n = |n: i64| format!("{} {}", intl::number(n), t(if n == 1 { "library_head.genres_one" } else { "library_head.genres_n" }));
+        let genres_n = |n: i64| format!("{} {}", intl::number(n), plural::count(n, "library_head.genres_one", "library_head.genres_n"));
         // Niveaux, du meilleur au moins bon.
         let pool = self.genres_matching(page, facts, Skip::Tier);
         view.tiers = QualityTier::ALL
@@ -398,7 +399,7 @@ impl MusicApp {
     pub fn genre_search_view(&self) -> Option<GenreSearchView> {
         let page = self.views.genres.as_ref()?;
         let q = page.search.trim().to_lowercase();
-        let pl = |n: i64, one: &str, many: &str| t(if n == 1 { one } else { many });
+        let pl = |n: i64, one: &str, many: &str| plural::count(n, one, many);
         let n_matching = if q.is_empty() { 0 } else { self.data.genres.iter().filter(|g| g.name.to_lowercase().contains(&q)).count() as i64 };
         let hits = self
             .genre_hits()
@@ -438,9 +439,9 @@ impl MusicApp {
             head: if q.is_empty() {
                 t("genres_view.list_top")
             } else {
-                t_with(if n_matching == 1 { "genres_view.list_one" } else { "genres_view.list_n" }, &[("n", &intl::number(n_matching)), ("q", page.search.trim())])
+                plural::count_with(n_matching, "genres_view.list_one", "genres_view.list_n", &[("q", page.search.trim())])
             },
-            picked: if picked == 0 { String::new() } else { t_with(if picked == 1 { "genres_view.picked_one" } else { "genres_view.picked_n" }, &[("n", &intl::number(picked))]) },
+            picked: if picked == 0 { String::new() } else { plural::count(picked, "genres_view.picked_one", "genres_view.picked_n") },
             hits,
             picks,
         })

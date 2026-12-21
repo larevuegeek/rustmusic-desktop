@@ -1,6 +1,7 @@
 //! L'en-tête des pages de bibliothèque : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::library::*;
 use chrono::Utc;
 use crate::app::music_app::MusicApp;
@@ -30,7 +31,7 @@ impl MusicApp {
             "folders" => "material-symbols:folder-open-outline-rounded",
             _ => "material-symbols:library-music-outline-rounded",
         };
-        let count = |n: i64, one: &str, many: &str| (intl::number(n), t(if n == 1 { one } else { many }));
+        let count = |n: i64, one: &str, many: &str| (intl::number(n), plural::count(n, one, many));
         let albums = (library.total_albums, count(library.total_albums, "library_head.albums_one", "library_head.albums_n"));
         let artists = (library.total_artists, count(library.total_artists, "library_head.artists_one", "library_head.artists_n"));
         let tracks = (library.total_tracks, count(library.total_tracks, "library_head.tracks_one", "library_head.tracks_n"));
@@ -138,6 +139,10 @@ impl MusicApp {
                     Some(("material-symbols:add-rounded", "mix_view.create")),
                 ))
             }
+            // Serveur : aucun dossier importé, seulement ses morceaux.
+            Route::Library(Section::Folders) if library.server_id.is_some() => {
+                Some((vec![(library.total_tracks, "library_head.tracks_one", "library_head.tracks_n")], Some(("material-symbols:shuffle-rounded", "genres_view.random_mix"))))
+            }
             Route::Library(Section::Folders) => {
                 let dirs = &self.data.library_dirs;
                 Some((
@@ -198,7 +203,7 @@ impl MusicApp {
         let dirs_line = match dirs.len() {
             0 => String::new(),
             1 => dirs[0].path.clone(),
-            n => t_with("library_head.dirs_n", &[("n", &n.to_string())]),
+            n => plural::count(n, "library_head.dirs_one", "library_head.dirs_n"),
         };
         Some(ManageMenu {
             id,
@@ -242,11 +247,7 @@ impl MusicApp {
             let mut rescan = action("material-symbols:sync-rounded", t("library_head.rescan"), t("library_head.rescan_desc"), LibraryMsg::Rescan(id));
             rescan.busy = scanning;
             first.push(rescan);
-            let dirs_text = if dirs.len() == 1 {
-                t("library_head.dirs_one")
-            } else {
-                t_with("library_head.dirs_n", &[("n", &dirs.len().to_string())])
-            };
+            let dirs_text = plural::count(dirs.len(), "library_head.dirs_one", "library_head.dirs_n");
             let sub = [dirs_text, if size > 0 { karbon_ui::intl::bytes(size as u64) } else { String::new() }]
                 .into_iter()
                 .filter(|s| !s.is_empty())
@@ -265,8 +266,7 @@ impl MusicApp {
             let missing = if open { self.data.albums.iter().filter(|a| a.cover_url.is_none()).count() } else { 0 };
             let covers_sub = match missing {
                 0 => t("library_head.covers_ok"),
-                1 => t("library_head.covers_missing_one"),
-                n => t_with("library_head.covers_missing_n", &[("n", &intl::number(n as i64))]),
+                n => plural::count(n, "library_head.covers_missing_one", "library_head.covers_missing_n"),
             };
             let mut covers = action("material-symbols:image-search-rounded", t("library_head.covers"), covers_sub, LibraryMsg::Covers(id));
             if let Some(running) = self.fetch_running(crate::models::library::FetchKind::Covers) {

@@ -1,5 +1,6 @@
 //! Ce qu'affichent le menu des qualités, la fiche d'album et les lignes de titres.
 
+use crate::helper::plural;
 use crate::app::music_app::MusicApp;
 use crate::models::app::Data;
 use crate::models::quality::*;
@@ -111,7 +112,6 @@ impl MusicApp {
     pub(crate) fn only_note(&self, tracks: &[TrackListRow]) -> Option<String> {
         let marks: Vec<VersionMark> = tracks.iter().filter_map(|x| self.data.version_mark(x)).filter(|m| !m.several).collect();
         let name = &marks.first()?.text;
-        let key = if marks.len() == 1 { "versions.only_note_one" } else { "versions.only_note_n" };
-        marks.iter().all(|m| m.text == *name).then(|| t_with(key, &[("n", &marks.len().to_string()), ("name", name)]))
+        marks.iter().all(|m| m.text == *name).then(|| plural::count_with(marks.len(), "versions.only_note_one", "versions.only_note_n", &[("name", name)]))
     }
 }

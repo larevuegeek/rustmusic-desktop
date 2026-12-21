@@ -9,6 +9,7 @@ pub mod files;
 pub mod library;
 pub mod lrc;
 pub mod lyricsfile;
+pub mod plural;
 pub mod profile;
 pub mod random;
 pub mod string;

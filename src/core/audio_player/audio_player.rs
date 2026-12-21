@@ -201,8 +201,13 @@ impl AudioPlayer {
         let path_guard = file_path.to_string_lossy().to_string();
         let is_stream_alive_guard = self.is_stream_alive.clone();
         let is_playing_guard = self.is_playing.clone();
+        // Le DAC DSD reste tenu pendant l'ouverture du fichier, même sur un disque lent.
+        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+        let hold = crate::core::audio_player::output::dop_engine::hold();
 
         std::thread::spawn(move || {
+            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+            let _hold = hold;
             if let Err(e) = Self::play_file_thread(
                 app_handle,
                 file_path,
@@ -2335,6 +2340,7 @@ impl AudioPlayer {
         let total_frames_expected = (duration * carrier_rate as f64) as usize;
         let end_threshold = total_frames_expected.saturating_sub(carrier_rate as usize / 4);
         let mut user_stopped = false;
+        let mut stalls = dop_engine::StallWatch::new();
         loop {
             std::thread::sleep(std::time::Duration::from_millis(50));
 
@@ -2352,6 +2358,20 @@ impl AudioPlayer {
             let new_pos = frames as f64 / carrier_rate as f64;
             current_position.store(new_pos.to_bits(), Ordering::Relaxed);
 
+            // Réserve vide en pleine piste : le fichier n'arrive pas assez vite.
+            let expected = handle.audio_started.load(Ordering::Relaxed)
+                && !is_paused.load(Ordering::Relaxed)
+                && !handle.decoder_done.load(Ordering::Relaxed);
+            if let Some(gap) = stalls.observe(frames, expected, std::time::Instant::now()) {
+                let at = new_pos as u64;
+                log::warn!(
+                    "⚠️  [DoP] {:.1} s de silence à {}:{:02} : le fichier n'arrive pas assez vite du disque",
+                    gap.as_secs_f64(),
+                    at / 60,
+                    at % 60
+                );
+            }
+
             if is_stopped.load(Ordering::Relaxed) {
                 user_stopped = true;
                 break;
@@ -2365,7 +2385,7 @@ impl AudioPlayer {
         // gapless). Le décodeur courant est arrêté ; un watchdog fermera le
         // moteur si aucune piste ne suit dans 5 s (vrai arrêt utilisateur).
         // Sur STOP utilisateur : on draine la musique bufferisée pour que
-        // l'audio se taise IMMÉDIATEMENT (sinon jusqu'à ~4 s de buffer joué).
+        // l'audio se taise IMMÉDIATEMENT (sinon jusqu'à ~20 s de buffer joué).
         dop_engine::end_current_track_on_engine(user_stopped);
 
         log::debug!("✅ [DoP] Fin de piste (moteur gardé vivant, user_stopped={user_stopped})");

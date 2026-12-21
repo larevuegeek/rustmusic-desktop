@@ -709,6 +709,10 @@ pub fn export(
         let name = path.rsplit(['\\', '/']).next().unwrap_or(&path).to_string();
         music.export_msgs.push(crate::models::app::Msg::Folders(crate::models::folders::FoldersMsg::Open(path, name)));
     }
+    // Menu « Playlist » de la barre de sélection (« --open select:0,2 --selection-playlists »).
+    if args.iter().any(|a| a == "--selection-playlists") {
+        music.export_msgs.push(crate::models::app::Msg::Selection(crate::models::tracks::SelectionMsg::PlaylistMenu));
+    }
     // Lecteur réduit à sa vignette (« --open player-collapsed »).
     if value("--open").as_deref() == Some("player-collapsed") {
         music.player_collapsed = true;

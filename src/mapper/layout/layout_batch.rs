@@ -1,10 +1,11 @@
+use crate::helper::plural;
 use crate::models::layout::*;
 use karbon_ui::intl;
 use karbon_ui::intl::t;
 
 /// « 3 échecs » / « 1 échec ».
 pub fn failures_label(n: usize) -> String {
-    format!("{} {}", intl::number(n as i64), t(if n > 1 { "batch.failures" } else { "batch.failure" }))
+    format!("{} {}", intl::number(n as i64), plural::count(n, "batch.failure", "batch.failures"))
 }
 
 impl crate::models::layout::BatchState {

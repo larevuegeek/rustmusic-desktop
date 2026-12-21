@@ -1,5 +1,6 @@
 //! L'atelier des tags : chargement des données et réponse aux messages.
 
+use crate::helper::plural;
 use crate::models::tags::*;
 use crate::mapper::tags::*;
 use std::collections::HashSet;
@@ -9,7 +10,7 @@ use crate::commands::tags::tag_command;
 
 /// « 3 morceaux ».
 pub fn tracks_label(n: usize) -> String {
-    format!("{n} {}", t(if n > 1 { "workshop.track_many" } else { "workshop.track_one" }))
+    format!("{n} {}", plural::count(n, "workshop.track_one", "workshop.track_many"))
 }
 
 /// Les tags lus, dans l'ordre de `FIELDS`.

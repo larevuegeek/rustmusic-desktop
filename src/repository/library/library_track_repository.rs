@@ -111,6 +111,28 @@ pub struct FolderTrackRow {
     pub sample_rate: Option<i64>,
 }
 
+/// Une piste d'une bibliothèque distante, rangée par son chemin sur le serveur.
+#[derive(sqlx::FromRow, Clone, Debug, Default)]
+pub struct RemoteFolderRow {
+    pub path: String,
+    pub server_path: Option<String>,
+    pub filename: String,
+    pub extension: Option<String>,
+    pub size: Option<i64>,
+    pub track_id: String,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album_artist: Option<String>,
+    pub album: Option<String>,
+    pub album_id: Option<String>,
+    pub duration: Option<f64>,
+    pub thumbnail_path: Option<String>,
+    pub cover: Option<String>,
+    pub audio_format: Option<String>,
+    pub bits_per_sample: Option<i64>,
+    pub sample_rate: Option<i64>,
+}
+
 /// Colonnes d'une piste en liste, pour les requêtes par dossier.
 const FOLDER_TRACKS: &str = r#"
             SELECT
@@ -221,6 +243,26 @@ impl LibraryTrackRepository {
         .bind(library_id)
         .bind(prefix.chars().count() as i64)
         .bind(prefix)
+        .fetch_all(pool)
+        .await
+    }
+
+    /// Toutes les pistes d'une bibliothèque distante, avec leur chemin sur le serveur.
+    pub async fn find_remote_folder_rows(pool: &SqlitePool, library_id: i64) -> Result<Vec<RemoteFolderRow>, sqlx::Error> {
+        sqlx::query_as::<_, RemoteFolderRow>(
+            "SELECT f.path AS path, f.server_path AS server_path, f.filename AS filename, f.extension AS extension, f.size AS size,
+                    t.id AS track_id, COALESCE(t.title, c.title) AS title, a.name AS artist, c.album_artist AS album_artist,
+                    la.title AS album, t.library_album_id AS album_id, COALESCE(t.duration, c.duration) AS duration,
+                    COALESCE(c.thumbnail_path, la.cover_url) AS thumbnail_path, COALESCE(la.cover_url, c.thumbnail_path) AS cover,
+                    c.audio_format AS audio_format, c.bits_per_sample AS bits_per_sample, c.sample_rate AS sample_rate
+             FROM library_files f
+             JOIN library_tracks t ON t.file_id = f.id
+             LEFT JOIN library_cache c ON c.id = COALESCE(t.cache_id, f.cache_id)
+             LEFT JOIN library_albums la ON la.id = t.library_album_id
+             LEFT JOIN artists a ON a.id = t.artist_id
+             WHERE f.library_id = ?",
+        )
+        .bind(library_id)
         .fetch_all(pool)
         .await
     }

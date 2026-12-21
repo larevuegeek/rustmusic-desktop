@@ -12,7 +12,7 @@ impl LibraryForm {
     }
 
     pub fn preview_detail(&self) -> String {
-        format!("{} · {}", t("home.tracks_n").replace("{n}", &self.edit.as_ref().map_or(0, |e| e.2).to_string()), t("nav.library"))
+        format!("{} · {}", crate::helper::plural::count(self.edit.as_ref().map_or(0, |e| e.2), "home.track_one", "home.tracks_n"), t("nav.library"))
     }
 
     /// Pied : libellé et icône du bouton principal.

@@ -1,6 +1,7 @@
 //! Le formulaire d'un serveur : ce qu'affichent ses gabarits, bâti depuis l'état de la page,
 //! et les pochettes à charger.
 
+use crate::helper::plural;
 use crate::models::servers::*;
 use karbon_ui::intl::t;
 use crate::models::layout::Popin;
@@ -119,8 +120,7 @@ impl AddServer {
     pub fn proxy_summary(&self) -> String {
         match self.headers.iter().filter(|h| !blank(h)).count() {
             0 => String::new(),
-            1 => t("servers.proxy_count_one"),
-            n => t("servers.proxy_count").replace("{n}", &n.to_string()),
+            n => plural::count(n, "servers.proxy_count_one", "servers.proxy_count"),
         }
     }
 
@@ -213,7 +213,7 @@ impl AddServer {
         match self.rm_found.as_slice() {
             [] => (2, t("servers.rm_none_page"), t("servers.rm_scan_none_sub")),
             [s] => (1, t("servers.rm_scan_found"), format!("{} · {}", s.name, rm_found_detail(s))),
-            many => (1, t("servers.rm_scan_found_n").replace("{n}", &many.len().to_string()), t("servers.rm_scan_found_n_sub")),
+            many => (1, plural::count(many.len(), "servers.rm_scan_found_n", "servers.rm_scan_found_n"), t("servers.rm_scan_found_n_sub")),
         }
     }
 

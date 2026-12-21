@@ -1,8 +1,9 @@
 //! La page Feedback : les informations sur l'installation à joindre à un rapport de bug.
 
+use crate::helper::plural;
 use crate::app::music_app::MusicApp;
 use crate::models::feedback::FeedbackView;
-use karbon_ui::intl::{self, t, t_with};
+use karbon_ui::intl::t;
 
 /// Adresse des tickets du dépôt.
 pub const ISSUES_URL: &str = "https://github.com/larevuegeek/rustmusic-desktop/issues/new";
@@ -32,7 +33,7 @@ impl MusicApp {
             .data
             .library()
             .map(|l| {
-                let tracks = if l.total_tracks == 1 { t("home.track_one") } else { t_with("home.tracks_n", &[("n", &intl::number(l.total_tracks))]) };
+                let tracks = plural::count(l.total_tracks, "home.track_one", "home.tracks_n");
                 format!("{} · {tracks}", l.name)
             })
             .unwrap_or_else(|| t("feedback.diag_none"));

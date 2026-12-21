@@ -157,15 +157,18 @@ fn menu_title(menu: Menu, language: &str) -> &'static str {
         (Menu::Artists, "es") => "Artistas",
         (Menu::Artists, "de") => "Künstler",
         (Menu::Artists, "it") => "Artisti",
+        (Menu::Artists, "ru") => "Исполнители",
         (Menu::Artists, _) => "Artists",
         (Menu::Albums, "es") => "Álbumes",
         (Menu::Albums, "de") => "Alben",
         (Menu::Albums, "it") => "Album",
+        (Menu::Albums, "ru") => "Альбомы",
         (Menu::Albums, _) => "Albums",
         (Menu::Folders, "fr") => "Dossiers",
         (Menu::Folders, "es") => "Carpetas",
         (Menu::Folders, "de") => "Ordner",
         (Menu::Folders, "it") => "Cartelle",
+        (Menu::Folders, "ru") => "Папки",
         (Menu::Folders, _) => "Folders",
     }
 }
@@ -500,6 +503,7 @@ mod tests {
         assert_eq!(menu_title(Menu::Artists, "fr"), "Artistes");
         assert_eq!(menu_title(Menu::Folders, "en"), "Folders");
         assert_eq!(menu_title(Menu::Albums, "de"), "Alben");
+        assert_eq!(menu_title(Menu::Folders, "ru"), "Папки");
         // Langue inconnue : anglais.
         assert_eq!(menu_title(Menu::Folders, "pt"), "Folders");
     }

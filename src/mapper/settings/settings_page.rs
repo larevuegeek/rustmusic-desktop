@@ -2,6 +2,7 @@
 //! groupes (`OptionGroup`) et leurs contrôles (`ToggleSwitch`, liste déroulante,
 //! `SegmentedControl`, `TogglePill`, `GhostButton`, `ChoiceCard`…).
 
+use crate::helper::plural;
 use crate::models::settings::*;
 use karbon_ui::ui::prelude::Color;
 use crate::models::app::Choice;
@@ -375,7 +376,7 @@ impl MusicApp {
             nav,
             title: t(section.3),
             desc: t(section.5),
-            modified_items: (!modified_items.is_empty()).then(|| (modified_items.len(), t(if modified_items.len() > 1 { "settings.modified_many" } else { "settings.modified_one" }))),
+            modified_items: (!modified_items.is_empty()).then(|| (modified_items.len(), plural::count(modified_items.len(), "settings.modified_one", "settings.modified_many"))),
             fold_all,
             groups: groups.into_iter().filter(|g| !g.rows.is_empty() || g.title.is_none()).collect(),
             search,

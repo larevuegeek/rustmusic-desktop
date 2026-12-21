@@ -1,6 +1,7 @@
+use crate::helper::plural;
 use crate::models::layout::{Popin, PopinBody};
 use crate::models::settings::ImportPreview;
-use karbon_ui::intl::{self, t};
+use karbon_ui::intl::t;
 
 impl Popin {
     pub fn import_preview(&self) -> Option<&ImportPreview> {
@@ -39,7 +40,6 @@ impl ImportPreview {
 
     pub fn missing_label(&self) -> String {
         let n = self.report.tracks_missing;
-        let key = if n == 1 { "settings.import_preview_missing_one" } else { "settings.import_preview_missing_n" };
-        t(key).replace("{n}", &intl::number(n as i64))
+        plural::count(n, "settings.import_preview_missing_one", "settings.import_preview_missing_n")
     }
 }

@@ -36,7 +36,7 @@ pub async fn subfolder_previews(pool: &SqlitePool, library_id: i64, dir: &str) -
     }
 }
 
-fn summarize(prefix: &str, rows: Vec<FolderTrackRow>) -> HashMap<String, FolderPreview> {
+pub(crate) fn summarize(prefix: &str, rows: Vec<FolderTrackRow>) -> HashMap<String, FolderPreview> {
     let mut previews: HashMap<String, FolderPreview> = HashMap::new();
     let mut albums: HashMap<String, Vec<String>> = HashMap::new();
     let mut best: HashMap<String, (u64, String, u32, u32)> = HashMap::new();

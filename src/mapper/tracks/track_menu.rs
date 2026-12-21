@@ -29,7 +29,8 @@ impl MusicApp {
     /// Les playlists qui acceptent ce morceau.
     pub fn track_menu_playlists(&self) -> Vec<&crate::entity::playlist::playlist::Playlist> {
         let Some(m) = self.views.track_menu.as_ref() else { return Vec::new() };
-        let server = crate::service::external_server::track_service::is_remote(&m.track.path);
-        self.data.playlists.iter().filter(|p| !p.is_smart && p.server_id.is_some() == server).collect()
+        // Même règle que la barre de sélection et la commande d'ajout : la source exacte.
+        let sources: Vec<i64> = super::track_selection::track_source(&m.track.path).into_iter().collect();
+        super::track_selection::playlists_for_sources(&self.data.playlists, &sources)
     }
 }

@@ -173,8 +173,7 @@ impl SmartForm {
     /// Le pied : « 1 234 » et « morceaux correspondent », puis la ligne d'appoint.
     pub fn count_lines(&self) -> Option<(String, String, Option<(String, bool)>)> {
         let n = self.count?;
-        let one = intl::plural(n) == intl::Plural::One;
-        let label = t(if one { "smart.matching_one" } else { "smart.matching_n" });
+        let label = intl::t_count(n, "smart.matching_one", "smart.matching_n");
         let fr = intl::number;
         let extra = if self.mix && n == 0 {
             Some((t("mix_view.empty_pool"), true))

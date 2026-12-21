@@ -78,6 +78,7 @@ mod tests {
         assert_eq!(primary_subtag("sv-SE").as_deref(), Some("sv"));
         assert_eq!(primary_subtag("zh_CN.UTF-8").as_deref(), Some("zh"));
         assert_eq!(primary_subtag("zh-Hans-CN").as_deref(), Some("zh"));
+        assert_eq!(primary_subtag("ru_RU.UTF-8").as_deref(), Some("ru"));
         assert_eq!(primary_subtag("de_DE@euro").as_deref(), Some("de"));
         assert_eq!(primary_subtag("FR").as_deref(), Some("fr"));
     }

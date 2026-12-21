@@ -1,5 +1,6 @@
 //! Les podcasts : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::podcasts::*;
 use std::collections::HashMap;
 use crate::models::app::Choice;
@@ -117,8 +118,7 @@ impl crate::models::podcasts::EpisodeRow {
 impl crate::entity::podcast::podcast::PodcastPreview {
     /// « 42 épisodes ».
     pub fn episodes_label(&self) -> String {
-        let key = if self.episode_count == 1 { "podcasts.episodes_one" } else { "podcasts.episodes_n" };
-        format!("{} {}", karbon_ui::intl::number(self.episode_count as i64), karbon_ui::intl::t(key))
+        plural::number_word(self.episode_count, "podcasts.episodes_one", "podcasts.episodes_n")
     }
 }
 
@@ -142,9 +142,7 @@ pub(crate) fn sort_podcasts<'a>(podcasts: &'a [PodcastView], sort: &str) -> Vec<
 impl MusicApp {
     /// Le nombre d'abonnements et son libellé : (« 3 », « émissions »).
     pub fn podcasts_count(&self) -> (String, String) {
-        let n = self.data.podcasts.len();
-        let key = if n == 1 { "podcasts.count_one" } else { "podcasts.count_n" };
-        (karbon_ui::intl::number(n as i64), karbon_ui::intl::t(key))
+        plural::number_and_word(self.data.podcasts.len(), "podcasts.count_one", "podcasts.count_n")
     }
 
     pub(crate) fn podcast_country(&self) -> String {
@@ -168,7 +166,7 @@ impl MusicApp {
             author: p.author.clone().unwrap_or_default(),
             cover: p.cover_path.clone(),
             badge: (p.new_count > 0)
-                .then(|| format!("{} {}", intl::number(p.new_count), t(if p.new_count == 1 { "podcasts.new_short_one" } else { "podcasts.new_short_n" }))),
+                .then(|| format!("{} {}", intl::number(p.new_count), plural::count(p.new_count, "podcasts.new_short_one", "podcasts.new_short_n"))),
             pinned: p.pinned,
         }
     }
@@ -254,7 +252,7 @@ impl MusicApp {
                     podcast_title: l.podcast_title.clone(),
                     title: e.title.clone(),
                     cover: l.cover_path.clone(),
-                    badge: (l.new_count > 0).then(|| if l.new_count > 1 { format!("{} {}", l.new_count, t("podcasts.new_short_n")) } else { t("podcasts.new_badge") }),
+                    badge: (l.new_count > 0).then(|| if l.new_count > 1 { plural::number_word(l.new_count, "podcasts.new_short_one", "podcasts.new_short_n") } else { t("podcasts.new_badge") }),
                     progress: starts.then(|| ((e.position / duration.max(1.)) * 100.).min(100.) as f32),
                     meta: [episode_date(e.published_at.as_deref()), detail].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
                     playing: playing == Some(e.path.as_str()) && self.playing(),
@@ -274,8 +272,8 @@ impl MusicApp {
                 let n = podcasts.len();
                 (
                     intl::number(n as i64),
-                    t(if n == 1 { "podcasts.count_one" } else { "podcasts.count_n" }),
-                    (new_items > 0).then(|| format!("{} {}", intl::number(new_items), t(if new_items == 1 { "podcasts.new_one" } else { "podcasts.new_n" }))),
+                    plural::count(n, "podcasts.count_one", "podcasts.count_n"),
+                    (new_items > 0).then(|| format!("{} {}", intl::number(new_items), plural::count(new_items, "podcasts.new_one", "podcasts.new_n"))),
                 )
             }),
             input: page.input.clone(),

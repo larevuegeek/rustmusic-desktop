@@ -35,7 +35,7 @@ pub struct RemoteSong {
     pub user_rating: Option<f64>,
     /// Favori (étoile) de l'utilisateur.
     pub starred: bool,
-    /// Chemin du fichier sur le serveur, pour le nom affiché.
+    /// Chemin du fichier sur le serveur : nom affiché et vue Dossiers.
     pub server_path: Option<String>,
     /// Date d'ajout sur le serveur, en UTC au format de la base (`added_date`).
     pub added_at: Option<String>,

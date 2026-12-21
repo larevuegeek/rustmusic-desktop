@@ -1,5 +1,6 @@
 //! L'explorateur de dossiers : ce qu'affichent ses gabarits, bâti depuis l'état de la page.
 
+use crate::helper::plural;
 use crate::models::folders::*;
 use crate::models::app::Choice;
 use crate::models::app::Msg;
@@ -107,7 +108,7 @@ impl MusicApp {
             albums: p.map(|p| p.album_count).unwrap_or(0),
             album_badge: p.filter(|p| p.album_count > 1).map(|p| intl::number(i64::from(p.album_count))).unwrap_or_default(),
             tracks: p
-                .map(|p| format!("{} {}", intl::number(i64::from(p.track_count)), t(if p.track_count == 1 { "library_head.tracks_one" } else { "library_head.tracks_n" })))
+                .map(|p| format!("{} {}", intl::number(i64::from(p.track_count)), plural::count(p.track_count, "library_head.tracks_one", "library_head.tracks_n")))
                 .unwrap_or_default(),
             quality: p.and_then(|p| {
                 let f = p.best_format.as_deref()?;
@@ -181,7 +182,8 @@ impl MusicApp {
 
     pub fn folders_view(&self) -> Option<FoldersView> {
         let page = self.views.folders.as_ref()?;
-        let is_root = page.path.is_none();
+        // Serveur : pas de dossiers importés, sa racine est celle de son arbre.
+        let is_root = page.path.is_none() && !page.is_remote;
         let available: Vec<_> = SORTS.iter().filter(|x| is_root || !x.3).collect();
         let sort = if available.iter().any(|x| x.0 == page.sort) { page.sort } else { "name" };
         let root_dirs = self.folders_root_dirs();
@@ -202,7 +204,7 @@ impl MusicApp {
                     name: d.name.clone(),
                     path: d.path.clone(),
                     files_n: intl::number(d.total_files),
-                    files_label: t(if d.total_files == 1 { "library_head.files_one" } else { "library_head.files_n" }),
+                    files_label: plural::count(d.total_files, "library_head.files_one", "library_head.files_n"),
                     size: if d.total_size > 0 { intl::bytes(d.total_size as u64) } else { String::new() },
                     when: d.last_scan_at.map(|w| intl::relative_time_short(elapsed_seconds(&w.to_rfc3339(), now).unwrap_or(0))).unwrap_or_default(),
                     state,
@@ -248,7 +250,7 @@ impl MusicApp {
         };
         let nb_dirs = page.entries.iter().filter(|e| e.is_dir).count();
         let nb_files = page.entries.len() - nb_dirs;
-        let count = |n: usize, one: &str, many: &str| (n > 0).then(|| format!("{} {}", intl::number(n as i64), t(if n == 1 { one } else { many })));
+        let count = |n: usize, one: &str, many: &str| (n > 0).then(|| format!("{} {}", intl::number(n as i64), plural::count(n, one, many)));
         let (sort_label, sort_icon) = SORTS.iter().find(|x| x.0 == sort).map(|x| (t(x.1), x.2)).unwrap_or((t(SORTS[0].1), SORTS[0].2));
         let sorts = available
             .iter()
@@ -257,6 +259,7 @@ impl MusicApp {
         let views = self.view_choices();
         Some(FoldersView {
             is_root,
+            at_top: page.is_remote && page.path.is_none(),
             roots,
             dirs,
             files,

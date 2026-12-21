@@ -320,9 +320,26 @@ pub async fn get_tracks_under_path(
     library_id: i64,
     path: String,
 ) -> Result<Vec<TrackListRow>, AppError> {
+    // Bibliothèque distante : le dossier est celui de l'arbre virtuel du serveur.
+    if LibraryRepository::find_library_by_id(&state.pool, library_id).await?.server_id.is_some() {
+        return remote_tracks_under(&state.pool, library_id, &path).await;
+    }
     LibraryTrackRepository::find_tracks_under_path(&state.pool, library_id, &path)
         .await
         .map_err(AppError::from)
+}
+
+/// Pistes d'un dossier virtuel d'une bibliothèque distante, dans l'ordre de l'arbre.
+pub(crate) async fn remote_tracks_under(pool: &sqlx::SqlitePool, library_id: i64, dir: &str) -> Result<Vec<TrackListRow>, AppError> {
+    let tree = crate::service::library::remote_folders::RemoteTree::load(pool, library_id).await?;
+    let paths: Vec<String> = tree.files_under(dir).into_iter().map(|r| r.path.clone()).collect();
+    let mut rows: std::collections::HashMap<String, TrackListRow> = LibraryTrackRepository::find_views_by_paths(pool, &paths).await?.into_iter().map(|r| (r.path.clone(), r)).collect();
+    Ok(paths.iter().filter_map(|p| rows.remove(p)).collect())
+}
+
+/// L'arbre virtuel des dossiers d'une bibliothèque distante.
+pub async fn load_remote_tree(state: State<'_, AppState>, library_id: i64) -> Result<crate::service::library::remote_folders::RemoteTree, AppError> {
+    Ok(crate::service::library::remote_folders::RemoteTree::load(&state.pool, library_id).await?)
 }
 
 // ============================================================================

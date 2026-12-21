@@ -1,5 +1,6 @@
 //! Les sources (cet ordinateur, serveurs) et les bibliothèques.
 
+use crate::helper::plural;
 use crate::models::home::*;
 use crate::models::app::Data;
 use karbon_ui::intl::{t, t_count, t_with};
@@ -15,10 +16,7 @@ pub(crate) fn sources(data: &Data) -> Vec<Source> {
         tint: "local",
         detail: format!(
             "{} · {}",
-            match locales.len() {
-                1 => t("sources.library_one"),
-                n => t_with("sources.libraries_n", &[("n", &n.to_string())]),
-            },
+            plural::count(locales.len(), "sources.library_one", "sources.libraries_n"),
             t_count(tracks_count, "home.track_one", "home.tracks_n")
         ),
         online: None,
