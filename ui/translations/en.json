@@ -1444,6 +1444,7 @@
     "file_many": "files",
     "already_numbered": "Already numbered in this order",
     "numbered": "Tracks numbered 1 to {n}",
+    "cover_ready": "Cover set on the selection",
     "cleaned": "Clean-up: {n} values fixed",
     "completed": "{v} values added to the workshop · {n} · remember to “Write”",
     "album_artist_filled": "Album artist “{v}” set on {n}",

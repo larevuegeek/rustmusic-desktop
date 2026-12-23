@@ -252,7 +252,12 @@ pub fn run() -> karbon_ui::Result<()> {
     // Restaurer le volume ET le périphérique sélectionné depuis la config.
     // Le device DOIT être restauré pour que le DoP retrouve le bon `hw:` ALSA
     // au 1er morceau (sinon fallback DSD2PCM).
-    if let Ok(config) = crate::core::settings_manager::settings_manager::SettingsManager::load_config() {
+    if let Ok(mut config) = crate::core::settings_manager::settings_manager::SettingsManager::load_config() {
+        // Sortie factice de PipeWire choisie faute de mieux (#123) : retour à la sortie du système.
+        if config.device_default.as_deref().is_some_and(crate::core::audio_player::output::device_lookup::is_dummy_name) {
+            config.device_default = None;
+            let _ = crate::core::settings_manager::settings_manager::SettingsManager::save_config(&config);
+        }
         audio_player.set_volume(config.volume_initial);
         audio_player.set_device(config.device_default);
     }

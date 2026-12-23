@@ -1444,6 +1444,7 @@
     "file_many": "Dateien",
     "already_numbered": "Bereits in dieser Reihenfolge nummeriert",
     "numbered": "Titel von 1 bis {n} nummeriert",
+    "cover_ready": "Cover für die Auswahl gesetzt",
     "cleaned": "Bereinigung: {n} Werte korrigiert",
     "completed": "{v} Werte in die Werkstatt übernommen · {n} · an „Schreiben“ denken",
     "album_artist_filled": "Albuminterpret „{v}“ für {n} gesetzt",

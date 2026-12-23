@@ -26,8 +26,18 @@ pub fn full_name(device: &cpal::Device) -> Option<String> {
     })
 }
 
+/// Sortie factice que PipeWire montre quand aucune carte n'est disponible (#123).
+pub fn is_dummy(device: &cpal::Device) -> bool {
+    device.id().is_ok_and(|id| id.id() == "auto_null")
+}
+
+/// Nom enregistré de cette sortie factice (absente une fois la carte revenue).
+pub fn is_dummy_name(name: &str) -> bool {
+    name == "Dummy Output"
+}
+
 pub fn find(host: &cpal::Host, name: &str) -> Option<cpal::Device> {
-    let mut outputs: Vec<cpal::Device> = host.output_devices().ok()?.collect();
+    let mut outputs: Vec<cpal::Device> = host.output_devices().ok()?.filter(|d| !is_dummy(d)).collect();
     if let Some(i) = outputs
         .iter()
         .position(|d| names(d).is_some_and(|(raw, display)| raw == name || display == name))
@@ -51,7 +61,7 @@ pub fn find(host: &cpal::Host, name: &str) -> Option<cpal::Device> {
 /// pendant une lecture exclusive : le chemin partagé la reprend avec
 /// [`reclaim_if_held`].
 pub fn choose(host: &cpal::Host, name: Option<&str>) -> Result<cpal::Device, String> {
-    if let Some(name) = name {
+    if let Some(name) = name.filter(|n| !is_dummy_name(n)) {
         match find(host, name) {
             Some(device) => return Ok(device),
             #[cfg(target_os = "linux")]

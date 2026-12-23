@@ -84,13 +84,14 @@ enum Mode {
 }
 
 impl DeviceReservation {
-    /// Tente de réserver la carte ALSA `card_index` (bypass PipeWire/Pulse).
+    /// Tente de réserver le `hw:carte,pcm` (bypass PipeWire/Pulse).
     ///
     /// Retourne `Ok` si la carte est à nous (PipeWire l'a relâchée), `Err`
     /// sinon (pas de session D-Bus, propriétaire qui refuse, etc.) → l'appelant
     /// retombe alors sur le chemin PCM classique.
-    pub fn acquire(card_index: u32) -> Result<Self, String> {
-        match super::pipewire_profile::acquire(card_index) {
+    pub fn acquire(hw_id: &str) -> Result<Self, String> {
+        let card_index = card_index_from_hw_id(hw_id).ok_or_else(|| format!("not an ALSA hw id: {hw_id}"))?;
+        match super::pipewire_profile::acquire(card_index, pcm_index_from_hw_id(hw_id)) {
             Ok(()) => return Ok(Self { card_index, mode: Mode::Profile }),
             Err(e) => log::debug!("🔒 PipeWire indisponible pour la carte {card_index} ({e}) → réservation D-Bus"),
         }
@@ -170,6 +171,11 @@ impl Drop for DeviceReservation {
             }
         }
     }
+}
+
+/// Périphérique d'un identifiant ALSA `hw:N,D` → `D` (0 s'il manque).
+pub fn pcm_index_from_hw_id(hw_id: &str) -> u32 {
+    hw_id.split(',').nth(1).and_then(|d| d.trim().parse().ok()).unwrap_or(0)
 }
 
 /// Extrait l'index de carte d'un identifiant ALSA `hw:N,0` → `N`.

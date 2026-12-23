@@ -135,7 +135,7 @@ pub fn probe(hw_id: &str, rate: u32, channels: u16) -> Result<AlsaNegotiation, F
     // reprendra. Fenêtre de re-capture par PipeWire couverte par le réessai
     // EBUSY de `open_hw_pcm`.
     let reservation = card_index_from_hw_id(hw_id).and_then(|idx| {
-        DeviceReservation::acquire(idx)
+        DeviceReservation::acquire(hw_id)
             .map_err(|e| log::debug!("🔒 Réservation carte {idx} impossible : {e}"))
             .ok()
     });
@@ -329,7 +329,7 @@ where
     // La réservation vit aussi longtemps que la boucle : PipeWire ne reprend la
     // carte qu'au retour de cette fonction.
     let _reservation = card_index_from_hw_id(hw_id).and_then(|idx| {
-        DeviceReservation::acquire(idx)
+        DeviceReservation::acquire(hw_id)
             .map_err(|e| log::warn!("🔒 Réservation carte {idx} refusée : {e}"))
             .ok()
     });

@@ -70,3 +70,18 @@ fn typing_counts_before_enter() {
     page.drafts.insert(2, "Arctic Monkeys".into());
     assert_eq!(page.typing().len(), 3);
 }
+
+/// Chaque action des menus Tags et Fichiers de l'Atelier mène quelque part (#124).
+#[test]
+fn every_workshop_menu_action_is_wired() {
+    use crate::models::{app::Msg, tags::TagsMsg};
+    let template = include_str!("../../../ui/templates/tags/TagWorkshopToolbar.ui");
+    // Entrées (icône, titre, description, état) : le titre désigne l'action.
+    let entry = regex::Regex::new(r#"\("[^"]+", "([a-z_]+\.[a-z_]+)", "[a-z_.]+", \du8\)"#).unwrap();
+    let keys: Vec<&str> = entry.captures_iter(template).map(|c| c.get(1).unwrap().as_str()).collect();
+    assert_eq!(keys.len(), 6, "{keys:?}");
+    assert!(keys.contains(&"workshop.cover_action"), "{keys:?}");
+    for key in keys {
+        assert!(!matches!(super::tag_workshop::workshop_action(key), Msg::Tags(TagsMsg::Menu(None))), "{key}");
+    }
+}

@@ -571,6 +571,7 @@ pub fn export(
             "m3u-import" => Some(Choice::M3uImport),
             "tag-image" => Some(Choice::TagImage(None)),
             "batch-cover" => Some(Choice::BatchCover),
+            "workshop-cover" => Some(Choice::WorkshopCover),
             "portrait" => Some(Choice::ArtistPortrait),
             "export-dir" => Some(Choice::PlaylistExportDir(None)),
             _ => None,

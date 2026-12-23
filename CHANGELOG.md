@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.12] - 2026-12-23
+
+### Corrections
+- **Linux : sortie exclusive sur une carte qui porte plusieurs sorties** (#123) : sur un
+  portable, jouer en exclusif sur le HDMI laisse au système les haut-parleurs et le casque de la
+  même carte, au lieu de tout couper (GNOME n'affichait plus que « Dummy Output »). Une carte à
+  sortie unique, comme un DAC USB, est mise hors service comme avant. Une carte dont la sortie a
+  été changée dans les réglages Son pendant la lecture est relancée à la fin. « Dummy Output »
+  n'apparaît plus dans la liste des sorties, et un choix déjà fait sur elle revient à la sortie
+  du système. Merci à @AJPoulter.
+- **« Pochette » dans le menu Tags de l'Atelier** (#124) : le bouton ne faisait rien. Il ouvre
+  maintenant le choix d'une image, posée sur les titres sélectionnés et écrite avec « Écrire »,
+  les autres images des fichiers gardées ; « Annuler » la retire. Merci à @yrael-codes.
+- **macOS : la fenêtre rouvre sur l'écran où elle a été fermée** (#125), à la même position,
+  au lieu de revenir sur un autre écran quand plusieurs sont branchés. Merci à @ascorti.
+- karbon-ui 0.3.55.
+
 ## [0.5.11] - 2026-12-21
 
 ### Nouveautés

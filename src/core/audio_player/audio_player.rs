@@ -1427,7 +1427,7 @@ impl AudioPlayer {
                         None
                     } else {
                         output::device_reservation::card_index_from_hw_id(&hw_id).and_then(|idx| {
-                            match output::device_reservation::DeviceReservation::acquire(idx) {
+                            match output::device_reservation::DeviceReservation::acquire(&hw_id) {
                                 Ok(r) => Some(r),
                                 Err(e) => {
                                     log::warn!("🔒 Réservation carte {idx} échouée ({e}) — tentative sans");

@@ -29,6 +29,8 @@ pub enum TagsMsg {
     Revert(usize),
     Genre(String),
     Number,
+    /// Pochette choisie sur le disque pour la sélection (#124).
+    PickCover,
     FillAlbumArtist,
     Leave,
     /// Inventaire : ouvrir une catégorie, relancer l'analyse.

@@ -1444,6 +1444,7 @@
     "file_many": "file",
     "already_numbered": "Già numerati in quest'ordine",
     "numbered": "Brani numerati da 1 a {n}",
+    "cover_ready": "Copertina applicata alla selezione",
     "cleaned": "Pulizia: {n} valori corretti",
     "completed": "{v} valori aggiunti al laboratorio · {n} · ricordati di «Scrivi»",
     "album_artist_filled": "Artista dell'album «{v}» impostato su {n}",

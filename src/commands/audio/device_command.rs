@@ -7,6 +7,7 @@
 
 use cpal::traits::{DeviceTrait, HostTrait};
 use serde::Serialize;
+use crate::core::audio_player::output::device_lookup;
 use crate::helper::error::app_error::AppError;
 
 /// Fréquences PCM standard qu'on teste contre les plages CPAL de chaque
@@ -371,7 +372,7 @@ pub async fn get_output_devices() -> Result<Vec<AudioDeviceInfo>, AppError> {
     let mut seen = std::collections::HashSet::<String>::new();
     let mut out: Vec<AudioDeviceInfo> = Vec::new();
 
-    for device in output_devices {
+    for device in output_devices.filter(|d| !device_lookup::is_dummy(d)) {
         #[cfg(target_os = "windows")]
         let info_opt = describe_device(&device, &default_name, alsa_host, &wasapi_list);
         #[cfg(not(target_os = "windows"))]

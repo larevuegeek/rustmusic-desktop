@@ -1444,6 +1444,7 @@
         "file_many": "个文件",
         "already_numbered": "已按此顺序编号",
         "numbered": "曲目已编号为 1 到 {n}",
+        "cover_ready": "已为所选项设置封面",
         "cleaned": "清理：已修正 {n} 个值",
         "completed": "已向工作台添加 {v} 个值 · {n} · 别忘了“写入”",
         "album_artist_filled": "已为 {n} 设置专辑艺人“{v}”",

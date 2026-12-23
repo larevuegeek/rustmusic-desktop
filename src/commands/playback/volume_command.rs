@@ -45,7 +45,7 @@ pub async fn get_devices() -> Result<Vec<String>, AppError> {
     #[cfg(not(target_os = "linux"))]
     let alsa_host = false;
 
-    for device in output_devices {
+    for device in output_devices.filter(|d| !crate::core::audio_player::output::device_lookup::is_dummy(d)) {
         // CPAL 0.18 : `Device::name()` supprimé → on passe par `description()`.
         let desc = match device.description() {
             Ok(d) => d,

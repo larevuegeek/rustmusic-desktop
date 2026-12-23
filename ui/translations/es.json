@@ -1444,6 +1444,7 @@
     "file_many": "archivos",
     "already_numbered": "Ya numeradas en este orden",
     "numbered": "Pistas numeradas de 1 a {n}",
+    "cover_ready": "Portada aplicada a la selección",
     "cleaned": "Limpieza: {n} valores corregidos",
     "completed": "{v} valores añadidos al taller · {n} · recuerda «Escribir»",
     "album_artist_filled": "Artista del álbum «{v}» puesto en {n}",

@@ -1444,6 +1444,7 @@
     "file_many": "fichiers",
     "already_numbered": "Déjà numérotés dans cet ordre",
     "numbered": "Pistes numérotées de 1 à {n}",
+    "cover_ready": "Pochette posée sur la sélection",
     "cleaned": "Nettoyage : {n} valeurs corrigées",
     "completed": "{v} valeurs ajoutées à l'atelier · {n} · pensez à « Écrire »",
     "album_artist_filled": "Artiste de l'album « {v} » posé sur {n}",

@@ -176,6 +176,37 @@ impl MusicApp {
         true
     }
 
+    /// Pochette en attente sur la sélection, écrite avec le reste ; les autres images restent.
+    pub(crate) fn workshop_cover(&mut self, image: String) {
+        let source = image.clone();
+        self.backend.call(
+            async move {
+                crate::app::platform::runtime::spawn_blocking(move || tag_command::prepare_image(source))
+                    .await
+                    .unwrap_or_else(|e| Err(crate::helper::error::app_error::AppError::from(e)))
+            },
+            move |me, r| {
+                let prepared = match r {
+                    Ok(prepared) => prepared,
+                    Err(err) => {
+                        me.tags_say(err.full(), false);
+                        return true;
+                    }
+                };
+                let Some(p) = me.views.tags.as_mut() else { return false };
+                let targets: HashSet<String> = p.targets().iter().map(|x| x.path.clone()).collect();
+                p.snapshot();
+                for file in p.files.iter_mut().filter(|x| targets.contains(&x.path)) {
+                    file.pending_cover = Some((image.clone(), prepared.src.clone()));
+                }
+                if p.settle() {
+                    me.tags_say(t("workshop.cover_ready"), true);
+                }
+                true
+            },
+        );
+    }
+
     pub(crate) fn tags_say(&mut self, text: String, undoable: bool) {
         let Some(p) = self.views.tags.as_mut() else { return };
         p.next_notice += 1;
@@ -203,6 +234,13 @@ impl MusicApp {
                 return true;
             }
             TagsMsg::Clear => return self.basket_clear(),
+            TagsMsg::PickCover => {
+                if let Some(p) = self.views.tags.as_mut() {
+                    p.menu = None;
+                }
+                self.ask(crate::models::layout::Choice::WorkshopCover);
+                return true;
+            }
             TagsMsg::AddToBasket => return self.basket_take_checked(),
             TagsMsg::AddAlbum(id) => {
                 self.views.workshop.search.added.insert(format!("album:{id}"));
@@ -392,6 +430,7 @@ impl MusicApp {
                 self.tags_say(text.0, text.1);
             }
             TagsMsg::FillAlbumArtist => return self.tags_fill_album_artist(),
+            TagsMsg::PickCover => {}
             TagsMsg::Write => return self.tags_write(),
             TagsMsg::AuditPick(_) | TagsMsg::AuditRefresh | TagsMsg::CellKey(_) | TagsMsg::FillColumn | TagsMsg::Leave => {}
             TagsMsg::Basket | TagsMsg::Rail | TagsMsg::Clear | TagsMsg::AddToBasket | TagsMsg::AddAlbum(_) => {}
