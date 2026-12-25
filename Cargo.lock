@@ -95,7 +95,7 @@ dependencies = [
  "objc2-foundation",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -974,7 +974,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1826,6 +1826,8 @@ dependencies = [
 [[package]]
 name = "karbon-audio"
 version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1c05b82741031bc46cf4461d3e9a109fe682df49b9b2b0a76441c67521e714e"
 dependencies = [
  "karbon-audio-lgpl",
  "serde",
@@ -1835,10 +1837,14 @@ dependencies = [
 [[package]]
 name = "karbon-audio-lgpl"
 version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "886a5530f641c981c301c6dcdd90696a1a37189c2bce13ae705493626de13380"
 
 [[package]]
 name = "karbon-ui"
 version = "0.3.55"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1a6c9d362aaa9fe680ada40b3fe90fa3daacdc0da323c19f488148a575a44e1"
 dependencies = [
  "block2",
  "karbon-ui-macros",
@@ -1862,10 +1868,14 @@ dependencies = [
 [[package]]
 name = "karbon-ui-macros"
 version = "0.3.55"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69846362c3ff7e2b8161211c1ead2b9ca0906f0a24d515588a8083ba4b75d40b"
 
 [[package]]
 name = "karbon-updater"
 version = "0.3.55"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "34acfc69f59c399096f4e7fea6d21b2e77ac3f2ada1d35777009052b6f7f77fa"
 dependencies = [
  "minisign-verify",
  "ureq",
@@ -2431,7 +2441,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2678,7 +2688,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2960,7 +2970,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3019,7 +3029,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3653,10 +3663,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4395,7 +4405,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
