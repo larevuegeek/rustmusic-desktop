@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use sqlx::SqlitePool;
 
-use crate::core::audio_player::passage_file;
+use crate::core::cue::passage_file;
 use crate::core::cue::virtual_path;
 use crate::core::dlna_server::error::DlnaError;
 use crate::core::dlna_server::library::provider::{
@@ -127,17 +127,19 @@ impl LibraryProvider for SqliteLibraryProvider {
                 .await
                 .map_err(|e| DlnaError::Library(format!("track_path lookup: {e}")))?;
         let path = PathBuf::from(track.path);
-        if !virtual_path::is_virtual_path(&path) {
+        if !passage_file::needs_extract(&path) {
             return Ok(path);
         }
-        // Piste CUE : un extrait du fichier, écrit à la première demande.
-        crate::service::library::cue_tracks::prepare(&self.pool, &path)
-            .await
-            .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))?;
+        // Piste CUE ou format converti : un extrait, écrit à la première demande.
+        if virtual_path::is_virtual_path(&path) {
+            crate::service::library::cue_tracks::prepare(&self.pool, &path)
+                .await
+                .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))?;
+        }
         tokio::task::spawn_blocking(move || passage_file::servable(&path))
             .await
-            .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))?
-            .map_err(|e| DlnaError::Library(format!("track_path cue: {e}")))
+            .map_err(|e| DlnaError::Library(format!("track_path extract: {e}")))?
+            .map_err(|e| DlnaError::Library(format!("track_path extract: {e}")))
     }
 
     async fn cover_path(&self, kind: CoverKind, id: &str) -> Result<PathBuf, DlnaError> {
@@ -311,9 +313,10 @@ fn track_view_to_dlna(
         .clone()
         .unwrap_or_else(|| guess_mime_from_extension(&t.extension));
     let has_cover = t.thumbnail_path.as_ref().is_some_and(is_local_path);
-    // Piste CUE : servie en WAV (ou DSF), d'une taille connue seulement une fois l'extrait écrit.
-    let cue = virtual_path::is_virtual(&t.path);
-    let (format, mime_type) = if cue {
+    // Extrait : servi en WAV (ou DSF), d'une taille connue seulement une fois écrit.
+    let extract = passage_file::needs_extract(Path::new(&t.path));
+    let channels = t.channels.and_then(|c| u32::try_from(c).ok()).map(|c| passage_file::served_channels(Path::new(&t.path), c));
+    let (format, mime_type) = if extract {
         let extension = passage_file::served_extension(Path::new(&t.path));
         (extension.to_uppercase(), guess_mime_from_extension(&extension))
     } else {
@@ -329,9 +332,9 @@ fn track_view_to_dlna(
         duration_seconds: t.duration.map(|d| d.round() as u32),
         sample_rate: t.sample_rate.and_then(|s| u32::try_from(s).ok()),
         bits_per_sample: t.bits_per_sample.and_then(|b| u32::try_from(b).ok()),
-        bitrate: t.bitrate.filter(|_| !cue).and_then(|b| u32::try_from(b).ok()),
-        channels: t.channels.and_then(|c| u8::try_from(c).ok()),
-        file_size: t.file_size.filter(|_| !cue).and_then(|s| u64::try_from(s).ok()),
+        bitrate: t.bitrate.filter(|_| !extract).and_then(|b| u32::try_from(b).ok()),
+        channels: channels.and_then(|c| u8::try_from(c).ok()),
+        file_size: t.file_size.filter(|_| !extract).and_then(|s| u64::try_from(s).ok()),
         mime_type,
         format,
         has_cover,
@@ -357,6 +360,12 @@ pub(crate) fn guess_mime_from_extension(ext: &str) -> String {
         "ogg" | "opus" => "audio/ogg",
         "m4a" | "aac" => "audio/mp4",
         "ape" => "audio/x-ape",
+        "wv" => "audio/x-wavpack",
+        "tta" => "audio/x-tta",
+        "mpc" => "audio/x-musepack",
+        "dts" => "audio/vnd.dts",
+        "ac3" => "audio/ac3",
+        "eac3" | "ec3" => "audio/eac3",
         "wma" => "audio/x-ms-wma",
         "dsf" | "dff" => "audio/x-dsd",
         _ => "application/octet-stream",

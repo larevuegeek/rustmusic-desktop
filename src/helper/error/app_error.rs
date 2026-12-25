@@ -128,7 +128,16 @@ pub enum ErrorCode {
     /// Le lecteur réseau ne lit pas ce format.
     PlayerUnsupportedFormat,
     /// Pas de DSD en AirPlay.
-    AirplayNoDsd,
+    /// L'appareil AirPlay ne répond pas.
+    AirplayUnreachable,
+    /// L'appareil AirPlay sert un autre émetteur.
+    AirplayBusy,
+    /// L'appareil AirPlay demande un mot de passe.
+    AirplayPassword,
+    /// L'appareil AirPlay refuse la lecture.
+    AirplayRefused,
+    /// L'appareil AirPlay a coupé pendant la lecture.
+    AirplayLost,
     /// Aucun ampli piloté.
     NoAmp,
     /// Le service en ligne est surchargé.
@@ -182,7 +191,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 91] = [
+    pub const ALL: [ErrorCode; 95] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -248,7 +257,11 @@ impl ErrorCode {
         Self::NotAStream,
         Self::NoPlayerChosen,
         Self::PlayerUnsupportedFormat,
-        Self::AirplayNoDsd,
+        Self::AirplayUnreachable,
+        Self::AirplayBusy,
+        Self::AirplayPassword,
+        Self::AirplayRefused,
+        Self::AirplayLost,
         Self::NoAmp,
         Self::ServiceBusy,
         Self::BadId,
@@ -344,7 +357,11 @@ impl ErrorCode {
             Self::NotAStream => "not_a_stream",
             Self::NoPlayerChosen => "no_player_chosen",
             Self::PlayerUnsupportedFormat => "player_unsupported_format",
-            Self::AirplayNoDsd => "airplay_no_dsd",
+            Self::AirplayUnreachable => "airplay_unreachable",
+            Self::AirplayBusy => "airplay_busy",
+            Self::AirplayPassword => "airplay_password",
+            Self::AirplayRefused => "airplay_refused",
+            Self::AirplayLost => "airplay_lost",
             Self::NoAmp => "no_amp",
             Self::ServiceBusy => "service_busy",
             Self::BadId => "bad_id",

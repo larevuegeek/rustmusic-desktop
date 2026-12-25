@@ -90,14 +90,9 @@ pub fn parse(text: &str, base: &str) -> Result<Playlist, String> {
     Ok(if variants.is_empty() { Playlist::Media(media) } else { Playlist::Master(variants) })
 }
 
-/// La variante à écouter : AAC-LC ou MP3 de préférence (l'AAC+ n'est lu qu'étouffé), au plus haut débit.
+/// La variante à écouter : le plus haut débit.
 pub fn pick(variants: &[Variant]) -> Option<&Variant> {
-    let he_aac = |v: &&Variant| v.codecs.as_deref().is_some_and(|c| c.contains("mp4a.40.5") || c.contains("mp4a.40.29"));
-    variants
-        .iter()
-        .filter(|v| !he_aac(v))
-        .max_by_key(|v| v.bandwidth)
-        .or_else(|| variants.iter().max_by_key(|v| v.bandwidth))
+    variants.iter().max_by_key(|v| v.bandwidth)
 }
 
 /// Format du flux d'après la variante (pour la fiche de la station).
@@ -252,11 +247,14 @@ mod tests {
     fn master_then_media_playlists() {
         let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS=\"mp4a.40.5\"\nlow.m3u8\n\
                       #EXT-X-STREAM-INF:BANDWIDTH=192000,CODECS=\"mp4a.40.2\"\nhifi/live.m3u8\n\
-                      #EXT-X-STREAM-INF:BANDWIDTH=320000,CODECS=\"mp4a.40.29\"\nhe.m3u8\n";
+                      #EXT-X-STREAM-INF:BANDWIDTH=96000,CODECS=\"mp4a.40.29\"\nhe.m3u8\n";
         let Ok(Playlist::Master(v)) = parse(master, "https://radio.example/fip/master.m3u8?id=1") else { panic!() };
         let best = pick(&v).unwrap();
         assert_eq!(best.uri, "https://radio.example/fip/hifi/live.m3u8");
         assert_eq!(codec_label(best.codecs.as_deref()), Some("AAC"));
+        // L'AAC+ n'est plus écarté quand il a le meilleur débit.
+        let light = Variant { bandwidth: 48_000, ..v[1].clone() };
+        assert_eq!(pick(&[light, v[2].clone()]), Some(&v[2]));
 
         let media = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:812\n#EXTINF:4.0,\nseg812.aac\n#EXTINF:4.0,Daft Punk - One More Time\nseg813.aac\n";
         let Ok(Playlist::Media(m)) = parse(media, "https://radio.example/fip/hifi/live.m3u8") else { panic!() };

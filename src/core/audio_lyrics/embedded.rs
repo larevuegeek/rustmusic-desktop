@@ -1,45 +1,12 @@
-//! Paroles intégrées aux tags du fichier : USLT des MP3, LYRICS et UNSYNCEDLYRICS des FLAC et
-//! Ogg, ©lyr des M4A, lyrics des APE et MKV ; USLT de l'ID3 des DSF et DFF.
+//! Paroles intégrées aux tags du fichier : USLT des MP3, DSF et DFF, LYRICS et UNSYNCEDLYRICS des
+//! FLAC et Ogg, ©lyr des M4A, lyrics des APE et MKV (lus par karbon-audio).
 
-use std::fs::File;
-use std::path::Path;
-
-use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::FormatOptions;
-use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::{MetadataOptions, StandardTag};
-use symphonia::default::get_probe;
+use karbon_audio::tags::{read_tags, TagKey};
 
 /// Texte des paroles du fichier, `None` s'il n'en porte pas ou ne se lit pas.
 pub fn read_embedded_lyrics(audio_path: &str) -> Option<String> {
-    let path = Path::new(audio_path);
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    let text = if ext == "dsf" || ext == "dff" {
-        let read = std::panic::catch_unwind(|| crate::core::audio_metadata::extractor::extractor::extract(path));
-        read.ok()?.ok()?.tags.unsynchronised_lyrics
-    } else {
-        from_symphonia(path, &ext)
-    };
-    text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
-}
-
-fn from_symphonia(path: &Path, ext: &str) -> Option<String> {
-    let file = File::open(path).ok()?;
-    let mut hint = Hint::new();
-    hint.with_extension(ext);
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
-    let mut format = get_probe().probe(&hint, mss, FormatOptions::default(), MetadataOptions::default()).ok()?;
-    let mut metadata = format.metadata();
-    let revision = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut metadata)?;
-    revision
-        .media
-        .tags
-        .iter()
-        .chain(revision.per_track.iter().flat_map(|t| t.metadata.tags.iter()))
-        .find_map(|tag| match &tag.std {
-            Some(StandardTag::Lyrics(text)) if !text.trim().is_empty() => Some(text.to_string()),
-            _ => None,
-        })
+    let tags = std::panic::catch_unwind(|| read_tags(audio_path)).ok()?.ok()?;
+    tags.get_all(&TagKey::Lyrics).iter().map(|t| t.trim()).find(|t| !t.is_empty()).map(str::to_string)
 }
 
 #[cfg(test)]

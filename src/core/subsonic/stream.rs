@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use symphonia::core::io::MediaSource;
+use karbon_audio::decoder::{StreamInput, StreamKind};
 
 use crate::core::podcast::download;
 
@@ -77,33 +77,23 @@ pub fn cached(path: &Path) -> Option<PathBuf> {
     prepared().lock().unwrap_or_else(|e| e.into_inner()).get(path).cloned()
 }
 
-/// Fichier d'un morceau distant reçu en entier ? `None` : encore en route après `wait`.
-pub fn complete(path: &Path, wait: std::time::Duration) -> Option<bool> {
-    let Some(file) = cached(path) else { return Some(false) };
-    match download::get(&file) {
-        // Un échec n'est tranché qu'une fois le téléchargement retiré (fichier absent).
-        Some(dl) => dl.wait_for(u64::MAX, wait).is_ok().then_some(true),
-        None => Some(file.is_file()),
-    }
-}
-
-/// Source pour le décodeur et extension de son fichier.
-pub type Opened = (Box<dyn MediaSource>, Option<String>);
-
-/// La source d'un morceau distant ; `None` pour un chemin local.
-pub fn open(path: &Path) -> Option<io::Result<Opened>> {
+/// Entrée karbon-audio d'un morceau distant : son fichier du cache, peut-être encore en route ;
+/// `None` pour un chemin local.
+pub fn stream_input(path: &Path) -> Option<io::Result<StreamInput>> {
     if !is_remote(path) {
         return None;
     }
     let Some(file) = cached(path) else {
         return Some(Err(io::Error::new(io::ErrorKind::NotFound, "remote track not prepared")));
     };
-    let ext = file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    let source: io::Result<Box<dyn MediaSource>> = match download::reader(&file) {
-        Some(growing) => growing.map(|g| Box::new(g) as Box<dyn MediaSource>),
-        None => File::open(&file).map(|f| Box::new(f) as Box<dyn MediaSource>),
-    };
-    Some(source.map(|s| (s, ext)))
+    if let Some(growing) = download::stream_input(&file) {
+        return Some(growing);
+    }
+    // Reçu en entier : un fichier ordinaire, de taille connue.
+    Some(File::open(&file).and_then(|f| {
+        let len = f.metadata()?.len();
+        Ok(StreamInput { reader: Box::new(f), kind: StreamKind::Progressive { len: Some(len) }, format: None })
+    }))
 }
 
 /// Serveur retiré : ses téléchargements s'arrêtent, son cache est effacé.
@@ -284,23 +274,10 @@ mod tests {
     }
 
     #[test]
-    fn a_file_in_place_is_complete() {
-        let dir = cache_dir().join("990202");
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("s1.mp3");
-        std::fs::write(&file, b"x").unwrap();
-        register(Path::new("remote://990202/al/s1"), file);
-        register(Path::new("remote://990202/al/gone"), dir.join("gone.mp3"));
-        assert_eq!(complete(Path::new("remote://990202/al/s1"), std::time::Duration::ZERO), Some(true));
-        assert_eq!(complete(Path::new("remote://990202/al/gone"), std::time::Duration::ZERO), Some(false));
-        assert_eq!(complete(Path::new("remote://990202/al/unknown"), std::time::Duration::ZERO), Some(false));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn local_paths_are_not_remote() {
         assert!(is_remote(Path::new("remote://1/al/s1")));
         assert!(!is_remote(Path::new(r"C:\Musique\a.flac")));
-        assert!(open(Path::new(r"C:\Musique\a.flac")).is_none());
+        assert!(stream_input(Path::new(r"C:\Musique\a.flac")).is_none());
+        assert!(stream_input(Path::new("remote://990203/al/unknown")).is_some_and(|r| r.is_err()));
     }
 }

@@ -1,41 +1,18 @@
-//! Pause prolongée : la sortie exclusive ou DSD est rendue au système, la reprise relance le
-//! morceau au même endroit. La sortie partagée se rend elle-même (`shared_engine::pause`).
+//! Sortie qui ne répond plus : la reprise après une pause qui n'a pas pu rouvrir la sortie,
+//! et la sortie perdue en pleine lecture. La pause prolongée rend la sortie dans karbon-audio
+//! (`release_after_pause`).
 
 use karbon_ui::intl::{t, t_with};
 
 use crate::app::music_app::MusicApp;
 use crate::commands::playback::playback;
-use crate::core::audio_player::output::shared_engine;
 use crate::models::app::Status;
 use crate::models::layout::ToastKind;
-
-/// Écart toléré entre la position affichée et celle du moteur ; au-delà, un saut est en attente.
-const POSITION_DRIFT: f64 = 1.0;
 
 /// Un avis qui interrompt la lecture reste le temps d'être lu.
 const LOST_MS: u64 = 6000;
 
 impl MusicApp {
-    /// Le morceau vient d'être mis en pause : la sortie est rendue si la pause dure.
-    pub(crate) fn release_output_later(&mut self) {
-        let seq = self.data.player.pause_seq;
-        self.backend.call(async { tokio::time::sleep(shared_engine::PAUSE_GRACE).await }, move |me, ()| {
-            me.release_output(seq);
-            false
-        });
-    }
-
-    fn release_output(&mut self, seq: u64) {
-        let player = &mut self.data.player;
-        let waiting = player.pause_seq == seq && player.status == Status::Paused && !player.stale_output && player.radio.is_none();
-        if !waiting || !shared_engine::release_on_pause() || !playback::holds_output() {
-            return;
-        }
-        player.position = resume_position(player.position, playback::progress().0);
-        player.stale_output = true;
-        self.backend.fire(async { playback::release_paused() });
-    }
-
     /// `playback-failed` : la reprise n'a pas pu rouvrir la sortie. Le morceau reste en pause à sa place.
     pub(crate) fn resume_failed(&mut self, path: &str) -> bool {
         if self.data.player.path.as_deref() != Some(path) {
@@ -82,11 +59,3 @@ impl MusicApp {
         name.map_or_else(|| t("player.output_default"), String::from)
     }
 }
-
-/// La position du moteur est plus fine que celle affichée, sauf si un saut l'attend encore.
-fn resume_position(shown: f64, engine: f64) -> f64 {
-    if (engine - shown).abs() <= POSITION_DRIFT { engine } else { shown }
-}
-
-#[cfg(test)]
-mod tests;

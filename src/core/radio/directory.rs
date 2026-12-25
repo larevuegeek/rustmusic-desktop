@@ -15,7 +15,6 @@ pub struct StreamVariant {
     pub stream_url: String,
     pub codec: Option<String>,
     pub bitrate: Option<u32>,
-    pub reduced_quality: bool,
 }
 
 /// Une station, telle que l'annuaire (ou une adresse collée) la décrit.
@@ -31,8 +30,6 @@ pub struct RadioResult {
     pub tags: Vec<String>,
     pub codec: Option<String>,
     pub bitrate: Option<u32>,
-    /// AAC+ (HE-AAC) : le décodeur n'en lit que la base, le son est étouffé.
-    pub reduced_quality: bool,
     /// Les versions du flux de la station dans l'annuaire (vide s'il n'y en a qu'une).
     #[serde(default)]
     pub variants: Vec<StreamVariant>,
@@ -154,19 +151,6 @@ pub(crate) fn clean_tags(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn is_reduced(codec: Option<&str>) -> bool {
-    codec.is_some_and(|c| {
-        let c = c.to_ascii_lowercase();
-        c.contains("aac+") || c.contains("aacp") || c.contains("he-aac")
-    })
-}
-
-/// Complète `reduced_quality` d'après le format.
-pub(crate) fn with_quality(mut r: RadioResult) -> RadioResult {
-    r.reduced_quality = is_reduced(r.codec.as_deref());
-    r
-}
-
 /// Stations de la réponse, sans doublons.
 fn parse_stations(json: &Value) -> Vec<RadioResult> {
     let Some(list) = json.as_array() else { return Vec::new() };
@@ -179,7 +163,7 @@ fn parse_stations(json: &Value) -> Vec<RadioResult> {
         let tags = text(s, "tags").map(|t| clean_tags(&t)).unwrap_or_default();
         let bitrate = s.get("bitrate").and_then(Value::as_u64).filter(|&b| b > 0).map(|b| b as u32);
         let hls = s.get("hls").and_then(Value::as_i64) == Some(1) || url.to_ascii_lowercase().contains(".m3u8");
-        Some(with_quality(RadioResult {
+        Some(RadioResult {
             uuid: text(s, "stationuuid"),
             name: text(s, "name")?,
             stream_url: url,
@@ -190,22 +174,21 @@ fn parse_stations(json: &Value) -> Vec<RadioResult> {
             // « UNKNOWN » de l'annuaire : rien à afficher, sauf un flux HLS qui se dit tel.
             codec: text(s, "codec").filter(|c| !c.eq_ignore_ascii_case("unknown")).or_else(|| hls.then(|| "HLS".to_string())),
             bitrate,
-            reduced_quality: false,
             variants: Vec::new(),
-        }))
+        })
     });
     prefer_best(stations.collect())
 }
 
 fn variant_of(r: &RadioResult) -> StreamVariant {
-    StreamVariant { stream_url: r.stream_url.clone(), codec: r.codec.clone(), bitrate: r.bitrate, reduced_quality: r.reduced_quality }
+    StreamVariant { stream_url: r.stream_url.clone(), codec: r.codec.clone(), bitrate: r.bitrate }
 }
 
 /// Une station listée plusieurs fois (formats, débits) : la meilleure version, à la place de la première,
 /// et toutes ses versions (la meilleure d'abord) pour choisir le flux.
 fn prefer_best(list: Vec<RadioResult>) -> Vec<RadioResult> {
     let key = |r: &RadioResult| (r.name.trim().to_lowercase(), r.country_code.clone());
-    let score = |r: &StreamVariant| (!r.reduced_quality, r.bitrate.unwrap_or(0));
+    let score = |r: &StreamVariant| r.bitrate.unwrap_or(0);
     let mut best: HashMap<(String, Option<String>), usize> = HashMap::new();
     let mut out: Vec<RadioResult> = Vec::new();
     for r in list {
@@ -259,11 +242,10 @@ mod tests {
             { "stationuuid": "d", "name": "Sans flux" }
         ]);
         let r = parse_stations(&json);
-        // FIP : la meilleure version (MP3 plutôt qu'AAC+), ses deux flux proposés ; la station HLS est gardée.
+        // FIP : le meilleur débit, ses deux flux proposés ; la station HLS est gardée.
         assert_eq!(r.len(), 2);
         let fip = r.iter().find(|s| s.name.trim().eq_ignore_ascii_case("fip")).unwrap();
         assert_eq!(fip.uuid.as_deref(), Some("c"));
-        assert!(!fip.reduced_quality);
         let urls: Vec<&str> = fip.variants.iter().map(|v| v.stream_url.as_str()).collect();
         assert_eq!(urls, vec!["https://x/fip-midfi.mp3", "https://x/fip-hifi.aac"]);
         let hls = r.iter().find(|s| s.uuid.as_deref() == Some("b")).unwrap();
@@ -272,10 +254,9 @@ mod tests {
     }
 
     #[test]
-    fn flags_he_aac_as_reduced() {
+    fn cleans_tags_and_empty_bitrates() {
         let json = serde_json::json!([{ "name": "Lo-fi", "url": "http://x/s", "codec": "AAC+", "tags": "Lofi, chill ,", "bitrate": 0 }]);
         let r = parse_stations(&json);
-        assert!(r[0].reduced_quality);
         assert_eq!(r[0].tags, vec!["lofi", "chill"]);
         assert_eq!(clean_tags("AAC, News,128k, radio;Talk,192kbps"), vec!["news", "talk"]);
         assert_eq!(r[0].bitrate, None);
@@ -295,7 +276,7 @@ mod tests {
     async fn real_variants() {
         let v = variants(&std::env::var("STATION").unwrap_or_else(|_| "France Inter".into()), Some("FR")).await.unwrap();
         for x in &v {
-            println!("{:?} {:?} {} {}", x.codec, x.bitrate, x.reduced_quality, x.stream_url);
+            println!("{:?} {:?} {}", x.codec, x.bitrate, x.stream_url);
         }
         assert!(!v.is_empty());
     }

@@ -98,25 +98,10 @@ pub fn known_fields() -> Vec<FieldInfo> {
 /// Rend `None` pour une clé inconnue : c'est ce qui garantit qu'aucune chaîne
 /// venue de l'extérieur n'atteint le SQL par ce chemin.
 pub fn resolve(field: &str) -> Option<FieldExpr> {
-    // Tag libre : la valeur se cherche dans la liste de paires `custom_tags`.
-    if let Some(name) = field.strip_prefix("tag:custom:") {
-        return Some(FieldExpr {
-            sql: "(SELECT json_extract(je.value, '$[1]') \
-                   FROM json_each(json_extract(lt.tags, '$.custom_tags')) je \
-                   WHERE json_extract(je.value, '$[0]') = ? LIMIT 1)"
-                .to_string(),
-            bind: Some(name.to_string()),
-            kind: FieldKind::Text,
-        });
-    }
-
-    // Champ nommé de la structure de tags.
-    if let Some(field) = field.strip_prefix("tag:") {
-        return Some(FieldExpr {
-            sql: "json_extract(lt.tags, ?)".to_string(),
-            bind: Some(format!("$.{field}")),
-            kind: FieldKind::Text,
-        });
+    // Tag libre ou champ de tags ; ancien et nouveau nom, toute casse (`tag_alias`).
+    if let Some(tag) = field.strip_prefix("tag:") {
+        let (sql, bind) = crate::helper::library::tag_alias::sql_value(tag);
+        return Some(FieldExpr { sql, bind: Some(bind), kind: FieldKind::Text });
     }
 
     FIELDS
@@ -157,7 +142,7 @@ mod tests {
 
         let e = resolve("tag:custom:Label").expect("tag libre");
         assert!(e.sql.contains("json_each"));
-        assert_eq!(e.bind.as_deref(), Some("Label"));
+        assert_eq!(e.bind.as_deref(), Some("LABEL"));
     }
 
     #[test]
@@ -169,8 +154,8 @@ mod tests {
         ] {
             for key in [format!("tag:custom:{name}"), format!("tag:{name}")] {
                 let e = resolve(&key).expect("tag");
-                assert!(!e.sql.contains(name), "le nom a fuité : {}", e.sql);
-                assert!(e.bind.unwrap().contains(name));
+                assert!(!e.sql.to_ascii_uppercase().contains(&name.to_ascii_uppercase()), "le nom a fuité : {}", e.sql);
+                assert!(e.bind.unwrap().to_ascii_uppercase().contains(&name.to_ascii_uppercase()));
             }
         }
     }

@@ -3,10 +3,11 @@ use crate::mapper::settings::*;
 use crate::app::music_app::MusicApp;
 use crate::models::app::Msg;
 use crate::models::settings::SettingsMsg;
-use crate::commands::audio::{audio_command, wasapi_command};
+use crate::commands::audio::audio_command;
+use crate::commands::audio::device_command::{self, OutputCapabilities};
 
-pub(crate) fn caps_of(c: wasapi_command::WasapiDeviceCapabilities) -> OutputCaps {
-    OutputCaps { rates: c.exclusive_rates, bits: c.exclusive_bit_depths, mix_rate: c.mix_rate, mix_bits: c.mix_bit_depth, mix_channels: c.mix_channels }
+pub(crate) fn caps_of(c: OutputCapabilities) -> OutputCaps {
+    OutputCaps { rates: c.exclusive_rates, bits: c.exclusive_bits, mix_rate: c.mix_rate, mix_bits: c.mix_bits, mix_channels: c.mix_channels, dop_rates: c.dop_rates }
 }
 
 impl MusicApp {
@@ -45,7 +46,7 @@ impl MusicApp {
             .devices
             .iter()
             .filter(|d| !self.views.settings.audio.caps.contains_key(&d.display_name))
-            .filter_map(|d| d.wasapi_id.clone().map(|id| (d.display_name.clone(), id)))
+            .filter_map(|d| d.probe_id.clone().map(|id| (d.display_name.clone(), id)))
             .collect();
         if targets.is_empty() {
             return;
@@ -54,7 +55,7 @@ impl MusicApp {
             async move {
                 targets
                     .into_iter()
-                    .filter_map(|(name, id)| wasapi_command::wasapi_probe_device_capabilities(id).ok().map(|c| (name, caps_of(c))))
+                    .filter_map(|(name, id)| device_command::probe_capabilities(id).ok().map(|c| (name, caps_of(c))))
                     .collect::<Vec<_>>()
             },
             |me, probes| {
@@ -70,7 +71,7 @@ impl MusicApp {
                 self.views.settings.audio.caps.clear();
                 self.views.settings.audio.refreshing = true;
                 self.backend.call(
-                    async move { crate::commands::audio::device_command::get_output_devices().await },
+                    async move { device_command::get_output_devices().await },
                     |me, devices| {
                         if let Ok(d) = devices {
                             me.data.devices = d;
@@ -107,13 +108,13 @@ impl MusicApp {
                 let Some(d) = self.data.devices.iter().find(|d| d.is_selected).or_else(|| self.data.devices.iter().find(|d| d.is_default)) else {
                     return false;
                 };
-                let Some(id) = d.wasapi_id.clone() else { return false };
+                let Some(id) = d.probe_id.clone() else { return false };
                 let a = &mut self.views.settings.audio;
                 a.dac_device = Some(d.display_name.clone());
                 a.dac_running = true;
                 a.dac_caps = None;
                 a.dac_error = None;
-                self.backend.call(async move { wasapi_command::wasapi_probe_device_capabilities(id) }, |me, r| {
+                self.backend.call(async move { device_command::probe_capabilities(id) }, |me, r| {
                     let a = &mut me.views.settings.audio;
                     a.dac_running = false;
                     match r {

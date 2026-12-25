@@ -177,25 +177,35 @@ impl MusicApp {
     }
 
     pub(crate) fn settings_audio(&self) -> Vec<OptionGroup> {
-        let exclusive = self.data.flag("wasapi_exclusive");
         let dop = self.data.flag("dsd_dop");
-        let dop_available = !WINDOWS || exclusive;
         let names = self.audio_outputs().into_iter().map(|o| o.name).collect::<Vec<_>>().join(" ");
         let mut mode = vec![
             self.keep(
                 OptionRow::block("output_mode", Control::Block("output-mode")),
                 &format!("{} {} {} wasapi alsa bit-perfect", t("settings.output_mode"), t("settings.output_shared"), t("settings.output_exclusive")),
             ),
+            // Le DoP ouvre le DAC en exclusif de lui-même, quel que soit le mode de sortie.
             self.keep(
-                OptionRow::new(
-                    "dsd_dop",
-                    t("settings.dsd_dop"),
-                    if dop_available { t("settings.dsd_dop_desc") } else { format!("{} {}", t("settings.dsd_dop_desc"), t("settings.dsd_dop_needs_exclusive")) },
-                    Control::Toggle(crate::mapper::settings::toggle_msg("dsd_dop"), dop),
-                )
-                .disabled(!dop_available),
+                OptionRow::new("dsd_dop", t("settings.dsd_dop"), t("settings.dsd_dop_desc"), Control::Toggle(crate::mapper::settings::toggle_msg("dsd_dop"), dop)),
                 "dsd dop",
             ),
+        ];
+        // DSD multicanal : seulement quand le DSD part tel quel au DAC.
+        if dop {
+            use crate::core::player_engine::settings::{multichannel_dsd_from, multichannel_dsd_value};
+            let current = multichannel_dsd_value(multichannel_dsd_from(self.data.setting("multichannel_dsd")));
+            let choices = [("stereo_dsd", t("settings.multichannel_dsd_stereo")), ("pcm", t("settings.multichannel_dsd_pcm"))];
+            mode.push(self.keep(
+                OptionRow::new(
+                    "multichannel_dsd",
+                    t("settings.multichannel_dsd"),
+                    t("settings.multichannel_dsd_desc"),
+                    Control::Segmented(crate::mapper::settings::segments("multichannel_dsd", current, &choices), false),
+                ),
+                "dsd multicanal multichannel 5.1 sacd stereo pcm",
+            ));
+        }
+        mode.push(
             self.keep(
                 OptionRow::new(
                     "release_output_on_pause",
@@ -205,7 +215,7 @@ impl MusicApp {
                 ),
                 "pause dac",
             ),
-        ];
+        );
         if WINDOWS {
             mode.push(self.keep(OptionRow::block("dac_test", Control::Block("dac-test")), &format!("{} wasapi", t("settings.dac_test"))));
         }

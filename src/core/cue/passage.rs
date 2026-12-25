@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use crate::core::cue::model::FRAMES_PER_SECOND;
 use crate::core::cue::virtual_path;
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -31,12 +30,11 @@ impl Passage {
         }
         Some(Self { start, end, ..Self::default() })
     }
-}
 
-/// Position d'une trame CUE dans un flux à `rate` unités par seconde, au plus proche : la fin
-/// d'une piste et le début de la suivante tombent au même endroit.
-pub fn position(frames: u64, rate: u64) -> u64 {
-    ((frames as u128 * rate as u128 + FRAMES_PER_SECOND as u128 / 2) / FRAMES_PER_SECOND as u128) as u64
+    /// Les bornes pour karbon-audio, dans la même unité (trames de 1/75 s).
+    pub fn range(&self) -> karbon_audio::decoder::TrackRange {
+        karbon_audio::decoder::TrackRange::new(self.start, self.end)
+    }
 }
 
 fn ready() -> &'static Mutex<HashMap<PathBuf, Passage>> {

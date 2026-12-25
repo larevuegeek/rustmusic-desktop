@@ -167,7 +167,7 @@ async fn start(app: &AppHandle, path: PathBuf) -> Result<(), String> {
 
     // Suite annoncée pendant le chargement : préparée maintenant, si l'enchaînement est voulu.
     let wanted = state().wanted_next.clone();
-    if let Some(next) = wanted.filter(|_| crate::core::audio_player::preload::gapless_enabled()) {
+    if let Some(next) = wanted.filter(|_| crate::core::player_engine::gapless_enabled()) {
         let seq = NEXT_SEQ.load(Ordering::Relaxed);
         let _ = prepare_next(&ctl, &next, seq).await;
     }
@@ -273,7 +273,7 @@ pub async fn set_next(path: Option<PathBuf>) {
         return;
     }
     match path {
-        Some(p) if crate::core::audio_player::preload::gapless_enabled() => {
+        Some(p) if crate::core::player_engine::gapless_enabled() => {
             if let Err(e) = prepare_next(&ctl, &p, seq).await {
                 log::debug!("📡 Suite non préparée sur le lecteur : {e}");
             }
@@ -309,13 +309,14 @@ async fn prepare(ctl: &Controller, path: &Path) -> Result<(Loaded, TrackMeta, St
     // Morceau distant : son fichier du cache, déjà complet.
     let file = crate::core::subsonic::stream::cached(path).unwrap_or_else(|| path.to_path_buf());
     let owned = file.clone();
-    check_format(ctl, &crate::core::audio_player::passage_file::served_extension(&file)).await?;
-    // Piste CUE : le lecteur reçoit un extrait, écrit pour lui.
+    check_format(ctl, &crate::core::cue::passage_file::served_extension(&file)).await?;
+    // Piste CUE ou format qu'il ne lit pas : le lecteur reçoit un extrait, écrit pour lui.
     let (file, mut meta, cover) = tokio::task::spawn_blocking(move || -> Result<_, String> {
-        let served = crate::core::audio_player::passage_file::servable(&owned)?;
+        let served = crate::core::cue::passage_file::servable(&owned)?;
         let (mut meta, cover) = read_meta(&owned);
         if served != owned {
             meta.size = std::fs::metadata(&served).ok().map(|m| m.len());
+            meta.channels = meta.channels.map(|c| crate::core::cue::passage_file::served_channels(&owned, c));
         }
         Ok((served, meta, cover))
     })
@@ -355,7 +356,7 @@ fn supports(sinks: &[String], mime: &str) -> bool {
 }
 
 /// Titre, artiste, album, format et pochette intégrée, lus dans le fichier.
-pub(super) fn read_meta(path: &Path) -> (TrackMeta, Option<(Vec<u8>, String)>) {
+pub(crate) fn read_meta(path: &Path) -> (TrackMeta, Option<(Vec<u8>, String)>) {
     // Piste CUE : format et pochette du fichier, le reste vient de la feuille.
     if let Some(passage) = crate::core::cue::passage::of(path) {
         let (mut meta, cover) = read_meta(&crate::core::cue::virtual_path::real_file(path));

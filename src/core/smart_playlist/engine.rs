@@ -813,4 +813,65 @@ mod tests {
         assert_eq!(name, "Renommée");
         assert_eq!(color, "#fff");
     }
+
+    /// Pistes en base (0.5 : clé brute du fichier) et relues (0.6 : champ dédié, nom karbon).
+    async fn old_and_reread_labels(pool: &SqlitePool) {
+        insert_track(pool, "old-vorbis", "A", "X", "G", None, 0, Some(r#"{"custom_tags":[["LABEL","Sub Pop"]]}"#)).await;
+        insert_track(pool, "old-id3", "B", "X", "G", None, 0, Some(r#"{"custom_tags":[["TPUB","Sub Pop"]]}"#)).await;
+        insert_track(pool, "old-mp4", "C", "X", "G", None, 0, Some(r#"{"custom_tags":[["com.apple.iTunes:label","Sub Pop"]]}"#)).await;
+        insert_track(pool, "reread", "D", "X", "G", None, 0, Some(r#"{"publisher":"Sub Pop","custom_tags":[]}"#)).await;
+        insert_track(pool, "other", "E", "X", "G", None, 0, Some(r#"{"publisher":"Motown","custom_tags":[["Label","Motown"]]}"#)).await;
+        insert_track(pool, "none", "F", "X", "G", None, 0, Some(r#"{"custom_tags":[["Asin","B000"]]}"#)).await;
+    }
+
+    async fn ids(pool: &SqlitePool, rules: &SmartRules) -> Vec<String> {
+        let mut out: Vec<String> = evaluate(pool, 1, rules, None).await.expect("évaluation").into_iter().map(|t| t.library_track_id).collect();
+        out.sort();
+        out
+    }
+
+    #[tokio::test]
+    async fn a_label_rule_finds_old_and_reread_tracks() {
+        let pool = base().await;
+        old_and_reread_labels(&pool).await;
+        let sub_pop = ["old-id3", "old-mp4", "old-vorbis", "reread"];
+        for field in ["tag:custom:Label", "tag:custom:LABEL", "tag:custom:label", "tag:custom:TPUB", "tag:custom:Organization", "tag:publisher"] {
+            let rg = make_rules(Match::All, vec![r(field, Op::Is, Some(Value::Text("sub pop".into())))], None);
+            assert_eq!(ids(&pool, &rg).await, sub_pop, "{field}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_free_tag_ignores_case() {
+        let pool = base().await;
+        old_and_reread_labels(&pool).await;
+        let rg = make_rules(Match::All, vec![r("tag:custom:ASIN", Op::Is, Some(Value::Text("B000".into())))], None);
+        assert_eq!(ids(&pool, &rg).await, ["none"]);
+    }
+
+    #[tokio::test]
+    async fn a_repeated_tag_expression_keeps_the_binds_in_order() {
+        // « Label vide » répète l'expression : sans double liaison, le titre d'après chercherait « LABEL ».
+        let pool = base().await;
+        old_and_reread_labels(&pool).await;
+        let rg = make_rules(
+            Match::All,
+            vec![r("tag:custom:Label", Op::IsEmpty, None), r("title", Op::Is, Some(Value::Text("F".into())))],
+            None,
+        );
+        assert_eq!(ids(&pool, &rg).await, ["none"]);
+    }
+
+    #[tokio::test]
+    async fn sorting_on_a_free_tag_binds_both_occurrences() {
+        let pool = base().await;
+        for (id, number) in [("t3", "3"), ("t1", "1"), ("t2", "2")] {
+            let tags = format!(r#"{{"custom_tags":[["CatNo","{number}"]]}}"#);
+            insert_track(&pool, id, id, "X", "G", None, 0, Some(&tags)).await;
+        }
+        let limit = Limit { count: None, sort: Some("tag:custom:CATNO".into()), desc: false };
+        let rg = make_rules(Match::All, vec![r("tag:custom:catno", Op::IsNotEmpty, None)], Some(limit));
+        let order: Vec<String> = evaluate(&pool, 1, &rg, None).await.expect("évaluation").into_iter().map(|t| t.library_track_id).collect();
+        assert_eq!(order, ["t1", "t2", "t3"]);
+    }
 }

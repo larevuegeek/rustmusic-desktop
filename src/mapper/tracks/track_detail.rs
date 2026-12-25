@@ -85,7 +85,7 @@ impl MusicApp {
             composer = text(&fields["composer"]).or_else(|| custom("COMPOSER"));
             total_tracks = integer(&fields["total_tracks"]).or_else(|| custom("TRACKTOTAL").and_then(|s| s.parse().ok())).or_else(|| custom("TOTALTRACKS").and_then(|s| s.parse().ok()));
             total_discs = integer(&fields["total_discs"]).or_else(|| custom("DISCTOTAL").and_then(|s| s.parse().ok())).or_else(|| custom("TOTALDISCS").and_then(|s| s.parse().ok()));
-            label = text(&fields["publisher"]).or_else(|| custom("LABEL")).or_else(|| custom("ORGANIZATION"));
+            label = crate::helper::library::tag_alias::read(&fields, "publisher");
         }
         let rank = page.album.iter().position(|x| x.id == track.id);
         let number = track.track_number.map(|n| n as i64).or(rank.map(|r| r as i64 + 1));

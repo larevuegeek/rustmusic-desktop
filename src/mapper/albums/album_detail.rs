@@ -4,7 +4,6 @@
 use crate::helper::plural;
 use crate::models::albums::*;
 use crate::helper::library::genre_split::split_genres;
-use std::collections::HashMap;
 use crate::app::music_app::MusicApp;
 use karbon_ui::intl;
 use karbon_ui::intl::{t, t_with};
@@ -117,25 +116,10 @@ pub(crate) fn details(tracks: &[TrackListRow]) -> (Option<String>, Option<String
     for x in tracks {
         let Some(json) = x.tags.as_deref() else { continue };
         let Ok(fields) = serde_json::from_str::<serde_json::Value>(json) else { continue };
-        let custom: HashMap<String, String> = fields
-            .get("custom_tags")
-            .and_then(|v| v.as_array())
-            .map(|l| {
-                l.iter()
-                    .filter_map(|p| Some((p.get(0)?.as_str()?.to_uppercase(), p.get(1)?.as_str()?.to_string())))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let read = |k: &str| custom.get(k).filter(|v| !v.is_empty()).cloned();
+        // Ancien et nouveau nom d'un tag libre, toute casse (`tag_alias`).
+        let read = |k: &str| crate::helper::library::tag_alias::read(&fields, &format!("custom:{k}"));
         if label.is_none() {
-            label = fields
-                .get("publisher")
-                .and_then(|v| v.as_str())
-                .filter(|v| !v.is_empty())
-                .map(String::from)
-                .or_else(|| read("LABEL"))
-                .or_else(|| read("ORGANIZATION"))
-                .or_else(|| read("PUBLISHER"));
+            label = crate::helper::library::tag_alias::read(&fields, "publisher");
         }
         if date.is_none() {
             let year = fields.get("year").and_then(|v| v.as_str()).map(String::from);

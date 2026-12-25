@@ -26,7 +26,6 @@
                         <div class="flex opacity-60"><Icon icon="material-symbols:graphic-eq-rounded" width={17} /></div>
                     {/if}
                     <div class="flex-1 min-w-0 truncate">{radio_variant_label(v)}</div>
-                    {#if v.reduced_quality}<div class="text-[11px] text-amber-400">{t("radios.reduced_short")}</div>{/if}
                 </button>
             {/each}
         {/if}

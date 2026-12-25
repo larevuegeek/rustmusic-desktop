@@ -31,9 +31,9 @@ pub fn exclusive_possible() -> bool {
     }
 }
 
-/// Cookie PulseAudio de secours. Sans cookie, le client PulseAudio de CPAL en envoie
-/// un vide et PipeWire ferme la connexion : CPAL retombait sur ALSA « default », qui
-/// échoue en Flatpak (`snd_pcm_avail_delay` : I/O error) — pas de son. Le bac à sable
+/// Cookie PulseAudio de secours. Sans cookie, PipeWire peut fermer la connexion : la
+/// sortie retombe sur ALSA « default », qui échoue en Flatpak (`snd_pcm_avail_delay` :
+/// I/O error) — pas de son. Le bac à sable
 /// ne voit pas `~/.config/pulse/cookie` (et PipeWire seul n'en crée pas toujours).
 /// libpulse envoie alors 256 octets aléatoires, que le serveur accepte : l'identité
 /// vient du socket. À appeler au démarrage, avant tout appel audio.

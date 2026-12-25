@@ -16,7 +16,6 @@ pub struct RadioView {
     pub tags: String,
     pub codec: Option<String>,
     pub bitrate: Option<i64>,
-    pub reduced_quality: bool,
     pub position: i64,
     pub last_played_at: Option<String>,
     pub created_at: String,
@@ -48,6 +47,5 @@ pub struct RadioRecent {
     pub tags: String,
     pub codec: Option<String>,
     pub bitrate: Option<i64>,
-    pub reduced_quality: bool,
     pub played_at: String,
 }

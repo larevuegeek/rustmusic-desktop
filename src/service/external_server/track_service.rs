@@ -278,19 +278,14 @@ mod tests {
         assert!(audio_file(&pool, r"C:\Musique\a.mp3").await.is_none());
     }
 
-    // Essai réel : un morceau de la démo Navidrome, préparé puis décodé comme par le moteur (saut compris).
+    // Essai réel : un morceau de la démo Navidrome, préparé puis décodé par karbon-audio (saut compris).
     #[test]
     #[ignore = "réseau"]
     fn real_demo_song_plays_while_downloading() {
         use crate::core::subsonic::catalog::parse_song;
         use crate::core::subsonic::client::{Auth, Server};
         use crate::service::external_server::sync_service::song_path;
-        use symphonia::core::codecs::audio::AudioDecoderOptions;
-        use symphonia::core::formats::probe::Hint;
-        use symphonia::core::formats::{FormatOptions, SeekMode, SeekTo, TrackType};
-        use symphonia::core::io::MediaSourceStream;
-        use symphonia::core::meta::MetadataOptions;
-        use symphonia::core::units::Time;
+        use karbon_audio::decoder::{open_stream_decoder, DecoderOptions};
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         // Comme `main` : les téléchargements sont lancés sur le runtime de l'appli.
@@ -329,28 +324,20 @@ mod tests {
             (path, song.duration.unwrap_or(60.0))
         });
 
-        let (source, ext) = stream::open(Path::new(&path)).unwrap().unwrap();
-        let mut hint = Hint::new();
-        if let Some(ext) = ext {
-            hint.with_extension(&ext);
-        }
-        let mss = MediaSourceStream::new(source, Default::default());
-        let mut format = symphonia::default::get_probe().probe(&hint, mss, FormatOptions::default(), MetadataOptions::default()).unwrap();
-        let track = format.default_track(TrackType::Audio).unwrap().clone();
-        let params = track.codec_params.as_ref().unwrap().audio().unwrap().clone();
-        let mut decoder = crate::core::audio_player::codecs::codec_registry().make_audio_decoder(&params, &AudioDecoderOptions::default()).unwrap();
-        let rate = params.sample_rate.unwrap() as usize;
+        let input = stream::stream_input(Path::new(&path)).unwrap().unwrap();
+        println!("{:?}", input.kind);
+        let mut decoder = open_stream_decoder(input, DecoderOptions::default()).unwrap();
+        let spec = decoder.spec();
+        let rate = spec.sample_rate as usize;
+        println!("{spec:?}, durée {:?}", decoder.estimated_total_frames().map(|n| n as f64 / rate as f64));
         let mut frames = 0;
         while frames < rate * 3 {
-            let packet = format.next_packet().unwrap().unwrap();
-            frames += decoder.decode(&packet).unwrap().frames();
+            frames += decoder.next_block().unwrap().unwrap().frames;
         }
         println!("3 s décodées à {:?}", t0.elapsed());
         let target = duration * 0.7;
-        format.seek(SeekMode::Coarse, SeekTo::Time { time: Time::try_from_secs_f64(target).unwrap(), track_id: Some(track.id) }).unwrap();
-        decoder.reset();
-        let packet = format.next_packet().unwrap().unwrap();
-        decoder.decode(&packet).unwrap();
+        decoder.seek_near((target * rate as f64) as u64).unwrap();
+        assert!(decoder.next_block().unwrap().is_some_and(|b| b.frames > 0));
         println!("saut à {target:.0} s décodé à {:?}", t0.elapsed());
     }
 }

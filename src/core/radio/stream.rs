@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use reqwest::header::{HeaderMap, CONTENT_TYPE};
 
-use super::directory::{with_quality, RadioResult};
+use super::directory::RadioResult;
 use crate::core::podcast::fetch::{client, normalize_url};
 
 /// Une liste de lecture tient en quelques lignes ; au-delà, c'est le flux lui-même.
@@ -125,7 +125,7 @@ fn describe_hls(url: &str, text: &str, headers: &HeaderMap) -> RadioResult {
             r.bitrate = (v.bandwidth > 0).then_some((v.bandwidth / 1000) as u32);
         }
     }
-    with_quality(r)
+    r
 }
 
 fn describe(url: &str, headers: &HeaderMap, content_type: &str) -> RadioResult {
@@ -139,7 +139,7 @@ fn describe(url: &str, headers: &HeaderMap, content_type: &str) -> RadioResult {
         let n = n.to_ascii_lowercase();
         ![".mp3", ".aac", ".ogg", ".opus", ".m4a", ".flac"].iter().any(|e| n.ends_with(e))
     });
-    with_quality(RadioResult {
+    RadioResult {
         variants: Vec::new(),
         uuid: None,
         name: name.unwrap_or(host),
@@ -150,8 +150,7 @@ fn describe(url: &str, headers: &HeaderMap, content_type: &str) -> RadioResult {
         tags,
         codec: codec_of(content_type),
         bitrate,
-        reduced_quality: false,
-    })
+    }
 }
 
 #[cfg(test)]
@@ -186,7 +185,6 @@ mod tests {
         assert_eq!(r.tags, vec!["jazz", "soul"]);
         assert_eq!(r.bitrate, Some(128));
         assert_eq!(r.codec.as_deref(), Some("AAC+"));
-        assert!(r.reduced_quality);
         assert_eq!(describe("http://s.radio.test/live", &HeaderMap::new(), "audio/mpeg").name, "s.radio.test");
     }
 

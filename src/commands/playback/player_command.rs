@@ -1,21 +1,17 @@
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::app::AppHandle;
 
 use crate::core::audio_analyser::audio_analyser::AudioAnalyser;
-use crate::core::audio_player::audio_player::AudioPlayer;
 use crate::commands::playback::playback;
 use crate::entity::audio::audio_file::AudioFile;
-use crate::helper::error::app_error::ErrorCode;
 use crate::helper::files::reader::read_dir_deep;
 use crate::service::podcast::podcast_service;
 use crate::service::external_server::track_service;
 use crate::app::platform::app_state::AppState;
 
-pub static AUDIO_PLAYER: OnceLock<Arc<Mutex<AudioPlayer>>> = OnceLock::new();
 /// Dernière demande de lecture : une préparation d'épisode dépassée ne lance plus rien.
 static PLAY_REQUEST: AtomicU64 = AtomicU64::new(0);
 
@@ -130,10 +126,9 @@ pub async fn play_file_from(app_handle: AppHandle, path: String, start: Option<f
     }
     // Le « en cours » des serveurs part au début de l'écoute (`listen_started`), qui voit
     // aussi les morceaux enchaînés sans blanc.
-    // Vitesse : celle de l'émission pour un épisode (en sortie partagée), normale sinon ou vers un lecteur réseau.
+    // Vitesse : celle de l'émission pour un épisode, normale sinon ou vers un lecteur réseau.
     let speed = if whole { None } else { podcast_service::speed_for(&pool, &path_file).await };
-    crate::core::audio_player::output::set_shared_only(speed.is_some());
-    crate::core::audio_player::time_stretch::set_speed(speed.unwrap_or(1.0));
+    playback::set_speed(speed.unwrap_or(1.0));
     playback::play(app_handle, path_file, start).await;
 }
 

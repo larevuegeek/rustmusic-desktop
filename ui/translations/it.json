@@ -477,7 +477,7 @@
     "audio_devices_probed_title": "Capacità reali del DAC",
     "audio_devices_probed_hint": "Ottenute tramite probing WASAPI diretto — bit-perfect in modalità exclusive.",
     "audio_devices_probe_failed": "Probing WASAPI non disponibile",
-    "audio_devices_cpal_only": "Capacità dichiarate dal driver (possono includere resampling in modalità condivisa).",
+    "audio_devices_driver_only": "Capacità dichiarate dal driver (possono includere resampling in modalità condivisa).",
     "audio_devices_formats_exclusive": "Formati WASAPI exclusive",
     "audio_devices_sample_rates_exclusive": "Frequenze WASAPI exclusive",
     "audio_devices_windows_mix": "Formato predefinito di Windows",
@@ -489,10 +489,10 @@
     "audio_quality_auto": "Auto",
     "audio_quality_auto_hint": "Rilevamento",
     "audio_quality_auto_resolved": "Auto — attualmente {profile}.",
-    "audio_quality_high_desc": "Qualità massima — filtro DSD 2048 tap, resampler ad alta precisione.",
-    "audio_quality_medium_desc": "Equilibrato — filtro DSD 1024 tap, udibilmente identico per la maggior parte.",
-    "audio_quality_low_desc": "Compatibilità — filtro DSD 512 tap, uscita DSD a 44,1 kHz. Per VM / PC vecchi.",
-    "audio_quality_minimal_desc": "Modalità degradata — filtro DSD 256 tap, buffer 5s, uscita 44,1 kHz. Da usare se la riproduzione salta in modalità Compatibilità (qualità audio udibilmente ridotta).",
+    "audio_quality_high_desc": "Qualità massima: ricampionamento ad altissima precisione, con errore di calcolo intorno a −150 dB.",
+    "audio_quality_medium_desc": "Equilibrato: ricampionamento ad alta precisione (−135 dB), senza differenze udibili.",
+    "audio_quality_low_desc": "Compatibilità: calcolo alleggerito (−100 dB) e 15 s di musica in anticipo. Per VM / PC vecchi.",
+    "audio_quality_minimal_desc": "Modalità degradata: calcolo alleggerito, 20 s di musica in anticipo e buffer di uscita più lungo. Da usare se la riproduzione salta in modalità Compatibilità (pausa e volume rispondono con un leggero ritardo).",
     "render_mode": "Modalità di rendering",
     "render_mode_desc": "Accelerazione GPU o rendering software. Auto sceglie in base al computer; applicato al prossimo avvio.",
     "render_mode_auto": "Automatica",
@@ -637,6 +637,10 @@
     "wasapi_exclusive_warning": "In modalità esclusiva, RustMusic prende il controllo completo del dispositivo audio: nessunaltra applicazione (browser, gioco, notifiche di sistema) potrà emettere suono durante la riproduzione.",
     "dsd_dop": "DSD nativo (DoP)",
     "dsd_dop_desc": "Invia i file [[dsd|DSD]] intatti al DAC tramite [[dop|DoP]], senza conversione in [[pcm|PCM]]. Il volume si regola allora sul DAC o sull'amplificatore. Se il DAC non lo accetta, conversione automatica in PCM.",
+    "multichannel_dsd": "DSD multicanale",
+    "multichannel_dsd_desc": "Per il [[dsd|DSD]] multicanale (SACD 5.1) su un DAC stereo. «DSD stereo» riduce i canali a stereo e ricodifica in DSD: il DAC resta in DSD. «PCM» converte in [[pcm|PCM]], poi riduce a stereo.",
+    "multichannel_dsd_stereo": "DSD stereo",
+    "multichannel_dsd_pcm": "PCM",
     "release_output_on_pause": "Liberare la scheda audio in pausa",
     "release_output_on_pause_desc": "Dopo 15 s di pausa, l'uscita viene restituita al sistema, in modalità condivisa, esclusiva o DSD nativo: altre app possono usarla e il DAC può andare in standby. La riproduzione riprende dallo stesso punto, ma può richiedere qualche secondo per riaprire l'uscita.",
     "dsd_dop_warning": "Il DSD viene inviato così com'è al DAC (DoP), che lo decodifica in modo nativo. Il volume software è disattivato (bit-perfect): regola il volume sul tuo amplificatore/DAC. Se il DAC rifiuta il formato, viene automaticamente utilizzata la conversione PCM.",
@@ -791,7 +795,6 @@
     "output_exclusive_desc_linux": "RustMusic parla direttamente con il [[dac|DAC]] (ALSA hw:), senza PipeWire né PulseAudio, e lo imposta sulla frequenza di ogni brano: il suono arriva intatto, [[bit_perfect|bit-perfect]].",
     "output_exclusive_desc_macos": "RustMusic riserva il [[dac|DAC]] (hog mode) e lo imposta sulla frequenza di ogni brano: il suono arriva intatto, [[bit_perfect|bit-perfect]].",
     "output_exclusive_warning": "Durante la riproduzione, RustMusic riserva il dispositivo: browser, giochi e notifiche resteranno muti. Se il DAC rifiuta un formato, torna automaticamente alla modalità condivisa.",
-    "dsd_dop_needs_exclusive": "Richiede la modalità esclusiva.",
     "dac_test": "Prova il DAC",
     "dac_test_desc": "Verifica le frequenze accettate in modalità esclusiva da {device}.",
     "dac_test_none": "Scegli prima un'uscita.",
@@ -812,9 +815,9 @@
     "audio_quality_high_advice": "Consigliata su un PC desktop recente.",
     "audio_quality_medium_summary": "Qualità quasi identica, carico del processore ridotto.",
     "audio_quality_medium_advice": "Una buona scelta sul portatile.",
-    "audio_quality_low_summary": "Impostazioni prudenti per computer modesti; il DSD esce a 44,1 kHz.",
+    "audio_quality_low_summary": "Calcolo alleggerito e 15 s di musica in anticipo, per computer modesti.",
     "audio_quality_low_advice": "Se senti interruzioni.",
-    "audio_quality_minimal_summary": "Carico minimo, qualità udibilmente ridotta.",
+    "audio_quality_minimal_summary": "Calcolo alleggerito, 20 s di musica in anticipo; pausa e volume rispondono con un leggero ritardo.",
     "audio_quality_minimal_advice": "Solo per risolvere problemi, se Compatibilità scatta ancora.",
     "replay_gain_hint": "Uniforma il volume in base ai tag dei file",
     "replay_gain_off_summary": "Nessuna correzione: ogni file suona al livello del suo mastering.",
@@ -1058,7 +1061,7 @@
     "copy_all": "Copia dettagli",
     "channels_mono": "Mono",
     "channels_stereo": "Stereo",
-    "dsd_filter": "Filtro Blackman-Harris {taps} tap",
+    "dsd_filter": "Filtro Blackman, {taps} coefficienti",
     "badge_bit_perfect": "Bit-perfect",
     "badge_resampled": "DSP",
     "badge_dsd_pcm": "DSD→PCM",
@@ -1076,11 +1079,12 @@
     "badge_exclusive": "Esclusivo",
     "exclusive_desc": "Il DAC è in modalità esclusiva, ma il volume software, il Replay Gain o la profondità di uscita modificano i campioni. Per il bit-perfect: volume al 100 %, Replay Gain disattivato.",
     "learn": "Capire la catena audio",
-    "fallback_format_refuse": "Il DAC rifiuta questo formato in modalità esclusiva: riproduzione in modalità condivisa.",
-    "fallback_appareil_occupe": "Un'altra app sta usando il DAC: riproduzione in modalità condivisa.",
-    "fallback_appareil_introuvable": "Nessun accesso diretto a questa uscita: riproduzione in modalità condivisa. Scegli il DAC stesso nell'elenco delle uscite.",
-    "fallback_indisponible": "Impossibile aprire la modalità esclusiva: riproduzione in modalità condivisa.",
-    "fallback_dop_refuse": "Il DAC non accetta il DSD nativo (DoP): il DSD viene convertito in PCM.",
+    "fallback_format_refused": "Il DAC rifiuta questo formato in modalità esclusiva: riproduzione in modalità condivisa.",
+    "fallback_device_busy": "Un'altra app sta usando il DAC: riproduzione in modalità condivisa.",
+    "fallback_no_direct_access": "Nessun accesso diretto a questa uscita: riproduzione in modalità condivisa. Scegli il DAC stesso nell'elenco delle uscite.",
+    "fallback_unavailable": "Impossibile aprire la modalità esclusiva: riproduzione in modalità condivisa.",
+    "fallback_dop_refused": "Il DAC non accetta il DSD nativo (DoP): il DSD viene convertito in PCM.",
+    "fallback_device_missing": "L'uscita scelta non è stata trovata: riproduzione sull'uscita predefinita.",
     "fallback_rate": "Il DAC non accetta {source} in modalità esclusiva: il suono viene convertito in {output}."
   },
   "feedback": {
@@ -1444,6 +1448,7 @@
     "file_many": "file",
     "already_numbered": "Già numerati in quest'ordine",
     "numbered": "Brani numerati da 1 a {n}",
+    "cover_ready": "Copertina applicata alla selezione",
     "cleaned": "Pulizia: {n} valori corretti",
     "completed": "{v} valori aggiunti al laboratorio · {n} · ricordati di «Scrivi»",
     "album_artist_filled": "Artista dell'album «{v}» impostato su {n}",
@@ -2437,7 +2442,8 @@
     },
     "title": "Titolo",
     "track_number": "N. traccia",
-    "year": "Anno"
+    "year": "Anno",
+    "yes": "Sì"
   },
   "playlist_icons": {
     "cloud": "Nuvola",
@@ -2782,7 +2788,7 @@
     "exclusive": {
       "name": "Modalità esclusiva",
       "short": "RustMusic parla direttamente con il DAC, senza il mixer del sistema. Le altre app restano senza suono durante la riproduzione.",
-      "long": "In modalità esclusiva (WASAPI su Windows, ALSA hw: su Linux, hog mode su macOS), RustMusic riserva il [[dac|DAC]] e lo imposta sulla frequenza di ogni brano. È la condizione per il [[bit_perfect|bit-perfect]] e il [[dsd|DSD]] nativo. In cambio, browser, giochi e notifiche restano muti finché RustMusic suona. Se il DAC rifiuta un formato, RustMusic torna alla [[shared|modalità condivisa]] e lo segnala nel dettaglio della catena audio."
+      "long": "In modalità esclusiva (WASAPI su Windows, ALSA hw: su Linux, hog mode su macOS), RustMusic riserva il [[dac|DAC]] e lo imposta sulla frequenza di ogni brano. È la condizione per il [[bit_perfect|bit-perfect]]. In cambio, browser, giochi e notifiche restano muti finché RustMusic suona. Se il DAC rifiuta un formato, RustMusic torna alla [[shared|modalità condivisa]] e lo segnala nel dettaglio della catena audio. Il [[dsd|DSD]] nativo non richiede questa modalità: RustMusic riserva il DAC da sé per la durata di un brano DSD."
     },
     "resampling": {
       "name": "Ricampionamento",
@@ -2822,7 +2828,7 @@
     "modes_title": "Condivisa o esclusiva?",
     "modes_hint": "Due buone scelte, per due usi",
     "mode_shared_for": "Per ascoltare senza rinunciare ai suoni del computer: video, chiamate, notifiche. La qualità resta eccellente; la frequenza può essere convertita lungo il percorso.",
-    "mode_exclusive_for": "Per un suono identico al file, o per il DSD nativo, meglio con un DAC esterno. Le altre app restano mute durante la riproduzione.",
+    "mode_exclusive_for": "Per un suono identico al file, meglio con un DAC esterno. Le altre app restano mute durante la riproduzione.",
     "modes_action": "Regola l'uscita",
     "badges_title": "Il badge del lettore",
     "badges_hint": "Cosa dice, in basso nel lettore",
@@ -2843,7 +2849,7 @@
     "mode_shared_pro2": "Funziona con qualsiasi uscita",
     "mode_shared_con1": "La frequenza può essere convertita, spesso a 48 kHz",
     "mode_exclusive_pro1": "Suono identico al file, bit‑perfect",
-    "mode_exclusive_pro2": "Frequenza originale e DSD nativo",
+    "mode_exclusive_pro2": "Frequenza originale di ogni brano",
     "mode_exclusive_con1": "Le altre app restano mute durante la riproduzione",
     "mode_exclusive_con2": "Il DAC deve accettare il formato, altrimenti torna alla condivisa"
   },
@@ -3307,6 +3313,22 @@
       "native_ui": {
         "title": "Un'interfaccia completamente nativa",
         "text": "RustMusic non funziona più dentro un browser web integrato: l'interfaccia è disegnata direttamente dalla scheda grafica. Lo scorrimento resta fluido anche nelle librerie molto grandi, tutto gira in un unico processo e l'aspetto che conosci non cambia."
+      },
+      "audio_engine": {
+        "title": "Un nuovo motore audio",
+        "text": "RustMusic ora riproduce la musica con un motore proprio, scritto per lui da cima a fondo: decodifica, tag e uscita audio. La riproduzione resta bit-perfect, e cambiare uscita a metà brano ha effetto subito, senza perdere il punto."
+      },
+      "dsd_everywhere": {
+        "title": "Il DSD diventa più semplice",
+        "text": "Il DSD nativo non richiede più la modalità esclusiva, e il DAC resta in DSD da un brano all'altro. Per un DSD multicanale su un DAC stereo, scegli tra DSD stereo e PCM. Con AirPlay, il DSD viene convertito invece di essere rifiutato."
+      },
+      "more_formats": {
+        "title": "Ancora più formati",
+        "text": "APE, WavPack, TTA, Musepack, WMA, DTS e AC-3 entrano nella tua libreria: importati, riprodotti e ordinati per qualità, con tag modificabili. Analizza le tue cartelle per aggiungerli. I lettori di rete li ricevono convertiti in WAV."
+      },
+      "aac_plus": {
+        "title": "Radio e podcast in piena qualità",
+        "text": "I flussi AAC+, molto comuni nelle radio, vengono ora riprodotti per intero, alti compresi. Quando una stazione offre più flussi, RustMusic sceglie il bitrate più alto. E la velocità dei podcast funziona anche in modalità esclusiva."
       }
     }
   },
@@ -3350,7 +3372,6 @@
     "website": "Sito della stazione",
     "copy_stream": "Copia l'indirizzo del flusso",
     "stream_copied": "Indirizzo del flusso copiato",
-    "reduced_quality": "Qualità ridotta: questo flusso AAC+ suona ovattato",
     "genre_all": "Tutte",
     "genre_news": "Notizie",
     "genre_pop": "Pop",
@@ -3371,7 +3392,6 @@
     "error_play": "Impossibile riprodurre la stazione",
     "prev_favorite": "Stazione preferita precedente",
     "next_favorite": "Stazione preferita successiva",
-    "reduced_short": "attutito",
     "titles": "Passati in onda",
     "titles_hint": "Gli ultimi brani ascoltati sulle tue radio.",
     "titles_clear": "Cancella",
@@ -3762,7 +3782,11 @@
     "not_a_stream": "Questo indirizzo non è un flusso audio.",
     "no_player_chosen": "Nessun lettore di rete scelto.",
     "player_unsupported_format": "Questo lettore di rete non riproduce questo formato di file.",
-    "airplay_no_dsd": "Il DSD non è ancora supportato con AirPlay.",
+    "airplay_unreachable": "Il dispositivo AirPlay non risponde: controlla che sia acceso e sulla stessa rete.",
+    "airplay_busy": "Il dispositivo AirPlay è già in uso da un altro apparecchio.",
+    "airplay_password": "Il dispositivo AirPlay chiede una password che RustMusic non può ancora fornire.",
+    "airplay_refused": "Il dispositivo AirPlay ha rifiutato la riproduzione.",
+    "airplay_lost": "La connessione al dispositivo AirPlay si è interrotta.",
     "no_amp": "Nessun amplificatore è controllato.",
     "service_busy": "Il servizio è sovraccarico: riprova tra un istante.",
     "bad_id": "Questo identificativo non è valido.",

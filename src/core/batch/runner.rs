@@ -14,7 +14,7 @@
 //!
 //! **L'annulation est constatée entre deux fichiers, jamais pendant.** Couper
 //! une écriture atomique en cours laisserait un fichier temporaire orphelin à
-//! côté du morceau — précisément ce que `atomic_write` existe pour éviter.
+//! côté du morceau — précisément ce que l'écriture atomique de karbon-audio évite.
 //!
 //! **Le compte rendu est produit dans tous les cas**, y compris après une
 //! annulation. Un lot interrompu doit dire ce qu'il a déjà fait : sans ça,

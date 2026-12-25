@@ -8,9 +8,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
+use karbon_audio::decoder::{StreamInput, StreamKind};
 use reqwest::header::RANGE;
 use reqwest::StatusCode;
-use symphonia::core::io::MediaSource;
 use tokio::io::AsyncWriteExt;
 
 use crate::core::remote::proxy::ProxyHeaders;
@@ -385,6 +385,11 @@ pub fn reader(path: &Path) -> Option<io::Result<GrowingFile>> {
     Some(GrowingFile::open(dl))
 }
 
+/// Entrée karbon-audio du fichier qui arrive, ou `None` s'il n'est pas en téléchargement.
+pub fn stream_input(path: &Path) -> Option<io::Result<StreamInput>> {
+    reader(path).map(|growing| growing.map(GrowingFile::into_input))
+}
+
 /// Fichier lu pendant qu'il s'écrit : une lecture au-delà de ce qui est arrivé attend la suite.
 pub struct GrowingFile {
     dl: Arc<Download>,
@@ -397,6 +402,17 @@ impl GrowingFile {
         // Fini entre-temps : le `.part` est devenu le fichier définitif.
         let file = File::open(&dl.part).or_else(|_| File::open(&dl.path))?;
         Ok(Self { dl, file, pos: 0 })
+    }
+
+    /// Taille annoncée, sinon estimée : le décodeur en déduit la durée d'un MP3 sans index.
+    pub fn expected_len(&self) -> Option<u64> {
+        self.dl.expected_len()
+    }
+
+    /// Fichier progressif pour karbon-audio, reconnu sur ses premiers octets.
+    pub fn into_input(self) -> StreamInput {
+        let len = self.expected_len();
+        StreamInput { reader: Box::new(self), kind: StreamKind::Progressive { len }, format: None }
     }
 
     /// Octets lisibles à partir de `pos`, en attendant s'il le faut ; 0 à la fin réelle.
@@ -488,17 +504,6 @@ impl Seek for GrowingFile {
     }
 }
 
-impl MediaSource for GrowingFile {
-    fn is_seekable(&self) -> bool {
-        true
-    }
-
-    /// Taille annoncée : le décodeur en déduit la durée d'un MP3 sans index.
-    fn byte_len(&self) -> Option<u64> {
-        self.dl.expected_len()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -548,7 +553,7 @@ mod tests {
         r.read_to_end(&mut out).unwrap();
         writer.join().unwrap();
         assert_eq!(out, b"abcdef");
-        assert_eq!(r.byte_len(), Some(6));
+        assert_eq!(r.expected_len(), Some(6));
     }
 
     #[test]
@@ -615,17 +620,12 @@ mod tests {
         assert!(long.file_stem().unwrap().to_string_lossy().chars().count() <= MAX_NAME);
     }
 
-    /// Vrai épisode décodé pendant qu'il arrive, avec un saut loin devant :
+    /// Vrai épisode décodé par karbon-audio pendant qu'il arrive, avec un saut loin devant :
     /// `cargo test --lib real_episode -- --ignored --nocapture`.
     #[test]
     #[ignore = "réseau"]
     fn real_episode_plays_while_downloading() {
-        use symphonia::core::codecs::audio::AudioDecoderOptions;
-        use symphonia::core::formats::probe::Hint;
-        use symphonia::core::formats::{FormatOptions, SeekMode, SeekTo, TrackType};
-        use symphonia::core::io::MediaSourceStream;
-        use symphonia::core::meta::MetadataOptions;
-        use symphonia::core::units::Time;
+        use karbon_audio::decoder::{open_stream_decoder, DecoderOptions};
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         // Comme `main` : les téléchargements sont lancés sur le runtime de l'appli.
@@ -646,32 +646,24 @@ mod tests {
         dl.wait_for(384 * 1024, Duration::from_secs(30)).unwrap();
         println!("prêt à lire en {:?} ({:?} octets annoncés)", t0.elapsed(), dl.progress().1);
 
-        let source = reader(&path).expect("en téléchargement").unwrap();
-        let mut hint = Hint::new();
-        hint.with_extension(path.extension().unwrap().to_str().unwrap());
-        let mss = MediaSourceStream::new(Box::new(source), Default::default());
-        let mut format = symphonia::default::get_probe().probe(&hint, mss, FormatOptions::default(), MetadataOptions::default()).unwrap();
+        let input = stream_input(&path).expect("en téléchargement").unwrap();
+        let mut decoder = open_stream_decoder(input, DecoderOptions::default()).unwrap();
         println!("analyse finie à {:?} ({} Ko reçus sur {:?})", t0.elapsed(), dl.progress().0 / 1024, dl.progress().1.map(|t| t / 1024));
-        let track = format.default_track(TrackType::Audio).unwrap().clone();
-        let params = track.codec_params.as_ref().unwrap().audio().unwrap().clone();
-        let mut decoder = symphonia::default::get_codecs().make_audio_decoder(&params, &AudioDecoderOptions::default()).unwrap();
-        let rate = params.sample_rate.unwrap() as f64;
-        let duration = track.num_frames.map(|n| n as f64 / rate);
-        println!("durée du conteneur : {duration:?} s, du flux : {:?} s", ep.duration);
+        let spec = decoder.spec();
+        let rate = f64::from(spec.sample_rate);
+        let duration = decoder.estimated_total_frames().map(|n| n as f64 / rate);
+        println!("{spec:?}, durée du conteneur : {duration:?} s, du flux : {:?} s", ep.duration);
 
         let mut frames = 0usize;
         while frames < (rate as usize) * 5 {
-            let packet = format.next_packet().unwrap().unwrap();
-            frames += decoder.decode(&packet).unwrap().frames();
+            frames += decoder.next_block().unwrap().unwrap().frames;
         }
         println!("5 s décodées à {:?}", t0.elapsed());
 
         let target = ep.duration.unwrap_or(600) as f64 * 0.6;
-        format.seek(SeekMode::Coarse, SeekTo::Time { time: Time::try_from_secs_f64(target).unwrap(), track_id: Some(track.id) }).unwrap();
-        decoder.reset();
-        let packet = format.next_packet().unwrap().unwrap();
-        decoder.decode(&packet).unwrap();
-        println!("saut à {target:.0} s décodé à {:?} ({} Ko reçus)", t0.elapsed(), dl.progress().0 / 1024);
+        let reached = decoder.seek_near((target * rate) as u64).unwrap();
+        assert!(decoder.next_block().unwrap().is_some_and(|b| b.frames > 0));
+        println!("saut à {target:.0} s ({:.1} s atteintes) décodé à {:?} ({} Ko reçus)", reached as f64 / rate, t0.elapsed(), dl.progress().0 / 1024);
     }
 
     fn tempfile_dir(name: &str) -> PathBuf {

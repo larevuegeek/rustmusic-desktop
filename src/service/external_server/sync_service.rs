@@ -60,6 +60,14 @@ pub(crate) fn audio_format(suffix: Option<&str>) -> AudioFormat {
         "wav" => AudioFormat::WAV,
         "dsf" => AudioFormat::DSF,
         "dff" => AudioFormat::DFF,
+        "ape" => AudioFormat::APE,
+        "wv" => AudioFormat::WavPack,
+        "tta" => AudioFormat::TTA,
+        "mpc" => AudioFormat::Musepack,
+        "wma" | "asf" => AudioFormat::WMA,
+        "dts" => AudioFormat::DTS,
+        "ac3" => AudioFormat::AC3,
+        "eac3" | "ec3" => AudioFormat::EAC3,
         _ => AudioFormat::Unknown,
     }
 }
@@ -472,7 +480,7 @@ mod tests {
         assert_eq!(paths.len(), total);
         for path in paths.iter().take(3) {
             prepare(&pool, Path::new(path), Wait::Whole).await.unwrap();
-            let (_, ext) = crate::core::subsonic::stream::open(Path::new(path)).unwrap().unwrap();
+            let ext = crate::core::subsonic::stream::cached(Path::new(path)).and_then(|f| f.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
             println!("RustMusic Server : {path} prêt ({ext:?})");
         }
 
@@ -535,7 +543,7 @@ mod tests {
         let paths: Vec<String> = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ?").bind(lib.id).fetch_all(&pool).await.unwrap();
         for path in &paths {
             prepare(&pool, Path::new(path), Wait::Whole).await.unwrap();
-            let (_, ext) = crate::core::subsonic::stream::open(Path::new(path)).unwrap().unwrap();
+            let ext = crate::core::subsonic::stream::cached(Path::new(path)).and_then(|f| f.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
             println!("Emby {:?} : {path} prêt ({ext:?})", info.version);
         }
         assert_eq!(paths.len() as u64, total as u64);
@@ -614,13 +622,13 @@ mod tests {
         server.favorite_songs(&folder.id).await.unwrap();
         let path: String = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? LIMIT 1").bind(lib.id).fetch_one(&pool).await.unwrap();
         prepare(&pool, Path::new(&path), Wait::Whole).await.unwrap();
-        let (_, ext) = crate::core::subsonic::stream::open(Path::new(&path)).unwrap().unwrap();
+        let ext = crate::core::subsonic::stream::cached(Path::new(&path)).and_then(|f| f.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
         println!("{total} morceaux ; {path} prêt ({ext:?})");
         // Transcodé par le serveur : un autre morceau, en MP3 192.
         ServerRepository::set_transcode(&pool, sid, Some(("mp3", 192))).await.unwrap();
         let other: String = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? AND path <> ? LIMIT 1").bind(lib.id).bind(&path).fetch_one(&pool).await.unwrap();
         prepare(&pool, Path::new(&other), Wait::Whole).await.unwrap();
-        let (_, ext) = crate::core::subsonic::stream::open(Path::new(&other)).unwrap().unwrap();
+        let ext = crate::core::subsonic::stream::cached(Path::new(&other)).and_then(|f| f.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
         assert_eq!(ext.as_deref(), Some("mp3"));
     }
 
@@ -654,7 +662,7 @@ mod tests {
         assert!(total > 0);
         let path: String = sqlx::query_scalar("SELECT path FROM library_files WHERE library_id = ? AND lower(extension) <> 'dsf' LIMIT 1").bind(lib.id).fetch_one(&pool).await.unwrap();
         prepare(&pool, Path::new(&path), Wait::Start).await.unwrap();
-        let (_, ext) = crate::core::subsonic::stream::open(Path::new(&path)).unwrap().unwrap();
+        let ext = crate::core::subsonic::stream::cached(Path::new(&path)).and_then(|f| f.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
         println!("{path} prêt ({ext:?})");
         assert_ne!(ext.as_deref(), Some("mp3"), "fichier d'origine, pas de transcodage");
     }

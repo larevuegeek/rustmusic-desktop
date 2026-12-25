@@ -268,15 +268,21 @@ fn number_value(value: &Option<Value>) -> Result<f64, String> {
 fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
     let field = field::resolve(&rule.field)
         .ok_or_else(|| format!("unknown field: {}", rule.field))?;
+    let mut values = Vec::new();
+    let sql = rule_body(rule, &field.sql, &mut values)?;
 
-    // Le tag éventuel se lie AVANT la valeur : c'est l'ordre des `?` dans
-    // l'expression finale, et l'inverser ferait chercher le tag nommé « 4 ».
-    let tag_name = field.bind.clone();
+    // Le tag se lie une fois par apparition de l'expression, AVANT les valeurs : c'est
+    // l'ordre des `?`, et l'inverser ferait chercher le tag nommé « 4 ».
     if let Some(name) = field.bind {
-        binds.push(Bind::Text(name));
+        let times = sql.matches(field.sql.as_str()).count();
+        binds.extend(std::iter::repeat_n(Bind::Text(name), times));
     }
+    binds.extend(values);
+    Ok(sql)
+}
 
-    let e = &field.sql;
+/// La condition d'une règle sur l'expression `e` ; toute apparition de `e` précède les `?` des valeurs.
+fn rule_body(rule: &Rule, e: &str, binds: &mut Vec<Bind>) -> Result<String, String> {
     use Op::*;
 
     let sql = match rule.op {
@@ -383,11 +389,7 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
             // L'expression du champ est nommée `v` dans la sous-requête, et
             // c'est cet alias qu'on filtre, groupe et trie. Sans lui, elle
             // serait recopiée cinq fois — et un champ de tag porte un `?`, donc
-            // il faudrait cinq liaisons dans le bon ordre. Une seule répétition
-            // demande une seule liaison supplémentaire, celle de l'intérieur.
-            if let Some(name) = tag_name {
-                binds.push(Bind::Text(name));
-            }
+            // il faudrait cinq liaisons. Elle paraît deux fois : deux liaisons.
             binds.push(Bind::Number(n));
 
             format!(
@@ -452,8 +454,9 @@ pub fn build_order(limit: &Option<Limit>, seed: u32) -> Result<(String, Vec<Bind
         } else {
             let field = field::resolve(key)
                 .ok_or_else(|| format!("unknown sort field: {key}"))?;
+            // L'expression paraît deux fois : son tag se lie deux fois.
             if let Some(name) = field.bind {
-                binds.push(Bind::Text(name));
+                binds.extend([Bind::Text(name.clone()), Bind::Text(name)]);
             }
             // Les vides en dernier quel que soit le sens : c'est ce qu'on veut
             // en triant, et l'inverse n'apprend rien.
@@ -589,7 +592,7 @@ mod tests {
         let q = build_where(&r).unwrap();
         assert_eq!(
             q.binds,
-            vec![Bind::Text("Label".into()), Bind::Text("sub pop".into())]
+            vec![Bind::Text("LABEL".into()), Bind::Text("sub pop".into())]
         );
     }
 

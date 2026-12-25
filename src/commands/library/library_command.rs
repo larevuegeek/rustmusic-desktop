@@ -901,23 +901,10 @@ pub struct PaginatedTracks {
 /// mémoire n'aurait rangé que les cent lignes déjà chargées, en donnant au
 /// résultat l'apparence d'un tri complet.
 fn resolve_sort(sort_by: Option<&str>) -> (String, Option<String>) {
-    // Tag libre : la valeur se cherche dans la liste de paires.
-    if let Some(name) = sort_by.and_then(|s| s.strip_prefix("tag:custom:")) {
-        return (
-            "(SELECT json_extract(je.value, '$[1]') \
-              FROM json_each(json_extract(lt.tags, '$.custom_tags')) je \
-              WHERE json_extract(je.value, '$[0]') = ? LIMIT 1) COLLATE NOCASE"
-                .to_string(),
-            Some(name.to_string()),
-        );
-    }
-
-    // Champ nommé de la structure de tags.
-    if let Some(field) = sort_by.and_then(|s| s.strip_prefix("tag:")) {
-        return (
-            "json_extract(lt.tags, ?) COLLATE NOCASE".to_string(),
-            Some(format!("$.{field}")),
-        );
+    // Tag libre ou champ de tags ; ancien et nouveau nom, toute casse (`tag_alias`).
+    if let Some(tag) = sort_by.and_then(|s| s.strip_prefix("tag:")) {
+        let (sql, bind) = crate::helper::library::tag_alias::sql_value(tag);
+        return (format!("{sql} COLLATE NOCASE"), Some(bind));
     }
 
     // Colonnes de la bibliothèque. La liste est close : tout ce qui n'y figure
@@ -1644,14 +1631,25 @@ pub async fn get_library_tag_keys(
         .await
         .map_err(AppError::from)?;
 
-    let mut effective: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    Ok(tag_candidates(lines.iter().filter_map(|raw| raw.as_deref())))
+}
 
-    for raw in lines {
-        let Some(json) = raw else { continue };
-        let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) else {
+/// Les tags des pistes (JSON), comptés une fois par piste ; un ancien nom de tag libre et
+/// son équivalent relu (même nom, autre casse, champ dédié) ne font qu'une clé.
+fn tag_candidates<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<TagColumnCandidate> {
+    use crate::helper::library::tag_alias;
+    use std::collections::{HashMap, HashSet};
+
+    let mut effective: HashMap<String, i64> = HashMap::new();
+    // Graphies rencontrées d'un tag libre inconnu de `tag_alias`, pour afficher la plus courante.
+    let mut spellings: HashMap<String, HashMap<String, i64>> = HashMap::new();
+
+    for json in lines {
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
             continue;
         };
         let Some(object) = value.as_object() else { continue };
+        let mut seen: HashSet<String> = HashSet::new();
 
         for (key, val) in object {
             match key.as_str() {
@@ -1659,39 +1657,49 @@ pub async fn get_library_tag_keys(
                 // les tags libres sont dépouillés juste en dessous.
                 "attached_images" => continue,
                 "custom_tags" => {
-                    if let Some(pairs) = val.as_array() {
-                        for pair in pairs {
-                            let Some(pair) = pair.as_array() else { continue };
-                            let (Some(k), Some(v)) = (pair.first(), pair.get(1)) else {
-                                continue;
-                            };
-                            if let (Some(k), Some(v)) = (k.as_str(), v.as_str()) {
-                                if !v.trim().is_empty() {
-                                    *effective.entry(format!("custom:{k}")).or_insert(0) += 1;
-                                }
-                            }
+                    let pairs = val.as_array().into_iter().flatten().filter_map(|pair| pair.as_array());
+                    for pair in pairs {
+                        let (Some(k), Some(v)) = (pair.first().and_then(|k| k.as_str()), pair.get(1).and_then(|v| v.as_str())) else {
+                            continue;
+                        };
+                        // « TXXX » nu : valeurs de la 0.5 sans leur nom, rien à proposer.
+                        if v.trim().is_empty() || tag_alias::canonical(k) == "TXXX" {
+                            continue;
                         }
+                        let custom = format!("custom:{k}");
+                        let proposal = tag_alias::proposal_key(&custom);
+                        if let tag_alias::TagRef::Custom { names: [], .. } = tag_alias::lookup(&custom) {
+                            *spellings.entry(proposal.clone()).or_default().entry(k.to_string()).or_insert(0) += 1;
+                        }
+                        seen.insert(proposal);
                     }
                 }
                 _ => {
                     if is_filled(val) {
-                        *effective.entry(key.clone()).or_insert(0) += 1;
+                        seen.insert(tag_alias::proposal_key(key));
                     }
                 }
             }
+        }
+        for key in seen {
+            *effective.entry(key).or_insert(0) += 1;
         }
     }
 
     let mut output: Vec<TagColumnCandidate> = effective
         .into_iter()
-        .map(|(key, filled)| TagColumnCandidate { key, filled })
+        .map(|(key, filled)| {
+            // Tag libre inconnu : sa graphie la plus courante, l'alphabet départage.
+            let shown = spellings.get(&key).and_then(|s| s.iter().max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))).map(|(k, _)| format!("custom:{k}"));
+            TagColumnCandidate { key: shown.unwrap_or(key), filled }
+        })
         .collect();
 
     // Les plus répandus d'abord ; à effectif égal, l'ordre alphabétique, pour
     // que deux appels successifs rendent la même liste.
     output.sort_by(|a, b| b.filled.cmp(&a.filled).then_with(|| a.key.cmp(&b.key)));
 
-    Ok(output)
+    output
 }
 
 /// Un tag vaut d'être proposé s'il porte autre chose que du vide.
@@ -1896,7 +1904,7 @@ mod tests_sort {
     fn a_free_tag_goes_out_as_a_bound_value() {
         let (expr, bind) = resolve_sort(Some("tag:custom:Label"));
         assert!(expr.contains("json_each"), "expression : {expr}");
-        assert_eq!(bind.as_deref(), Some("Label"));
+        assert_eq!(bind.as_deref(), Some("LABEL"));
     }
 
     #[test]
@@ -1914,16 +1922,46 @@ mod tests_sort {
         for name in bad {
             for key in [format!("tag:custom:{name}"), format!("tag:{name}")] {
                 let (expr, bind) = resolve_sort(Some(&key));
+                let upper = name.to_ascii_uppercase();
                 assert!(
-                    !expr.contains(name),
+                    !expr.to_ascii_uppercase().contains(&upper),
                     "le nom a fuité dans l'expression : {expr}"
                 );
                 assert!(bind.is_some(), "le nom doit partir en liaison : {key}");
                 assert!(
-                    bind.as_deref().unwrap().contains(name),
+                    bind.as_deref().unwrap().to_ascii_uppercase().contains(&upper),
                     "le nom doit être porté par la liaison"
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_tag_candidates {
+    use super::tag_candidates;
+
+    #[test]
+    fn old_and_reread_names_are_proposed_once() {
+        let lines = [
+            // 0.5 : clés brutes de symphonia.
+            r#"{"custom_tags":[["TPUB","Sub Pop"],["TSOP","Nirvana"],["Asin","B1"]]}"#,
+            r#"{"custom_tags":[["LABEL","Motown"],["ORGANIZATION","Motown"]]}"#,
+            // 0.6 : champ dédié et noms de karbon-audio.
+            r#"{"publisher":"Sub Pop","custom_tags":[["ARTISTSORT","Nirvana"],["ASIN","B2"],["ASIN","B3"]]}"#,
+            r#"{"publisher":"Motown","custom_tags":[["Label","Motown"],["asin","B4"]]}"#,
+        ];
+        let found: Vec<(String, i64)> = tag_candidates(lines.into_iter()).into_iter().map(|c| (c.key, c.filled)).collect();
+        assert_eq!(
+            found,
+            [("publisher".to_string(), 4), ("custom:ASIN".to_string(), 3), ("custom:ARTISTSORT".to_string(), 2)],
+        );
+    }
+
+    #[test]
+    fn a_bare_txxx_of_0_5_is_not_proposed() {
+        let lines = [r#"{"custom_tags":[["TXXX","-3.2 dB"],["txxx","x"],["MOOD_X","calme"]]}"#];
+        let found: Vec<String> = tag_candidates(lines.into_iter()).into_iter().map(|c| c.key).collect();
+        assert_eq!(found, ["custom:MOOD_X"]);
     }
 }

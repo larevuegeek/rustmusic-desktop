@@ -494,10 +494,10 @@ pub async fn speed_for(pool: &SqlitePool, path: &Path) -> Option<f32> {
 
 /// Nouvelle vitesse pour l'épisode en cours : appliquée tout de suite, retenue pour son émission.
 pub async fn set_speed(pool: &SqlitePool, path: &Path, speed: f32) -> Result<(), AppError> {
-    crate::core::audio_player::time_stretch::set_speed(speed);
+    crate::commands::playback::playback::set_speed(speed);
     let Some(id) = episode_by_path(pool, path).await else { return Ok(()) };
     if let Some((podcast_id, _)) = PodcastRepository::speed_of_episode(pool, id).await? {
-        let speed = crate::core::audio_player::time_stretch::speed();
+        let speed = crate::commands::playback::playback::speed();
         PodcastRepository::set_speed(pool, podcast_id, speed as f64).await?;
     }
     Ok(())

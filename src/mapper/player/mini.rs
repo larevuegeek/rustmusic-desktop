@@ -169,13 +169,7 @@ impl MusicApp {
 
     /// En DSD natif, le volume se règle sur le DAC.
     pub fn mini_dop(&self) -> bool {
-        self.data
-            .player
-            .pipeline
-            .as_ref()
-            .and_then(|p| p.get("backend"))
-            .and_then(|v| v.as_str())
-            .is_some_and(|b| b.ends_with("DoP"))
+        self.data.player.pipeline.as_ref().is_some_and(crate::mapper::player::pipeline::is_dop)
     }
 
     /// Le morceau chargé est aimé.

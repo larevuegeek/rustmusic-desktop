@@ -161,9 +161,11 @@ impl LibraryAlbumRepository {
     /// 224 plutôt que 256 : un MP3 V0 (VBR, 220 à 260 kbit/s) reste en haute qualité.
     pub(crate) const TRACK_QUALITY_RANK: &str = "(CASE
                 WHEN lc.bits_per_sample = 1 OR UPPER(lc.audio_format) IN ('DSF', 'DFF') THEN 6
-                WHEN UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'WAVPACK', 'TTA')
+                WHEN (UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'WAVPACK', 'TTA')
+                      OR (UPPER(lc.audio_format) IN ('WMA', 'DTS') AND lc.bits_per_sample > 0))
                      AND (lc.bits_per_sample > 16 OR COALESCE(lt.sample_rate, lc.sample_rate) > 48000) THEN 5
-                WHEN UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'WAVPACK', 'TTA') THEN 4
+                WHEN (UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'WAVPACK', 'TTA')
+                      OR (UPPER(lc.audio_format) IN ('WMA', 'DTS') AND lc.bits_per_sample > 0)) THEN 4
                 WHEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) >= 224 THEN 3
                 WHEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) > 0 THEN 2
             END)";

@@ -1,22 +1,20 @@
+//! Analyse d'un fichier (propriétés, tags, pochettes) sur karbon-audio.
+//! Même interface que l'analyseur Symphonia de la 0.5 : les appelants n'ont pas changé.
+
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use crate::core::audio_metadata::extractor::extractor as audio_metadata_extractor;
 use crate::entity::audio::audio_file::{AudioFile, AudioFormat};
 use crate::entity::audio::audio_tags::{AttachedImage, AudioTags, ImageType};
 use crate::helper::string::string::normalize_year;
 use base64::engine::general_purpose;
 use base64::Engine;
-use symphonia::core::codecs::audio::{well_known as codec_ids, AudioCodecId};
-use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::{
-    MetadataOptions, MetadataRevision, StandardTag, StandardVisualKey, Visual,
-};
-use symphonia::core::units::Timestamp;
-use symphonia::default::get_probe;
+use karbon_audio::decoder::SampleFormat;
+use karbon_audio::metadata::{read_metadata, AudioProperties};
+use karbon_audio::source::codec::AudioCodec;
+use karbon_audio::source::format::AudioFileFormat;
+use karbon_audio::tags::{load_picture, Picture, TagKey, Tags};
 
 pub struct AudioAnalyser;
 
@@ -25,6 +23,9 @@ pub const ARTISTS_TAG: &str = "ARTISTS";
 
 /// Feuille CUE intégrée au fichier.
 const CUE_SHEET_TAG: &str = "CUESHEET";
+
+/// Notes POPM (`POPM:adresse`) : lues par `Tags::rating`, pas des tags libres.
+const POPM_PREFIX: &str = "POPM:";
 
 impl AudioAnalyser {
     pub fn analyse_audio_file(
@@ -54,396 +55,64 @@ impl AudioAnalyser {
         scan: bool,
         folder_cover: bool,
     ) -> Result<AudioFile, Box<dyn std::error::Error>> {
-        // Court-circuit pour les formats gérés par notre extractor maison
-        // (Symphonia ne sait pas lire DSD, DSF ni DFF).
-        //
-        // On enveloppe l'extracteur dans `catch_unwind` pour garantir qu'aucun
-        // panic (slice out-of-bounds sur un fichier tronqué/corrompu, etc.) ne
-        // remonte au scanner : à l'échelle d'un batch rayon, un panic dans
-        // un worker thread propage et tue tout le batch. Une erreur normale
-        // (`ExtractError`) est déjà gérée par-fichier en amont.
-        if let Some(ext) = file_path.extension().and_then(|s| s.to_str()) {
-            let ext_lower = ext.to_ascii_lowercase();
-            if ext_lower == "dsf" || ext_lower == "dff" {
-                let path = file_path.clone();
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    audio_metadata_extractor::extract(&path)
-                }));
-                return match result {
-                    Ok(Ok(mut audio)) => {
-                        // Frame TXXX, rangée ici parmi les tags libres.
-                        let found = audio.tags.custom_tags.iter().position(|(key, _)| key.eq_ignore_ascii_case(CUE_SHEET_TAG));
-                        audio.cue_sheet = found.map(|i| audio.tags.custom_tags.remove(i).1);
-                        Ok(audio)
-                    }
-                    Ok(Err(e)) => Err(Box::new(e) as Box<dyn std::error::Error>),
-                    Err(_) => Err(format!(
-                        "panic while parsing DSD file {:?} (corrupted or truncated)",
-                        file_path
-                    )
-                    .into()),
-                };
-            }
-        }
-
-        //Indice permet de deviner plus facilement le format notamment grâce à l'extension du fichier
-        let mut hint: Hint = Hint::new();
-        if let Some(ext) = file_path.extension().and_then(|s| s.to_str()) {
-            hint.with_extension(ext);
-        }
-
-        //On ouvre le fichier dans une box ; sa taille vient du même descripteur.
-        let file: File = File::open(&file_path)?;
-        let file_size: u64 = file.metadata()?.len();
-        let source: Box<File> = Box::new(file);
-
-        //Enveloppe le fichier dans un flux média lisible par Symphonia (buffering, seeking, etc.).
-        let mss: MediaSourceStream = MediaSourceStream::new(source, Default::default());
-
-        //Options pour l’analyse du conteneur (format) et des métadonnées. Valeurs par défaut
-        let format_opts: FormatOptions = Default::default();
-        let metadata_opts: MetadataOptions = Default::default();
-
-        //Sonde qui permet à symphonia de récupérer le format du fichier audio.
-        //0.6 : probe() retourne directement le FormatReader ; les métadonnées
-        //lues pendant le probe sont disponibles sur le reader lui-même.
-        let mut format: Box<dyn FormatReader> =
-            get_probe().probe(&hint, mss, format_opts, metadata_opts)?;
-        // Récupérer les infos de la première piste audio trouvé dans le fichier (qui possède un SampleRate)
-        let (track_id, codec_params, track_duration, track_time_base, track_num_frames) = {
-            let track = format
-                .tracks()
-                .iter()
-                .find(|t| {
-                    t.codec_params
-                        .as_ref()
-                        .and_then(|c| c.audio())
-                        .map_or(false, |a| a.sample_rate.is_some())
-                })
-                .ok_or("no audio track")?;
-
-            let audio_params = track
-                .codec_params
-                .as_ref()
-                .and_then(|c| c.audio())
-                .cloned()
-                .ok_or("missing codec parameters")?;
-
-            (track.id, audio_params, track.duration, track.time_base, track.num_frames)
+        // Un panic sur un fichier abîmé tuerait tout le lot rayon du scan.
+        let read = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_metadata(file_path)));
+        let metadata = match read {
+            Ok(result) => result?,
+            Err(_) => return Err(format!("panic while reading {file_path:?} (corrupted or truncated)").into()),
         };
+        let (mut tags, properties) = (metadata.tags, metadata.properties);
 
-        // ALAC : la profondeur n'est que dans le magic cookie.
-        let bits_per_sample: u32 = crate::core::audio_player::pipeline_info::source_bit_depth(&codec_params).unwrap_or(0);
-        let source_sample_rate: u32 = codec_params.sample_rate.ok_or("no sample rate")?;
-        let channels: usize = codec_params.channels.as_ref().ok_or("no channel info")?.count();
-
-        let mut duration_sec: Option<f64> = None;
-
-        // Calculer la durée si les infos sont disponibles
-        // 1️⃣ Méthode 1 : via duration + time_base (timing sur Track en 0.6)
-        if let (Some(dur), Some(tb)) = (track_duration, track_time_base) {
-            duration_sec = tb
-                .calc_time(Timestamp::from(dur.get() as i64))
-                .map(|t| t.as_secs_f64());
+        let audio_format = map_format(&properties);
+        if matches!(audio_format, AudioFormat::Unknown) {
+            return Err(format!("unsupported audio format: {:?} / {:?}", properties.format, properties.codec).into());
         }
-
-        // 2️⃣ Méthode 2 : via num_frames (souvent pour FLAC)
-        if duration_sec.is_none() {
-            if let Some(total_samples) = track_num_frames {
-                duration_sec = Some(total_samples as f64 / source_sample_rate as f64);
-            }
-        }
-
-        let duration: f32 = duration_sec.unwrap_or(0.0) as f32;
-
         let path_str: &str = file_path.to_str().ok_or("non-UTF-8 path")?;
 
-        let audio_format: AudioFormat = Self::map_codec_to_format(codec_params.codec, file_path);
+        let duration: f32 = properties.duration().map_or(0.0, |d| d.as_secs_f32());
+        let dsd = properties.sample_format == SampleFormat::Dsd;
+        let bits_per_sample: u32 = if dsd { 1 } else { properties.bits_per_sample().map_or(0, u32::from) };
 
-        // Seuls MP3 et Ogg Vorbis portent un débit dans leur en-tête : pour les
-        // autres, inutile de rouvrir le fichier (coûteux sur un disque réseau).
+        // MP3 et Ogg Vorbis : débit nominal de l'en-tête ; sinon, taille sur durée.
         let header_bitrate: Option<u32> = match audio_format {
             AudioFormat::MP3 | AudioFormat::OGG => Self::read_audio_header_bitrate(path_str)?,
             _ => None,
         };
-        let bitrate: u32 = match header_bitrate {
-            Some(br) => br,
-            None => {
-                if duration > 0.0 {
-                    (((file_size as f64 * 8.0) / duration as f64) / 1000.0).round() as u32
-                } else {
-                    0
-                }
-            }
-        };
+        let bitrate: u32 = header_bitrate.unwrap_or_else(|| properties.bitrate().map_or(0, |bps| (bps as f64 / 1000.0).round() as u32));
 
-        //////////////////////// Gestion des TAGS ////////////////////////////
-        let mut tags: AudioTags = AudioTags::new();
-
-        // 0.6 : les métadonnées du probe et du format sont unifiées sur le
-        // reader — une seule source à lire (tags + visuels).
-        let mut cover_found: bool = false;
-        let mut cue_sheet: Option<String> = None;
-
-        let mut metadata = format.metadata();
-        if let Some(file_tags) = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut metadata) {
-            let metadata_rev = file_tags.as_ref();
-            let itunes = matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::AAC | AudioFormat::ALAC);
-            tags = Self::tags_reader(tags, metadata_rev, itunes);
-            cue_sheet = Self::cue_sheet_tag(metadata_rev);
-            // ID3 et chunks INFO peuvent être en code page Windows sous l'étiquette ISO-8859-1 ;
-            // Vorbis et MP4 sont toujours en UTF-8.
-            if matches!(Self::map_codec_to_format(codec_params.codec, file_path), AudioFormat::MP3 | AudioFormat::WAV | AudioFormat::AIFF) {
-                crate::helper::string::legacy_codepage::repair_tags(&mut tags);
-            }
-
-            // Récupérer la vignette (cover art) — media-level puis per-track
-            let visuals = metadata_rev
-                .media
-                .visuals
-                .iter()
-                .chain(metadata_rev.per_track.iter().flat_map(|pt| pt.metadata.visuals.iter()));
-            for visual in visuals {
-                cover_found = true;
-
-                let attached_image: AttachedImage = Self::visual_tag_reader(visual, !scan);
-                tags.attached_images.push(attached_image);
-                if scan {
-                    break;
-                }
-            }
+        let cue_sheet = take_cue_sheet(&mut tags);
+        let mut audio_tags = to_audio_tags(&tags);
+        // ID3 et chunks INFO peuvent être en code page Windows sous l'étiquette ISO-8859-1.
+        if matches!(audio_format, AudioFormat::MP3 | AudioFormat::WAV | AudioFormat::AIFF | AudioFormat::DSF | AudioFormat::DFF | AudioFormat::TTA | AudioFormat::DTS | AudioFormat::AC3 | AudioFormat::EAC3) {
+            crate::helper::string::legacy_codepage::repair_tags(&mut audio_tags);
+        }
+        // DSD rippé sans tag : le nom du fichier plutôt que « Titre inconnu » (0.5).
+        if dsd && audio_tags.title.as_deref().is_none_or(|t| t.trim().is_empty()) {
+            audio_tags.title = file_path.file_stem().and_then(|s| s.to_str()).map(str::to_string);
         }
 
-        if !cover_found && folder_cover {
-            // On check le cover.jpg ou folder.jpg présent dans le dossier du fichier
+        audio_tags.attached_images = embedded_images(file_path, &tags, scan);
+        if audio_tags.attached_images.is_empty() && folder_cover {
             if let Some(cover_filepath) = file_path.parent().and_then(Self::find_folder_cover) {
                 if let Ok(attached_image) = Self::visual_file_reader(&cover_filepath, !scan) {
-                    tags.attached_images.push(attached_image);
+                    audio_tags.attached_images.push(attached_image);
                 }
             }
         }
 
-        let audiofile: AudioFile = AudioFile {
+        Ok(AudioFile {
             path: file_path.to_string_lossy().to_string(),
             audio_format,
-            file_size,
+            file_size: properties.file_size,
             duration,
             bits_per_sample,
             bitrate,
-            sample_rate: source_sample_rate,
-            channels,
-            track_id: Some(track_id),
-            tags,
+            sample_rate: properties.sample_rate,
+            channels: properties.channels as usize,
+            track_id: None,
+            tags: audio_tags,
             cue_sheet,
-        };
-
-        return Ok(audiofile);
-    }
-
-    fn map_codec_to_format(codec: AudioCodecId, path: &Path) -> AudioFormat {
-        use crate::core::audio_player::pipeline_info::is_lossless_integer;
-        if codec == codec_ids::CODEC_ID_MP3 {
-            AudioFormat::MP3
-        } else if codec == codec_ids::CODEC_ID_FLAC {
-            AudioFormat::FLAC
-        } else if codec == codec_ids::CODEC_ID_ALAC {
-            AudioFormat::ALAC
-        } else if codec == codec_ids::CODEC_ID_AAC {
-            AudioFormat::AAC
-        } else if codec == codec_ids::CODEC_ID_VORBIS || codec == codec_ids::CODEC_ID_OPUS {
-            AudioFormat::OGG
-        } else if is_lossless_integer(codec)
-            || [codec_ids::CODEC_ID_PCM_F32LE, codec_ids::CODEC_ID_PCM_F32BE, codec_ids::CODEC_ID_PCM_F64LE, codec_ids::CODEC_ID_PCM_F64BE].contains(&codec)
-        {
-            // Du PCM : le conteneur dit s'il s'agit d'AIFF ou de WAV.
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-            if matches!(ext.as_str(), "aif" | "aiff" | "aifc") { AudioFormat::AIFF } else { AudioFormat::WAV }
-        } else {
-            AudioFormat::Unknown
-        }
-    }
-
-    fn tags_reader(mut tags: AudioTags, metadata_rev: &MetadataRevision, itunes: bool) -> AudioTags {
-        // 0.6 : les tags sont dans un MetadataContainer (media-level +
-        // per-track) et un Tag = RawTag + Option<StandardTag> typé.
-        let all_tags = metadata_rev
-            .media
-            .tags
-            .iter()
-            .chain(metadata_rev.per_track.iter().flat_map(|pt| pt.metadata.tags.iter()));
-
-        for tag in all_tags {
-            if let Some(std_tag) = &tag.std {
-                match std_tag {
-                    StandardTag::TrackTitle(v) => tags.title = Some(v.to_string()),
-                    StandardTag::Artist(v) => {
-                        // Vorbis/FLAC peut avoir plusieurs tags ARTIST séparés
-                        // On les accumule avec ";" pour que split_artists() les sépare
-                        let val = v.to_string();
-                        tags.artist = Some(match tags.artist.take() {
-                            Some(existing) => format!("{}; {}", existing, val),
-                            None => val,
-                        });
-                    }
-                    StandardTag::Album(v) => tags.album = Some(v.to_string()),
-                    // Plusieurs champs GENRE : réunis si le point-virgule sépare les genres.
-                    StandardTag::Genre(v) => {
-                        let delimiters = crate::helper::library::genre_split::delimiters();
-                        tags.genre = Some(crate::helper::library::genre_split::add_genre_value(tags.genre.take(), &v.to_string(), &delimiters));
-                    }
-                    // TDAT (ID3v2.3) est un jour-mois « JJMM », pas une année (#99), sauf date entière.
-                    StandardTag::RecordingDate(_) if tag.raw.key.eq_ignore_ascii_case("TDAT") && tag.raw.value.to_string().trim().len() <= 4 => {}
-                    // 0.5 "Date" → 0.6 décliné en ReleaseDate/RecordingDate/…
-                    StandardTag::ReleaseDate(v) | StandardTag::RecordingDate(v) => {
-                        if tags.year.is_none() {
-                            tags.year = normalize_year(Some(v.to_string()));
-                        }
-                    }
-                    StandardTag::ReleaseYear(y) | StandardTag::RecordingYear(y) => {
-                        if tags.year.is_none() {
-                            tags.year = normalize_year(Some(y.to_string()));
-                        }
-                    }
-                    StandardTag::TrackNumber(num) => {
-                        tags.track_number = u16::try_from(*num).ok();
-                    }
-                    StandardTag::Composer(v) => tags.composer = Some(v.to_string()),
-                    // iTunes range le compositeur dans `©wrt`, que Symphonia nomme « Writer ».
-                    StandardTag::Writer(v) if itunes && tags.composer.is_none() => tags.composer = Some(v.to_string()),
-                    StandardTag::Encoder(v) | StandardTag::EncodedBy(v) => {
-                        tags.encoded_by = Some(v.to_string())
-                    }
-                    StandardTag::Copyright(v) => tags.copyright = Some(v.to_string()),
-                    StandardTag::AlbumArtist(v) => {
-                        let val = v.to_string();
-                        tags.album_artist = Some(match tags.album_artist.take() {
-                            Some(existing) => format!("{}; {}", existing, val),
-                            None => val,
-                        });
-                    }
-                    StandardTag::Bpm(v) => tags.bpm = Some(v.to_string()),
-                    StandardTag::DiscNumber(num) => {
-                        tags.disc_number = u16::try_from(*num).ok();
-                    }
-                    // Sans eux, l'éditeur affichait les totaux vides.
-                    StandardTag::TrackTotal(num) => tags.total_tracks = u16::try_from(*num).ok(),
-                    StandardTag::DiscTotal(num) => tags.total_discs = u16::try_from(*num).ok(),
-                    StandardTag::Comment(v) => tags.comment = Some(v.to_string()),
-                    StandardTag::Rating(ppm) => {
-                        // 0.6 normalise le rating en PPM (0..=1_000_000),
-                        // quel que soit le format source (POPM, Vorbis…).
-                        //
-                        // Cette échelle est bien plus fine que ce qu'on affiche :
-                        // on peut donc arrondir à la demi-étoile sans rien
-                        // inventer, là où l'arrondi à l'étoile entière jetait la
-                        // moitié de l'information portée par le fichier.
-                        let steps = ((*ppm as f64 / 1_000_000.0) * 10.0).round();
-                        tags.rating = Some(steps.clamp(0.0, 10.0) / 2.0);
-                    }
-                    other => {
-                        // Clé connue mais non encore mappée : on garde la clé
-                        // brute du fichier + sa valeur telle qu'écrite.
-                        let _ = other;
-                        tags.custom_tags
-                            .push((tag.raw.key.clone(), tag.raw.value.to_string()));
-                    }
-                }
-            } else if let Some(names) = Self::artists_tag(&tag.raw) {
-                // Liste exacte des artistes (Picard, Mp3tag) : chacun séparément, sans séparateur à deviner.
-                tags.custom_tags.extend(names.into_iter().map(|n| (ARTISTS_TAG.to_string(), n)));
-            }
-        }
-
-        tags
-    }
-
-    /// Un tag libre sous ses trois formes : `NOM` (Vorbis), `TXXX:NOM` (ID3), `…iTunes:NOM` (MP4).
-    fn is_free_tag(raw: &symphonia::core::meta::RawTag, name: &str) -> bool {
-        let last = raw.key.rsplit(':').next().unwrap_or_default();
-        let txxx = raw.key.eq_ignore_ascii_case("txxx")
-            && raw.sub_fields.iter().flatten().any(|f| f.value.to_string().eq_ignore_ascii_case(name));
-        last.eq_ignore_ascii_case(name) || txxx
-    }
-
-    /// Le texte du tag `CUESHEET`. Le bloc CUESHEET natif du FLAC n'a pas de titres : ignoré.
-    fn cue_sheet_tag(metadata_rev: &MetadataRevision) -> Option<String> {
-        let per_track = metadata_rev.per_track.iter().flat_map(|pt| pt.metadata.tags.iter());
-        metadata_rev
-            .media
-            .tags
-            .iter()
-            .chain(per_track)
-            .find(|tag| Self::is_free_tag(&tag.raw, CUE_SHEET_TAG))
-            .map(|tag| tag.raw.value.to_string())
-            .filter(|text| !text.trim().is_empty())
-    }
-
-    fn artists_tag(raw: &symphonia::core::meta::RawTag) -> Option<Vec<String>> {
-        use symphonia::core::meta::RawValue;
-        if !Self::is_free_tag(raw, ARTISTS_TAG) {
-            return None;
-        }
-        let values: Vec<String> = match &raw.value {
-            RawValue::StringList(list) => list.iter().cloned().collect(),
-            other => vec![other.to_string()],
-        };
-        let names: Vec<String> = values
-            .iter()
-            .flat_map(|v| v.split(['\0', '\n']))
-            .map(|n| n.trim().to_string())
-            .filter(|n| !n.is_empty())
-            .collect();
-        (!names.is_empty()).then_some(names)
-    }
-
-    fn visual_tag_reader(visual: &Visual, with_base64: bool) -> AttachedImage {
-
-        // 0.6 : media_type est devenu Option<String>
-        let mime_type: String = visual
-            .media_type
-            .clone()
-            .unwrap_or_else(|| "image/unknown".to_string());
-
-        let image_src: String = if with_base64 {
-            format!("data:{};base64,{}", mime_type, general_purpose::STANDARD.encode(&visual.data))
-        } else {
-            String::new()
-        };
-
-        let image_type: ImageType = match visual.usage {
-            Some(StandardVisualKey::FrontCover) => ImageType::CoverFront,
-            Some(StandardVisualKey::BackCover) => ImageType::CoverBack,
-            Some(StandardVisualKey::Leaflet) => ImageType::LeafletPage,
-            Some(StandardVisualKey::Media) => ImageType::MediaLabel,
-            Some(StandardVisualKey::ArtistPerformer)
-            | Some(StandardVisualKey::LeadArtistPerformerSoloist)
-            | Some(StandardVisualKey::BandOrchestra) => ImageType::Artist,
-            Some(StandardVisualKey::Conductor) => ImageType::Conductor,
-            Some(StandardVisualKey::Composer) => ImageType::Composer,
-            Some(StandardVisualKey::Lyricist) => ImageType::LyricistTextWriter,
-            Some(StandardVisualKey::RecordingLocation) => ImageType::RecordingLocation,
-            Some(StandardVisualKey::RecordingSession) => ImageType::DuringRecording,
-            Some(StandardVisualKey::Performance) => ImageType::DuringPerformance,
-            Some(StandardVisualKey::ScreenCapture) => ImageType::MovieVideoScreenCapture,
-            Some(StandardVisualKey::Illustration) => ImageType::Illustration,
-            Some(StandardVisualKey::PublisherStudioLogo)
-            | Some(StandardVisualKey::BandArtistLogo) => ImageType::PublisherStudioLogo,
-            _ => ImageType::Other,
-        };
-
-        let attached_image: AttachedImage = AttachedImage {
-            image_type: Some(image_type),
-            mime_type,
-            description: visual
-                .tags
-                .iter()
-                .find(|t| t.raw.key.eq_ignore_ascii_case("description"))
-                .map(|t| t.raw.value.to_string()),
-            image_data: visual.data.to_vec(),
-            image_src,
-        };
-
-        attached_image
+        })
     }
 
     /// Pochette posée à côté des morceaux (cover.jpg, folder.png…), par ordre de
@@ -452,7 +121,7 @@ impl AudioAnalyser {
     /// exacte d'abord, puis sans tenir compte de la casse (COVER.JPG, disque FAT).
     pub fn find_folder_cover(folder: &Path) -> Option<PathBuf> {
         const COVER_NAMES: [&str; 5] = ["cover", "folder", "Cover", "Folder", "front"];
-        const COVER_EXTS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "aviff"];
+        const COVER_EXTS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
         let names: Vec<String> = std::fs::read_dir(folder)
             .ok()?
@@ -496,7 +165,7 @@ impl AudioAnalyser {
 
         let attached_image: AttachedImage = AttachedImage {
             image_type: Some(ImageType::CoverFront),
-            mime_type: "image/".to_string(),
+            mime_type,
             description: None,
             image_data: data,
             image_src,
@@ -618,6 +287,181 @@ impl AudioAnalyser {
     }
 }
 
+/// Formats que RustMusic importe ; les autres restent `Unknown`.
+fn map_format(properties: &AudioProperties) -> AudioFormat {
+    use AudioFileFormat as F;
+    match (properties.codec, properties.format) {
+        (AudioCodec::Mp3, F::MpegAudio) => AudioFormat::MP3,
+        (AudioCodec::Flac, F::Flac | F::Ogg) => AudioFormat::FLAC,
+        (AudioCodec::Alac, F::Mpeg4) => AudioFormat::ALAC,
+        (AudioCodec::Aac, F::Mpeg4 | F::RawAac) => AudioFormat::AAC,
+        (AudioCodec::Vorbis | AudioCodec::Opus, F::Ogg) => AudioFormat::OGG,
+        (AudioCodec::Pcm, F::Wave | F::W64) => AudioFormat::WAV,
+        // DTS-CD en WAV : importé comme en 0.5, le lecteur l'envoie tel quel (passthrough).
+        (AudioCodec::Dts, F::Wave) => AudioFormat::WAV,
+        (AudioCodec::Pcm, F::Aiff) => AudioFormat::AIFF,
+        (AudioCodec::Dsd, F::Dsf) => AudioFormat::DSF,
+        (AudioCodec::Dsd | AudioCodec::Dst, F::Dff) => AudioFormat::DFF,
+        (AudioCodec::Ape, _) => AudioFormat::APE,
+        (AudioCodec::WavPack, _) => AudioFormat::WavPack,
+        (AudioCodec::Tta, _) => AudioFormat::TTA,
+        (AudioCodec::Musepack, _) => AudioFormat::Musepack,
+        (AudioCodec::Wma, _) => AudioFormat::WMA,
+        (AudioCodec::Dts, _) => AudioFormat::DTS,
+        (AudioCodec::Ac3, _) => AudioFormat::AC3,
+        (AudioCodec::Eac3, _) => AudioFormat::EAC3,
+        _ => AudioFormat::Unknown,
+    }
+}
+
+/// Retire la feuille CUE des tags (Vorbis, TXXX, APE, champ libre MP4 : même nom).
+fn take_cue_sheet(tags: &mut Tags) -> Option<String> {
+    let key = tags.items().iter().map(|item| &item.key).find(|key| is_native(key, CUE_SHEET_TAG))?.clone();
+    let text = tags.get(&key).map(str::to_string);
+    tags.remove(&key);
+    text.filter(|t| !t.trim().is_empty())
+}
+
+fn is_native(key: &TagKey, name: &str) -> bool {
+    matches!(key, TagKey::Native(native) if native.eq_ignore_ascii_case(name))
+}
+
+/// Les tags karbon au format de la 0.5 ; ce qui n'a pas de champ part dans `custom_tags`.
+fn to_audio_tags(tags: &Tags) -> AudioTags {
+    let mut out = AudioTags::new();
+    let mut used: Vec<TagKey> = Vec::new();
+    let mut first = |key: TagKey| {
+        let value = tags.get(&key).map(str::to_string).filter(|v| !v.trim().is_empty());
+        used.push(key);
+        value
+    };
+
+    out.title = first(TagKey::Title);
+    out.album = first(TagKey::Album);
+    out.comment = first(TagKey::Comment);
+    out.composer = first(TagKey::Composer);
+    out.encoded_by = first(TagKey::EncodedBy).or_else(|| first(TagKey::Encoder));
+    out.encoding_settings = first(TagKey::EncoderSettings);
+    out.copyright = first(TagKey::Copyright);
+    out.bpm = first(TagKey::Bpm);
+    out.publisher = first(TagKey::Label);
+    out.language = first(TagKey::Language);
+    out.media_type = first(TagKey::Media);
+    out.conductor = first(TagKey::Conductor);
+    out.lyricist = first(TagKey::Lyricist);
+    out.remix_artist = first(TagKey::Remixer);
+    out.arranged_by = first(TagKey::Arranger);
+    out.interpreted_by = first(TagKey::Performer);
+    out.mood = first(TagKey::Mood);
+    out.isrc = first(TagKey::Isrc);
+    out.subtitle = first(TagKey::Subtitle);
+    out.key = first(TagKey::InitialKey);
+    out.lyrics = first(TagKey::Lyrics);
+    out.compilation = first(TagKey::Compilation).map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"));
+    out.year = normalize_year(first(TagKey::Date));
+
+    // Valeurs multiples : réunies par « ; », que split_artists sait séparer.
+    let joined = |key: &TagKey| {
+        let values: Vec<&str> = tags.get_all(key).iter().map(|v| v.trim()).filter(|v| !v.is_empty()).collect();
+        (!values.is_empty()).then(|| values.join("; "))
+    };
+    out.artist = joined(&TagKey::Artist);
+    out.album_artist = joined(&TagKey::AlbumArtist);
+    // Plusieurs champs GENRE : réunis si le point-virgule sépare les genres.
+    let delimiters = crate::helper::library::genre_split::delimiters();
+    for genre in tags.get_all(&TagKey::Genre).iter().filter(|g| !g.trim().is_empty()) {
+        out.genre = Some(crate::helper::library::genre_split::add_genre_value(out.genre.take(), genre, &delimiters));
+    }
+    let number = |value: Option<u32>| value.and_then(|n| u16::try_from(n).ok());
+    out.track_number = number(tags.track_number());
+    out.total_tracks = number(tags.track_total());
+    out.disc_number = number(tags.disc_number());
+    out.total_discs = number(tags.disc_total());
+    // Note de 0 à 1 : arrondie à la demi-étoile.
+    out.rating = tags.rating().map(|r| (f64::from(r) * 10.0).round().clamp(0.0, 10.0) / 2.0);
+
+    used.extend([
+        TagKey::Artist,
+        TagKey::AlbumArtist,
+        TagKey::Genre,
+        TagKey::TrackNumber,
+        TagKey::TrackTotal,
+        TagKey::DiscNumber,
+        TagKey::DiscTotal,
+    ]);
+    for item in tags.items() {
+        if used.contains(&item.key) {
+            continue;
+        }
+        if is_native(&item.key, ARTISTS_TAG) {
+            // Liste exacte des artistes (Picard, Mp3tag) : chacun séparément.
+            let names = item.values.iter().flat_map(|v| v.split(['\0', '\n'])).map(str::trim).filter(|n| !n.is_empty());
+            out.custom_tags.extend(names.map(|n| (ARTISTS_TAG.to_string(), n.to_string())));
+            continue;
+        }
+        if matches!(&item.key, TagKey::Native(name) if name.starts_with(POPM_PREFIX)) {
+            continue;
+        }
+        let name = item.key.name();
+        out.custom_tags.extend(item.values.iter().filter(|v| !v.trim().is_empty()).map(|v| (name.to_string(), v.clone())));
+    }
+    out
+}
+
+/// Images du fichier : toutes avec base64, ou la seule pochette sans base64 (scan).
+fn embedded_images(path: &Path, tags: &Tags, scan: bool) -> Vec<AttachedImage> {
+    let pictures: Vec<&Picture> = if scan { tags.front_cover().into_iter().collect() } else { tags.pictures.iter().collect() };
+    if pictures.is_empty() {
+        return Vec::new();
+    }
+    let Ok(file) = File::open(path) else { return Vec::new() };
+    let mut source = BufReader::new(file);
+    pictures
+        .into_iter()
+        .filter_map(|picture| {
+            let data = load_picture(&mut source, picture).ok()?;
+            let mime_type = if picture.mime.is_empty() { "image/unknown".to_string() } else { picture.mime.clone() };
+            let image_src = if scan { String::new() } else { format!("data:{};base64,{}", mime_type, general_purpose::STANDARD.encode(&data)) };
+            Some(AttachedImage {
+                image_type: Some(image_type(picture.kind.code())),
+                mime_type,
+                description: Some(picture.description.clone()).filter(|d| !d.is_empty()),
+                image_data: data,
+                image_src,
+            })
+        })
+        .collect()
+}
+
+/// Type d'image d'après le code APIC : `ImageType` suit l'ordre d'ID3.
+fn image_type(code: u8) -> ImageType {
+    use ImageType::*;
+    const ALL: [ImageType; 21] = [
+        Other,
+        Icon32x32PNG,
+        IconOther,
+        CoverFront,
+        CoverBack,
+        LeafletPage,
+        MediaLabel,
+        LeadArtist,
+        Artist,
+        Conductor,
+        BandOrchestra,
+        Composer,
+        LyricistTextWriter,
+        RecordingLocation,
+        DuringRecording,
+        DuringPerformance,
+        MovieVideoScreenCapture,
+        ABrightColouredFish,
+        Illustration,
+        BandArtistLogo,
+        PublisherStudioLogo,
+    ];
+    ALL.get(usize::from(code)).cloned().unwrap_or(Other)
+}
+
 #[cfg(test)]
 mod tests {
     use super::AudioAnalyser;
@@ -666,5 +510,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
-mod year_tests;
+#[path = "analyser_tests.rs"]
+mod karbon_tests;

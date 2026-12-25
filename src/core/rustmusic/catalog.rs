@@ -35,7 +35,7 @@ fn is_image_track(path: &str) -> bool {
 /// Extension du fichier que RustMusic recevra : l'original s'il le lit, sinon le FLAC du serveur.
 pub fn served_suffix(extension: &str, path: &str, audio_format: Option<&str>) -> String {
     let ext = extension.trim_start_matches('.').to_ascii_lowercase();
-    // DSD compressé (DST) : les décodeurs DSD de RustMusic ne le lisent pas, le serveur le convertit.
+    // DSD compressé (DST) : le serveur le convertit.
     let dst = audio_format.is_some_and(|f| f.to_ascii_uppercase().contains("DST"));
     if is_image_track(path) || dst || !PLAYED_AS_IS.contains(&ext.as_str()) {
         "flac".into()

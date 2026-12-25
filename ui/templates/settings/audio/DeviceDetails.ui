@@ -64,9 +64,9 @@
                     <div class="flex shrink-0 mt-0.5 text-(--rg-am)"><Icon icon="lucide:info" width={16} /></div>
                     <div class="min-w-0"><p class="m-0 font-semibold">{t("settings.audio_devices_no_exclusive_title")}</p><p class="m-0 mt-0.5 text-[12px] opacity-80">{t("settings.audio_devices_no_exclusive_hint")}</p></div>
                 </div>
-            {:else if dv.banner == DeviceBanner::CpalOnly}
+            {:else if dv.banner == DeviceBanner::DriverOnly}
                 <div class="flex gap-2.5 px-3.5 py-3 rounded-xl border text-[13px] leading-normal bg-(--rg-creux) border-(--rg-bd) text-(--rg-mu)">
-                    <div class="flex shrink-0 mt-0.5"><Icon icon="lucide:info" width={16} /></div><div class="min-w-0">{t("settings.audio_devices_cpal_only")}</div>
+                    <div class="flex shrink-0 mt-0.5"><Icon icon="lucide:info" width={16} /></div><div class="min-w-0">{t("settings.audio_devices_driver_only")}</div>
                 </div>
             {/if}
             {#if let Some(e) = &device_failed(&dv.banner)}

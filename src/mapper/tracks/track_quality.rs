@@ -26,11 +26,13 @@ pub fn tier(format: Option<&str>, bits: Option<i32>, rate: Option<i32>) -> Tier 
     if bits == Some(1) || format == "DSF" || format == "DFF" {
         return Tier::Dsd;
     }
-    if bits.unwrap_or(0) > 16 || rate.unwrap_or(0) > 48_000 {
+    let lossless = crate::helper::audio::is_lossless(&format, bits.unwrap_or(0).into());
+    // Avec perte, 96 kHz ne fait pas du Hi-Res (WMA Pro) ; format inconnu : la fréquence décide.
+    let unknown = matches!(format.as_str(), "" | "UNKNOWN");
+    if bits.unwrap_or(0) > 16 || (rate.unwrap_or(0) > 48_000 && (lossless || unknown)) {
         return Tier::Hires;
     }
-    const LOSSLESS: [&str; 9] = ["FLAC", "ALAC", "WAV", "AIFF", "AIF", "APE", "WV", "WAVPACK", "TTA"];
-    if LOSSLESS.contains(&format.as_str()) {
+    if lossless {
         Tier::Lossless
     } else {
         Tier::Lossy

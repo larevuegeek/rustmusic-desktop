@@ -48,6 +48,14 @@ pub enum AudioFormat {
     DSF,
     WAV,
     AIFF,
+    APE,
+    WavPack,
+    TTA,
+    Musepack,
+    WMA,
+    DTS,
+    AC3,
+    EAC3,
     Unknown,
 }
 

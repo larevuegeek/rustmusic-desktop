@@ -28,6 +28,16 @@ pub fn dsd_label(rate: u32) -> String {
     "DSD".into()
 }
 
+/// Format sans perte ? `format` en capitales. WMA et DTS le sont quand ils ont une profondeur
+/// (WMA Lossless, DTS-HD Master Audio). Même règle que `TRACK_QUALITY_RANK`.
+pub fn is_lossless(format: &str, bits: i64) -> bool {
+    match format {
+        "FLAC" | "ALAC" | "WAV" | "AIFF" | "AIF" | "APE" | "WV" | "WAVPACK" | "TTA" => true,
+        "WMA" | "DTS" => bits > 0,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use karbon_ui::intl::Locale;

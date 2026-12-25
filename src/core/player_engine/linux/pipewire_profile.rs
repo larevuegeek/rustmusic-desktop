@@ -1,0 +1,467 @@
+//! Carte retirée à PipeWire pendant un accès exclusif : profil « off », ou un profil qui
+//! laisse au système les autres sorties de la carte (#123). Contrairement à la réservation
+//! D-Bus, la carte n'est pas recréée : WirePlumber 0.4 ne la renomme pas.
+
+#![cfg(target_os = "linux")]
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::time::Duration;
+
+use serde_json::Value;
+
+const PROFILE_OFF: &str = "off";
+/// La sonde, le rendu et les pistes suivantes réutilisent la prise pendant ce délai.
+const GRACE: Duration = Duration::from_secs(5);
+
+struct Hold {
+    count: u32,
+    /// `None` si PipeWire n'ouvrait pas le périphérique ou ne connaît pas la carte.
+    restore: Option<Restore>,
+    generation: u64,
+    /// Périphérique ALSA joué (`hw:carte,pcm`).
+    pcm: u32,
+}
+
+struct Restore {
+    /// `device.name` PipeWire : stable, contrairement à l'index ALSA.
+    device: String,
+    profile: String,
+    /// Profil posé par nous : s'il a changé entre-temps, quelqu'un d'autre a repris la carte.
+    applied: String,
+}
+
+struct Card {
+    id: u32,
+    device: String,
+    profile: String,
+    profiles: Vec<Profile>,
+}
+
+#[derive(Debug, PartialEq)]
+struct Profile {
+    index: u32,
+    name: String,
+    priority: u64,
+    available: bool,
+}
+
+static HOLDS: LazyLock<Mutex<HashMap<u32, Hold>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn holds() -> MutexGuard<'static, HashMap<u32, Hold>> {
+    HOLDS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn next_generation() -> u64 {
+    GENERATION.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// `Err` si PipeWire ne répond pas : l'appelant passe par la réservation D-Bus.
+pub fn acquire(card: u32, pcm: u32) -> Result<(), String> {
+    let mut holds = holds();
+    if let Some(hold) = holds.get_mut(&card) {
+        // Autre périphérique de la même carte : le profil gardé peut le tenir.
+        if hold.pcm != pcm {
+            if let Some(restore) = take(card, pcm, hold.restore.as_ref())? {
+                hold.restore = Some(restore);
+            }
+            hold.pcm = pcm;
+        }
+        hold.count += 1;
+        hold.generation = next_generation();
+        return Ok(());
+    }
+
+    let restore = take(card, pcm, None)?;
+    holds.insert(card, Hold { count: 1, restore, generation: next_generation(), pcm });
+    Ok(())
+}
+
+/// PipeWire lâche `pcm` ; renvoie le profil à rétablir ensuite, `None` si rien n'a changé.
+fn take(card: u32, pcm: u32, previous: Option<&Restore>) -> Result<Option<Restore>, String> {
+    let Some(found) = read_cards()?.into_iter().find(|c| c.0 == card).map(|c| c.1) else {
+        return Ok(None);
+    };
+    if found.profile == PROFILE_OFF || frees(&found.profile, pcm) {
+        return Ok(None);
+    }
+    let spare = spare_profile(&found, pcm).to_string();
+    apply_profile(&found, &spare)?;
+    log::info!("🔒 Carte audio {card} libérée par PipeWire (profil « {} » → « {spare} »)", found.profile);
+    let profile = previous.map_or(found.profile, |p| p.profile.clone());
+    let restore = Restore { device: found.device, profile, applied: spare };
+    remember(&restore);
+    Ok(Some(restore))
+}
+
+/// Le profil qui garde le plus de choses au système sans ouvrir `pcm`, sinon « off ».
+fn spare_profile(card: &Card, pcm: u32) -> &str {
+    card.profiles
+        .iter()
+        .filter(|p| p.available && frees(&p.name, pcm))
+        .max_by_key(|p| (has_output(&p.name), p.priority))
+        .map_or(PROFILE_OFF, |p| p.name.as_str())
+}
+
+/// Le profil n'ouvre pas `pcm` en lecture. Sur une carte HDA, l'analogique est le
+/// périphérique 0 et le HDMI 3 et plus ; une carte USB met tout sur le 0 et reste à « off ».
+fn frees(profile: &str, pcm: u32) -> bool {
+    let family = if pcm == 0 { "hdmi-" } else { "analog-" };
+    profile != PROFILE_OFF
+        && profile.split('+').all(|part| match part.split_once(':') {
+            Some(("input", _)) => true,
+            Some(("output", mapping)) => mapping.starts_with(family),
+            _ => false,
+        })
+}
+
+fn has_output(profile: &str) -> bool {
+    profile.split('+').any(|part| part.starts_with("output:"))
+}
+
+/// Le profil d'origine revient après le délai de grâce, si rien n'a repris la carte.
+pub fn release(card: u32) {
+    let generation = {
+        let mut holds = holds();
+        let Some(hold) = holds.get_mut(&card) else { return };
+        hold.count = hold.count.saturating_sub(1);
+        if hold.count > 0 {
+            return;
+        }
+        hold.generation = next_generation();
+        hold.generation
+    };
+
+    std::thread::spawn(move || {
+        std::thread::sleep(GRACE);
+        let mut holds = holds();
+        if holds.get(&card).is_none_or(|h| h.count > 0 || h.generation != generation) {
+            return;
+        }
+        if let Some(restore) = holds.remove(&card).and_then(|h| h.restore) {
+            restore_profile(&restore);
+        }
+    });
+}
+
+/// Carte hors service de notre fait : sa sortie a disparu de PipeWire.
+pub fn is_held(card: u32) -> bool {
+    holds().get(&card).is_some_and(|h| h.restore.is_some())
+}
+
+/// Rend la carte sans attendre la fin du délai de grâce ; `false` si elle est encore prise.
+pub fn restore_now(card: u32) -> bool {
+    let hold = {
+        let mut holds = holds();
+        match holds.get(&card) {
+            Some(h) if h.count > 0 => return false,
+            Some(_) => holds.remove(&card),
+            None => return true,
+        }
+    };
+    if let Some(restore) = hold.and_then(|h| h.restore) {
+        restore_profile(&restore);
+    }
+    true
+}
+
+/// À la fermeture de l'application.
+pub fn restore_all() {
+    let pending: Vec<Hold> = holds().drain().map(|(_, h)| h).collect();
+    for restore in pending.into_iter().filter_map(|h| h.restore) {
+        restore_profile(&restore);
+    }
+}
+
+/// Au lancement : cartes laissées hors service par un plantage.
+pub fn restore_pending() {
+    let Some(path) = marker_path() else { return };
+    let Ok(content) = std::fs::read_to_string(&path) else { return };
+    for line in content.lines() {
+        let mut fields = line.split('\t');
+        if let (Some(device), Some(profile)) = (fields.next(), fields.next()) {
+            // Témoin d'une version précédente : profil « off ».
+            let applied = fields.next().unwrap_or(PROFILE_OFF).to_string();
+            restore_profile(&Restore { device: device.to_string(), profile: profile.to_string(), applied });
+        }
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
+fn restore_profile(restore: &Restore) {
+    match read_cards() {
+        Ok(cards) => match cards.into_iter().map(|c| c.1).find(|c| c.device == restore.device) {
+            Some(card) if card.profile == restore.applied => match apply_profile(&card, &restore.profile) {
+                Ok(()) => log::info!(
+                    "🔓 Carte audio rendue à PipeWire ({}, profil « {} »)",
+                    restore.device,
+                    restore.profile
+                ),
+                Err(e) => log::warn!("🔓 Profil de {} non rétabli : {e}", restore.device),
+            },
+            // Profil choisi ailleurs pendant la lecture (réglages Son…) : PipeWire n'a pas
+            // pu ouvrir la carte que nous tenions, on le lui fait rouvrir (#123).
+            Some(card) if card.profile != restore.profile && card.profile != PROFILE_OFF => reopen(&card),
+            // Déjà rétablie, ou carte débranchée.
+            _ => {}
+        },
+        Err(e) => log::warn!("🔓 Profil de {} non rétabli : {e}", restore.device),
+    }
+    forget(&restore.device);
+}
+
+fn reopen(card: &Card) {
+    let result = apply_profile(card, PROFILE_OFF).and_then(|()| apply_profile(card, &card.profile));
+    match result {
+        Ok(()) => log::info!(
+            "🔓 Profil de {} changé pendant la lecture exclusive : « {} » réappliqué",
+            card.device,
+            card.profile
+        ),
+        Err(e) => log::warn!("🔓 Profil de {} non réappliqué : {e}", card.device),
+    }
+}
+
+fn read_cards() -> Result<Vec<(u32, Card)>, String> {
+    let output = Command::new("pw-dump").output().map_err(|e| format!("pw-dump: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("pw-dump: {}", output.status));
+    }
+    let objects: Vec<Value> =
+        serde_json::from_slice(&output.stdout).map_err(|e| format!("unreadable pw-dump: {e}"))?;
+    Ok(objects.iter().filter_map(parse_card).collect())
+}
+
+fn parse_card(object: &Value) -> Option<(u32, Card)> {
+    if object["type"] != "PipeWire:Interface:Device" {
+        return None;
+    }
+    let info = &object["info"];
+    let index = number(&info["props"]["api.alsa.card"])?;
+    let profiles = info["params"]["EnumProfile"]
+        .as_array()?
+        .iter()
+        .filter_map(|p| {
+            Some(Profile {
+                index: p["index"].as_u64()? as u32,
+                name: p["name"].as_str()?.to_string(),
+                priority: p["priority"].as_u64().unwrap_or(0),
+                available: p["available"].as_str() != Some("no"),
+            })
+        })
+        .collect();
+    Some((
+        index,
+        Card {
+            id: object["id"].as_u64()? as u32,
+            device: info["props"]["device.name"].as_str()?.to_string(),
+            profile: info["params"]["Profile"].get(0)?["name"].as_str()?.to_string(),
+            profiles,
+        },
+    ))
+}
+
+/// Certaines versions de PipeWire écrivent les index ALSA en texte.
+fn number(value: &Value) -> Option<u32> {
+    value.as_u64().map(|n| n as u32).or_else(|| value.as_str()?.parse().ok())
+}
+
+/// Carte et périphérique ALSA de la sortie PipeWire qui porte ce nom. Le nom vient
+/// souvent de la base USB (« Fiio E10 ») et pas de la carte (« DigiHug USB Audio »).
+pub fn alsa_pcm_for(name: &str) -> Option<(u32, u32)> {
+    let output = Command::new("pw-dump").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let objects: Vec<Value> = serde_json::from_slice(&output.stdout).ok()?;
+    objects.iter().find_map(|o| parse_alsa_sink(o, name))
+}
+
+fn parse_alsa_sink(object: &Value, name: &str) -> Option<(u32, u32)> {
+    if object["type"] != "PipeWire:Interface:Node" {
+        return None;
+    }
+    let props = &object["info"]["props"];
+    if props["media.class"] != "Audio/Sink" {
+        return None;
+    }
+    // Le nom affiché peut porter le fabricant : « Nom (Fabricant) ».
+    let desc = props["node.description"].as_str()?;
+    if name != desc && !name.starts_with(&format!("{desc} (")) {
+        return None;
+    }
+    let card = number(&props["api.alsa.pcm.card"]).or_else(|| number(&props["alsa.card"]))?;
+    let device = number(&props["api.alsa.pcm.device"]).or_else(|| number(&props["alsa.device"])).unwrap_or(0);
+    Some((card, device))
+}
+
+/// `save: false` : WirePlumber ne garde pas ce profil d'une session à l'autre.
+fn apply_profile(card: &Card, profile: &str) -> Result<(), String> {
+    let index = card
+        .profiles
+        .iter()
+        .find(|p| p.name == profile)
+        .map(|p| p.index)
+        .ok_or_else(|| format!("profile \"{profile}\" unknown to {}", card.device))?;
+    let output = Command::new("pw-cli")
+        .args([
+            "set-param",
+            &card.id.to_string(),
+            "Profile",
+            &format!("{{ \"index\": {index}, \"save\": false }}"),
+        ])
+        .output()
+        .map_err(|e| format!("pw-cli: {e}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!("pw-cli: {}", String::from_utf8_lossy(&output.stderr).trim()))
+    }
+}
+
+fn marker_path() -> Option<PathBuf> {
+    Some(crate::app::platform::paths::data_root()?.join("com.larevuegeek.rustmusic").join("profils_pipewire_a_retablir"))
+}
+
+fn marker_lines() -> Vec<String> {
+    marker_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|c| c.lines().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+fn write_marker(lines: &[String]) {
+    let Some(path) = marker_path() else { return };
+    if lines.is_empty() {
+        let _ = std::fs::remove_file(&path);
+    } else if let Err(e) = std::fs::write(&path, lines.join("\n") + "\n") {
+        log::warn!("Témoin de profil PipeWire non écrit ({}) : {e}", path.display());
+    }
+}
+
+fn remember(restore: &Restore) {
+    let mut lines = marker_lines();
+    lines.retain(|l| l.split('\t').next() != Some(restore.device.as_str()));
+    lines.push(format!("{}\t{}\t{}", restore.device, restore.profile, restore.applied));
+    write_marker(&lines);
+}
+
+fn forget(device: &str) {
+    let mut lines = marker_lines();
+    lines.retain(|l| l.split('\t').next() != Some(device));
+    write_marker(&lines);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_card_from_pw_dump() {
+        let object: Value = serde_json::from_str(
+            r#"{ "id": 79, "type": "PipeWire:Interface:Device", "info": {
+                "props": { "api.alsa.card": 3, "device.name": "alsa_card.usb-Fosi_Audio_Fosi_Audio_K7-00" },
+                "params": {
+                    "EnumProfile": [ { "index": 0, "name": "off" }, { "index": 1, "name": "output:analog-stereo" } ],
+                    "Profile": [ { "index": 1, "name": "output:analog-stereo", "save": false } ] } } }"#,
+        )
+        .unwrap();
+        let (index, card) = parse_card(&object).expect("carte");
+        assert_eq!((index, card.id, card.profile.as_str()), (3, 79, "output:analog-stereo"));
+        assert_eq!(card.device, "alsa_card.usb-Fosi_Audio_Fosi_Audio_K7-00");
+        let names: Vec<(u32, &str)> = card.profiles.iter().map(|p| (p.index, p.name.as_str())).collect();
+        assert_eq!(names, vec![(0, "off"), (1, "output:analog-stereo")]);
+    }
+
+    #[test]
+    fn finds_alsa_pcm_behind_a_usb_database_name() {
+        let node: Value = serde_json::from_str(
+            r#"{ "id": 61, "type": "PipeWire:Interface:Node", "info": { "props": {
+                "media.class": "Audio/Sink", "node.description": "Fiio E10 Stéréo analogique",
+                "api.alsa.pcm.card": "2", "api.alsa.pcm.device": "0" } } }"#,
+        )
+        .unwrap();
+        assert_eq!(parse_alsa_sink(&node, "Fiio E10 Stéréo analogique"), Some((2, 0)));
+        assert_eq!(parse_alsa_sink(&node, "Fiio E10 Stéréo analogique (FiiO)"), Some((2, 0)));
+        assert_eq!(parse_alsa_sink(&node, "Fiio E10"), None);
+
+        // HDMI d'un contrôleur Intel : même carte, périphérique 3.
+        let hdmi: Value = serde_json::from_str(
+            r#"{ "id": 70, "type": "PipeWire:Interface:Node", "info": { "props": {
+                "media.class": "Audio/Sink", "node.description": "HDMI 1", "alsa.card": 0, "alsa.device": 3 } } }"#,
+        )
+        .unwrap();
+        assert_eq!(parse_alsa_sink(&hdmi, "HDMI 1"), Some((0, 3)));
+    }
+
+    #[test]
+    fn ignores_other_objects() {
+        let node: Value = serde_json::from_str(r#"{ "id": 50, "type": "PipeWire:Interface:Node", "info": {} }"#).unwrap();
+        assert!(parse_card(&node).is_none());
+        // Certaines versions de PipeWire écrivent l'index ALSA en texte.
+        let text: Value = serde_json::from_str(
+            r#"{ "id": 7, "type": "PipeWire:Interface:Device", "info": {
+                "props": { "api.alsa.card": "0", "device.name": "alsa_card.pci" },
+                "params": { "EnumProfile": [], "Profile": [ { "index": 0, "name": "off" } ] } } }"#,
+        )
+        .unwrap();
+        assert_eq!(parse_card(&text).map(|c| c.0), Some(0));
+    }
+
+    fn card(profiles: &[(&str, u64, bool)]) -> Card {
+        Card {
+            id: 1,
+            device: "alsa_card.pci".into(),
+            profile: profiles[0].0.into(),
+            profiles: profiles
+                .iter()
+                .enumerate()
+                .map(|(i, &(name, priority, available))| Profile { index: i as u32, name: name.into(), priority, available })
+                .collect(),
+        }
+    }
+
+    /// Portable Intel (#123) : HDMI joué en exclusif, haut-parleurs et casque restent au système.
+    #[test]
+    fn hda_card_keeps_other_outputs() {
+        let laptop = card(&[
+            ("output:hdmi-stereo", 5900, true),
+            ("off", 0, true),
+            ("output:analog-stereo", 6500, true),
+            ("output:analog-stereo+input:analog-stereo", 6565, true),
+            ("output:hdmi-stereo+input:analog-stereo", 5965, true),
+            ("output:analog-surround-51", 1300, false),
+            ("input:analog-stereo", 65, true),
+            ("pro-audio", 1, true),
+        ]);
+        assert_eq!(spare_profile(&laptop, 3), "output:analog-stereo+input:analog-stereo");
+        // Haut-parleurs joués : l'écran HDMI reste au système.
+        assert_eq!(spare_profile(&laptop, 0), "output:hdmi-stereo+input:analog-stereo");
+    }
+
+    /// DAC USB : analogique et S/PDIF passent par le même périphérique 0.
+    #[test]
+    fn usb_card_goes_off() {
+        let dac = card(&[
+            ("output:analog-stereo", 6500, true),
+            ("off", 0, true),
+            ("output:iec958-stereo", 5500, true),
+            ("pro-audio", 1, true),
+        ]);
+        assert_eq!(spare_profile(&dac, 0), PROFILE_OFF);
+    }
+
+    #[test]
+    fn current_profile_left_alone_when_it_frees_the_device() {
+        assert!(frees("output:analog-stereo+input:analog-stereo", 3));
+        assert!(!frees("output:hdmi-stereo", 3));
+        assert!(!frees("output:hdmi-stereo+input:analog-stereo", 3));
+        assert!(!frees("output:iec958-stereo", 0));
+        assert!(!frees("pro-audio", 3));
+        assert!(!frees("off", 3));
+    }
+}

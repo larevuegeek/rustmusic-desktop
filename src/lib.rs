@@ -11,12 +11,9 @@ mod helper;
 mod service;
 pub mod app;
 
-use std::sync::{Arc, Mutex};
 use std::fs;
 use simplelog::{CombinedLogger, ColorChoice, TermLogger, TerminalMode, WriteLogger, LevelFilter, ConfigBuilder};
 
-use crate::commands::playback::player_command::AUDIO_PLAYER;
-use crate::core::audio_player::audio_player::AudioPlayer;
 use crate::helper::database::sqlite::{get_database_url};
 use crate::app::platform::app_state::AppState;
 
@@ -76,10 +73,7 @@ fn init_logger() {
             .add_filter_ignore_str("hyper")
             .add_filter_ignore_str("reqwest")
             .add_filter_ignore_str("h2")
-            .add_filter_ignore_str("rustls")
-            // Le client PulseAudio de CPAL écrit « Reactor error: Client
-            // disconnected » en Error à chaque connexion refermée normalement.
-            .add_filter_ignore_str("pulseaudio");
+            .add_filter_ignore_str("rustls");
 
         // Heure locale plutôt qu'UTC : on relit un journal en le comparant à
         // « ça a planté vers 18 h », pas à un décalage qu'il faut calculer.
@@ -91,13 +85,10 @@ fn init_logger() {
             eprintln!("Fuseau local indisponible : les horodatages seront en UTC.");
         }
 
-        // Symphonia décrit chaque MP3 ouvert en Info (« xing header… ») : des
-        // milliers de lignes par scan. On n'en garde que les alertes.
-        let symphonia_config = builder.clone().add_filter_allow_str("symphonia").build();
         // En développement, l'appli seule descend au détail (enchaînements, seeks) : sqlx & co en noieraient le fichier.
         let app_debug_config = builder.clone().add_filter_allow_str("rustmusic_lib").build();
-        let others_config = builder.clone().add_filter_ignore_str("symphonia").add_filter_ignore_str("rustmusic_lib").build();
-        let log_config = builder.add_filter_ignore_str("symphonia").build();
+        let others_config = builder.clone().add_filter_ignore_str("rustmusic_lib").build();
+        let log_config = builder.build();
         let term_config = log_config.clone();
 
         // Copie pour les traces de plantage, avant que le fichier ne parte aux journaux.
@@ -111,9 +102,6 @@ fn init_logger() {
                 ColorChoice::Auto,
             ),
         ];
-        if let Ok(symphonia_file) = file.try_clone() {
-            loggers.push(WriteLogger::new(LevelFilter::Warn, symphonia_config, symphonia_file));
-        }
         // Fichier : dès Info, comme le terminal. Un morceau qui ne s'enchaîne
         // pas ou un DoP qui saute ne lève aucun avertissement : en Warn seul,
         // le journal d'un testeur restait vide.
@@ -236,7 +224,7 @@ pub fn run() -> karbon_ui::Result<()> {
         ),
     };
 
-    // Avant tout appel audio : sans cookie, CPAL perd PulseAudio et retombe sur ALSA.
+    // Avant tout appel audio : sans cookie, le serveur son peut refuser la connexion.
     #[cfg(target_os = "linux")]
     crate::core::system::sandbox::ensure_pulse_cookie();
 
@@ -245,21 +233,21 @@ pub fn run() -> karbon_ui::Result<()> {
 
     // Une carte laissée hors service par un plantage en pleine lecture exclusive revient à PipeWire.
     #[cfg(target_os = "linux")]
-    crate::core::audio_player::output::pipewire_profile::restore_pending();
+    crate::core::player_engine::linux::pipewire_profile::restore_pending();
 
-    let audio_player = AudioPlayer::new();
-
-    // Restaurer le volume ET le périphérique sélectionné depuis la config.
-    // Le device DOIT être restauré pour que le DoP retrouve le bon `hw:` ALSA
-    // au 1er morceau (sinon fallback DSD2PCM).
-    if let Ok(config) = crate::core::settings_manager::settings_manager::SettingsManager::load_config() {
-        audio_player.set_volume(config.volume_initial);
-        audio_player.set_device(config.device_default);
+    // Volume et sortie enregistrés : le moteur les a dès le premier morceau.
+    let mut config = crate::core::settings_manager::settings_manager::SettingsManager::load_config().ok();
+    // Sortie factice de PipeWire choisie faute de mieux (#123) : retour à la sortie du système.
+    if let Some(config) = config.as_mut().filter(|c| c.device_default.as_deref().is_some_and(crate::core::player_engine::outputs::is_dummy_name)) {
+        config.device_default = None;
+        let _ = crate::core::settings_manager::settings_manager::SettingsManager::save_config(config);
     }
-
-    AUDIO_PLAYER
-        .set(Arc::new(Mutex::new(audio_player)))
-        .unwrap();
+    let mut engine_settings = crate::core::player_engine::EngineSettings::default();
+    if let Some(config) = &config {
+        engine_settings.volume = config.volume_initial;
+        engine_settings.device = config.device_default.clone();
+    }
+    crate::core::player_engine::init(app.clone(), engine_settings);
 
     // Initialise le profil de qualité audio depuis les settings (auto par défaut).
     // Doit être appelé avant le premier play, sinon le 1er morceau utilise
@@ -283,13 +271,9 @@ pub fn run() -> karbon_ui::Result<()> {
     // ─── LECTEUR RÉSEAU ────────────────────────────────
     // Désactivé par défaut ; activé, le lecteur mémorisé est relu depuis sa description.
     let np_state = app_state.clone();
-    crate::core::network_player::airplay::sender::set_app(app.clone());
     runtime::spawn(async move {
         crate::commands::network::network_player_command::init(&np_state).await;
     });
-
-    // Sortie audio perdue en pleine lecture : l'interface est prévenue.
-    crate::core::audio_player::output::shared_engine::set_app(app.clone());
 
     // ─── TÉLÉCOMMANDE D'AMPLI ──────────────────────────
     let remote_state = app_state.clone();
@@ -349,7 +333,7 @@ pub fn run() -> karbon_ui::Result<()> {
     // Quitter pendant une lecture exclusive, ou dans les 5 s qui suivent :
     // la carte mise hors service (profil « off ») revient à PipeWire.
     #[cfg(target_os = "linux")]
-    crate::core::audio_player::output::pipewire_profile::restore_all();
+    crate::core::player_engine::linux::pipewire_profile::restore_all();
     result
 }
 

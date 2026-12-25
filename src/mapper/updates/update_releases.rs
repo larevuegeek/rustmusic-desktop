@@ -154,9 +154,45 @@ pub(crate) const V050: [Slide; 1] = [slide(
     None,
 )];
 
+/// 0.6.0 : le moteur karbon-audio.
+pub(crate) const V060: [Slide; 4] = [
+    slide(
+        "audio_engine",
+        "material-symbols:graphic-eq-rounded",
+        ["#6366f1", "#e11d48"],
+        &["material-symbols:bolt-rounded", "material-symbols:verified-outline-rounded", "material-symbols:swap-horiz-rounded"],
+        &[],
+        Some(SlideGo::Settings(SettingsPage::Audio)),
+    ),
+    slide(
+        "dsd_everywhere",
+        "material-symbols:headphones-outline-rounded",
+        ["#8b5cf6", "#0ea5e9"],
+        &["material-symbols:usb-rounded", "material-symbols:speaker-outline-rounded", "material-symbols:tune-rounded"],
+        &[],
+        Some(SlideGo::Settings(SettingsPage::Audio)),
+    ),
+    slide(
+        "more_formats",
+        "material-symbols:library-music-outline-rounded",
+        ["#10b981", "#6366f1"],
+        &["material-symbols:folder-open-outline-rounded", "material-symbols:sell-outline-rounded", "material-symbols:music-note-rounded"],
+        &[],
+        Some(SlideGo::Folders),
+    ),
+    slide(
+        "aac_plus",
+        "material-symbols:radio-outline-rounded",
+        ["#f97316", "#e11d48"],
+        &["material-symbols:high-quality-outline-rounded", "material-symbols:podcasts-rounded", "material-symbols:music-note-rounded"],
+        &[],
+        Some(SlideGo::Enabled("radios", || Route::Radios)),
+    ),
+];
+
 /// Rappelées après celles de la version, avec le badge « Depuis la … » : les nouveautés de
-/// la 0.4.3 (dernières présentées avant la 0.5.0), puis les grandes nouveautés de la 0.4.0.
-pub(crate) const RECALLED: [&str; 2] = ["0.4.3", "0.4.0"];
+/// la 0.5.0 et de la 0.4.3, puis les grandes nouveautés de la 0.4.0.
+pub(crate) const RECALLED: [&str; 3] = ["0.5.0", "0.4.3", "0.4.0"];
 
 pub(crate) fn release(version: &str) -> &'static [Slide] {
     match version {
@@ -164,12 +200,13 @@ pub(crate) fn release(version: &str) -> &'static [Slide] {
         "0.4.2" => &V042,
         "0.4.3" => &V043,
         "0.5.0" => &V050,
+        "0.6.0" => &V060,
         _ => &[],
     }
 }
 
 /// Versions qui ont des annonces, de la plus récente à la plus ancienne.
-const ANNOUNCED: [&str; 4] = ["0.5.0", "0.4.3", "0.4.2", "0.4.0"];
+const ANNOUNCED: [&str; 5] = ["0.6.0", "0.5.0", "0.4.3", "0.4.2", "0.4.0"];
 
 /// (diapo, version rappelée).
 pub fn slides() -> Vec<(&'static Slide, Option<&'static str>)> {
@@ -209,6 +246,14 @@ mod tests {
         let slides = slides_for("0.5.0-beta.6");
         assert_eq!(slides.len(), V050.len() + V043.len() + V040.len());
         assert!(slides[..V050.len()].iter().all(|(_, badge)| badge.is_none()));
+    }
+
+    #[test]
+    fn the_new_engine_comes_before_the_recalled_slides() {
+        let slides = slides_for("0.6.0");
+        assert_eq!(slides.len(), V060.len() + V050.len() + V043.len() + V040.len());
+        assert_eq!((slides[0].0.id, slides[0].1), ("audio_engine", None));
+        assert_eq!(slides[V060.len()].1, Some("0.5.0"));
     }
 
     #[test]

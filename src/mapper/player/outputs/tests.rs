@@ -13,8 +13,9 @@ fn device(name: &str) -> AudioDeviceInfo {
         min_buffer_frames: None,
         max_buffer_frames: None,
         is_hires: false,
-        wasapi_id: None,
+        probe_id: None,
         bus: None,
+        dop_rates: Vec::new(),
         is_selected: false,
     }
 }

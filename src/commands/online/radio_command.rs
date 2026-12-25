@@ -82,7 +82,7 @@ pub async fn radio_play(app: AppHandle, state: State<'_, AppState>, profile_id: 
         *listening().lock().unwrap_or_else(|e| e.into_inner()) = None;
     } else {
         playback::stop_local();
-        live::start(&station.stream_url, station.bitrate).await?;
+        live::start(&station.stream_url, station.bitrate, &station.name, station.favicon.as_deref()).await?;
         *listening().lock().unwrap_or_else(|e| e.into_inner()) =
             Some(Listening { profile_id, station: station.name.clone(), stream_url: station.stream_url.clone(), last_title: None });
         playback::play(app.clone(), PathBuf::from(live::LIVE_PATH), None).await;

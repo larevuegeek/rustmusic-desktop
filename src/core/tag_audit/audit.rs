@@ -41,7 +41,7 @@ const DURATION_TOLERANCE: f64 = 2.0;
 ///
 /// Le reste — WAV, AIFF, Opus, AAC brut — se lit mais ne se corrige pas. Le
 /// dire évite qu'on charge dans l'atelier des fichiers qu'il refusera d'écrire.
-const WRITABLE: [&str; 7] = ["mp3", "flac", "dsf", "dff", "m4a", "m4b", "mp4"];
+const WRITABLE: [&str; 16] = ["mp3", "flac", "dsf", "dff", "m4a", "m4b", "mp4", "ape", "wv", "tta", "mpc", "wma", "dts", "ac3", "eac3", "ec3"];
 
 /// Un morceau tel que l'inventaire a besoin de le connaître.
 #[derive(Debug, Clone, Default)]
@@ -474,6 +474,17 @@ mod tests {
             ..track("/a.m4a", "Un", "Artiste", "Album")
         }];
         assert!(find(&analyse(&rows), "not_writable").is_none());
+    }
+
+    /// La liste de l'Atelier et celle de l'écriture restent d'accord.
+    #[test]
+    fn formats_added_in_0_6_are_rewritable() {
+        use crate::core::audio_metadata::injector::injector::is_writable;
+        for name in ["ape16.ape", "wavpack32.wv", "tta16.tta", "musepack.mpc", "wma.wma", "dts51.dts", "ac3_51.ac3", "eac3.eac3"] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+            assert!(is_writable(&path), "{name}");
+            assert!(WRITABLE.contains(&name.rsplit('.').next().unwrap()), "{name}");
+        }
     }
 
     #[test]

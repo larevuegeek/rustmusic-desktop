@@ -492,15 +492,20 @@ pub fn export(
     // Chaîne audio d'exemple, DSD64 converti puis rééchantillonné (« --open pipeline ») :
     // pastilles sans lecture en cours ; son détail ouvert (« --open pipeline:menu »).
     if let Some(o) = value("--open").filter(|o| o.starts_with("pipeline")) {
-        if o.ends_with(":menu") {
+        if o.split(':').any(|part| part == "menu") {
             music.export_msgs.push(crate::models::app::Msg::ChainMenu);
         }
-        music.data.player.pipeline = Some(serde_json::json!({
+        let mut sample = serde_json::json!({
             "source_format": "DSD64", "source_sample_rate": 2_822_400, "source_bits": 1, "source_channels": 2,
-            "intermediate_pcm_rate": 88_200, "dsd_filter_taps": 2048, "dsd_decimation": 32,
+            "dsd_to_pcm": 176_400, "dsd_filter_taps": 128, "dsd_decimation": 16,
             "output_sample_rate": 48_000, "output_channels": 2, "device_name": "Haut-parleurs (Realtek(R) Audio)",
-            "resampler_active": true, "quality_profile": "high", "backend": "CPAL shared", "bit_perfect": false,
-        }));
+            "resampler_active": true, "quality_profile": "high", "api": "WASAPI", "exclusive": false, "dop": false, "bit_perfect": false,
+        });
+        // Raison d'un repli (« --open pipeline:menu:dop_refused »).
+        if let Some(code) = o.split(':').skip(1).find(|part| *part != "menu") {
+            sample["fallback"] = code.into();
+        }
+        music.data.player.pipeline = Some(sample);
     }
     // Image d'une page agrandie (« --open image-zoom:<chemin>[:round] »).
     if let Some(rest) = value("--open").and_then(|o| o.strip_prefix("image-zoom:").map(String::from)) {
@@ -571,6 +576,7 @@ pub fn export(
             "m3u-import" => Some(Choice::M3uImport),
             "tag-image" => Some(Choice::TagImage(None)),
             "batch-cover" => Some(Choice::BatchCover),
+            "workshop-cover" => Some(Choice::WorkshopCover),
             "portrait" => Some(Choice::ArtistPortrait),
             "export-dir" => Some(Choice::PlaylistExportDir(None)),
             _ => None,

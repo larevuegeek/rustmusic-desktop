@@ -67,6 +67,13 @@ fn suffix_of(url: &str, protocol: &str) -> Option<String> {
         "audio/ogg" | "audio/x-ogg" => "ogg",
         "audio/aiff" | "audio/x-aiff" => "aiff",
         "audio/x-ms-wma" => "wma",
+        "audio/ape" | "audio/x-ape" | "audio/x-monkeys-audio" => "ape",
+        "audio/x-wavpack" => "wv",
+        "audio/x-tta" => "tta",
+        "audio/x-musepack" => "mpc",
+        "audio/vnd.dts" | "audio/x-dts" => "dts",
+        "audio/ac3" | "audio/x-ac3" => "ac3",
+        "audio/eac3" => "eac3",
         _ => return None,
     };
     Some(ext.into())

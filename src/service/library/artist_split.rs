@@ -61,7 +61,7 @@ pub async fn reload_rules(pool: &SqlitePool) {
 
 /// Le tag `ARTISTS` d'un jeu de tags (`custom_tags`).
 pub fn artists_tag(custom_tags: &[(String, String)]) -> Vec<String> {
-    custom_tags.iter().filter(|(k, _)| k == ARTISTS_TAG).map(|(_, v)| v.clone()).collect()
+    custom_tags.iter().filter(|(k, _)| crate::helper::library::tag_alias::canonical(k) == ARTISTS_TAG).map(|(_, v)| v.clone()).collect()
 }
 
 /// Les artistes d'une piste : le tag `ARTISTS` s'il en nomme plusieurs, sinon la découpe

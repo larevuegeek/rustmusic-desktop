@@ -18,7 +18,8 @@ use crate::models::tracks::Tier;
 use crate::service::file_drop::drop_preview::{DropPreview, DropSound, PlaylistsPreview, TracksPreview};
 
 /// Ce que RustMusic lit, sur l'écran de refus.
-pub(crate) const FORMATS: [&str; 11] = ["FLAC", "MP3", "WAV", "OGG", "Opus", "M4A", "AAC", "AIFF", "DSD", "M3U", "XSPF"];
+pub(crate) const FORMATS: [&str; 18] =
+    ["FLAC", "MP3", "WAV", "OGG", "Opus", "M4A", "AAC", "AIFF", "DSD", "APE", "WavPack", "TTA", "Musepack", "WMA", "DTS", "AC-3", "M3U", "XSPF"];
 
 /// Lignes de la file ou des playlists montrées au-dessus de la place libre.
 const ROWS: usize = 3;

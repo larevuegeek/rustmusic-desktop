@@ -9,7 +9,6 @@ use serde::Serialize;
 use crate::app::State;
 
 use crate::core::network_player::airplay::device::{self as airplay_device, AirplayDevice};
-use crate::core::network_player::airplay::sender as airplay;
 use crate::core::network_player::discovery::{self, Renderer};
 use crate::core::network_player::session;
 use crate::repository::settings::settings_repository::SettingsRepository;
@@ -93,6 +92,13 @@ impl Device {
     }
 }
 
+/// Appareil AirPlay choisi : le moteur de lecture y joue.
+static AIRPLAY_SELECTED: Mutex<Option<AirplayDevice>> = Mutex::new(None);
+
+fn airplay_selected() -> Option<AirplayDevice> {
+    AIRPLAY_SELECTED.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Derniers appareils trouvés : le choix se fait parmi eux.
 static FOUND: Mutex<Vec<Device>> = Mutex::new(Vec::new());
 
@@ -101,7 +107,7 @@ fn found() -> std::sync::MutexGuard<'static, Vec<Device>> {
 }
 
 fn current() -> Option<Device> {
-    session::selected().map(Device::Upnp).or_else(|| airplay::selected().map(Device::Airplay))
+    session::selected().map(Device::Upnp).or_else(|| airplay_selected().map(Device::Airplay))
 }
 
 /// Cherche les lecteurs réseau des familles activées, en même temps (~3 s).
@@ -167,8 +173,10 @@ async fn apply(device: Option<Device>) {
         None => (None, None),
     };
     session::select(upnp).await;
-    // Fermer une session AirPlay attend la fin de son fil : hors du moteur async.
-    let _ = tokio::task::spawn_blocking(move || airplay::select(air)).await;
+    let karbon = air.as_ref().map(crate::core::player_engine::airplay::to_karbon);
+    *AIRPLAY_SELECTED.lock().unwrap_or_else(|e| e.into_inner()) = air;
+    // Le moteur change de sortie ; fermer une session AirPlay attend la fin de son fil.
+    let _ = tokio::task::spawn_blocking(move || crate::core::player_engine::set_airplay(karbon)).await;
 }
 
 /// Active ou désactive les lecteurs UPnP/DLNA. Activer ne rebascule pas le son d'office :

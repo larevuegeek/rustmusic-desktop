@@ -32,7 +32,6 @@ pub(crate) fn from_view(r: &RadioView) -> RadioResult {
         tags: r.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
         codec: r.codec.clone(),
         bitrate: r.bitrate.and_then(|b| u32::try_from(b).ok()),
-        reduced_quality: r.reduced_quality,
         variants: Vec::new(),
     }
 }
@@ -48,7 +47,6 @@ pub(crate) fn from_recent(r: &RadioRecent) -> RadioResult {
         tags: r.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
         codec: r.codec.clone(),
         bitrate: r.bitrate.and_then(|b| u32::try_from(b).ok()),
-        reduced_quality: r.reduced_quality,
         variants: Vec::new(),
     }
 }
@@ -104,7 +102,6 @@ impl MusicApp {
             format,
             logo,
             rank,
-            reduced: r.reduced_quality,
             favorite,
             play,
             fav,

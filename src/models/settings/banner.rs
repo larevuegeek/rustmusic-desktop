@@ -5,6 +5,6 @@ pub enum Banner {
     Probed,
     NoExclusive,
     Failed(String),
-    CpalOnly,
+    DriverOnly,
     None,
 }

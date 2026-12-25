@@ -1,10 +1,9 @@
-//! Chapitres d'un épisode : fichier JSON (Podcasting 2.0), liste du flux (Podlove) ou trames ID3 du MP3.
+//! Chapitres d'un épisode : fichier JSON (Podcasting 2.0), liste du flux (Podlove) ou ceux du fichier
+//! (ID3 CHAP, liste Nero du MP4, CHAPTERxxx de Vorbis, lus par karbon-audio).
 
-use std::io::Read;
+use std::io::{Read, Seek};
 
 use serde::{Deserialize, Serialize};
-
-use crate::core::audio_metadata::tag_format::id3v2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Chapter {
@@ -69,22 +68,13 @@ pub fn web_url(url: Option<String>) -> Option<String> {
     url.map(|u| u.trim().to_string()).filter(|u| u.starts_with("https://") || u.starts_with("http://"))
 }
 
-/// Trames CHAP en tête de fichier (le tag ID3 y est). `None` : tag illisible ou incomplet.
-pub fn from_reader(mut reader: impl Read) -> Option<Vec<Chapter>> {
-    let mut head = [0u8; 10];
-    reader.read_exact(&mut head).ok()?;
-    if &head[0..3] != b"ID3" {
-        return Some(Vec::new());
-    }
-    let size = head[6..10].iter().fold(0usize, |acc, b| (acc << 7) | (*b as usize & 0x7F));
-    let mut blob = head.to_vec();
-    blob.resize(10 + size, 0);
-    reader.read_exact(&mut blob[10..]).ok()?;
-    let tag = id3v2::parse(&blob).ok()?;
+/// Chapitres du fichier. `None` : fichier illisible ou incomplet.
+pub fn from_reader(reader: impl Read + Seek) -> Option<Vec<Chapter>> {
+    let found = karbon_audio::tags::read_chapters_from(reader).ok()?;
     Some(tidy(
-        id3v2::chapters(&tag)
+        found
             .into_iter()
-            .map(|(ms, title)| Chapter { start: ms as f64 / 1000.0, title, url: None })
+            .map(|c| Chapter { start: c.start_seconds, title: c.title.unwrap_or_default().trim().to_string(), url: web_url(c.url) })
             .collect(),
     ))
 }
@@ -113,5 +103,37 @@ mod tests {
         assert_eq!(parse_time("02:03"), Some(123.0));
         assert_eq!(parse_time("abc"), None);
         assert!(tidy(vec![Chapter { start: 0.0, title: "Seul".into(), url: None }]).is_empty());
+    }
+
+    /// Trames CHAP d'un MP3 (ID3v2.4), titre et lien de chaque chapitre.
+    #[test]
+    fn id3_chapters_are_read_with_title_and_link() {
+        let frame = |id: &str, body: &[u8]| {
+            let mut out = id.as_bytes().to_vec();
+            out.extend([21, 14, 7, 0].map(|s| (body.len() >> s) as u8 & 0x7F));
+            out.extend([0, 0]);
+            out.extend_from_slice(body);
+            out
+        };
+        let chap = |id: &str, start: u32, title: &str, url: Option<&str>| {
+            let mut body = id.as_bytes().to_vec();
+            body.push(0);
+            for v in [start, start + 1000, u32::MAX, u32::MAX] {
+                body.extend(v.to_be_bytes());
+            }
+            body.extend(frame("TIT2", &[&[3u8][..], title.as_bytes()].concat()));
+            if let Some(url) = url {
+                body.extend(frame("WXXX", &[&[3u8, 0][..], url.as_bytes()].concat()));
+            }
+            frame("CHAP", &body)
+        };
+        let frames = [chap("c1", 0, "Intro", None), chap("c2", 90_500, "Le sujet", Some("https://ex.com"))].concat();
+        let mut file = b"ID3\x04\0\0".to_vec();
+        file.extend([21, 14, 7, 0].map(|s| (frames.len() >> s) as u8 & 0x7F));
+        file.extend(frames);
+        file.extend(crate::core::audio_metadata::test_mp3::audio_frames());
+        let list = from_reader(std::io::Cursor::new(file)).unwrap();
+        assert_eq!(list.iter().map(|c| (c.start, c.title.as_str())).collect::<Vec<_>>(), [(0.0, "Intro"), (90.5, "Le sujet")]);
+        assert_eq!(list[1].url.as_deref(), Some("https://ex.com"));
     }
 }

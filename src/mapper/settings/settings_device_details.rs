@@ -58,8 +58,8 @@ impl MusicApp {
             Banner::NoExclusive
         } else if let Some(e) = &dd.error {
             Banner::Failed(e.clone())
-        } else if d.wasapi_id.is_none() {
-            Banner::CpalOnly
+        } else if d.probe_id.is_none() {
+            Banner::DriverOnly
         } else {
             Banner::None
         };

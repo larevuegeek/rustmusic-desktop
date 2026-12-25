@@ -25,6 +25,8 @@ pub enum Choice {
     /// Image ajoutée dans l'éditeur de tags ; pochette commune de l'édition multiple.
     TagImage(Option<usize>),
     BatchCover,
+    /// Pochette de la sélection de l'Atelier.
+    WorkshopCover,
     /// Dossier d'export des playlists ; la playlist dont l'activation l'a demandé.
     PlaylistExportDir(Option<i64>),
     /// Portrait de l'artiste de la fenêtre ouverte.

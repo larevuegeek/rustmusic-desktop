@@ -48,7 +48,6 @@ impl MusicApp {
                 station.stream_url = v.stream_url.clone();
                 station.codec = v.codec.clone();
                 station.bitrate = v.bitrate;
-                station.reduced_quality = v.reduced_quality;
                 let favorite = self.data.radios.iter().find(|f| f.name == m.name).map(|f| f.id);
                 if let Some(f) = favorite {
                     let app = self.backend.app.clone();

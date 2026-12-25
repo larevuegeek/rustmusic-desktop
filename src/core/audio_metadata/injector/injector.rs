@@ -1,38 +1,28 @@
-//! Point d'entrée public de l'écriture de tags.
-//!
-//! Miroir en écriture de `audio_metadata::extractor` : celui-ci détecte le
-//! format puis délègue à un module de lecture, celui-là détecte le format puis
-//! délègue à un module d'écriture.
+//! Point d'entrée public de l'écriture de tags, sur karbon-audio : `read_tags` relit le
+//! fichier, le [`TagEdit`] y est appliqué, puis `write_tags` réécrit les tags au format natif.
 //!
 //! # Ce que ce module garantit à l'appelant
 //! - **Rien n'est écrit si rien ne change** (cf. [`TagEdit::is_empty`]).
 //! - **Un format non géré échoue proprement**, sans jamais toucher au fichier.
-//! - **Le remplacement est atomique** (cf. `atomic_write`) : à aucun moment le
-//!   fichier de l'utilisateur n'existe dans un état partiel.
-//!
-//! # Formats
-//! L'écriture ne peut pas s'appuyer sur Symphonia, qui est strictement en
-//! lecture. Chaque format écrit demande donc son propre encodeur, écrit ici —
-//! exactement comme les parsers de `tag_format` et `file_format`.
+//! - **Une image inconnue est refusée** avant toute écriture.
+//! - **Le remplacement est atomique** quand le fichier est réécrit (karbon-audio : fichier
+//!   temporaire, synchronisation, renommage relancé si un indexeur tient le fichier).
 
-use std::io::Read;
+use std::fs::File;
+use std::io::{BufReader, Read};
 use std::path::Path;
 
-use crate::core::audio_metadata::injector::dff_container;
-use crate::core::audio_metadata::injector::dsf_container;
-use crate::core::audio_metadata::injector::edit::TagEdit;
-use crate::core::audio_metadata::injector::flac_container;
-use crate::core::audio_metadata::injector::mp3_container;
-use crate::core::audio_metadata::injector::mp4_container;
+use karbon_audio::analyser::read_audio_file;
+use karbon_audio::source::format::{AudioFileFormat, AudioFormatResult};
+use karbon_audio::tags::{
+    load_picture, read_tags, write_tags, Id3v2Version, Picture, PictureData, PictureKind, TagKey, Tags, WriteOptions,
+};
+
+use crate::core::audio_metadata::injector::edit::{ExistingImage, FieldEdit, ImageSource, TagEdit, PICTURE_TYPE_COVER_FRONT};
+use crate::core::audio_metadata::injector::image_prep;
 use crate::core::cue::virtual_path::is_virtual_path;
 
 /// Formats dont on sait réécrire les métadonnées.
-///
-/// Détection propre à l'écriture, distincte de `extractor::format_sniffer` :
-/// « ce que je sais écrire » et « ce que je sais lire nativement » sont deux
-/// questions différentes. Un MP3 se lit via Symphonia mais s'écrit ici ; le
-/// sniffer de lecture le classe volontairement en `Unknown` pour laisser
-/// Symphonia faire son travail, et il n'y a aucune raison de perturber ça.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WritableFormat {
     Mp3,
@@ -41,6 +31,8 @@ pub enum WritableFormat {
     Flac,
     /// M4A, M4B (AAC, ALAC) : tags iTunes.
     Mp4,
+    /// APE, WavPack, TTA, Musepack (APEv2), WMA, DTS et AC-3 : reconnus par karbon-audio.
+    Other,
     /// Reconnu mais pas encore réinscriptible — le message dit lequel.
     Unsupported,
 }
@@ -90,10 +82,25 @@ impl std::fmt::Display for InjectError {
 
 impl std::error::Error for InjectError {}
 
+/// « Accès refusé » dit sans quoi faire : sur un partage réseau, une lecture en cours suffit.
+const PERMISSION_DENIED: &str = "le fichier est ouvert par une autre application, ou protégé en \
+     écriture. Sur un partage réseau, une lecture en cours suffit à \
+     empêcher son remplacement.";
+
 impl From<std::io::Error> for InjectError {
     fn from(e: std::io::Error) -> Self {
-        InjectError::Io(e.to_string())
+        match e.kind() {
+            std::io::ErrorKind::PermissionDenied => InjectError::Io(PERMISSION_DENIED.to_string()),
+            std::io::ErrorKind::Unsupported => InjectError::UnsupportedFormat(e.to_string()),
+            std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof => InjectError::Malformed(e.to_string()),
+            _ => InjectError::Io(e.to_string()),
+        }
     }
+}
+
+/// Fichier en lecture seule écrit quand même (comme en 0.5), version ID3v2 d'origine gardée.
+fn write_options() -> WriteOptions {
+    WriteOptions { id3v2_version: Id3v2Version::Original, write_read_only: true, ..WriteOptions::default() }
 }
 
 /// Applique `edit` au fichier `path`.
@@ -116,22 +123,113 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
             path.display()
         )));
     }
-
-    match detect_writable(path) {
-        WritableFormat::Mp3 => mp3_container::apply(path, edit),
-        WritableFormat::Dsf => dsf_container::apply(path, edit),
-        WritableFormat::Dff => dff_container::apply(path, edit),
-        WritableFormat::Flac => flac_container::apply(path, edit),
-        WritableFormat::Mp4 => mp4_container::apply(path, edit),
+    if detect_writable(path) == WritableFormat::Unsupported {
         // Refus explicite plutôt qu'échec silencieux : l'utilisateur doit
         // savoir que son édition n'a pas été enregistrée.
-        WritableFormat::Unsupported => Err(InjectError::UnsupportedFormat(
-            path.extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("unknown")
-                .to_string(),
-        )),
+        return Err(InjectError::UnsupportedFormat(
+            path.extension().and_then(|e| e.to_str()).unwrap_or("unknown").to_string(),
+        ));
     }
+
+    let mut tags = read_tags(path)?;
+
+    set_text(&mut tags, TagKey::Title, &edit.title);
+    set_text(&mut tags, TagKey::Artist, &edit.artist);
+    set_text(&mut tags, TagKey::Album, &edit.album);
+    set_text(&mut tags, TagKey::AlbumArtist, &edit.album_artist);
+    set_text(&mut tags, TagKey::Date, &edit.year);
+    set_text(&mut tags, TagKey::Genre, &edit.genre);
+    set_text(&mut tags, TagKey::Comment, &edit.comment);
+    set_text(&mut tags, TagKey::Composer, &edit.composer);
+    let (track, total) = (tags.track_number(), tags.track_total());
+    set_pair(&mut tags, (TagKey::TrackNumber, track, &edit.track_number), (TagKey::TrackTotal, total, &edit.total_tracks));
+    let (disc, discs) = (tags.disc_number(), tags.disc_total());
+    set_pair(&mut tags, (TagKey::DiscNumber, disc, &edit.disc_number), (TagKey::DiscTotal, discs, &edit.total_discs));
+
+    if edit.images.is_change() {
+        set_pictures(path, &mut tags, edit)?;
+    }
+
+    write_tags(path, &tags, &write_options())?;
+    Ok(())
+}
+
+fn set_text(tags: &mut Tags, key: TagKey, edit: &FieldEdit<String>) {
+    match edit {
+        FieldEdit::Keep => {}
+        FieldEdit::Clear => tags.remove(&key),
+        FieldEdit::Set(value) => tags.set(key, value.trim()),
+    }
+}
+
+type NumberEdit<'a> = (TagKey, Option<u32>, &'a FieldEdit<u16>);
+
+/// Numéro et total réécrits ensemble : « 3/12 » démêlé, la moitié non touchée gardée.
+fn set_pair(tags: &mut Tags, (number_key, number, number_edit): NumberEdit, (total_key, total, total_edit): NumberEdit) {
+    if !number_edit.is_change() && !total_edit.is_change() {
+        return;
+    }
+    let current = |value: Option<u32>| value.and_then(|n| u16::try_from(n).ok());
+    let number = number_edit.clone().apply(current(number));
+    let total = total_edit.clone().apply(current(total));
+    tags.remove(&number_key);
+    tags.remove(&total_key);
+    if let Some(n) = number {
+        tags.set(number_key, n.to_string());
+    }
+    if let Some(t) = total {
+        tags.set(total_key, t.to_string());
+    }
+}
+
+/// Liste finale des images, d'après le plan et les images du fichier.
+fn set_pictures(path: &Path, tags: &mut Tags, edit: &TagEdit) -> Result<(), InjectError> {
+    let loaded = loaded_pictures(path, tags)?;
+    let existing: Vec<ExistingImage> = loaded
+        .iter()
+        .map(|(id, picture)| ExistingImage { id: id.clone(), picture_type: picture.kind.code(), description: picture.description.clone() })
+        .collect();
+    let Some(slots) = edit.images.resolve(&existing) else { return Ok(()) };
+
+    let mut pictures = Vec::with_capacity(slots.len());
+    // Une seule pochette avant : les suivantes deviennent « autre ».
+    let mut cover_taken = false;
+    for slot in slots {
+        let mut code = slot.picture_type;
+        if code == PICTURE_TYPE_COVER_FRONT {
+            if cover_taken {
+                code = 0;
+            }
+            cover_taken = true;
+        }
+        let kind = PictureKind::from_code(u32::from(code));
+        let picture = match slot.source {
+            ImageSource::Existing(id) => {
+                let (_, found) = loaded
+                    .iter()
+                    .find(|(known, _)| *known == id)
+                    .ok_or_else(|| InjectError::InvalidRequest(format!("image {id} is not in the file")))?;
+                Picture { kind, description: slot.description, ..found.clone() }
+            }
+            ImageSource::New { data, mime_type, .. } => Picture { kind, mime: mime_type, description: slot.description, data: PictureData::Loaded(data) },
+        };
+        pictures.push(picture);
+    }
+    tags.pictures = pictures;
+    Ok(())
+}
+
+/// Les images du fichier, chargées, avec leur identifiant de contenu.
+fn loaded_pictures(path: &Path, tags: &Tags) -> Result<Vec<(String, Picture)>, InjectError> {
+    let mut source = BufReader::new(File::open(path)?);
+    tags.pictures
+        .iter()
+        .map(|picture| {
+            let data = load_picture(&mut source, picture)?;
+            let id = image_prep::image_id(&data);
+            Ok((id, Picture { data: PictureData::Loaded(data), ..picture.clone() }))
+        })
+        .collect()
 }
 
 /// Le fichier est-il réinscriptible, et dans quel format ?
@@ -155,8 +253,28 @@ pub fn detect_writable(path: &Path) -> WritableFormat {
         Some("flac") if starts_with(path, b"fLaC") => WritableFormat::Flac,
         // `.aac` est de l'ADTS brut, sans conteneur MP4 : pas de tags iTunes.
         Some("m4a" | "m4b" | "mp4") if is_mp4(path) => WritableFormat::Mp4,
+        Some(ext) if expected_format(ext).is_some_and(|format| is_really(path, format)) => WritableFormat::Other,
         _ => WritableFormat::Unsupported,
     }
+}
+
+fn expected_format(ext: &str) -> Option<AudioFileFormat> {
+    Some(match ext {
+        "ape" => AudioFileFormat::Ape,
+        "wv" => AudioFileFormat::WavPack,
+        "tta" => AudioFileFormat::Tta,
+        "mpc" => AudioFileFormat::Musepack,
+        "wma" => AudioFileFormat::Asf,
+        "dts" => AudioFileFormat::Dts,
+        "ac3" => AudioFileFormat::Ac3,
+        "eac3" | "ec3" => AudioFileFormat::Eac3,
+        _ => return None,
+    })
+}
+
+/// Le contenu est-il de ce format ? (ID3v2 en tête sauté par karbon-audio.)
+fn is_really(path: &Path, expected: AudioFileFormat) -> bool {
+    matches!(read_audio_file(path), Ok(AudioFormatResult::Detected(found) | AudioFormatResult::Candidate(found)) if found == expected)
 }
 
 /// Le fichier commence-t-il par cette signature ?
@@ -195,3 +313,11 @@ fn looks_like_mp3(path: &Path) -> bool {
 pub fn is_writable(path: &Path) -> bool {
     detect_writable(path) != WritableFormat::Unsupported
 }
+
+#[cfg(test)]
+#[path = "injector_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "tail_tags_tests.rs"]
+mod tail_tags_tests;

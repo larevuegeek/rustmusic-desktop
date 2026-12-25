@@ -93,7 +93,7 @@ impl MusicApp {
         } else {
             t("settings.dac_test_run")
         };
-        let without_id = !self.data.devices.iter().any(|d| (d.is_selected || d.is_default) && d.wasapi_id.is_some());
+        let without_id = !self.data.devices.iter().any(|d| (d.is_selected || d.is_default) && d.probe_id.is_some());
         Ghost::new("material-symbols:science-outline-rounded", label, Msg::Settings(SettingsMsg::DacTest)).busy(a.dac_running).disabled(without_id)
     }
 
@@ -103,11 +103,7 @@ impl MusicApp {
             .into_iter()
             .map(|f| DacRate { label: format_rate(f), ok: c.rates.contains(&f) })
             .collect();
-        let dsd: Vec<&str> = if c.bits.iter().any(|b| *b >= 24) {
-            [("DSD64", 176_400), ("DSD128", 352_800), ("DSD256", 705_600)].into_iter().filter(|(_, r)| c.rates.contains(r)).map(|(d, _)| d).collect()
-        } else {
-            Vec::new()
-        };
+        let dsd: Vec<&str> = [("DSD64", 2_822_400), ("DSD128", 5_644_800), ("DSD256", 11_289_600)].into_iter().filter(|(_, r)| c.dop_rates.contains(r)).map(|(d, _)| d).collect();
         Some((rates, (!dsd.is_empty()).then(|| dsd.join(" · "))))
     }
 }

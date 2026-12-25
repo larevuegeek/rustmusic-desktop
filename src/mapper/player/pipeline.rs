@@ -9,21 +9,43 @@ use serde_json::Value;
 /// Mode de la chaîne : DSD natif (DoP), DSD converti en PCM, rééchantillonnée,
 /// bit-perfect (volume à 100 %), exclusive, ou partagée.
 pub(crate) fn chain_mode(info: &Value, volume: u8) -> &'static str {
-    let backend = info.get("backend").and_then(Value::as_str).unwrap_or("");
-    let flag = |key: &str| info.get(key).and_then(Value::as_bool).unwrap_or(false);
-    if backend.ends_with("DoP") {
+    if flag(info, "dop") {
         "dop"
-    } else if info.get("intermediate_pcm_rate").is_some_and(|v| !v.is_null()) {
+    } else if dsd_to_pcm(info).is_some() {
         "dsd"
-    } else if flag("resampler_active") {
+    } else if flag(info, "resampler_active") {
         "resampled"
-    } else if flag("bit_perfect") && volume >= 100 {
+    } else if flag(info, "bit_perfect") && volume >= 100 {
         "bit-perfect"
-    } else if backend.contains("exclusive") {
+    } else if flag(info, "exclusive") {
         "exclusive"
     } else {
         "shared"
     }
+}
+
+fn flag(info: &Value, key: &str) -> bool {
+    info.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// Fréquence du PCM tiré du DSD, quand il est converti.
+fn dsd_to_pcm(info: &Value) -> Option<u64> {
+    info.get("dsd_to_pcm").and_then(Value::as_u64)
+}
+
+/// En DSD natif, le volume se règle sur le DAC.
+pub(crate) fn is_dop(info: &Value) -> bool {
+    flag(info, "dop")
+}
+
+/// « WASAPI exclusive », « CoreAudio shared », « ALSA · DoP (DSD natif) ».
+fn engine_label(info: &Value) -> String {
+    let api = info.get("api").and_then(Value::as_str).unwrap_or("");
+    if flag(info, "dop") {
+        return [api.to_string(), t("pipeline.dop_backend")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    }
+    let mode = if flag(info, "exclusive") { "exclusive" } else { "shared" };
+    if api.is_empty() { mode.to_string() } else { format!("{api} {mode}") }
 }
 
 /// « 44,1 kHz », « 2,82 MHz ».
@@ -53,28 +75,28 @@ fn channels_label(n: u64) -> String {
 }
 
 /// Ce qui n'a pas marché pour ce morceau, en clair.
+/// `fallback` : le code de karbon-audio (`device_busy`, `dop_refused`…).
 fn fallback_message(info: &Value) -> Option<String> {
-    if let Some(reason) = info.get("repli").and_then(Value::as_str) {
-        return Some(t(&format!("pipeline.fallback_{reason}")));
-    }
     let number = |key: &str| info.get(key).and_then(Value::as_u64);
-    let backend = info.get("backend").and_then(Value::as_str).unwrap_or("");
-    let resampled = info.get("resampler_active").and_then(Value::as_bool).unwrap_or(false);
-    // Exclusif obtenu, mais à une autre fréquence que celle du fichier.
-    (backend.contains("exclusive") && resampled && number("intermediate_pcm_rate").is_none()).then(|| {
-        t("pipeline.fallback_rate")
-            .replace("{source}", &readable_rate(number("source_sample_rate").unwrap_or(0)))
-            .replace("{output}", &readable_rate(number("output_sample_rate").unwrap_or(0)))
-    })
+    let reason = info.get("fallback").and_then(Value::as_str);
+    // Exclusif obtenu, mais à une autre fréquence que celle du fichier : la plus précise.
+    let other_rate = flag(info, "exclusive") && flag(info, "resampler_active") && dsd_to_pcm(info).is_none();
+    if other_rate && reason.is_none_or(|r| r == "format_refused") {
+        return Some(
+            t("pipeline.fallback_rate")
+                .replace("{source}", &readable_rate(number("source_sample_rate").unwrap_or(0)))
+                .replace("{output}", &readable_rate(number("output_sample_rate").unwrap_or(0))),
+        );
+    }
+    reason.map(|reason| t(&format!("pipeline.fallback_{reason}")))
 }
 
 /// Les étapes de la chaîne ; `device` est le nom lisible de la sortie.
 pub(crate) fn pipeline_steps(info: &Value, device: String) -> Vec<PipelineStep> {
     let text = |key: &str| info.get(key).and_then(Value::as_str).unwrap_or("").to_string();
     let number = |key: &str| info.get(key).and_then(Value::as_u64);
-    let backend = text("backend");
-    let dop = backend.ends_with("DoP");
-    let intermediate = number("intermediate_pcm_rate");
+    let dop = flag(info, "dop");
+    let intermediate = dsd_to_pcm(info);
     let source_bits = number("source_bits").unwrap_or(0);
     let bits = if intermediate.is_some() || dop {
         Some("1 bit".to_string())
@@ -134,14 +156,7 @@ pub(crate) fn pipeline_steps(info: &Value, device: String) -> Vec<PipelineStep> 
             tone: StepTone::Amber,
         });
     }
-    // « WASAPI DoP » → « WASAPI · DoP (DSD natif) ».
-    let engine = if dop {
-        format!("{} · {}", backend.trim_end_matches(" DoP"), t("pipeline.dop_backend"))
-    } else if backend.is_empty() {
-        "CPAL shared".to_string()
-    } else {
-        backend
-    };
+    let engine = engine_label(info);
     steps.push(PipelineStep {
         icon: "material-symbols-light:speaker-outline-rounded",
         title: t("pipeline.output"),

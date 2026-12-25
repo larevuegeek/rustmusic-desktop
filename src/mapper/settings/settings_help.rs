@@ -53,10 +53,7 @@ pub const STACK: [(&str, &[(&str, &str, &str, &str)]); 4] = [
     (
         "about.stack_audio",
         &[
-            ("Symphonia", "0.6", "https://github.com/pdeljanov/Symphonia", "material-symbols:music-note-rounded"),
-            ("CPAL", "0.18", "https://github.com/RustAudio/cpal", "material-symbols:speaker-outline-rounded"),
-            ("Rubato", "3.0", "https://github.com/HEnquist/rubato", "material-symbols:graphic-eq-rounded"),
-            ("WASAPI", "0.23", "https://github.com/HEnquist/wasapi-rs", "material-symbols:settings-input-component-outline-rounded"),
+            ("karbon-audio", "0.3", "https://github.com/larevuegeek/karbon-audio", "material-symbols:graphic-eq-rounded"),
         ],
     ),
 ];

@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -60,7 +61,8 @@ fn wait(app: &mut HeadlessApp<MusicApp>, done: impl Fn(&MusicApp) -> bool) {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    panic!("rien n'est arrivé");
+    let m = app.app();
+    panic!("rien n'est arrivé : {} titres en file, écran {:?}, messages {:?}", m.data.queue.tracks.len(), m.views.file_drop.as_ref().map(|d| d.preview.is_some()), m.views.toasts.list);
 }
 
 /// Sur la pile qu'il faut à une vue compilée sans optimisation.
@@ -158,8 +160,14 @@ fn playlists_dropped_with_tracks_are_left_out_and_said_so() {
         let mut app = app(&runtime, &folder);
         app.drag_files(Over, &paths, LEFT).unwrap();
         app.drag_files(Drop, &paths, LEFT).unwrap();
-        wait(&mut app, |m| !m.data.queue.tracks.is_empty() && m.views.toasts.list.len() >= 2);
-        assert!(app.app().views.toasts.list.iter().any(|t| matches!(t.kind, ToastKind::Info)));
+        // Un message part après 2,5 s : on retient ceux qu'on a vus, l'un peut suivre l'autre.
+        let (said, seen) = (Cell::new(false), Cell::new(0));
+        wait(&mut app, |m| {
+            let list = &m.views.toasts.list;
+            said.set(said.get() || list.iter().any(|t| matches!(t.kind, ToastKind::Info)));
+            seen.set(list.iter().map(|t| t.id + 1).max().unwrap_or(0).max(seen.get()));
+            !m.data.queue.tracks.is_empty() && said.get() && seen.get() >= 2
+        });
         let pool = app.app().backend.app.state::<AppState>().pool.clone();
         assert_eq!(runtime.block_on(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM playlists").fetch_one(&pool)).unwrap(), 0);
     });

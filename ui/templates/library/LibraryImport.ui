@@ -59,7 +59,7 @@
 
         <div class="flex flex-wrap items-center gap-2">
             <div class="text-xs font-semibold uppercase tracking-[0.08em] text-(--rg-mu2) mr-1">{t("import_page.formats")}</div>
-            {#each ["FLAC", "MP3", "M4A", "AAC", "OGG", "Opus", "WAV", "AIFF", "DSF", "DFF"] as f (f)}
+            {#each ["FLAC", "MP3", "M4A", "AAC", "OGG", "Opus", "WAV", "AIFF", "DSF", "DFF", "APE", "WavPack", "TTA", "Musepack", "WMA", "DTS", "AC-3"] as f (f)}
                 <div class="px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold bg-(--rg-s2) text-(--rg-tx2)">{f}</div>
             {/each}
         </div>

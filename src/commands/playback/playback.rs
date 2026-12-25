@@ -6,10 +6,8 @@ use std::path::PathBuf;
 
 use crate::app::AppHandle;
 
-use crate::commands::playback::player_command::AUDIO_PLAYER;
-use crate::core::audio_player::audio_player::AudioPlayer;
-use crate::core::network_player::airplay::sender as airplay;
 use crate::core::network_player::session;
+use crate::core::player_engine::{self, Engine};
 use crate::core::settings_manager::settings_manager::SettingsManager;
 
 /// Qui joue.
@@ -25,10 +23,13 @@ pub fn target() -> Target {
     if session::is_active() { Target::Upnp } else { Target::Local }
 }
 
-/// Le lecteur local, s'il est prêt.
-fn local<R>(f: impl FnOnce(&AudioPlayer) -> R) -> Option<R> {
-    let player = AUDIO_PLAYER.get()?.lock().unwrap_or_else(|e| e.into_inner());
-    Some(f(&player))
+/// Le moteur karbon-audio, s'il est prêt.
+fn engine() -> Option<&'static Engine> {
+    let engine = player_engine::engine();
+    if engine.is_none() {
+        log::error!("⚠️ Moteur de lecture non initialisé !");
+    }
+    engine
 }
 
 /// Lance `path` ; sur le lecteur local, un morceau en cours bascule lecture/pause et `start`
@@ -48,16 +49,14 @@ pub async fn play(app: AppHandle, path: PathBuf, start: Option<f64>) {
             }
         }
         Target::Local => {
-            let done = local(|p| {
-                if p.is_playing() {
-                    if p.is_paused() { p.resume() } else { p.pause() }
-                } else if let Err(e) = p.play_file(app, path, start) {
-                    log::error!("Erreur de lecture: {}", e);
-                }
-            });
-            if done.is_none() {
-                log::error!("⚠️ AudioPlayer non initialisé !");
+            let Some(engine) = engine() else { return };
+            if engine.is_active() {
+                if engine.is_paused() { engine.resume() } else { engine.pause() }
+                return;
             }
+            // Une lecture depuis une position attend que le morceau précédent se taise.
+            let engine = engine.clone();
+            let _ = tokio::task::spawn_blocking(move || engine.play(path, start)).await;
         }
     }
 }
@@ -70,11 +69,10 @@ pub async fn toggle_pause() {
             }
         }
         Target::Local => {
-            local(|p| {
-                if p.is_paused() { p.resume() } else { p.pause() }
-                // Radio : la pause fait le différé.
-                crate::core::radio::live::set_paused(p.is_paused());
-            });
+            let Some(engine) = engine() else { return };
+            if engine.is_paused() { engine.resume() } else { engine.pause() }
+            // Radio : la pause fait le différé.
+            crate::core::radio::live::set_paused(engine.is_paused());
         }
     }
 }
@@ -88,19 +86,15 @@ pub async fn stop() {
                 log::debug!("📡 Arrêt réseau : {e}");
             }
         }
-        Target::Local => {
-            local(|p| p.stop());
-        }
+        Target::Local => stop_local(),
     }
 }
 
 /// Arrête le lecteur local seulement (une sortie réseau prend le relais).
 pub fn stop_local() {
-    local(|p| {
-        if p.is_playing() {
-            p.stop();
-        }
-    });
+    if let Some(engine) = player_engine::engine() {
+        engine.stop();
+    }
 }
 
 /// Arrête ce qui joue, avant de changer de sortie.
@@ -114,32 +108,12 @@ pub async fn stop_all() {
     }
 }
 
-/// La pause tient une sortie que le moteur partagé ne rend pas : exclusive, DSD natif ou converti.
-pub fn holds_output() -> bool {
-    target() == Target::Local
-        && !airplay::is_active()
-        && !crate::core::audio_player::output::shared_engine::has_track()
-        && local(|p| p.is_playing() && p.is_paused()).unwrap_or(false)
-}
-
-/// Pause prolongée : arrête le morceau et rend le DAC ; la reprise le relancera.
-pub fn release_paused() {
-    local(|p| p.release_if_paused());
-}
-
 /// (position, durée) en secondes.
 pub fn progress() -> (f64, f64) {
     match target() {
         Target::Upnp => session::progress(),
-        Target::Local => local(|p| {
-            let mut current = p.get_current_position();
-            // AirPlay : l'appareil joue ~2 s après l'envoi, on affiche ce qu'on entend.
-            if airplay::is_active() {
-                current = (current - airplay::lag_secs()).max(0.0);
-            }
-            (current, p.get_total_duration())
-        })
-        .unwrap_or((0.0, 0.0)),
+        // AirPlay compris : karbon-audio donne la position entendue (~2 s après l'envoi).
+        Target::Local => player_engine::engine().map_or((0.0, 0.0), Engine::progress),
     }
 }
 
@@ -151,7 +125,9 @@ pub async fn seek(position: f64) {
             }
         }
         Target::Local => {
-            local(|p| p.seek_to(position));
+            if let Some(engine) = engine() {
+                engine.seek(position);
+            }
         }
     }
 }
@@ -167,7 +143,7 @@ pub async fn set_volume(volume: u8) {
             }
         }
         Target::Local => {
-            local(|p| p.set_volume(volume));
+            player_engine::update(|s| s.volume = volume);
             if let Ok(mut config) = SettingsManager::load_config() {
                 config.volume_initial = volume;
                 let _ = SettingsManager::save_config(&config);
@@ -183,7 +159,7 @@ pub async fn volume() -> u8 {
         Target::Local => None,
     };
     remote
-        .or_else(|| local(|p| p.get_volume()))
+        .or_else(|| player_engine::engine().map(Engine::volume))
         .or_else(|| SettingsManager::load_config().ok().map(|c| c.volume_initial))
         .unwrap_or(80)
 }
@@ -194,6 +170,22 @@ pub fn set_next(path: Option<PathBuf>) {
         Target::Upnp => {
             crate::app::platform::runtime::spawn(session::set_next(path));
         }
-        Target::Local => crate::core::audio_player::preload::announce_next(path),
+        Target::Local => {
+            if let Some(engine) = player_engine::engine() {
+                engine.set_next(path);
+            }
+        }
     }
+}
+
+/// Vitesse de lecture (épisodes), entendue tout de suite ; aussi en exclusif, jamais en DSD.
+pub fn set_speed(speed: f32) {
+    if let Some(engine) = player_engine::engine() {
+        engine.set_speed(speed);
+    }
+}
+
+/// Vitesse en cours, bornée.
+pub fn speed() -> f32 {
+    player_engine::engine().map_or(1.0, Engine::speed)
 }

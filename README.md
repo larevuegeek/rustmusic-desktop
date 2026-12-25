@@ -31,11 +31,11 @@ Bit-perfect playback, native DSD, a beautiful library, no account, no ads, no tr
 ## Features
 
 ### Audio
-- Formats: **FLAC, ALAC, WAV, AIFF, MP3, AAC / M4A, OGG Vorbis, Opus, DSF, DFF**
+- Formats: **FLAC, ALAC, WAV, AIFF, MP3, AAC / M4A, OGG Vorbis, Opus, DSF, DFF, APE, WavPack, TTA, Musepack, WMA, DTS, AC-3**
 - **Exclusive · bit-perfect** output mode, with automatic fallback to shared mode if the DAC rejects a format
 - **Native DSD over DoP** (DSD64, DSD128, DSD256 depending on your DAC); DSD to PCM conversion when DoP isn't supported
 - Multichannel SACD decoding, with correct ITU-R BS.775 downmix to stereo
-- High-precision resampling ([rubato](https://github.com/HEnquist/rubato)) when the output can't take the file's rate
+- High-precision resampling ([karbon-audio](https://github.com/larevuegeek/karbon-audio)) when the output can't take the file's rate
 - Decoding quality profiles: Auto, Maximum, Balanced, Compatibility, Degraded (for modest machines and VMs)
 - Gapless playback, ReplayGain (track or album, with pre-amp), playback resume
 - Audio chain shown in the player: format, bit depth, sample rate, bit-perfect / native DSD / output badges
@@ -49,7 +49,7 @@ Bit-perfect playback, native DSD, a beautiful library, no account, no ads, no tr
 - Multiple profiles, each with its own libraries, playlists and favorites
 
 ### Tags, covers and lyrics
-- Tag editing for MP3, FLAC, DSF and DFF: single track, batch, or the spreadsheet-style **tag workshop**
+- Tag editing for MP3, FLAC, M4A, DSF, DFF, APE, WavPack, TTA, Musepack, WMA, DTS and AC-3: single track, batch, or the spreadsheet-style **tag workshop**
 - Metadata and cover lookup through the public Deezer API (no account needed)
 - Covers from embedded art, `cover.jpg` / `folder.jpg`, Deezer or a file you pick
 - Synced lyrics from a `.lrc` file next to the track or from [LRCLIB](https://lrclib.net)
@@ -97,27 +97,24 @@ A glibc 2.35 compatibility build is available for older distributions (Ubuntu 22
 ### Requirements
 
 - [Rust](https://rustup.rs) (stable)
-- [CMake](https://cmake.org) (used to build libopus for Opus playback)
 - [karbon-ui](https://github.com/larevuegeek/karbon-ui), the native UI toolkit, checked out next to this repository (`../karbon-ui`)
 
 **Linux (Debian / Ubuntu)**
 
 ```bash
 sudo apt install -y \
-  build-essential curl git pkg-config cmake libssl-dev \
-  libasound2-dev libpulse-dev libdbus-1-dev
+  build-essential curl git pkg-config libssl-dev libdbus-1-dev
 ```
 
 **macOS**
 
 ```bash
 xcode-select --install
-brew install cmake
 ```
 
 **Windows**
 
-Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop development with C++" workload) and [CMake](https://cmake.org/download/).
+Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop development with C++" workload).
 
 ### Build
 
@@ -156,7 +153,7 @@ rustmusic-desktop/
 └── CHANGELOG.md
 ```
 
-**Stack:** Rust · karbon-ui (native UI: Direct2D, Metal, Vulkan; templates with Tailwind 4 classes) · tokio, axum · CPAL, Symphonia, rubato, in-house DSD decoder · SQLite through sqlx with versioned migrations · souvlaki for system media controls.
+**Stack:** Rust · karbon-ui (native UI: Direct2D, Metal, Vulkan; templates with Tailwind 4 classes) · tokio, axum · karbon-audio (in-house engine: tags, decoding, DSD, resampling, WASAPI, ALSA, PulseAudio, CoreAudio and AirPlay output) · SQLite through sqlx with versioned migrations · souvlaki for system media controls.
 
 ## Contributing
 

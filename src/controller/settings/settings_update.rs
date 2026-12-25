@@ -119,7 +119,8 @@ impl MusicApp {
         // Réglages lus par le moteur : appliqués tout de suite, pas au prochain lancement.
         match key {
             "gapless" => crate::commands::audio::audio_command::set_gapless(value == "true"),
-            "release_output_on_pause" => crate::core::audio_player::output::shared_engine::set_release_on_pause(value == "true"),
+            "release_output_on_pause" => crate::commands::audio::audio_command::set_release_on_pause(value == "true"),
+            "multichannel_dsd" => crate::commands::audio::audio_command::set_multichannel_dsd(Some(&value)),
             "system_media_controls" => {
                 self.data.player.media_unavailable = false;
                 self.media_controls_sync();

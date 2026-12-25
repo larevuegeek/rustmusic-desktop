@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.6.0] - Non publiée
+
+### Nouveautés
+- **Nouveau moteur audio** : lecture, décodage, tags et sortie son passent par karbon-audio, le
+  moteur écrit pour RustMusic en Rust et déjà utilisé par RustMusic Server. Il remplace
+  symphonia, libopus, cpal et les sorties propres à chaque système. Réglages, bibliothèque et
+  sortie choisie sont gardés.
+- **Nouveaux formats : APE, WavPack, TTA, Musepack, WMA, DTS et AC-3 (E-AC-3 compris)**.
+  Importés, ouverts, déposés sur la fenêtre et classés par qualité ; WMA Lossless et DTS-HD
+  Master Audio comptent comme sans perte. Tags et pochettes modifiables. Vers un lecteur réseau
+  ou par le serveur DLNA, ces fichiers partent en WAV stéréo. Relancer l'analyse d'une
+  bibliothèque ajoute ceux qu'elle ignorait. Le DSD compressé (DST) des fichiers DFF est lu aussi.
+- **AAC+ (HE-AAC) lu en entier**, aigus compris, dans les radios, les podcasts et les fichiers.
+  L'avertissement « étouffé » disparaît, et une station qui propose plusieurs flux est lue au
+  meilleur débit.
+- **DSD natif sans le mode exclusif** : « DSD natif (DoP) » s'active seul, sans passer par la
+  sortie exclusive. Changer de morceau ou se déplacer garde le DAC en DSD, sans clic.
+- **DSD multicanal sur un DAC stéréo** : au choix, « DSD stéréo » (comme avant) ou « PCM », dans
+  Paramètres › Audio.
+- **AirPlay** : les fichiers DSD sont convertis au lieu d'être refusés, le nom, le logo et les
+  titres d'une radio s'affichent sur l'appareil, et un échec de connexion dit pourquoi.
+- **Vitesse des podcasts** aussi en sortie exclusive.
+- **Changement de sortie pendant la lecture** : appliqué tout de suite, à la seconde entendue,
+  sans attendre le morceau suivant.
+
+### Corrections
+- Un titre avec perte au-dessus de 48 kHz n'est plus affiché « Hi-Res » sur sa ligne.
+- Pochette de dossier `cover.avif` reconnue.
+- Tags d'un MP3 modifiés : un bloc APE qui ne change pas est recopié à l'identique.
+- Valeurs liées décalées quand une règle utilisait deux fois le même tag.
+
+### Technique
+- karbon-audio 0.3.7. Une soixantaine de dépendances en moins ; compiler RustMusic ne demande
+  plus CMake ni libasound2-dev. Paquets Linux : ALSA et PulseAudio sont chargés au lancement.
+
+## [0.5.12] - 2026-12-23
+
+### Corrections
+- **Linux : sortie exclusive sur une carte qui porte plusieurs sorties** (#123) : sur un
+  portable, jouer en exclusif sur le HDMI laisse au système les haut-parleurs et le casque de la
+  même carte, au lieu de tout couper (GNOME n'affichait plus que « Dummy Output »). Une carte à
+  sortie unique, comme un DAC USB, est mise hors service comme avant. Une carte dont la sortie a
+  été changée dans les réglages Son pendant la lecture est relancée à la fin. « Dummy Output »
+  n'apparaît plus dans la liste des sorties, et un choix déjà fait sur elle revient à la sortie
+  du système. Merci à @AJPoulter.
+- **« Pochette » dans le menu Tags de l'Atelier** (#124) : le bouton ne faisait rien. Il ouvre
+  maintenant le choix d'une image, posée sur les titres sélectionnés et écrite avec « Écrire »,
+  les autres images des fichiers gardées ; « Annuler » la retire. Merci à @yrael-codes.
+- **macOS : la fenêtre rouvre sur l'écran où elle a été fermée** (#125), à la même position,
+  au lieu de revenir sur un autre écran quand plusieurs sont branchés. Merci à @ascorti.
+- karbon-ui 0.3.55.
+
 ## [0.5.11] - 2026-12-21
 
 ### Nouveautés

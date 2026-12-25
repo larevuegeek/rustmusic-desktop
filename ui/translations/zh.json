@@ -477,7 +477,7 @@
         "audio_devices_probed_title": "DAC 实际性能",
         "audio_devices_probed_hint": "通过直接探测 WASAPI 获得——独占模式下 Bit-perfect。",
         "audio_devices_probe_failed": "无法进行 WASAPI 探测",
-        "audio_devices_cpal_only": "驱动程序声明的性能（可能包含共享模式下的重采样）。",
+        "audio_devices_driver_only": "驱动程序声明的性能（可能包含共享模式下的重采样）。",
         "audio_devices_formats_exclusive": "WASAPI 独占模式格式",
         "audio_devices_sample_rates_exclusive": "WASAPI 独占模式采样率",
         "audio_devices_windows_mix": "Windows 默认格式",
@@ -489,10 +489,10 @@
         "audio_quality_auto": "自动",
         "audio_quality_auto_hint": "检测",
         "audio_quality_auto_resolved": "自动——当前为{profile}。",
-        "audio_quality_high_desc": "最高音质——2048 抽头 DSD 滤波器，高精度重采样器。",
-        "audio_quality_medium_desc": "均衡——1024 抽头 DSD 滤波器，大多数人听不出差别。",
-        "audio_quality_low_desc": "兼容——512 抽头 DSD 滤波器，DSD 以 44.1 kHz 输出。适用于虚拟机或旧电脑。",
-        "audio_quality_minimal_desc": "降级模式——256 抽头 DSD 滤波器，5 秒缓冲，44.1 kHz 输出。仅在兼容模式下播放仍卡顿时使用（音质会明显下降）。",
+        "audio_quality_high_desc": "最高音质：极高精度重采样，计算误差约 −150 dB。",
+        "audio_quality_medium_desc": "均衡：高精度重采样（−135 dB），听不出差别。",
+        "audio_quality_low_desc": "兼容：较轻的运算（−100 dB），提前缓冲 15 秒音乐。适用于虚拟机或旧电脑。",
+        "audio_quality_minimal_desc": "降级模式：较轻的运算，提前缓冲 20 秒音乐，并使用更长的输出缓冲。在兼容模式下播放仍卡顿时使用（暂停和音量的响应会稍慢）。",
         "render_mode": "渲染模式",
         "render_mode_desc": "GPU 加速或软件渲染。“自动”会根据你的电脑选择；下次启动时生效。",
         "render_mode_auto": "自动",
@@ -637,6 +637,10 @@
         "wasapi_exclusive_warning": "在独占模式下，RustMusic 将完全占用音频设备：播放期间，其他任何应用（浏览器、游戏、系统通知）都无法发声。",
         "dsd_dop": "原生 DSD（DoP）",
         "dsd_dop_desc": "通过 [[dop|DoP]] 将 [[dsd|DSD]] 文件原样发送到 DAC，不转换为 [[pcm|PCM]]。此时音量需在 DAC 或功放上调节。如果 DAC 不支持，则自动转换为 PCM。",
+        "multichannel_dsd": "多声道 DSD",
+        "multichannel_dsd_desc": "用于在立体声 DAC 上播放多声道 [[dsd|DSD]]（5.1 SACD）。“立体声 DSD”先缩混为立体声，再重新编码为 DSD：DAC 保持 DSD 模式。“PCM”先转换为 [[pcm|PCM]]，再缩混为立体声。",
+        "multichannel_dsd_stereo": "立体声 DSD",
+        "multichannel_dsd_pcm": "PCM",
         "release_output_on_pause": "暂停时释放声卡",
         "release_output_on_pause_desc": "暂停 15 秒后，输出会交还给系统（共享、独占和原生 DSD 模式均适用）：其他软件可以使用它，DAC 也可以进入休眠。恢复播放时会从原位置继续，但重新打开输出可能需要几秒钟。",
         "dsd_dop_warning": "DSD 原样发送到 DAC（DoP），由 DAC 进行原生解码。软件音量将被禁用（Bit-perfect）：请在功放/DAC 上调节音量。如果 DAC 不接受该格式，将自动回退为 PCM 转换。",
@@ -791,7 +795,6 @@
         "output_exclusive_desc_linux": "RustMusic 直接与 [[dac|DAC]] 通信（ALSA hw:），不经过 PipeWire 或 PulseAudio，并将其设为每首曲目的采样率：声音原样到达，[[bit_perfect|Bit-perfect]]。",
         "output_exclusive_desc_macos": "RustMusic 独占 [[dac|DAC]]（hog 模式），并将其设为每首曲目的采样率：声音原样到达，[[bit_perfect|Bit-perfect]]。",
         "output_exclusive_warning": "播放期间，RustMusic 将独占该设备：浏览器、游戏和通知都将没有声音。如果 DAC 不接受某种格式，将自动回退到共享模式。",
-        "dsd_dop_needs_exclusive": "需要独占模式。",
         "dac_test": "测试 DAC",
         "dac_test_desc": "检查 {device} 在独占模式下接受哪些采样率。",
         "dac_test_none": "请先选择一个输出。",
@@ -812,9 +815,9 @@
         "audio_quality_high_advice": "推荐用于较新的台式电脑。",
         "audio_quality_medium_summary": "音质几乎相同，CPU 负载更低。",
         "audio_quality_medium_advice": "笔记本电脑的理想选择。",
-        "audio_quality_low_summary": "为性能一般的电脑采用保守设置；DSD 以 44.1 kHz 输出。",
+        "audio_quality_low_summary": "较轻的运算，提前缓冲 15 秒音乐，适合性能一般的电脑。",
         "audio_quality_low_advice": "如果你听到断音。",
-        "audio_quality_minimal_summary": "负载最低，音质明显下降。",
+        "audio_quality_minimal_summary": "较轻的运算，提前缓冲 20 秒音乐；暂停和音量的响应会稍慢。",
         "audio_quality_minimal_advice": "仅用于排障，当兼容模式下仍然卡顿时使用。",
         "replay_gain_hint": "根据文件标签统一音量",
         "replay_gain_off_summary": "不做校正：每个文件按其母带电平播放。",
@@ -1058,7 +1061,7 @@
         "copy_all": "复制详情",
         "channels_mono": "单声道",
         "channels_stereo": "立体声",
-        "dsd_filter": "Blackman-Harris 滤波器，{taps} 抽头",
+        "dsd_filter": "Blackman 滤波器，{taps} 抽头",
         "badge_bit_perfect": "Bit-perfect",
         "badge_resampled": "DSP",
         "badge_dsd_pcm": "DSD→PCM",
@@ -1076,11 +1079,12 @@
         "badge_exclusive": "独占",
         "exclusive_desc": "DAC 处于独占模式，但软件音量、Replay Gain 或输出位深会改变采样。要实现 Bit-perfect：音量 100%，关闭 Replay Gain。",
         "learn": "了解音频链路",
-        "fallback_format_refuse": "DAC 在独占模式下不支持此格式：改为共享模式播放。",
-        "fallback_appareil_occupe": "另一个应用正在占用 DAC：改为共享模式播放。",
-        "fallback_appareil_introuvable": "无法直接访问此输出：改为共享模式播放。请在输出列表中选择 DAC 本身。",
-        "fallback_indisponible": "无法开启独占模式：改为共享模式播放。",
-        "fallback_dop_refuse": "DAC 不支持原生 DSD（DoP）：DSD 将转换为 PCM。",
+        "fallback_format_refused": "DAC 在独占模式下不支持此格式：改为共享模式播放。",
+        "fallback_device_busy": "另一个应用正在占用 DAC：改为共享模式播放。",
+        "fallback_no_direct_access": "无法直接访问此输出：改为共享模式播放。请在输出列表中选择 DAC 本身。",
+        "fallback_unavailable": "无法开启独占模式：改为共享模式播放。",
+        "fallback_dop_refused": "DAC 不支持原生 DSD（DoP）：DSD 将转换为 PCM。",
+        "fallback_device_missing": "未找到所选输出：改为在默认输出上播放。",
         "fallback_rate": "DAC 在独占模式下不支持 {source}：声音将转换为 {output}。"
     },
     "feedback": {
@@ -1444,6 +1448,7 @@
         "file_many": "个文件",
         "already_numbered": "已按此顺序编号",
         "numbered": "曲目已编号为 1 到 {n}",
+        "cover_ready": "已为所选项设置封面",
         "cleaned": "清理：已修正 {n} 个值",
         "completed": "已向工作台添加 {v} 个值 · {n} · 别忘了“写入”",
         "album_artist_filled": "已为 {n} 设置专辑艺人“{v}”",
@@ -2437,7 +2442,8 @@
         },
         "title": "标题",
         "track_number": "曲目号",
-        "year": "年份"
+        "year": "年份",
+        "yes": "是"
     },
     "playlist_icons": {
         "cloud": "云朵",
@@ -2782,7 +2788,7 @@
         "exclusive": {
             "name": "独占模式",
             "short": "RustMusic 绕过系统混音器，直接与 DAC 通信。播放期间其他应用没有声音。",
-            "long": "在独占模式下（Windows 上为 WASAPI，Linux 上为 ALSA hw:，macOS 上为 hog 模式），RustMusic 会独占 [[dac|DAC]]，并将其设为每首曲目的采样率。这是实现 [[bit_perfect|Bit-perfect]] 播放和原生 [[dsd|DSD]] 的前提。代价是在 RustMusic 播放期间，浏览器、游戏和通知都会静音。如果 DAC 不支持某种格式，RustMusic 会回退到[[shared|共享模式]]，并在音频链路详情中注明。"
+            "long": "在独占模式下（Windows 上为 WASAPI，Linux 上为 ALSA hw:，macOS 上为 hog 模式），RustMusic 会独占 [[dac|DAC]]，并将其设为每首曲目的采样率。这是实现 [[bit_perfect|Bit-perfect]] 播放的前提。代价是在 RustMusic 播放期间，浏览器、游戏和通知都会静音。如果 DAC 不支持某种格式，RustMusic 会回退到[[shared|共享模式]]，并在音频链路详情中注明。原生 [[dsd|DSD]] 不需要此模式：播放 DSD 曲目期间，RustMusic 会自行独占 DAC。"
         },
         "resampling": {
             "name": "重采样",
@@ -2822,7 +2828,7 @@
         "modes_title": "共享还是独占？",
         "modes_hint": "两种好选择，适合两种用途",
         "mode_shared_for": "适合在收听的同时保留电脑的其他声音：视频、通话、通知。音质依然出色；采样率可能会在途中被转换。",
-        "mode_exclusive_for": "适合追求与文件完全一致的声音，或播放原生 DSD，最好搭配外置 DAC。播放期间其他应用会静音。",
+        "mode_exclusive_for": "适合追求与文件完全一致的声音，最好搭配外置 DAC。播放期间其他应用会静音。",
         "modes_action": "设置输出",
         "badges_title": "播放器标识",
         "badges_hint": "播放器底部的标识说明了什么",
@@ -2843,7 +2849,7 @@
         "mode_shared_pro2": "适用于任何输出设备",
         "mode_shared_con1": "采样率可能被转换，通常转为 48 kHz",
         "mode_exclusive_pro1": "声音与文件完全一致，Bit‑perfect",
-        "mode_exclusive_pro2": "原始采样率和原生 DSD",
+        "mode_exclusive_pro2": "每首曲目的原始采样率",
         "mode_exclusive_con1": "播放期间其他应用会静音",
         "mode_exclusive_con2": "DAC 必须支持该格式，否则回退到共享模式"
     },
@@ -3307,6 +3313,22 @@
             "native_ui": {
                 "title": "完全原生的界面",
                 "text": "RustMusic 不再运行于内置网页浏览器中：界面直接由显卡绘制。即使在超大音乐库中滚动也依然流畅，所有功能都在单一进程中运行，而你熟悉的外观保持不变。"
+            },
+            "audio_engine": {
+              "title": "全新音频引擎",
+              "text": "RustMusic 现在使用自己的引擎播放音乐，从解码、标签到声音输出都为它量身编写。播放依然保持 bit-perfect，播放途中切换输出设备会立即生效，并从原位置继续。"
+            },
+            "dsd_everywhere": {
+              "title": "DSD 更简单",
+              "text": "原生 DSD 不再需要独占模式，切换曲目时 DAC 始终保持在 DSD 状态。在立体声 DAC 上播放多声道 DSD 时，可选择立体声 DSD 或 PCM。通过 AirPlay 播放时，DSD 会被转换，而不再被拒绝。"
+            },
+            "more_formats": {
+              "title": "支持更多格式",
+              "text": "APE、WavPack、TTA、Musepack、WMA、DTS 和 AC-3 现已加入您的音乐库：可导入、播放、按音质分类，并可编辑标签。扫描文件夹即可添加。网络播放器会收到转换后的 WAV。"
+            },
+            "aac_plus": {
+              "title": "完整音质的电台和播客",
+              "text": "电台中常见的 AAC+ 流现在可以完整播放，高音也不再缺失。电台提供多个流时，RustMusic 会选择码率最高的一个。播客变速现在也可在独占模式下使用。"
             }
         }
     },
@@ -3350,7 +3372,6 @@
         "website": "电台网站",
         "copy_stream": "复制流地址",
         "stream_copied": "已复制流地址",
-        "reduced_quality": "音质降低：此 AAC+ 流听起来发闷",
         "genre_all": "全部",
         "genre_news": "新闻",
         "genre_pop": "流行",
@@ -3371,7 +3392,6 @@
         "error_play": "无法播放此电台",
         "prev_favorite": "上一个收藏电台",
         "next_favorite": "下一个收藏电台",
-        "reduced_short": "发闷",
         "titles": "电台播过的歌曲",
         "titles_hint": "最近在你的电台中听到的歌曲。",
         "titles_clear": "清除",
@@ -3762,7 +3782,11 @@
         "not_a_stream": "此地址不是音频流。",
         "no_player_chosen": "未选择网络播放器。",
         "player_unsupported_format": "此网络播放器无法播放该文件格式。",
-        "airplay_no_dsd": "AirPlay 暂不支持 DSD。",
+        "airplay_unreachable": "AirPlay 设备没有响应：请检查它是否已开机并连接到同一网络。",
+        "airplay_busy": "AirPlay 设备正被另一台设备使用。",
+        "airplay_password": "AirPlay 设备需要密码，RustMusic 暂时无法提供。",
+        "airplay_refused": "AirPlay 设备拒绝了播放。",
+        "airplay_lost": "与 AirPlay 设备的连接已中断。",
         "no_amp": "未控制任何功放。",
         "service_busy": "服务繁忙，请稍后重试。",
         "bad_id": "此 ID 无效。",

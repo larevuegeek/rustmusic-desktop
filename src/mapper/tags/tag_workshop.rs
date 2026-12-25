@@ -42,6 +42,7 @@ pub fn workshop_action(key: &str) -> crate::models::app::Msg {
         "history.title" => Msg::History(crate::models::tags::HistoryMsg::Open),
         "workshop.rename_files" => Msg::Rename(crate::models::tags::RenameMsg::Open),
         "workshop.complete_online" => Msg::Source(crate::models::tags::SourceMsg::Open),
+        "workshop.cover_action" => Msg::Tags(TagsMsg::PickCover),
         _ => Msg::Tags(TagsMsg::Menu(None)),
     }
 }

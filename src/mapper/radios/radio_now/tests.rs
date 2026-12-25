@@ -17,7 +17,6 @@ fn favorite(name: &str, stream_url: &str, logo: Option<&str>) -> RadioView {
         tags: "jazz, rock".into(),
         codec: Some("AAC".into()),
         bitrate: Some(192),
-        reduced_quality: false,
         position: 0,
         last_played_at: None,
         created_at: String::new(),
@@ -37,7 +36,6 @@ fn heard(name: &str, stream_url: &str) -> RadioRecent {
         tags: String::new(),
         codec: None,
         bitrate: None,
-        reduced_quality: false,
         played_at: String::new(),
     }
 }

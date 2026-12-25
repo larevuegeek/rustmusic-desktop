@@ -108,7 +108,7 @@ impl LibraryStatsRepository {
             r#"SELECT COUNT(*) FROM library_tracks lt
                LEFT JOIN library_cache lc ON lc.id = lt.cache_id
                WHERE lt.library_id = ? AND lc.bits_per_sample = 16
-               AND LOWER(lc.audio_format) IN ('flac', 'wav', 'alac', 'aiff')"#,
+               AND LOWER(lc.audio_format) IN ('flac', 'wav', 'alac', 'aiff', 'ape', 'wavpack', 'tta', 'wma', 'dts')"#,
         )
         .bind(library_id)
         .fetch_one(pool)

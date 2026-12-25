@@ -31,11 +31,11 @@ Lecture bit-perfect, DSD natif, une bibliothèque agréable à parcourir, sans c
 ## Fonctionnalités
 
 ### Audio
-- Formats : **FLAC, ALAC, WAV, AIFF, MP3, AAC / M4A, OGG Vorbis, Opus, DSF, DFF**
+- Formats : **FLAC, ALAC, WAV, AIFF, MP3, AAC / M4A, OGG Vorbis, Opus, DSF, DFF, APE, WavPack, TTA, Musepack, WMA, DTS, AC-3**
 - Mode de sortie **Exclusif · bit-perfect**, avec retour automatique au mode partagé si le DAC refuse un format
 - **DSD natif en DoP** (DSD64, DSD128, DSD256 selon votre DAC) ; conversion DSD vers PCM quand le DoP n’est pas pris en charge
 - Décodage SACD multicanal, avec un downmix stéréo conforme à l’ITU-R BS.775
-- Rééchantillonnage haute précision ([rubato](https://github.com/HEnquist/rubato)) quand la sortie n’accepte pas la fréquence du fichier
+- Rééchantillonnage haute précision ([karbon-audio](https://github.com/larevuegeek/karbon-audio)) quand la sortie n’accepte pas la fréquence du fichier
 - Profils de qualité de décodage : Auto, Maximale, Équilibrée, Compatibilité, Dégradée (pour les machines modestes et les VM)
 - Lecture sans blanc (gapless), ReplayGain (par morceau ou par album, avec pré-ampli), reprise de lecture
 - Chaîne audio affichée dans le lecteur : format, profondeur, fréquence, pastilles bit-perfect, DSD natif et sortie
@@ -49,7 +49,7 @@ Lecture bit-perfect, DSD natif, une bibliothèque agréable à parcourir, sans c
 - Plusieurs profils, chacun avec ses bibliothèques, ses playlists et ses favoris
 
 ### Tags, pochettes et paroles
-- Édition des tags MP3, FLAC, DSF et DFF : un morceau, par lot, ou dans l’**atelier de tags** façon tableur
+- Édition des tags MP3, FLAC, M4A, DSF, DFF, APE, WavPack, TTA, Musepack, WMA, DTS et AC-3 : un morceau, par lot, ou dans l’**atelier de tags** façon tableur
 - Recherche de métadonnées et de pochettes via l’API publique de Deezer (sans compte)
 - Pochettes intégrées, `cover.jpg` / `folder.jpg`, Deezer ou un fichier de votre choix
 - Paroles synchronisées depuis un fichier `.lrc` placé à côté du morceau ou depuis [LRCLIB](https://lrclib.net)
@@ -97,27 +97,24 @@ Une version de compatibilité glibc 2.35 existe pour les distributions plus anci
 ### Prérequis
 
 - [Rust](https://rustup.rs) (stable)
-- [CMake](https://cmake.org) (pour compiler libopus, utilisé pour l’Opus)
 - [karbon-ui](https://github.com/larevuegeek/karbon-ui), la bibliothèque d’interface native, clonée à côté de ce dépôt (`../karbon-ui`)
 
 **Linux (Debian / Ubuntu)**
 
 ```bash
 sudo apt install -y \
-  build-essential curl git pkg-config cmake libssl-dev \
-  libasound2-dev libpulse-dev libdbus-1-dev
+  build-essential curl git pkg-config libssl-dev libdbus-1-dev
 ```
 
 **macOS**
 
 ```bash
 xcode-select --install
-brew install cmake
 ```
 
 **Windows**
 
-Installez les [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (charge de travail « Développement Desktop en C++ ») et [CMake](https://cmake.org/download/).
+Installez les [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (charge de travail « Développement Desktop en C++ »).
 
 ### Compilation
 
@@ -156,7 +153,7 @@ rustmusic-desktop/
 └── CHANGELOG.md
 ```
 
-**Stack :** Rust · karbon-ui (interface native : Direct2D, Metal, Vulkan ; gabarits aux classes Tailwind 4) · tokio, axum · CPAL, Symphonia, rubato, décodeur DSD maison · SQLite via sqlx avec migrations versionnées · souvlaki pour les contrôles média du système.
+**Stack :** Rust · karbon-ui (interface native : Direct2D, Metal, Vulkan ; gabarits aux classes Tailwind 4) · tokio, axum · karbon-audio (moteur maison : tags, décodage, DSD, rééchantillonnage, sorties WASAPI, ALSA, PulseAudio, CoreAudio et AirPlay) · SQLite via sqlx avec migrations versionnées · souvlaki pour les contrôles média du système.
 
 ## Contribuer
 

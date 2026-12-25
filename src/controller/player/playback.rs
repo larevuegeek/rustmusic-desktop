@@ -156,9 +156,7 @@ impl MusicApp {
         let resumed = path.clone();
         self.backend.call(
             async move {
-                // Le DAC DSD reste tenu le temps d'ouvrir le suivant, même sur un disque lent.
-                #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
-                let _hold = crate::core::audio_player::output::dop_engine::hold();
+                // Le DAC reste tenu après l'arrêt (karbon-audio, 5 s en exclusif et en DSD).
                 // Un morceau en cours : le moteur basculerait lecture/pause au lieu de changer
                 // de fichier (`playback::play`).
                 player_command::stop_play().await;
@@ -208,10 +206,8 @@ impl MusicApp {
             self.set_status(next);
             self.backend.fire(async { player_command::pause_play().await });
             self.data.player.pause_seq += 1;
-            self.data.player.resuming_at = None;
-            if next == Status::Paused {
-                self.release_output_later();
-            }
+            // Reprise : la sortie rendue en pause peut ne pas se rouvrir (`resume_failed`).
+            self.data.player.resuming_at = (next == Status::Playing).then_some(self.data.player.position);
         } else if !self.data.queue.tracks.is_empty() {
             let index = usize::try_from(self.data.queue.current_index).unwrap_or(0);
             self.play_index(index.min(self.data.queue.tracks.len() - 1));
@@ -396,6 +392,10 @@ impl MusicApp {
         self.data.player.position = position;
         if duration > 0. {
             self.data.player.duration = duration;
+        }
+        // La lecture a bien repris : une erreur plus tard n'est plus un échec de reprise.
+        if self.data.player.resuming_at.is_some_and(|at| position > at + 1.) {
+            self.data.player.resuming_at = None;
         }
         self.listen_progress();
         changed || self.sleep_end.is_some()

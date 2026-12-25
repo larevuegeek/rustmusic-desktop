@@ -10,7 +10,7 @@ pub(crate) fn group_of(tier: QualityTier, format: &str, bits: i64, rate: i64, kb
         QualityTier::Dsd => (crate::helper::audio::dsd_label(rate.max(0) as u32), rate),
         QualityTier::HiRes => (format!("{bits}/{}", khz(rate)), bits * 1_000_000 + rate),
         QualityTier::High | QualityTier::Standard => {
-            let nominal = nominal_bitrate(kbps);
+            let nominal = nominal_bitrate(format, kbps);
             (format!("{format} {nominal}").trim_start().to_string(), nominal)
         }
         QualityTier::Cd | QualityTier::Unknown => (format.to_string(), 0),

@@ -132,8 +132,8 @@ impl MusicApp {
             return;
         };
         self.data.player.stale_output = false;
-        // Sur la carte son, le moteur part directement de la position ; ailleurs, un saut une fois prêt.
-        let direct = self.data.network.selected.is_none();
+        // Carte son et AirPlay : le moteur part directement de la position ; UPnP : un saut une fois prêt.
+        let direct = self.data.network.selected.as_ref().is_none_or(|d| d.kind == "airplay");
         self.data.player.resuming_at = direct.then_some(position);
         self.data.player.seek_when_ready = (!direct && position > 2.).then(|| (path.clone(), position));
         self.data.player.preparing = true;

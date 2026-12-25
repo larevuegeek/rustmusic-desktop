@@ -495,3 +495,37 @@ async fn the_dlna_server_hands_out_each_track_alone() {
     }
     assert!(joined == album[44..], "les extraits ne redonnent pas l'album");
 }
+
+/// Formats de la 0.6 : importés, classés, envoyés en WAV par le serveur DLNA ; un APE se découpe aussi.
+#[tokio::test]
+async fn formats_added_in_0_6_are_imported_and_served() {
+    use crate::core::dlna_server::library::provider::LibraryProvider;
+    let b = Bench::new("v06").await;
+    let names = ["ac3_51.ac3", "ape16.ape", "dts51.dts", "eac3.eac3", "musepack.mpc", "tta16.tta", "wavpack32.wv", "wma.wma"];
+    for name in names {
+        b.write(name, &fixture(name), 1);
+    }
+    b.write("disque.iso", b"image", 1);
+    assert_eq!(b.scan().await, 0);
+    let formats: Vec<String> = sqlx::query_scalar("SELECT audio_format FROM library_cache ORDER BY path").fetch_all(&b.pool).await.unwrap();
+    assert_eq!(formats, ["AC3", "APE", "DTS", "EAC3", "Musepack", "TTA", "WavPack", "WMA"]);
+
+    let provider = crate::core::dlna_server::library::sqlite_provider::SqliteLibraryProvider::new(std::sync::Arc::new(b.pool.clone()));
+    let listed = provider.list_folder_entries(1, b.root.to_str().unwrap()).await.unwrap().tracks;
+    assert_eq!(listed.len(), names.len());
+    for track in &listed {
+        assert_eq!((track.mime_type.as_str(), track.channels, track.file_size), ("audio/wav", Some(2), None), "{}", track.title);
+        assert_eq!(provider.track_path(&track.id).await.unwrap().extension().unwrap(), "wav");
+    }
+}
+
+#[tokio::test]
+async fn an_ape_album_is_cut_by_its_sheet() {
+    let b = Bench::new("ape").await;
+    b.write("Album.ape", &fixture("ape16.ape"), 1);
+    let sheet = "TITLE \"Album\"\nFILE \"Album.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Un\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Deux\"\n    INDEX 01 00:00:10\n";
+    b.write("Album.cue", sheet.as_bytes(), 1);
+    assert_eq!(b.scan().await, 0);
+    let titles: Vec<String> = sqlx::query_scalar("SELECT title FROM library_tracks ORDER BY track_number").fetch_all(&b.pool).await.unwrap();
+    assert_eq!(titles, ["Un", "Deux"]);
+}

@@ -234,9 +234,6 @@
                     {#if let Some(bitrate) = &radio.bitrate_label()}
                         <div class="font-(--font-mono) font-medium text-(--lc-tx)">{bitrate}</div>
                     {/if}
-                    {#if radio.station.reduced_quality}
-                        <div class="text-amber-600 dark:text-amber-400" title={t("radios.reduced_quality")}>{t("radios.reduced_short")}</div>
-                    {/if}
                 </div>
                 <div class="w-px h-3.5 shrink-0 bg-(--lc-trait) max-md:hidden" aria-hidden="true"></div>
                 <div class="flex-1 min-w-0 truncate font-(--font-mono) text-[10.5px] max-md:hidden" title={radio.station.stream_url.as_str()}>{radio.station.stream_url}</div>

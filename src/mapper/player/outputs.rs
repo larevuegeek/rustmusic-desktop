@@ -5,6 +5,7 @@ use crate::models::app::Data;
 use crate::entity::audio::audio_file::AudioFormat;
 use crate::commands::network::network_player_command::DeviceView;
 use crate::commands::audio::device_command::AudioDeviceInfo;
+use karbon_audio::output::DeviceBus;
 
 pub(crate) fn is_dsd(format: &AudioFormat) -> bool {
     matches!(format, AudioFormat::DSF | AudioFormat::DFF)
@@ -47,9 +48,8 @@ pub(crate) fn describe_output(d: &AudioDeviceInfo, all: &[AudioDeviceInfo]) -> O
         (name.to_string(), None)
     }
     let lower = d.name.to_lowercase();
-    let screen = ["hdmi", "displayport", "nvidia high definition audio", "amd high definition audio", "intel(r) display audio"]
-        .iter()
-        .any(|w| lower.contains(w));
+    let screen = matches!(d.bus, Some(DeviceBus::Hdmi | DeviceBus::DisplayPort))
+        || ["hdmi", "displayport", "nvidia high definition audio", "amd high definition audio", "intel(r) display audio"].iter().any(|w| lower.contains(w));
     let digital = ["digital output", "spdif", "s/pdif", "optical", "optique"].iter().any(|w| lower.contains(w));
     let (mut before, mut inside) = split_name(&d.name);
     if inside.is_none() && d.name.contains(", ") {
@@ -77,14 +77,13 @@ pub(crate) fn describe_output(d: &AudioDeviceInfo, all: &[AudioDeviceInfo]) -> O
     } else {
         detail
     };
-    let bus = d.bus.as_deref().unwrap_or("").to_uppercase();
     let link = if screen {
-        Some("HDMI")
+        Some(if d.bus == Some(DeviceBus::DisplayPort) { "DisplayPort" } else { "HDMI" })
     } else if digital {
         Some("S/PDIF")
-    } else if bus.starts_with("BTH") {
+    } else if d.bus == Some(DeviceBus::Bluetooth) {
         Some("Bluetooth")
-    } else if bus == "USB" || lower.contains("usb") {
+    } else if d.bus == Some(DeviceBus::Usb) || lower.contains("usb") {
         Some("USB")
     } else {
         None

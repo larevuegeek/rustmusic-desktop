@@ -11,10 +11,8 @@ use std::sync::Mutex;
 use serde::Serialize;
 use crate::app::State;
 
-use crate::core::audio_player::replay_gain::{self, ReplayGainMode};
-use crate::core::audio_player::audio_quality::{
-    self, AudioQualityProfile, AudioQualitySetting,
-};
+use crate::core::player_engine::audio_quality::{AudioQualityProfile, AudioQualitySetting};
+use crate::core::player_engine::replay_gain::ReplayGainMode;
 use crate::core::system::detect;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::app::platform::app_state::AppState;
@@ -59,17 +57,18 @@ pub async fn init_from_settings(state: &AppState) {
         .flatten();
     let setting = AudioQualitySetting::parse_or_auto(raw.as_deref());
     let resolved = setting.resolve();
-    audio_quality::set_current_profile(resolved);
+    crate::core::player_engine::update(|s| s.profile = resolved);
     log::info!(
         "🎚  Audio quality : setting={:?}, resolved={:?}",
         setting, resolved
     );
 
-    // Replay Gain : les threads audio lisent des atomics, il faut donc pousser
-    // les valeurs persistées AVANT la première lecture.
+    // Replay Gain : le moteur l'a avant la première lecture.
     let (mode, preamp) = read_replay_gain(state).await;
-    replay_gain::set_mode(mode);
-    replay_gain::set_preamp_db(preamp);
+    crate::core::player_engine::update(|s| {
+        s.replay_gain = mode;
+        s.preamp_db = preamp;
+    });
     log::info!(
         "🔊 Replay Gain : mode={:?}, préampli={:+.1} dB",
         mode, preamp
@@ -82,7 +81,7 @@ pub async fn init_from_settings(state: &AppState) {
         .flatten()
         .map(|v| v != "false")
         .unwrap_or(true);
-    crate::core::audio_player::preload::set_gapless_enabled(gapless);
+    set_gapless(gapless);
 }
 
 /// Demandes de morceau suivant, numérotées : seule la dernière s'applique.
@@ -164,7 +163,18 @@ pub fn log_player_event(message: String) {
 }
 
 pub fn set_gapless(enabled: bool) {
-    crate::core::audio_player::preload::set_gapless_enabled(enabled);
+    crate::core::player_engine::update(|s| s.gapless = enabled);
+}
+
+/// « Libérer la carte son en pause » : karbon-audio rend la sortie après 15 s de pause.
+pub fn set_release_on_pause(enabled: bool) {
+    crate::core::player_engine::update(|s| s.release_on_pause = enabled);
+}
+
+/// « DSD multicanal » : `stereo_dsd` (le DAC reste en DSD) ou `pcm` ; le lecteur est recréé.
+pub fn set_multichannel_dsd(value: Option<&str>) {
+    let mode = crate::core::player_engine::settings::multichannel_dsd_from(value);
+    crate::core::player_engine::update(|s| s.multichannel_dsd = mode);
 }
 
 /// Lit les réglages Replay Gain persistés (valeurs par défaut si absents).
@@ -226,9 +236,11 @@ pub async fn set_replay_gain_settings(
         .await
         .map_err(AppError::from)?;
 
-    replay_gain::set_mode(parsed);
-    replay_gain::set_preamp_db(preamp);
-    replay_gain::refresh_current();
+    // Le morceau en cours suit aussitôt (karbon-audio le reprend à la position entendue).
+    crate::core::player_engine::update(|s| {
+        s.replay_gain = parsed;
+        s.preamp_db = preamp;
+    });
     log::info!(
         "🔊 Replay Gain updated : mode={:?}, préampli={:+.1} dB",
         parsed, preamp
@@ -266,7 +278,7 @@ pub async fn set_audio_quality_setting(
         .map_err(AppError::from)?;
 
     let resolved = setting.resolve();
-    audio_quality::set_current_profile(resolved);
+    crate::core::player_engine::update(|s| s.profile = resolved);
     log::info!(
         "🎚  Audio quality updated : setting={:?}, resolved={:?}",
         setting, resolved

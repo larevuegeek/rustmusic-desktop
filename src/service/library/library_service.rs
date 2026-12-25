@@ -236,7 +236,7 @@ fn cut(mut whole: FileAnalysisResult, candidate: Option<&Candidate>) -> Vec<File
 
 // Analyse un fichier audio de manière synchrone (compatible rayon)
 // Cette fonction fait le travail CPU : lire les métadonnées du FS,
-// parser le fichier avec symphonia, extraire la cover
+// parser le fichier avec karbon-audio, extraire la cover
 fn analyse_file_sync(file: &PathBuf, covers_dir: &PathBuf, covers: &FolderCovers) -> Result<FileAnalysisResult, AppError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         analyse_file_inner(file, covers_dir, covers)
@@ -1177,7 +1177,7 @@ pub async fn save_track_to_library_tx(
         // Si identiques ET le fichier a déjà été indexé (status != "pending")
         // → Le fichier n'a pas changé depuis le dernier import
         // → On récupère le TrackListRow existant depuis la DB (1 requête SQL rapide)
-        // → On économise l'analyse audio complète (symphonia ~5-50ms par fichier)
+        // → On économise l'analyse audio complète (~5-50ms par fichier)
         if library_file.status == "indexed"
             && library_file.modified_at == file_modified
         {
@@ -1193,7 +1193,7 @@ pub async fn save_track_to_library_tx(
         }
 
         // ─── ÉTAPE 4 : Analyse audio (seulement si fichier nouveau ou modifié) ───
-        // C'est l'opération la plus coûteuse : symphonia ouvre le fichier, lit les headers,
+        // C'est l'opération la plus coûteuse : karbon-audio ouvre le fichier, lit les headers,
         // parse les tags ID3/Vorbis/FLAC, extrait les images embarquées, calcule la durée
         let audio_file: AudioFile = AudioAnalyser::analyse_for_scan(&file_buf)?;
 

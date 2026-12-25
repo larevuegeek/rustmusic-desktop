@@ -9,7 +9,6 @@ pub struct RadioItem {
     pub format: String,
     pub logo: Option<String>,
     pub rank: Option<usize>,
-    pub reduced: bool,
     pub favorite: bool,
     pub play: Msg,
     pub fav: Msg,

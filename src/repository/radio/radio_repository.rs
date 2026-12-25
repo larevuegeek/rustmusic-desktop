@@ -6,7 +6,7 @@ use crate::entity::radio::radio::{RadioRecent, RadioView};
 pub struct RadioRepository;
 
 const COLUMNS: &str = "id, uuid, name, stream_url, homepage, favicon_url, logo_path, country_code, tags, codec, bitrate, \
-                       reduced_quality, position, last_played_at, created_at";
+                       position, last_played_at, created_at";
 
 impl RadioRepository {
     pub async fn find_by_profile(pool: &SqlitePool, profile_id: i64) -> Result<Vec<RadioView>, sqlx::Error> {
@@ -37,8 +37,8 @@ impl RadioRepository {
         }
         let result = sqlx::query(
             "INSERT INTO radio_stations
-               (profil_id, uuid, name, stream_url, homepage, favicon_url, country_code, tags, codec, bitrate, reduced_quality, position)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+               (profil_id, uuid, name, stream_url, homepage, favicon_url, country_code, tags, codec, bitrate, position)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                (SELECT COALESCE(MAX(position), -1) + 1 FROM radio_stations WHERE profil_id = ?))",
         )
         .bind(profile_id)
@@ -51,7 +51,6 @@ impl RadioRepository {
         .bind(r.tags.join(","))
         .bind(&r.codec)
         .bind(r.bitrate.map(i64::from))
-        .bind(r.reduced_quality)
         .bind(profile_id)
         .execute(pool)
         .await?;
@@ -87,11 +86,10 @@ impl RadioRepository {
     /// Retient l'écoute ; seules les `KEEP` plus récentes restent.
     /// La favorite passe à une autre version du flux de sa station.
     pub async fn set_stream(pool: &SqlitePool, id: i64, v: &crate::core::radio::directory::StreamVariant) -> Result<(), sqlx::Error> {
-        sqlx::query("UPDATE radio_stations SET stream_url = ?, codec = ?, bitrate = ?, reduced_quality = ? WHERE id = ?")
+        sqlx::query("UPDATE radio_stations SET stream_url = ?, codec = ?, bitrate = ? WHERE id = ?")
             .bind(&v.stream_url)
             .bind(&v.codec)
             .bind(v.bitrate.map(i64::from))
-            .bind(v.reduced_quality)
             .bind(id)
             .execute(pool)
             .await
@@ -145,13 +143,13 @@ impl RadioRepository {
         const KEEP: i64 = 30;
         sqlx::query(
             "INSERT INTO radio_recent
-               (profil_id, uuid, name, stream_url, homepage, favicon_url, logo_path, country_code, tags, codec, bitrate, reduced_quality)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               (profil_id, uuid, name, stream_url, homepage, favicon_url, logo_path, country_code, tags, codec, bitrate)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(profil_id, stream_url) DO UPDATE SET
                uuid = excluded.uuid, name = excluded.name, homepage = excluded.homepage, favicon_url = excluded.favicon_url,
                logo_path = COALESCE(excluded.logo_path, radio_recent.logo_path), country_code = excluded.country_code,
                tags = excluded.tags, codec = excluded.codec, bitrate = excluded.bitrate,
-               reduced_quality = excluded.reduced_quality, played_at = CURRENT_TIMESTAMP",
+               played_at = CURRENT_TIMESTAMP",
         )
         .bind(profile_id)
         .bind(&r.uuid)
@@ -164,7 +162,6 @@ impl RadioRepository {
         .bind(r.tags.join(","))
         .bind(&r.codec)
         .bind(r.bitrate.map(i64::from))
-        .bind(r.reduced_quality)
         .execute(pool)
         .await?;
         sqlx::query(
@@ -182,7 +179,7 @@ impl RadioRepository {
     pub async fn recent(pool: &SqlitePool, profile_id: i64) -> Result<Vec<RadioRecent>, sqlx::Error> {
         sqlx::query_as::<_, RadioRecent>(
             "SELECT id, uuid, name, stream_url, homepage, favicon_url, logo_path, country_code, tags, codec, bitrate,
-                    reduced_quality, played_at
+                    played_at
              FROM radio_recent WHERE profil_id = ? ORDER BY played_at DESC, id DESC",
         )
         .bind(profile_id)

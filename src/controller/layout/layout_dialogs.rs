@@ -118,7 +118,7 @@ impl MusicApp {
             Choice::ArtistPortrait => FileDialog::open_file()
                 .title(t("actions.dialog_choose_portrait"))
                 .filter(t("actions.dialog_images"), &COVER_IMAGES),
-            Choice::TagImage(_) | Choice::BatchCover => FileDialog::open_file()
+            Choice::TagImage(_) | Choice::BatchCover | Choice::WorkshopCover => FileDialog::open_file()
                 .title(t("actions.dialog_choose_cover"))
                 .filter(t("actions.dialog_images"), &AVATAR_IMAGES),
         };
@@ -160,6 +160,7 @@ impl MusicApp {
             Choice::AlbumCover(album) => self.album_cover_from_file(album, first),
             Choice::TagImage(replace) => self.tag_editor_add_image(first, replace),
             Choice::BatchCover => self.batch_cover(first),
+            Choice::WorkshopCover => self.workshop_cover(first),
             Choice::ArtistPortrait => self.portrait_from_file(first),
             Choice::PlaylistExportDir(pending) => self.auto_export_dir_chosen(pending, first),
         }

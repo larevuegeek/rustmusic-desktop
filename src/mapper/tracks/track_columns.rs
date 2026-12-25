@@ -186,22 +186,16 @@ pub fn tag_title(key: &str) -> String {
     key.replace('_', " ")
 }
 
-/// La valeur d'un tag : champ nommé du jeu de tags, ou tag libre.
+/// La valeur d'un tag : champ nommé du jeu de tags, ou tag libre (ancien ou nouveau nom).
 pub(crate) fn tag_value(track: &TrackListRow, key: &str) -> Option<String> {
     let raw = track.tags.as_deref()?;
     let value: serde_json::Value = serde_json::from_str(raw).ok()?;
-    if let Some(custom) = key.strip_prefix("custom:") {
-        return value.get("custom_tags")?.as_array()?.iter().find_map(|pair| {
-            let pair = pair.as_array()?;
-            (pair.first()?.as_str()? == custom).then(|| pair.get(1)?.as_str().map(str::to_string))?
-        });
+    let text = crate::helper::library::tag_alias::read(&value, key)?;
+    if crate::helper::library::tag_alias::proposal_key(key) != "compilation" {
+        return Some(text);
     }
-    match value.get(key)? {
-        serde_json::Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
-        serde_json::Value::Number(n) => Some(n.to_string()),
-        serde_json::Value::Bool(b) => Some(b.to_string()),
-        _ => None,
-    }
+    // Booléen relu ou « 1 » ancien : même « Oui », rien pour non.
+    matches!(text.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes").then(|| t("columns.yes"))
 }
 
 pub(crate) const DEFAULT: [&str; 7] = ["index", "cover", "title", "artist", "album", "rating", "duration"];
@@ -304,5 +298,16 @@ mod tests {
         // Une colonne dessinée par un composant garde sa largeur.
         let rating = column("rating");
         assert_eq!(fitted_width(&rating, ["x".repeat(80)].into_iter()), rating.width);
+    }
+
+    #[test]
+    fn compilation_reads_the_same_for_old_and_reread_tracks() {
+        let row = |tags: &str| TrackListRow { tags: Some(tags.into()), ..Default::default() };
+        let yes = Some(t("columns.yes"));
+        assert_eq!(tag_value(&row(r#"{"compilation":true}"#), "compilation"), yes);
+        assert_eq!(tag_value(&row(r#"{"custom_tags":[["TCMP","1"]]}"#), "compilation"), yes);
+        assert_eq!(tag_value(&row(r#"{"custom_tags":[["COMPILATION","1"]]}"#), "custom:Compilation"), yes);
+        assert_eq!(tag_value(&row(r#"{"compilation":false}"#), "compilation"), None);
+        assert_eq!(tag_value(&row(r#"{"custom_tags":[["TCMP","0"]]}"#), "compilation"), None);
     }
 }
