@@ -30,15 +30,19 @@
 - Pochette de dossier `cover.avif` reconnue.
 - Tags d'un MP3 modifiés : un bloc APE qui ne change pas est recopié à l'identique.
 - Valeurs liées décalées quand une règle utilisait deux fois le même tag.
-- Partage réseau remonté sous un autre nom : la mise à jour de la bibliothèque n'échoue plus
-  quand des fichiers avaient déjà été ouverts à leur nouvel emplacement. L'historique d'écoute
-  et les titres aimés suivent.
-- Progression d'un scan suivie en direct dans la barre d'état, sur toute la bibliothèque et avec
-  le fichier en cours, au lieu de repartir de zéro à chaque dossier.
 
 ### Technique
 - karbon-audio 0.3.7. Une soixantaine de dépendances en moins ; compiler RustMusic ne demande
   plus CMake ni libasound2-dev. Paquets Linux : ALSA et PulseAudio sont chargés au lancement.
+
+## [0.5.13] - 2026-12-25
+
+### Corrections
+- **Partage réseau remonté sous un autre nom** : la mise à jour de la bibliothèque n'échoue plus
+  quand des fichiers avaient déjà été ouverts à leur nouvel emplacement. L'historique d'écoute
+  et les titres aimés suivent.
+- **Progression d'un scan** suivie en direct dans la barre d'état, sur toute la bibliothèque et
+  avec le fichier en cours, au lieu de repartir de zéro à chaque dossier.
 
 ## [0.5.12] - 2026-12-23
 
