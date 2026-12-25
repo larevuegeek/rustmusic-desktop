@@ -51,4 +51,32 @@ mod tests {
             format!("{old_path}2/Flac"),
         ]);
     }
+
+    /// Un fichier déjà ouvert sous le nouveau montage a sa propre fiche de cache : elle faisait
+    /// échouer toute la relocalisation (UNIQUE sur `library_cache.path`).
+    #[tokio::test]
+    async fn merges_files_already_read_under_the_new_mount() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        sqlx::query("INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')").execute(&pool).await.unwrap();
+        for (id, path) in [(101, "/old/a.mp3"), (102, "/old/b.mp3"), (201, "/new/a.mp3"), (202, "/new/seul.mp3")] {
+            sqlx::query("INSERT INTO library_cache (id, path) VALUES (?, ?)").bind(id).bind(path).execute(&pool).await.unwrap();
+        }
+        sqlx::query("INSERT INTO recent_files (profil_id, library_cache_id, path, last_played_at) VALUES (1, 201, '/new/a.mp3', '2026-12-25 14:00:00')")
+            .execute(&pool).await.unwrap();
+
+        relocate_prefix(&pool, "/old", "/new").await.unwrap();
+
+        let cache: Vec<(i64, String)> = sqlx::query_as("SELECT id, path FROM library_cache ORDER BY id")
+            .fetch_all(&pool).await.unwrap();
+        assert_eq!(cache, vec![
+            (101, "/new/a.mp3".to_string()),
+            (102, "/new/b.mp3".to_string()),
+            (202, "/new/seul.mp3".to_string()),
+        ]);
+        // L'historique d'écoute suit la fiche gardée.
+        let recent: Vec<(i64, String)> = sqlx::query_as("SELECT library_cache_id, path FROM recent_files")
+            .fetch_all(&pool).await.unwrap();
+        assert_eq!(recent, vec![(101, "/new/a.mp3".to_string())]);
+    }
 }

@@ -151,15 +151,15 @@ impl MusicApp {
                 scan.current = current;
                 scan.total = total;
                 scan.listing = false;
+                let text = |k: &str| payload.get(k).and_then(|v| v.as_str()).map(str::to_string);
+                if let Some(file) = text("file_name") {
+                    scan.file_name = file;
+                }
+                if let Some(dir) = text("directory") {
+                    scan.directory = dir;
+                }
                 if name.starts_with("import") {
                     scan.import = true;
-                    let text = |k: &str| payload.get(k).and_then(|v| v.as_str()).map(str::to_string);
-                    if let Some(file) = text("file_name") {
-                        scan.file_name = file;
-                    }
-                    if let Some(dir) = text("directory") {
-                        scan.directory = dir;
-                    }
                     scan.added = payload.get("added").and_then(|v| v.as_i64()).unwrap_or(scan.added);
                     if scan.library_id.is_none() {
                         scan.library_id = payload.get("library_id").and_then(|v| v.as_i64());

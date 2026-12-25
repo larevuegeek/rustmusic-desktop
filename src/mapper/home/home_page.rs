@@ -135,7 +135,7 @@ pub(crate) fn recent(data: &Data, details: &Record, now: chrono::DateTime<Utc>) 
     (vec![featured], strip)
 }
 
-/// « Scannée il y a 4 j », « Jamais scannée », « Scan en cours 42 % » ; pour la bibliothèque
+/// « Scannée il y a 4 j », « Jamais scannée », « 312 fichiers trouvés », « Scan en cours 42 % » ; pour la bibliothèque
 /// d'un serveur, sa synchronisation.
 pub(crate) fn scan(data: &Data, now: chrono::DateTime<Utc>) -> String {
     let server = data.library_server();
@@ -145,6 +145,8 @@ pub(crate) fn scan(data: &Data, now: chrono::DateTime<Utc>) -> String {
             intl::t_with(key, &[("n", &(s.current * 100 / s.total).min(100).to_string())])
         } else if server.is_some() {
             intl::t("sidebar.syncing")
+        } else if s.listing && s.found > 0 {
+            crate::helper::plural::count(s.found, "system.files_found_one", "system.files_found_n")
         } else {
             intl::t("library_head.status_scanning")
         };
@@ -383,5 +385,19 @@ impl ViewModel {
         out.extend(self.podcast_covers.iter().map(String::as_str));
         out.extend(crate::mapper::profiles::profile_list::avatar_image(&self.profile_avatar).map(String::as_str));
         out
+    }
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+    use crate::models::app::ScanProgress;
+
+    #[test]
+    fn the_status_line_follows_the_listing_then_the_percentage() {
+        let mut data = Data { scan: Some(ScanProgress { listing: true, found: 312, ..Default::default() }), ..Default::default() };
+        assert!(scan(&data, Utc::now()).contains("312"));
+        data.scan = Some(ScanProgress { current: 100, total: 400, found: 400, ..Default::default() });
+        assert!(scan(&data, Utc::now()).contains("25"));
     }
 }

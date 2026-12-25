@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.13] - 2026-12-25
+
+### Corrections
+- **Partage réseau remonté sous un autre nom** : la mise à jour de la bibliothèque n'échoue plus
+  quand des fichiers avaient déjà été ouverts à leur nouvel emplacement. L'historique d'écoute
+  et les titres aimés suivent.
+- **Progression d'un scan** suivie en direct dans la barre d'état, sur toute la bibliothèque et
+  avec le fichier en cours, au lieu de repartir de zéro à chaque dossier.
+
 ## [0.5.12] - 2026-12-23
 
 ### Corrections

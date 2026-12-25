@@ -372,6 +372,8 @@ pub struct RescanProgressPayload {
     pub library_id: i64,
     pub current: usize,
     pub total: usize,
+    pub directory: String,
+    pub file_name: String,
 }
 
 /// Progression d'un rescan, cumulée sur tous les dossiers de la bibliothèque.
@@ -388,7 +390,7 @@ impl RescanProgress {
     }
 
     /// Au plus un évènement toutes les 100 ms ; le premier et le dernier passent toujours.
-    pub fn emit_progress(&mut self, app: &crate::app::AppHandle) {
+    pub fn emit_progress(&mut self, app: &crate::app::AppHandle, directory: &str, file_name: &str) {
         let due = self.last_emit
             .map_or(true, |t| t.elapsed() >= std::time::Duration::from_millis(100));
         if !due && self.current < self.total {
@@ -399,12 +401,14 @@ impl RescanProgress {
             library_id: self.library_id,
             current: self.current,
             total: self.total,
+            directory: directory.to_string(),
+            file_name: file_name.to_string(),
         });
     }
 
-    fn advance(&mut self, app: &crate::app::AppHandle) {
+    fn advance(&mut self, app: &crate::app::AppHandle, directory: &str, file_name: &str) {
         self.current += 1;
-        self.emit_progress(app);
+        self.emit_progress(app, directory, file_name);
     }
 }
 
@@ -446,7 +450,7 @@ pub async fn save_dir_to_library(
     let library_dir = find_or_create_dir(pool_api, library_id, &directory).await?;
     let _ = app.emit("import-start", ImportStart { library_id, directory: directory.clone() });
 
-    let Some(listing) = list_files(&app, library_id, &directory).await else {
+    let Some(listing) = list_files(&app, library_id, &directory, 0).await else {
         let _ = LibraryDirRepository::update_scan_result(
             pool_api, &library_dir.id, 0, 0, "cancelled", None,
         ).await;
@@ -487,13 +491,14 @@ pub async fn list_files(
     app: &crate::app::AppHandle,
     library_id: i64,
     directory: &str,
+    already_found: usize,
 ) -> Option<Listing> {
     let app = app.clone();
     let directory = directory.to_string();
     crate::app::platform::runtime::spawn_blocking(move || {
         let emit = |found: usize| {
             let _ = app.emit("import-listing", ImportListing {
-                library_id, directory: directory.clone(), found,
+                library_id, directory: directory.clone(), found: already_found + found,
             });
         };
         let mut listing = Listing::default();
@@ -572,6 +577,12 @@ pub async fn save_files_to_library(
     // Progression : au plus une toutes les 100 ms (l'interface se redessine à chacune).
     let mut last_emit: Option<Instant> = None;
     let ScanOutcome { tracks, skipped, cancelled } = scan_files(pool_api, library_id, &library_dir.id, &ctx.covers_dir, listing, token, |processed, file_name, added| {
+        // Rescan : seule la progression de toute la bibliothèque est annoncée. Celle du dossier
+        // en plus faisait sauter le pourcentage d'une échelle à l'autre.
+        if let Some(p) = progression.as_deref_mut() {
+            p.advance(&app, &directory, file_name);
+            return;
+        }
         // Le premier et le dernier fichier passent toujours.
         let due = last_emit.map_or(true, |t| t.elapsed() >= Duration::from_millis(100));
         if due || processed == total {
@@ -585,9 +596,6 @@ pub async fn save_files_to_library(
                 file_name: file_name.to_string(),
                 added,
             });
-        }
-        if let Some(p) = progression.as_deref_mut() {
-            p.advance(&app);
         }
     })
     .await?;
@@ -626,15 +634,18 @@ pub async fn save_files_to_library(
         announce_playlists(&app, pool_api, library_id).await;
     }
 
-    // Émettre l'événement de fin au frontend
-    let _ = app.emit("import-complete", ImportComplete {
-        library_id,
-        directory,
-        total: tracks.len(),
-        cancelled,
-        duration_ms: elapsed.as_millis(),
-        skipped,
-    });
+    // Émettre l'événement de fin au frontend. Pendant un rescan, d'autres dossiers suivent :
+    // `rescan-complete` l'annonce une fois pour tous.
+    if progression.is_none() {
+        let _ = app.emit("import-complete", ImportComplete {
+            library_id,
+            directory,
+            total: tracks.len(),
+            cancelled,
+            duration_ms: elapsed.as_millis(),
+            skipped,
+        });
+    }
 
     Ok(tracks)
 }
