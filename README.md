@@ -96,14 +96,17 @@ A glibc 2.35 compatibility build is available for older distributions (Ubuntu 22
 
 ### Requirements
 
-- [Rust](https://rustup.rs) (stable)
-- [karbon-ui](https://github.com/larevuegeek/karbon-ui), the native UI toolkit, checked out next to this repository (`../karbon-ui`)
+- [Rust](https://rustup.rs) stable, 1.95 or later
+
+[karbon-ui](https://github.com/larevuegeek/karbon-ui) (native UI) and [karbon-audio](https://github.com/larevuegeek/karbon-audio) (audio engine) are downloaded from crates.io during the build: there is nothing else to clone.
 
 **Linux (Debian / Ubuntu)**
 
 ```bash
-sudo apt install -y \
-  build-essential curl git pkg-config libssl-dev libdbus-1-dev
+sudo apt install -y build-essential git pkg-config \
+  libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libglib2.0-dev \
+  libfontconfig1-dev libfreetype6-dev libwayland-dev libxkbcommon-dev libdbus-1-dev \
+  libxcb-cursor0 libxcb-xinput0 libxkbcommon-x11-0 libsecret-1-0
 ```
 
 **macOS**
@@ -119,7 +122,6 @@ Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visua
 ### Build
 
 ```bash
-git clone https://github.com/larevuegeek/karbon-ui.git
 git clone https://github.com/larevuegeek/rustmusic-desktop.git
 cd rustmusic-desktop
 cargo build --release
