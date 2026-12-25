@@ -221,12 +221,14 @@ pub async fn rescan_library(
     // Tout est listé d'abord : la progression porte sur la bibliothèque entière.
     let mut lots: Vec<_> = Vec::with_capacity(dirs.len());
     let mut inaccessible: Vec<UnavailableDir> = Vec::new();
+    let mut found = 0;
     for dir in dirs {
         if let Some(absent) = check_dir_available(&state.pool, &dir).await {
             inaccessible.push(absent);
             continue;
         }
-        let Some(listing) = list_files(&app, library_id, &dir.path).await else { break };
+        let Some(listing) = list_files(&app, library_id, &dir.path, found).await else { break };
+        found += listing.files.len();
         lots.push((dir, listing));
     }
 
@@ -243,7 +245,7 @@ pub async fn rescan_library(
 
     let total: usize = lots.iter().map(|(_, listing)| listing.files.len()).sum();
     let mut progression = RescanProgress::new(library_id, total);
-    progression.emit_progress(&app);
+    progression.emit_progress(&app, "", "");
 
     let mut all_tracks: Vec<TrackListRow> = Vec::new();
 

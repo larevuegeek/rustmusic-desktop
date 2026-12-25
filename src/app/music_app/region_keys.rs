@@ -118,6 +118,8 @@ impl MusicApp {
             self.data.player.status,
         );
         let _ = write!(key, "|{:?}{:?}", self.playing_version(), self.views.version_menu.is_some());
+        // Pastilles des tâches (scan, import, pochettes, portraits) : elles avancent aussi sans lecture.
+        let _ = write!(key, "|{:?}{:?}", vm.import, self.data.fetches);
         let logo = self.data.player.radio.as_ref().and_then(|r| r.logo.clone());
         Self::covers_key(assets, &mut key, [&vm.details.cover_path, &logo].into_iter());
         key
