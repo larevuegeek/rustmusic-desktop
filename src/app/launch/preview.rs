@@ -128,6 +128,11 @@ pub fn export(
     // Mini-lecteur (« --open mini-player[:queue|:lyrics|:volume] ») et micro-lecteur
     // (« --open micro-player ») : la vue du mode, à la taille donnée par --size.
     if let Some(o) = value("--open").filter(|o| o.starts_with("mini-player") || o == "micro-player") {
+        // « --topmost menu|none » : l'épingle sous Wayland.
+        music.views.mini.topmost = value("--topmost").map(|t| match t.as_str() {
+            "none" => karbon_ui::window::TopmostSupport::None,
+            _ => karbon_ui::window::TopmostSupport::WindowMenu,
+        });
         use crate::models::player::MiniMsg;
         use crate::models::player::MiniTab;
         music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Toggle));

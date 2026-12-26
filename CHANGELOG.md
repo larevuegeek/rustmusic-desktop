@@ -35,6 +35,21 @@
 - karbon-audio 0.3.7. Une soixantaine de dépendances en moins ; compiler RustMusic ne demande
   plus CMake ni libasound2-dev. Paquets Linux : ALSA et PulseAudio sont chargés au lancement.
 
+## [0.5.14] - 2026-12-26
+
+### Corrections
+- **Glisser un bloc de l'accueil** (#126) : en mode Personnaliser, le geste n'est plus coupé
+  pendant la lecture, et le bloc se prend n'importe où, plus seulement par son étiquette. La page
+  défile tant que la souris reste près du bord. Les onglets, les tuiles, les sections et les
+  playlists de la barre latérale en profitent aussi. Merci à @Nabukodonosor.
+- **Linux, Wayland : épingle du mini-lecteur et du micro-lecteur** (#127) : Wayland ne laisse pas
+  une application se mettre au premier plan, et l'épingle s'allumait sans effet. Elle ouvre
+  maintenant le menu de fenêtre du bureau, où GNOME et KDE proposent de garder la fenêtre au
+  premier plan. Merci à @CosmewGH.
+- **Linux, Wayland : mini-lecteur depuis une fenêtre agrandie** (#128), en plein écran ou collée à
+  un bord : il prend sa taille normale au lieu de rester trop grand. Merci à @CosmewGH.
+- karbon-ui 0.3.56.
+
 ## [0.5.13] - 2026-12-25
 
 ### Corrections

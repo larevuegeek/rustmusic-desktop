@@ -265,6 +265,7 @@
     "lyrics_loading": "Loading lyrics…",
     "lyrics_empty": "No lyrics for this track",
     "pin": "Always on top",
+    "pin_menu": "Always on top (window menu)",
     "queue_tab": "Queue",
     "now_playing": "Now playing",
     "next_count": "Up next · {n} tracks",

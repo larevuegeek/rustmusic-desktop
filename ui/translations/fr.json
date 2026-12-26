@@ -265,6 +265,7 @@
     "lyrics_loading": "Chargement des paroles…",
     "lyrics_empty": "Aucune parole pour ce morceau",
     "pin": "Toujours au-dessus",
+    "pin_menu": "Toujours au-dessus (menu de la fenêtre)",
     "queue_tab": "File",
     "now_playing": "En cours",
     "next_count": "Ensuite · {n} titres",

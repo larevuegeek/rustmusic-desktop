@@ -265,6 +265,7 @@
     "lyrics_loading": "Liedtext wird geladen…",
     "lyrics_empty": "Kein Liedtext für diesen Titel",
     "pin": "Immer im Vordergrund",
+    "pin_menu": "Immer im Vordergrund (Fenstermenü)",
     "queue_tab": "Warteschlange",
     "now_playing": "Läuft gerade",
     "next_count": "Als Nächstes · {n} Titel",

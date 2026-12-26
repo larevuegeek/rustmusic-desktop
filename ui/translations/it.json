@@ -265,6 +265,7 @@
     "lyrics_loading": "Caricamento del testo…",
     "lyrics_empty": "Nessun testo per questo brano",
     "pin": "Sempre in primo piano",
+    "pin_menu": "Sempre in primo piano (menu della finestra)",
     "queue_tab": "Coda",
     "now_playing": "In riproduzione",
     "next_count": "A seguire · {n} brani",

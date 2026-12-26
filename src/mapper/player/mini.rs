@@ -5,7 +5,7 @@ use crate::helper::plural;
 use karbon_ui::intl::{self, t};
 use karbon_ui::storage;
 use karbon_ui::ui::prelude::Color;
-use karbon_ui::window::WindowState;
+use karbon_ui::window::{TopmostSupport, WindowState};
 
 use crate::app::music_app::MusicApp;
 use crate::entity::audio::audio_file::AudioFormat;
@@ -80,6 +80,7 @@ impl Default for MiniState {
             active: false,
             micro: false,
             pinned: true,
+            topmost: None,
             tab: None,
             volume_open: false,
             volume_hint: false,
@@ -95,6 +96,11 @@ impl Default for MiniState {
 }
 
 impl MiniState {
+    /// Ce que l'épingle peut faire : Wayland ne laisse le premier plan qu'au menu de fenêtre.
+    pub fn topmost_support(&self) -> TopmostSupport {
+        self.topmost.unwrap_or_else(karbon_ui::window::topmost_support)
+    }
+
     /// L'onglet des paroles est déroulé : elles se chargent comme dans le volet.
     pub fn lyrics_open(&self) -> bool {
         self.active && !self.micro && self.tab == Some(MiniTab::Lyrics)

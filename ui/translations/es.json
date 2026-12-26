@@ -265,6 +265,7 @@
     "lyrics_loading": "Cargando la letra…",
     "lyrics_empty": "Sin letra para esta pista",
     "pin": "Siempre encima",
+    "pin_menu": "Siempre encima (menú de la ventana)",
     "queue_tab": "Cola",
     "now_playing": "Sonando",
     "next_count": "A continuación · {n} pistas",

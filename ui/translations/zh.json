@@ -265,6 +265,7 @@
         "lyrics_loading": "正在加载歌词…",
         "lyrics_empty": "此曲目暂无歌词",
         "pin": "窗口置顶",
+        "pin_menu": "窗口置顶（窗口菜单）",
         "queue_tab": "队列",
         "now_playing": "正在播放",
         "next_count": "接下来 · {n} 首曲目",

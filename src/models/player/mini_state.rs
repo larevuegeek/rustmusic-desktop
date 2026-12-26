@@ -1,6 +1,6 @@
 use crate::models::player::*;
 use std::time::Instant;
-use karbon_ui::window::WindowState;
+use karbon_ui::window::{TopmostSupport, WindowState};
 
 #[derive(Debug)]
 pub struct MiniState {
@@ -8,6 +8,8 @@ pub struct MiniState {
     pub micro: bool,
     /// Épinglé au-dessus des autres fenêtres (par défaut en entrant en mode mini).
     pub pinned: bool,
+    /// Premier plan imposé par l'aperçu et les tests ; sinon celui de la session.
+    pub(crate) topmost: Option<TopmostSupport>,
     pub tab: Option<MiniTab>,
     pub volume_open: bool,
     /// Niveau du volume affiché sur la pochette du micro, et numéro du
