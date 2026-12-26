@@ -49,4 +49,6 @@ pub struct PlayerState {
     pub radio: Option<crate::models::radios::RadioNow>,
     /// Morceau fermé par la croix : le lecteur reste vide au lieu de proposer le dernier écouté.
     pub closed: bool,
+    /// Boucle A-B (#129).
+    pub loops: crate::models::player::LoopState,
 }

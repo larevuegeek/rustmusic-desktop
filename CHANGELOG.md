@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.5.14] - 2026-12-26
+
+### Nouveautés
+- **Boucle A-B** (#129) : avec « répéter le titre », un titre joue son intro, puis tourne sans fin
+  entre deux points, sans coupure. Pensé pour la musique de jeu. Le bouton « A-B », au bout de la
+  barre de lecture, pose les points à l'oreille, les ajuste à 10 ms près et fait écouter le raccord.
+  Ils sont gardés dans la bibliothèque, le fichier n'est pas modifié. Sans réglage, les tags
+  `LOOPSTART` avec `LOOPLENGTH` ou `LOOPEND` sont suivis. Un titre qui tourne compte pour une seule
+  écoute. Le bouton se retire dans Paramètres › Apparence. Merci à @CosmewGH.
+- **Dernier profil utilisé** (#130) : l'application se rouvre sur lui, et non plus toujours sur le
+  premier. Merci à @AJPoulter.
+
+### Corrections
+- **Glisser un bloc de l'accueil** (#126) : en mode Personnaliser, le geste n'est plus coupé
+  pendant la lecture, et le bloc se prend n'importe où, plus seulement par son étiquette. La page
+  défile tant que la souris reste près du bord. Les onglets, les tuiles, les sections et les
+  playlists de la barre latérale en profitent aussi. Merci à @Nabukodonosor.
+- **Linux, Wayland : épingle du mini-lecteur et du micro-lecteur** (#127) : Wayland ne laisse pas
+  une application se mettre au premier plan, et l'épingle s'allumait sans effet. Elle ouvre
+  maintenant le menu de fenêtre du bureau, où GNOME et KDE proposent de garder la fenêtre au
+  premier plan. Merci à @CosmewGH.
+- **Linux, Wayland : mini-lecteur depuis une fenêtre agrandie** (#128), en plein écran ou collée à
+  un bord : il prend sa taille normale au lieu de rester trop grand. Merci à @CosmewGH.
+- **File de lecture des autres profils** : seule celle du premier profil était gardée. Chaque
+  profil retrouve maintenant la sienne.
+- **Windows : fermeture soudaine de l'application** (karbon-ui #3), quand un texte souligné et
+  raccourci par « … » mêlait deux sens d'écriture. Merci à @backtracker.
+- karbon-ui 0.3.57.
+
 ## [0.5.13] - 2026-12-25
 
 ### Corrections

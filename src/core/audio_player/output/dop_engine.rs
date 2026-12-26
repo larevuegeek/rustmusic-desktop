@@ -21,6 +21,7 @@ use ringbuf::{HeapProd, HeapRb};
 
 use crate::core::audio_decoder::dsd::dop_encoder::DopEncoder;
 use crate::core::audio_decoder::dsd::dsd_container::DsdContainerReader;
+use crate::core::audio_decoder::dsd::dsd_loop::{seek_due, DsdLoopState};
 
 /// Silence DoP émis à l'ouverture, le temps que le DAC verrouille le DSD.
 pub const WARMUP_S: f64 = 2.5;
@@ -255,6 +256,7 @@ pub fn begin_track_on_engine(
     lsb_first: bool,
     seek_position: Arc<AtomicU64>,
     total_duration: Arc<AtomicU64>,
+    loops: Arc<DsdLoopState>,
 ) -> Result<(DopTrackHandle, bool), String> {
     let mut guard = ENGINE.lock().unwrap_or_else(|e| e.into_inner());
 
@@ -273,7 +275,7 @@ pub fn begin_track_on_engine(
     }
 
     let engine = guard.as_mut().unwrap();
-    let handle = engine.begin_track(decoder, lsb_first, seek_position, total_duration);
+    let handle = engine.begin_track(decoder, lsb_first, seek_position, total_duration, loops);
     Ok((handle, !reuse))
 }
 
@@ -469,6 +471,7 @@ impl DopEngine {
         lsb_first: bool,
         seek_position: Arc<AtomicU64>,
         total_duration: Arc<AtomicU64>,
+        loops: Arc<DsdLoopState>,
     ) -> DopTrackHandle {
         // 1. Stopper le décodeur précédent.
         self.decoder_stop.store(true, Ordering::Relaxed);
@@ -510,6 +513,7 @@ impl DopEngine {
                     seek_flush,
                     total_duration,
                     decoder_done,
+                    loops,
                 );
             })
             .expect("spawn décodeur DoP");
@@ -565,6 +569,7 @@ fn dop_decode_loop(
     seek_flush: Arc<AtomicBool>,
     total_duration: Arc<AtomicU64>,
     decoder_done: Arc<AtomicBool>,
+    loops: Arc<DsdLoopState>,
 ) {
     let channels = decoder.channel_count();
     let mut encoder = DopEncoder::new(channels, lsb_first);
@@ -574,7 +579,15 @@ fn dop_decode_loop(
             break;
         }
 
-        // Seek.
+        // Seek, de l'utilisateur ou d'une boucle A-B déplacée.
+        let waiting = decoder_done.load(Ordering::Relaxed);
+        let due = seek_due(&loops, &seek_position, &music_frames_played, carrier_rate);
+        // Fichier fini, réserve encore en lecture : on attend un saut, une boucle ou l'arrêt.
+        if waiting && !due && !loops.resumes() {
+            std::thread::sleep(Duration::from_millis(5));
+            continue;
+        }
+        decoder_done.store(false, Ordering::Relaxed);
         let seek_bits = seek_position.load(Ordering::Relaxed);
         if seek_bits != u64::MAX {
             seek_position.store(u64::MAX, Ordering::Relaxed);
@@ -599,7 +612,10 @@ fn dop_decode_loop(
         // Lire + encoder + pousser.
         let blocks = match decoder.read_next_blocks() {
             Ok(Some(b)) => b,
-            Ok(None) => break, // EOF
+            Ok(None) => {
+                decoder_done.store(true, Ordering::Relaxed);
+                continue;
+            }
             Err(e) => {
                 log::error!("DoP décodage: {:?}", e);
                 break;
@@ -615,7 +631,7 @@ fn dop_decode_loop(
             if decoder_stop.load(Ordering::Relaxed) {
                 break;
             }
-            if seek_position.load(Ordering::Relaxed) != u64::MAX {
+            if seek_due(&loops, &seek_position, &music_frames_played, carrier_rate) {
                 break;
             }
             let written = {

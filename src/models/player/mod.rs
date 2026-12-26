@@ -1,4 +1,8 @@
 pub(crate) mod chain;
+pub(crate) mod loop_msg;
+pub(crate) mod loop_points;
+pub(crate) mod loop_range;
+pub(crate) mod loop_state;
 pub(crate) mod lyric_line;
 pub(crate) mod lyrics_print_msg;
 pub(crate) mod lyrics_print_state;
@@ -24,6 +28,10 @@ pub(crate) mod saved;
 pub(crate) mod step_tone;
 
 pub(crate) use chain::*;
+pub(crate) use loop_msg::*;
+pub(crate) use loop_points::*;
+pub(crate) use loop_range::*;
+pub(crate) use loop_state::*;
 pub(crate) use lyric_line::*;
 pub(crate) use lyrics_print_msg::*;
 pub(crate) use lyrics_print_state::*;

@@ -7,12 +7,18 @@
                     <div class="origin-top-left scale-[0.743]">{@include "../../shared/display/LogoRustMusic.ui"}</div>
                 </div>
             </div>
-            {#if self.views.mini.pinned}
+            {@const topmost = self.views.mini.topmost_support()}
+            {#if topmost == TopmostSupport::WindowMenu}
+                <button class="w-7 h-7 flex items-center justify-center rounded-lg cursor-pointer transition-colors text-(--lc-ic) hover:bg-(--lc-survol) hover:text-(--lc-tx)"
+                        title={t("mini.pin_menu")} aria-label={t("mini.pin_menu")} onclick={Msg::Mini(MiniMsg::Pin)}>
+                    <Icon icon="material-symbols-light:keep-outline" width={17} />
+                </button>
+            {:else if topmost == TopmostSupport::Direct && self.views.mini.pinned}
                 <button class="w-7 h-7 flex items-center justify-center rounded-lg cursor-pointer transition-colors text-(--lc-ic) hover:bg-(--lc-survol) hover:text-(--lc-tx) text-(--lc-acc)! hover:text-(--lc-acc)!"
                         title={t("mini.pin")} aria-label={t("mini.pin")} aria-pressed="true" onclick={Msg::Mini(MiniMsg::Pin)}>
                     <Icon icon="material-symbols:keep" width={17} />
                 </button>
-            {:else}
+            {:else if topmost == TopmostSupport::Direct}
                 <button class="w-7 h-7 flex items-center justify-center rounded-lg cursor-pointer transition-colors text-(--lc-ic) hover:bg-(--lc-survol) hover:text-(--lc-tx)"
                         title={t("mini.pin")} aria-label={t("mini.pin")} aria-pressed="false" onclick={Msg::Mini(MiniMsg::Pin)}>
                     <Icon icon="material-symbols-light:keep-outline" width={17} />

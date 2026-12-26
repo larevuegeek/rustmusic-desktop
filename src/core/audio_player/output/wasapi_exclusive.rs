@@ -17,7 +17,7 @@ use super::traits::{AudioOutput, AudioOutputError};
 use super::types::{AudioBackend, PlaybackAtomics, SymphoniaSharedState};
 use crate::core::audio_player::audio_output_wasapi::{
     default_output_device_name, run_exclusive_engine, try_negotiate_exclusive_format, TrackStream,
-    NegotiatedFormat, WasapiSymphoniaState,
+    NegotiatedFormat,
 };
 
 /// Le moteur vivant : son format, sa sortie, et la piste qu'on lui passe.
@@ -137,14 +137,7 @@ impl WasapiExclusiveOutput {
             volume: atomics.volume.clone(),
             current_position_frames: atomics.current_position_frames.clone(),
             seek_flush: shared.seek_flush.clone(),
-            sym: WasapiSymphoniaState {
-                current_source: shared.current_source.clone(),
-                full_buffer_data: shared.full_buffer_data.clone(),
-                full_buffer_cursor: shared.full_buffer_cursor.clone(),
-                is_full_buffer_ready: shared.is_full_buffer_ready.clone(),
-                pending_seek_frames: shared.pending_seek_frames.clone(),
-                output_channels: shared.output_channels,
-            },
+            sym: shared,
             stream_ready: stream_ready.clone(),
             failed: failed.clone(),
         });

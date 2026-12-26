@@ -6,11 +6,14 @@ use crate::mapper::player::mini::*;
 use std::time::{Duration, Instant};
 use karbon_ui::{
 task::{CancellationToken, Task, TaskCommand, TaskId},
-window::{WindowAction, WindowChange, WindowCommand, WindowId, WindowState},
+window::{TopmostSupport, WindowAction, WindowChange, WindowCommand, WindowId, WindowState},
 };
 use crate::app::music_app::MusicApp;
 use crate::models::app::Msg;
 use karbon_ui::storage;
+
+#[cfg(test)]
+mod tests;
 
 /// Plancher du mode normal (comme `ui::run`) et taille de départ quand la taille gardée
 /// n'est pas fiable.
@@ -67,6 +70,11 @@ impl MusicApp {
                 self.mini_exit();
                 self.window_commands
                     .push(WindowCommand::Action(WindowId::MAIN, WindowAction::Close));
+            }
+            // L'état choisi dans ce menu n'est pas connu : `pinned` ne bouge pas.
+            MiniMsg::Pin if self.views.mini.topmost_support() == TopmostSupport::WindowMenu => {
+                self.window_commands
+                    .push(WindowCommand::Action(WindowId::MAIN, WindowAction::WindowMenu));
             }
             MiniMsg::Pin => {
                 let m = &mut self.views.mini;

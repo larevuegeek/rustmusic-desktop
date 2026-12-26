@@ -124,6 +124,15 @@ pub fn is_ready() -> bool {
     lock().ready.is_some()
 }
 
+/// Titre suivant déjà décodé, sans fichier.
+#[cfg(test)]
+pub(crate) fn test_ready(path: &str, samples: Vec<f32>) {
+    let path = PathBuf::from(path);
+    let mut st = lock();
+    st.next_path = Some(path.clone());
+    st.ready = Some(PreloadedTrack { path, samples, duration_secs: 1.0, rg: Default::default() });
+}
+
 fn lock() -> std::sync::MutexGuard<'static, PreloadState> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }

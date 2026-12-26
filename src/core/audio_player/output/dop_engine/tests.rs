@@ -1,5 +1,7 @@
 use super::*;
+use crate::core::audio_decoder::dsd::dsd_loop::LoopedDsd;
 use crate::core::audio_decoder::error::DecodeError;
+use crate::core::audio_player::track_loop::TrackLoop;
 use ringbuf::traits::Consumer;
 
 const DAC: &str = "YULONG Audio DSD DAC OT";
@@ -43,6 +45,12 @@ impl DsdContainerReader for Seconds {
     }
 }
 
+fn looped(inner: impl DsdContainerReader + Send + 'static) -> (Box<dyn DsdContainerReader + Send>, Arc<DsdLoopState>) {
+    let bounds = Arc::new(TrackLoop::new(inner.sample_rate() / 16));
+    let (reader, state) = LoopedDsd::new(Box::new(inner), bounds);
+    (Box::new(reader), state)
+}
+
 fn engine_without_dac(carrier_rate: u32) -> (DopEngine, ringbuf::HeapCons<i32>) {
     let (producer, consumer) = HeapRb::<i32>::new(carrier_rate as usize * 2).split();
     let ctl = DopRenderCtl {
@@ -74,7 +82,8 @@ fn engine_without_dac(carrier_rate: u32) -> (DopEngine, ringbuf::HeapCons<i32>) 
 fn a_new_engine_is_never_mistaken_for_the_old_one() {
     let first_track = || {
         let (mut engine, _consumer) = engine_without_dac(176_400);
-        engine.begin_track(Box::new(Seconds(0.0)), true, Arc::new(AtomicU64::new(u64::MAX)), Arc::default());
+        let (track, loops) = looped(Seconds(0.0));
+        engine.begin_track(track, true, Arc::new(AtomicU64::new(u64::MAX)), Arc::default(), loops);
         let generation = engine.generation;
         engine.stop();
         generation
@@ -156,7 +165,8 @@ fn a_track_starts_at_the_requested_position() {
         heard
     });
     let start = Arc::new(AtomicU64::new(42f64.to_bits()));
-    engine.begin_track(Box::new(Seconds(0.0)), true, start, Arc::new(AtomicU64::new(60f64.to_bits())));
+    let (track, loops) = looped(Seconds(0.0));
+    engine.begin_track(track, true, start, Arc::new(AtomicU64::new(60f64.to_bits())), loops);
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(ctl.music_frames_played.load(Ordering::Relaxed), 42 * carrier as usize);
     ctl.audio_started.store(true, Ordering::Relaxed);

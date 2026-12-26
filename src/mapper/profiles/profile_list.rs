@@ -1,3 +1,4 @@
+use crate::entity::profile::profile::Profile;
 use crate::models::profiles::*;
 use crate::helper::color::hex;
 use karbon_ui::intl::t;
@@ -5,6 +6,15 @@ use karbon_ui::ui::prelude::Color;
 
 /// Couleurs de profil, assez foncées pour qu'une initiale blanche reste lisible.
 pub const PALETTE: [&str; 10] = ["#22c55e", "#8b5cf6", "#0284c7", "#d97706", "#e11d48", "#6366f1", "#65a30d", "#ea580c", "#db2777", "#0d9488"];
+
+/// Réglage : le dernier profil utilisé.
+pub const LAST_PROFILE: &str = "last_profile";
+
+/// Le profil ouvert au lancement : le dernier utilisé, sinon le profil d'origine.
+pub fn opening_profile<'a>(profiles: &'a [Profile], last: Option<&str>) -> Option<&'a Profile> {
+    let of = |id: i64| profiles.iter().find(|p| p.id == id);
+    last.and_then(|id| id.parse().ok()).and_then(of).or_else(|| of(1)).or(profiles.first())
+}
 
 /// L'initiale du nom, en capitale ; « ? » sans nom.
 pub fn initial(name: &str) -> String {
@@ -134,6 +144,25 @@ mod tests {
         let unknown = Some("preset:ph:kazoo".to_string());
         assert_eq!((avatar_preset(&unknown), avatar_image(&unknown)), (None, None));
         assert_eq!(preset_value(99), None);
+    }
+
+    #[test]
+    fn the_last_used_profile_opens_first() {
+        let profile = |id: i64| -> Profile {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "name": "T", "avatar": null, "color": "#22c55e", "bio": null, "role": "User",
+                "is_active": true, "created_at": "2026-01-01T00:00:00Z", "updated_at": null
+            }))
+            .unwrap()
+        };
+        let all = [profile(3), profile(1), profile(2)];
+        let opened = |all: &[Profile], last: Option<&str>| opening_profile(all, last).map(|p| p.id);
+        assert_eq!(opened(&all, Some("2")), Some(2));
+        assert_eq!(opened(&all, None), Some(1), "premier lancement");
+        assert_eq!(opened(&all, Some("9")), Some(1), "profil supprimé");
+        assert_eq!(opened(&all, Some("x")), Some(1));
+        assert_eq!(opened(&all[..1], Some("9")), Some(3));
+        assert_eq!(opened(&[], Some("1")), None);
     }
 
     #[test]

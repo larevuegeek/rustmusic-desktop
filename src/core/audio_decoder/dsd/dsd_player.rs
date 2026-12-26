@@ -18,6 +18,7 @@ use std::sync::Arc;
 use ringbuf::traits::Producer;
 
 use crate::core::audio_decoder::dsd::dsd_container::DsdContainerReader;
+use crate::core::audio_decoder::dsd::dsd_loop::{seek_due, DsdLoopState};
 use crate::core::audio_decoder::dsd::dsd_converter::DsdToPcmConverter;
 use crate::core::audio_decoder::error::DecodeError;
 use crate::core::audio_player::audio_utils::adapt_channels;
@@ -40,6 +41,8 @@ pub fn run_dsd_playback<P>(
     current_position_frames: Arc<AtomicUsize>,
     total_duration: Arc<AtomicU64>,
     seek_flush: Arc<AtomicBool>,
+    // `None` : tout décoder d'une traite, puis finir (profil Minimal).
+    loops: Option<Arc<DsdLoopState>>,
 ) -> Result<(), DecodeError>
 where
     P: Producer<Item = f32>,
@@ -83,19 +86,30 @@ where
     .map_err(DecodeError::InvalidConfig)?;
 
     let need_channel_adapt = channels as u16 != output_channels;
+    // Saut demandé, par l'utilisateur ou par une boucle A-B déplacée.
+    let wants_seek = || match &loops {
+        Some(l) => seek_due(l, &seek_position, &current_position_frames, output_sample_rate),
+        None => seek_position.load(Ordering::Relaxed) != u64::MAX,
+    };
+
+    let stopped = || is_stopped.load(Ordering::Relaxed) || loops.as_ref().is_some_and(|l| l.closed());
 
     loop {
         // ─── Stop ───
-        if is_stopped.load(Ordering::Relaxed) {
+        if stopped() {
             log::debug!("DSD: stop détecté");
             break;
         }
 
         // ─── Seek ───
+        wants_seek();
         let seek_bits = seek_position.load(Ordering::Relaxed);
         if seek_bits != u64::MAX {
             seek_position.store(u64::MAX, Ordering::Relaxed);
 
+            if let Some(l) = &loops {
+                l.set_ended(false);
+            }
             let total_dur = f64::from_bits(total_duration.load(Ordering::Relaxed));
             let seek_seconds = f64::from_bits(seek_bits)
                 .max(0.0)
@@ -132,12 +146,23 @@ where
             continue;
         }
 
+        // Fichier fini, réserve encore en lecture : on attend la suite éventuelle.
+        if let Some(l) = loops.as_ref().filter(|l| l.ended()) {
+            if !l.resumes() {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                continue;
+            }
+            l.set_ended(false);
+        }
+
         // ─── Read next DSD super-block ───
         let blocks = match decoder.read_next_blocks()? {
             Some(b) => b,
             None => {
                 log::debug!("DSD: fin du fichier");
-                break;
+                let Some(l) = &loops else { break };
+                l.set_ended(true);
+                continue;
             }
         };
 
@@ -186,10 +211,10 @@ where
         // latence ressentie à chaque seek de 20-100 ms).
         let mut offset = 0usize;
         while offset < final_samples.len() {
-            if is_stopped.load(Ordering::Relaxed) {
+            if stopped() {
                 break;
             }
-            if seek_position.load(Ordering::Relaxed) != u64::MAX {
+            if wants_seek() {
                 break;
             }
             let written = producer.push_slice(&final_samples[offset..]);

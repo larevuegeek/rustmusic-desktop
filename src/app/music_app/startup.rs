@@ -6,6 +6,7 @@ use crate::models::app::MixDraw;
 use crate::models::updates::WhatsNewMsg;
 use crate::models::layout::BannerMsg;
 use crate::models::home::ViewModel;
+use crate::mapper::profiles::profile_list::{opening_profile, LAST_PROFILE};
 use crate::commands::app::{profile_command, settings_command, system_command};
 use crate::commands::audio::{device_command, wasapi_command};
 use crate::commands::library::{library_command, sidebar_command};
@@ -50,7 +51,7 @@ impl MusicApp {
                 me.global_hotkeys_sync();
                 match profiles {
                     Ok(p) => {
-                        me.data.profile = p.iter().find(|x| x.id == 1).or(p.first()).cloned();
+                        me.data.profile = opening_profile(&p, me.data.setting(LAST_PROFILE)).cloned();
                         me.data.profiles = p;
                     }
                     Err(e) => log::error!("Profils : {e}"),
@@ -245,6 +246,7 @@ impl MusicApp {
         self.data.player.path = Some(track.path.clone());
         self.data.player.closed = false;
         self.data.player.duration = track.duration.unwrap_or(0.);
+        self.loop_sync();
         self.media_controls_sync();
         let app = self.backend.app.clone();
         let path = track.path.clone();

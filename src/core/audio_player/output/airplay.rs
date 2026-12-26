@@ -164,6 +164,7 @@ mod tests {
             pending_seek_frames: Arc::new(AtomicUsize::new(usize::MAX)),
             output_channels: CHANNELS,
             promotion_armed: Arc::new(AtomicBool::new(false)),
+            loops: Arc::new(crate::core::audio_player::track_loop::TrackLoop::new(SAMPLE_RATE)),
         };
         let (_, consumer) = ringbuf::HeapRb::<f32>::new(16).split();
         let mut output = AirplayOutput::new(device, consumer, atomics.clone(), shared.clone());

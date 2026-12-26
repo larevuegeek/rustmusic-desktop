@@ -245,6 +245,21 @@
     "size_mb": "{n} MB",
     "year_albums": "Álbumes de {y}"
   },
+  "loop": {
+    "title": "Bucle A-B",
+    "hint": "Al llegar a B, la canción vuelve a A, sin cortes",
+    "start": "Inicio de la canción",
+    "end": "Final de la canción",
+    "earlier": "Punto {point}: 10 ms antes",
+    "later": "Punto {point}: 10 ms después",
+    "here": "{point} aquí",
+    "here_title": "Colocar {point} en la posición de reproducción",
+    "seam": "Escuchar la unión",
+    "saved": "Guardados en la biblioteca",
+    "from_tags": "Leídos en las etiquetas del archivo",
+    "unset": "Ningún punto definido",
+    "clear": "Borrar"
+  },
   "sleep": {
     "title": "Temporizador de apagado",
     "subtitle": "Detener la reproducción automáticamente",
@@ -265,6 +280,7 @@
     "lyrics_loading": "Cargando la letra…",
     "lyrics_empty": "Sin letra para esta pista",
     "pin": "Siempre encima",
+    "pin_menu": "Siempre encima (menú de la ventana)",
     "queue_tab": "Cola",
     "now_playing": "Sonando",
     "next_count": "A continuación · {n} pistas",

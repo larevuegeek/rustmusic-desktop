@@ -245,6 +245,21 @@
     "size_mb": "{n} MB",
     "year_albums": "Album del {y}"
   },
+  "loop": {
+    "title": "Loop A-B",
+    "hint": "Arrivato a B, il brano riprende da A, senza interruzioni",
+    "start": "Inizio del brano",
+    "end": "Fine del brano",
+    "earlier": "Punto {point}: 10 ms prima",
+    "later": "Punto {point}: 10 ms dopo",
+    "here": "{point} qui",
+    "here_title": "Imposta {point} alla posizione di riproduzione",
+    "seam": "Ascolta il raccordo",
+    "saved": "Salvati nella libreria",
+    "from_tags": "Letti nei tag del file",
+    "unset": "Nessun punto impostato",
+    "clear": "Cancella"
+  },
   "sleep": {
     "title": "Timer di spegnimento",
     "subtitle": "Ferma la riproduzione automaticamente",
@@ -265,6 +280,7 @@
     "lyrics_loading": "Caricamento del testo…",
     "lyrics_empty": "Nessun testo per questo brano",
     "pin": "Sempre in primo piano",
+    "pin_menu": "Sempre in primo piano (menu della finestra)",
     "queue_tab": "Coda",
     "now_playing": "In riproduzione",
     "next_count": "A seguire · {n} brani",

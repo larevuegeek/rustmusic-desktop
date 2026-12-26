@@ -11,4 +11,5 @@ pub(crate) mod playback;
 pub(crate) mod player_add_playlist;
 pub(crate) mod queue;
 pub(crate) mod queue_past;
+pub(crate) mod track_loop;
 pub(crate) mod track_notification;

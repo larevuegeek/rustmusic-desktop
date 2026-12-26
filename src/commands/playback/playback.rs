@@ -11,6 +11,7 @@ use crate::core::audio_player::audio_player::AudioPlayer;
 use crate::core::network_player::airplay::sender as airplay;
 use crate::core::network_player::session;
 use crate::core::settings_manager::settings_manager::SettingsManager;
+use crate::models::player::LoopRange;
 
 /// Qui joue.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -186,6 +187,12 @@ pub async fn volume() -> u8 {
         .or_else(|| local(|p| p.get_volume()))
         .or_else(|| SettingsManager::load_config().ok().map(|c| c.volume_initial))
         .unwrap_or(80)
+}
+
+/// Boucle A-B du titre `range.path` (`None` : plus de boucle). Sans attendre, à tout moment.
+/// Sans effet sur un lecteur UPnP, qui lit lui-même le fichier.
+pub fn set_loop(range: Option<LoopRange>) {
+    crate::core::audio_player::track_loop::set(range);
 }
 
 /// Piste qui suivra (`None` : rien après), pour l'enchaînement sans blanc.

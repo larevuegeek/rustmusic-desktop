@@ -22,9 +22,11 @@ use crate::app::AppHandle;
 use std::sync::atomic::{AtomicBool, Ordering, AtomicU8, AtomicU64, AtomicUsize};
 use crate::core::audio_decoder::dsd::dff_decoder::DffDecoder;
 use crate::core::audio_decoder::dsd::dsd_container::DsdContainerReader;
+use crate::core::audio_decoder::dsd::dsd_loop::{self, DsdLoopState};
 use crate::core::audio_decoder::dsd::dsd_player::run_dsd_playback;
 use crate::core::audio_decoder::dsd::dsf_decoder::DsfDecoder;
 use crate::core::audio_player::audio_utils::{adapt_channels, convert_audio_buffer_to_interleaved};
+use crate::core::audio_player::track_loop::TrackLoop;
 use crate::core::audio_resampler::resampler::Resampler;
 
 // ============================================================================
@@ -687,6 +689,9 @@ impl AudioPlayer {
         let seek_flush: Arc<AtomicBool> = Arc::new(AtomicBool::new(false));
         let seek_flush_decoder: Arc<AtomicBool> = seek_flush.clone();
         let total_duration_for_decoder: Arc<AtomicU64> = total_duration.clone();
+        // Boucle A-B : ses bornes, en images de la sortie.
+        let loops = crate::core::audio_player::track_loop::begin(&file_path, output_sample_rate);
+        let loops_decoder = loops.clone();
 
         // Extraits pour la pipeline info émise après audio_output.start() —
         // codec_params est déplacé dans le thread décodeur juste après.
@@ -718,6 +723,7 @@ impl AudioPlayer {
                 arriving,
                 live,
                 is_passage,
+                loops_decoder,
             )
         });
 
@@ -827,7 +833,9 @@ impl AudioPlayer {
             pending_seek_frames: pending_seek_frames.clone(),
             output_channels,
             promotion_armed: promotion_armed.clone(),
+            loops: loops.clone(),
         };
+        let loop_source = symphonia_shared.clone();
 
         startup.mark("premier bloc décodé");
 
@@ -1040,6 +1048,7 @@ impl AudioPlayer {
                 total_duration.store(done.duration_secs.to_bits(), Ordering::Relaxed);
                 playing_path = done.path.clone();
                 crate::core::network_player::airplay::sender::now_playing(done.path.clone());
+                crate::core::audio_player::track_loop::follow(&done.path);
                 log::info!("🔗 Enchaînement sans blanc (callback) → {}", done.path.display());
                 let _ = app_handle.emit(
                     "track-advanced",
@@ -1058,8 +1067,13 @@ impl AudioPlayer {
                 // En mode FullBuffer, on vérifie si le curseur a atteint la fin
                 if let Ok(fb) = full_buffer_data.read() {
                     let cursor: usize = full_buffer_cursor.load(Ordering::Relaxed);
-                    is_end = cursor >= fb.len();
+                    // Une boucle ramène la lecture à A : le titre ne finit pas.
+                    is_end = cursor >= fb.len() && !loops.holds(fb.len() / output_channels.max(1) as usize);
                 }
+            } else if loops.holds(full_buffer_data.read().map_or(0, |fb| fb.len() / output_channels.max(1) as usize)) {
+                // Titre resté sur l'anneau jusqu'au bout : la boucle a besoin du tampon complet.
+                let played = current_position_frames.load(Ordering::Relaxed);
+                crate::core::audio_player::track_loop::switch_to_buffer(&loop_source, played * output_channels as usize);
             } else {
                 // En mode LiveDecode, le décodeur a fini.
                 // Court délai pour que CPAL vide les derniers samples du ring buffer
@@ -1099,6 +1113,7 @@ impl AudioPlayer {
                     current_position.store(0.0_f64.to_bits(), Ordering::Relaxed);
                     playing_path = next_path.clone();
                     crate::core::network_player::airplay::sender::now_playing(next_path.clone());
+                    crate::core::audio_player::track_loop::follow(&next_path);
 
                     log::info!("🔗 Enchaînement sans blanc → {}", next_path.display());
                     let _ = app_handle.emit(
@@ -1247,6 +1262,20 @@ impl AudioPlayer {
             None => decoder,
         };
 
+        // Boucle A-B dans le lecteur lui-même ; en profil Minimal, tout est décodé d'avance et
+        // c'est le tampon complet qui boucle.
+        let minimal = matches!(
+            crate::core::audio_player::audio_quality::current_profile(),
+            crate::core::audio_player::audio_quality::AudioQualityProfile::Minimal
+        );
+        let (decoder, dsd_loops): (Box<dyn DsdContainerReader + Send>, Option<Arc<DsdLoopState>>) = if minimal {
+            (decoder, None)
+        } else {
+            let bounds = crate::core::audio_player::track_loop::begin(&file_path, dsd_loop::frame_rate(decoder.sample_rate()));
+            let (looped, state) = dsd_loop::LoopedDsd::new(decoder, bounds);
+            (Box::new(looped), Some(state))
+        };
+
         let dsd_rate = decoder.sample_rate();
         let channel_count = decoder.channel_count();
         let duration = decoder.duration_seconds();
@@ -1312,7 +1341,7 @@ impl AudioPlayer {
                 )
                 && !is_minimal;
 
-            if dop_wanted {
+            if let Some(dsd_loops) = dsd_loops.clone().filter(|_| dop_wanted) {
                 let carrier = crate::core::audio_decoder::dsd::dop_encoder::dop_carrier_rate(dsd_rate);
                 // Nom complet "Nom (Fabricant)" pour cibler le bon DAC en WASAPI.
                 let device_full_name = device
@@ -1363,6 +1392,7 @@ impl AudioPlayer {
                         current_position,
                         total_duration,
                         seek_position,
+                        dsd_loops,
                     );
                 } else {
                     log::warn!(
@@ -1386,7 +1416,7 @@ impl AudioPlayer {
                 profile_dop,
                 crate::core::audio_player::audio_quality::AudioQualityProfile::Minimal
             );
-            if output::dop_enabled() && !is_minimal {
+            if let Some(dsd_loops) = dsd_loops.clone().filter(|_| output::dop_enabled() && !is_minimal) {
                 let carrier = crate::core::audio_decoder::dsd::dop_encoder::dop_carrier_rate(dsd_rate);
                 let device_full_name = device
                     .description()
@@ -1470,6 +1500,7 @@ impl AudioPlayer {
                             current_position,
                             total_duration,
                             seek_position,
+                            dsd_loops,
                         );
                     } else {
                         log::warn!(
@@ -1506,7 +1537,7 @@ impl AudioPlayer {
                 profile_dop,
                 crate::core::audio_player::audio_quality::AudioQualityProfile::Minimal
             );
-            if output::dop_enabled() && !is_minimal {
+            if let Some(dsd_loops) = dsd_loops.clone().filter(|_| output::dop_enabled() && !is_minimal) {
                 let carrier = crate::core::audio_decoder::dsd::dop_encoder::dop_carrier_rate(dsd_rate);
                 let device_full_name = device
                     .description()
@@ -1573,6 +1604,7 @@ impl AudioPlayer {
                             current_position,
                             total_duration,
                             seek_position,
+                            dsd_loops,
                         );
                     } else {
                         // Le détail du refus (canaux ou rates déclarés) est
@@ -1727,10 +1759,7 @@ impl AudioPlayer {
         //   - Autres : taille par durée (1-5s) → pas assez pour pre-decode
         //     mais permet de lancer la lecture rapidement.
         let profile = crate::core::audio_player::audio_quality::current_profile();
-        let force_full_decode = matches!(
-            profile,
-            crate::core::audio_player::audio_quality::AudioQualityProfile::Minimal
-        );
+        let force_full_decode = dsd_loops.is_none();
         let ring_secs = if force_full_decode {
             (duration as f32) + 2.0
         } else {
@@ -1759,6 +1788,7 @@ impl AudioPlayer {
         let current_position_frames_dec = current_position_frames.clone();
         let total_duration_dec = total_duration.clone();
         let seek_flush_dec = seek_flush.clone();
+        let dsd_loops_dec = dsd_loops.clone();
 
         let decoder_handle = std::thread::spawn(move || {
             run_dsd_playback(
@@ -1771,6 +1801,7 @@ impl AudioPlayer {
                 current_position_frames_dec,
                 total_duration_dec,
                 seek_flush_dec,
+                dsd_loops_dec,
             )
         });
 
@@ -1862,6 +1893,9 @@ impl AudioPlayer {
             let mut fade_in_samples: usize = 0;
             let cpal_error_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let output_channels_cpal = output_channels;
+            let loops = crate::core::audio_player::track_loop::begin(&file_path, output_sample_rate);
+            loops.set_ended(true);
+            let loops_cpal = loops.clone();
 
             let stream = device.build_output_stream(
                 config.clone(),
@@ -1879,19 +1913,18 @@ impl AudioPlayer {
                     // éviter le click).
                     if seek_flush_cpal.load(Ordering::Acquire) {
                         seek_flush_cpal.store(false, Ordering::Release);
+                        loops_cpal.sought();
                         fade_in_samples = 2048;
                         output.fill(0.0);
                         return;
                     }
 
-                    let cursor = full_buffer_cursor_cpal.load(Ordering::Relaxed);
-                    let available = full_buffer_cpal.len().saturating_sub(cursor);
-                    let samples_read = available.min(output.len());
-                    if samples_read > 0 {
-                        output[..samples_read]
-                            .copy_from_slice(&full_buffer_cpal[cursor..cursor + samples_read]);
-                        full_buffer_cursor_cpal.fetch_add(samples_read, Ordering::Relaxed);
-                    }
+                    let samples_read = loops_cpal.read(
+                        &full_buffer_cpal,
+                        &full_buffer_cursor_cpal,
+                        output,
+                        output_channels_cpal as usize,
+                    );
                     if samples_read < output.len() {
                         output[samples_read..].fill(0.0);
                     }
@@ -1964,7 +1997,9 @@ impl AudioPlayer {
                 let new_pos = frames as f64 / output_sample_rate as f64;
                 current_position.store(new_pos.to_bits(), Ordering::Relaxed);
 
-                if is_stopped.load(Ordering::Relaxed) || frames >= total_frames_expected {
+                if is_stopped.load(Ordering::Relaxed)
+                    || (frames >= total_frames_expected && !loops.holds(total_frames_expected))
+                {
                     break;
                 }
             }
@@ -2036,6 +2071,7 @@ impl AudioPlayer {
                 &file_path,
                 duration,
                 output_sample_rate,
+                dsd_loops,
                 &current_position_frames,
                 &current_position,
                 &is_stopped,
@@ -2125,6 +2161,7 @@ impl AudioPlayer {
             &file_path,
             duration,
             output_sample_rate,
+            dsd_loops,
             &current_position_frames,
             &current_position,
             &is_stopped,
@@ -2164,6 +2201,7 @@ impl AudioPlayer {
         file_path: &std::path::Path,
         duration: f64,
         output_sample_rate: u32,
+        loops: Option<Arc<DsdLoopState>>,
         current_position_frames: &AtomicUsize,
         current_position: &AtomicU64,
         is_stopped: &AtomicBool,
@@ -2175,12 +2213,6 @@ impl AudioPlayer {
         let _ = app_handle.emit("playback-preparing", false);
 
         // ─── 8. Wait for end of decode + drain ring buffer ───
-        match Self::join_decoder_tracking(decoder_handle, current_position_frames, current_position, output_sample_rate) {
-            Ok(Ok(_)) => log::debug!("🎵 [DSD] Décodage terminé"),
-            Ok(Err(e)) => log::error!("❌ [DSD] Erreur thread décodage: {}", e),
-            Err(_) => log::error!("❌ [DSD] Panic dans le thread"),
-        }
-
         // Wait for the CPAL callback to drain the ring buffer.
         // We can't peek the consumer from here (it was moved into the closure),
         // so we compare the played frames count against the expected total.
@@ -2193,11 +2225,23 @@ impl AudioPlayer {
             std::thread::sleep(std::time::Duration::from_millis(100));
 
             // Position update pour le frontend
-            let frames = current_position_frames.load(Ordering::Relaxed);
+            let frames = match &loops {
+                Some(l) => l.settle(current_position_frames, output_sample_rate),
+                None => current_position_frames.load(Ordering::Relaxed),
+            };
             let new_pos = frames as f64 / output_sample_rate as f64;
             current_position.store(new_pos.to_bits(), Ordering::Relaxed);
 
-            if is_stopped.load(Ordering::Relaxed) || frames >= total_frames_expected {
+            if is_stopped.load(Ordering::Relaxed) {
+                break;
+            }
+            // Le décodeur reste là en fin de fichier : un saut ou une boucle peut le relancer.
+            if !decoder_handle.is_finished() && !loops.as_ref().is_some_and(|l| l.ended()) {
+                idle_polls = 0;
+                last_frames = frames;
+                continue;
+            }
+            if frames >= total_frames_expected {
                 break;
             }
             // Tampon vidé : plus rien ne joue depuis 1 s, hors pause.
@@ -2218,6 +2262,14 @@ impl AudioPlayer {
         // Le rendu exclusif lève `is_stopped` en se refermant : l'intention se
         // lit avant.
         let user_stopped = is_stopped.load(Ordering::Relaxed);
+        if let Some(l) = &loops {
+            l.close();
+        }
+        match decoder_handle.join() {
+            Ok(Ok(_)) => log::debug!("🎵 [DSD] Décodage terminé"),
+            Ok(Err(e)) => log::error!("❌ [DSD] Erreur thread décodage: {}", e),
+            Err(_) => log::error!("❌ [DSD] Panic dans le thread"),
+        }
         drop(stream);
 
         // Remise à zéro avant le signal de fin : voir la fin du chemin PCM.
@@ -2262,6 +2314,7 @@ impl AudioPlayer {
         current_position: Arc<AtomicU64>,
         total_duration: Arc<AtomicU64>,
         seek_position: Arc<AtomicU64>,
+        loops: Arc<DsdLoopState>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         use crate::core::audio_player::output::dop_engine;
 
@@ -2283,6 +2336,7 @@ impl AudioPlayer {
             lsb_first,
             seek_position.clone(),
             total_duration.clone(),
+            loops.clone(),
         ) {
             Ok(v) => v,
             // Arrêté pendant l'ouverture du DAC : ce n'est pas un échec.
@@ -2354,7 +2408,7 @@ impl AudioPlayer {
                 preparing_cleared = true;
             }
 
-            let frames = handle.music_frames_played.load(Ordering::Relaxed);
+            let frames = loops.settle(&handle.music_frames_played, carrier_rate);
             let new_pos = frames as f64 / carrier_rate as f64;
             current_position.store(new_pos.to_bits(), Ordering::Relaxed);
 
@@ -2452,7 +2506,7 @@ fn flush_resampler_tail<P: Producer<Item = f32>>(
     // Encore en LiveDecode (piste très courte) : l'anneau aussi.
     if current_source.load(Ordering::Relaxed) == 0 {
         let mut offset: usize = 0;
-        while offset < adapted.len() && !is_stopped.load(Ordering::Relaxed) {
+        while offset < adapted.len() && !is_stopped.load(Ordering::Relaxed) && current_source.load(Ordering::Relaxed) == 0 {
             let written: usize = producer.push_slice(&adapted[offset..]);
             offset += written;
             if written == 0 {
@@ -2476,6 +2530,51 @@ const FULL_BUFFER_CAP: usize = 512 * 1024 * 1024 / std::mem::size_of::<f32>();
 /// dont on a lu l'essentiel, pas une panne de lecture au milieu du morceau.
 fn ends_near_declared_duration(at: f64, total: f64) -> bool {
     total > 0.0 && at < total && total - at <= (total * 0.05).max(2.0)
+}
+
+/// Place le format à `ts` ; rend l'échantillon atteint.
+fn seek_source(format: &mut dyn FormatReader, track_id: u32, ts: Timestamp) -> Option<u64> {
+    let to = symphonia::core::formats::SeekTo::Timestamp { ts, track_id };
+    match format.seek(symphonia::core::formats::SeekMode::Accurate, to) {
+        Ok(seeked) => Some(seeked.actual_ts.get().max(0) as u64),
+        Err(e) => {
+            log::warn!("Saut dans le fichier impossible : {e:?}");
+            None
+        }
+    }
+}
+
+/// Reprend le fichier juste avant `ts` (un dixième de seconde : certains codecs s'appuient sur
+/// les paquets d'avant).
+fn resume_rest(
+    format: &mut dyn FormatReader,
+    decoder: &mut dyn AudioDecoder,
+    resampler: &mut Option<Resampler>,
+    track_id: u32,
+    ts: Timestamp,
+    rate: u32,
+) -> bool {
+    decoder.reset();
+    if let Some(rs) = resampler.as_mut() {
+        rs.reset();
+    }
+    seek_source(format, track_id, Timestamp::from((ts.get() - i64::from(rate) / 10).max(0))).is_some()
+}
+
+/// Cale un paquet commençant à `pts` sur `ts` : coupe ce qui précède, remplit ce qui manque.
+/// Faux si tout le paquet est avant.
+fn align_to(samples: &mut Vec<f32>, channels: usize, pts: i64, ts: i64) -> bool {
+    if pts >= ts {
+        let missing = ((pts - ts) as usize).min(48_000) * channels;
+        samples.splice(..0, std::iter::repeat_n(0.0, missing));
+        return true;
+    }
+    let early = (ts - pts) as usize * channels;
+    if early >= samples.len() {
+        return false;
+    }
+    samples.drain(..early);
+    true
 }
 
 pub fn decode_thread<P>(
@@ -2503,6 +2602,7 @@ pub fn decode_thread<P>(
     live: bool,
     // Piste CUE : les paquets du bord sont coupés à l'échantillon près.
     passage: bool,
+    loops: Arc<TrackLoop>,
 ) -> Result<(), String>
 where
     P: Producer<Item = f32>
@@ -2554,11 +2654,52 @@ where
     let mut read_retries: u32 = 0;
     // Saut précis : le format repart d'un peu avant, ces images-là sont déjà jouées.
     let mut skip_frames: u64 = 0;
+    // Boucle A-B : début comblé avant la fin du fichier, qui reste à décoder depuis ici.
+    let mut rest_ts: Option<Timestamp> = None;
+    // Reprise de cette suite : ce qui précède est jeté, ce qui manque est rempli.
+    let mut align_ts: Option<Timestamp> = None;
 
     loop {
         if is_stopped.load(Ordering::Relaxed) {
             log::debug!("Stop détecté — on quitte le décodage");
             break;
+        }
+
+        // ─── Boucle A-B dont le début n'est pas décodé (saut lointain) ───
+        if hole_end > 0 && seek_position.load(Ordering::Relaxed) == u64::MAX {
+            let decoded = full_buffer_data.read().map(|fb| fb.len()).unwrap_or(0);
+            let cursor = full_buffer_cursor.load(Ordering::Relaxed);
+            let wanted = loops.needs_start(cursor / out_ch, hole_end / out_ch, decoded / out_ch);
+            if wanted && fill_pos.is_none() && align_ts.is_none() && !tail_flushed && resume_ts.is_some() {
+                flush_resampler_tail(&mut resampler, channels, output_channels, &full_buffer_data, &current_source, &mut producer, &is_stopped);
+                if let Some(rs) = resampler.as_mut() {
+                    rs.reset();
+                }
+                match seek_source(&mut *format, track_id, Timestamp::ZERO) {
+                    Some(at) => {
+                        rest_ts = resume_ts;
+                        decoder.reset();
+                        skip_frames = 0;
+                        let start = (at * output_sample_rate as u64 / sample_rate_for_seek as u64) as usize * out_ch;
+                        fill_pos = Some(start);
+                        loops.set_hole(start / out_ch, hole_end / out_ch);
+                        log::debug!("Boucle A-B : début du morceau décodé avant la suite");
+                    }
+                    // Le format est resté où il était : le décodage continue.
+                    None => tail_flushed = true,
+                }
+            } else if !wanted && fill_pos.is_some() && deferred_seek.is_none() {
+                // Plus de boucle, ou lecture partie après B : la suite d'abord.
+                if let Some(ts) = rest_ts.take() {
+                    fill_pos = None;
+                    loops.set_hole(0, hole_end / out_ch);
+                    if !resume_rest(&mut *format, &mut *decoder, &mut resampler, track_id, ts, sample_rate_for_seek) {
+                        break;
+                    }
+                    align_ts = Some(ts);
+                    skip_frames = 0;
+                }
+            }
         }
 
         // ─── SEEK : vérifier si un seek a été demandé ───
@@ -2584,7 +2725,7 @@ where
                     deferred_seek = Some(new_frames);
                     log::debug!("Seek à {:.1}s différé : début du morceau en cours de décodage", seek_seconds);
                     continue;
-                } else if !in_fill {
+                } else if !in_fill && (rest_ts.is_none() || target <= decoded_end) {
                     deferred_seek = None;
                     current_position_frames.store(new_frames, Ordering::Relaxed);
                     seek_flush.store(true, Ordering::Relaxed);
@@ -2621,7 +2762,9 @@ where
                         fill_pos = None;
                         deferred_seek = None;
                         tail_flushed = false;
+                        rest_ts = None;
                     }
+                    align_ts = None;
                     if let Some(ref mut rs) = resampler {
                         rs.reset();
                     }
@@ -2636,6 +2779,8 @@ where
                         fb.clear();
                         fb.resize(start_frames * out_ch, 0.0);
                         hole_end = fb.len();
+                        loops.set_ended(false);
+                        loops.set_hole(0, start_frames);
                         full_buffer_cursor.store(play_frames * out_ch, Ordering::Release);
                         current_position_frames.store(play_frames, Ordering::Relaxed);
                         is_full_buffer_ready.store(true, Ordering::Relaxed);
@@ -2694,6 +2839,7 @@ where
                     );
                 }
                 tail_flushed = true;
+                loops.set_ended(true);
                 if hole_end == 0 {
                     break;
                 }
@@ -2796,6 +2942,12 @@ where
             samples.drain(..n * channels);
             skip_frames -= n as u64;
         }
+        if let Some(ts) = align_ts {
+            if !align_to(&mut samples, channels, packet.pts.get(), ts.get()) {
+                continue;
+            }
+            align_ts = None;
+        }
 
         if samples.is_empty() {
             continue;
@@ -2833,7 +2985,16 @@ where
                     seek_flush.store(true, Ordering::Relaxed);
                 }
             }
+            loops.set_hole(end / out_ch, hole_end / out_ch);
             if done {
+                // La suite du fichier attendait le début de la boucle.
+                if let Some(ts) = rest_ts.take() {
+                    (fill_pos, hole_end) = (None, 0);
+                    if resume_rest(&mut *format, &mut *decoder, &mut resampler, track_id, ts, sample_rate_for_seek) {
+                        align_ts = Some(ts);
+                        continue;
+                    }
+                }
                 log::debug!("Début du morceau décodé : tampon complet");
                 break;
             }
@@ -2897,6 +3058,10 @@ where
                 if seek_position.load(Ordering::Relaxed) != u64::MAX {
                     break;
                 }
+                // Boucle A-B : la sortie est passée d'elle-même au tampon complet.
+                if current_source.load(Ordering::Relaxed) != 0 {
+                    break;
+                }
 
                 // push_slice écrit le maximum possible et renvoie combien il en a écrit
                 let written: usize = producer.push_slice(&adapted_samples[offset..]);
@@ -2922,6 +3087,7 @@ where
             &is_stopped,
         );
     }
+    loops.set_ended(true);
 
     log::debug!(
         "🧵 Decoder thread terminé - {} frames décodées ({:.2}s)",
@@ -2934,7 +3100,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_thread, ends_near_declared_duration};
+    use super::{align_to, decode_thread, ends_near_declared_duration, TrackLoop};
     use ringbuf::traits::Split;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize};
     use std::sync::{Arc, RwLock};
@@ -3031,6 +3197,17 @@ mod tests {
         live: bool,
         passage: Option<(u64, u64)>,
     ) -> (Vec<f32>, usize) {
+        decode_looped(source, output_rate, seek, live, passage, Arc::new(TrackLoop::new(output_rate)))
+    }
+
+    fn decode_looped(
+        source: Box<dyn symphonia::core::io::MediaSource>,
+        output_rate: u32,
+        seek: Option<f64>,
+        live: bool,
+        passage: Option<(u64, u64)>,
+        loops: Arc<TrackLoop>,
+    ) -> (Vec<f32>, usize) {
         let mss = MediaSourceStream::new(source, Default::default());
         let mut hint = Hint::new();
         hint.with_extension("wav");
@@ -3090,6 +3267,7 @@ mod tests {
             false,
             live,
             passage.is_some(),
+            loops,
         )
         .unwrap();
         done.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -3159,6 +3337,38 @@ mod tests {
         let seeked = decode_all(RATE, Some(7.0));
         assert_eq!(seeked.len(), reference.len());
         assert!(seeked == reference, "seeked buffer differs from a straight decode");
+    }
+
+    /// Boucle A-B après un saut lointain : le début est décodé avant la fin du fichier, et le
+    /// tampon reste le même qu'en lecture directe.
+    #[test]
+    fn a_loop_far_from_its_start_still_rebuilds_the_whole_buffer() {
+        let play = |rate: u32| {
+            let loops = Arc::new(TrackLoop::new(rate));
+            loops.set(Some((1.0, Some(8.0))));
+            let source = Box::new(std::io::Cursor::new(wav_bytes()));
+            let decoded = decode_looped(source, rate, Some(7.0), false, None, loops.clone()).0;
+            assert!(loops.holds(decoded.len() / 2), "fin du titre non signalée");
+            decoded
+        };
+        assert!(play(RATE) == decode_all(RATE, None), "tampon différent d'une lecture directe");
+        // Avec rééchantillonnage, B et sa marge sont loin du raccord : jamais de trou.
+        let decoded = play(48_000);
+        assert!(decoded.len().abs_diff(48_000 * SECONDS as usize * 2) <= 4096 * 2, "{}", decoded.len());
+        assert!(!decoded.chunks(256).any(|c| c.len() == 256 && c.iter().all(|s| *s == 0.0)), "du vide dans le tampon");
+    }
+
+    #[test]
+    fn a_resumed_packet_is_aligned_on_the_exact_sample() {
+        let packet = || (0..20).map(|i| i as f32).collect::<Vec<_>>();
+        let mut p = packet();
+        assert!(!align_to(&mut p, 2, 100, 110), "tout le paquet est avant");
+        let mut p = packet();
+        assert!(align_to(&mut p, 2, 100, 104));
+        assert_eq!(p[0], 8.0);
+        let mut p = packet();
+        assert!(align_to(&mut p, 2, 103, 100));
+        assert_eq!((p.len(), p[5], p[6], p[7]), (26, 0.0, 0.0, 1.0));
     }
 
     #[test]

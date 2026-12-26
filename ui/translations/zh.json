@@ -245,6 +245,21 @@
         "size_mb": "{n} MB",
         "year_albums": "{y} 年的专辑"
     },
+    "loop": {
+        "title": "A-B 循环",
+        "hint": "播放到 B 时无缝回到 A",
+        "start": "曲目开头",
+        "end": "曲目结尾",
+        "earlier": "{point} 点：提前 10 毫秒",
+        "later": "{point} 点：延后 10 毫秒",
+        "here": "{point} 设在此处",
+        "here_title": "将 {point} 设在当前播放位置",
+        "seam": "试听衔接处",
+        "saved": "已保存在音乐库中",
+        "from_tags": "读取自文件标签",
+        "unset": "未设置循环点",
+        "clear": "清除"
+    },
     "sleep": {
         "title": "睡眠定时",
         "subtitle": "自动停止播放",
@@ -265,6 +280,7 @@
         "lyrics_loading": "正在加载歌词…",
         "lyrics_empty": "此曲目暂无歌词",
         "pin": "窗口置顶",
+        "pin_menu": "窗口置顶（窗口菜单）",
         "queue_tab": "队列",
         "now_playing": "正在播放",
         "next_count": "接下来 · {n} 首曲目",

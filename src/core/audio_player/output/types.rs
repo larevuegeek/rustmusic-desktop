@@ -8,6 +8,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize};
 use std::sync::{Arc, RwLock};
 
+use crate::core::audio_player::track_loop::TrackLoop;
+
 // ============================================================================
 // Atomics communs à tous les backends
 // ============================================================================
@@ -69,6 +71,8 @@ pub struct SymphoniaSharedState {
     /// Le callback peut enchaîner la piste préchargée : seulement une fois le
     /// décodeur de CETTE lecture fini, sinon un tampon vide n'est qu'un retard.
     pub promotion_armed: Arc<AtomicBool>,
+    /// Boucle A-B du titre.
+    pub loops: Arc<TrackLoop>,
 }
 
 // ============================================================================

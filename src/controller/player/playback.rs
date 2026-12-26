@@ -345,6 +345,8 @@ impl MusicApp {
         let next = match self.sleep_timer {
             Some(SleepTimer::TrackEnd) => None,
             _ if self.data.player.path.is_none() || self.data.player.radio.is_some() => None,
+            // Une boucle A-B ne quitte pas le titre.
+            _ if self.loop_range().is_some() => None,
             _ => self.data.following().map(|(_, t)| t.path.clone()),
         };
         if self.data.player.announced_next.as_ref() == Some(&next) {
@@ -360,6 +362,7 @@ impl MusicApp {
     }
 
     pub(crate) fn tick(&mut self) -> bool {
+        self.loop_sync();
         self.sync_next_track();
         self.media_controls_sync();
         self.track_notification_sync();
@@ -393,6 +396,7 @@ impl MusicApp {
         }
         let changed = (position - self.data.player.position).abs() >= 0.05
             || (duration > 0. && (duration - self.data.player.duration).abs() > 0.5);
+        self.loop_turn(self.data.player.position, position);
         self.data.player.position = position;
         if duration > 0. {
             self.data.player.duration = duration;

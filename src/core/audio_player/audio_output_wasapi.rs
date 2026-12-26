@@ -24,7 +24,7 @@ use crate::core::audio_player::output::samples;
 use crate::core::audio_player::output::dop_engine::{DopRenderCtl, WARMUP_S};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use ringbuf::traits::Consumer;
@@ -551,23 +551,6 @@ impl Drop for ProAudioPriority {
     }
 }
 
-/// État partagé de la voie Symphonia dont le render loop WASAPI a besoin pour
-/// gérer les deux modes de lecture (comme le fait CPAL) :
-/// - **LiveDecode** (`current_source == 0`) : consomme le ring buffer.
-/// - **FullBuffer** (`current_source == 1`) : lit dans `full_buffer_data`.
-///
-/// Le décodeur bascule en FullBuffer après un court pré-remplissage (~2000
-/// samples) pour TOUS les profils, donc WASAPI DOIT gérer ce mode sous peine
-/// de ne rien lire (ring buffer figé après le switch).
-pub struct WasapiSymphoniaState {
-    pub current_source: Arc<AtomicU8>,
-    pub full_buffer_data: Arc<RwLock<Vec<f32>>>,
-    pub full_buffer_cursor: Arc<AtomicUsize>,
-    pub is_full_buffer_ready: Arc<AtomicBool>,
-    pub pending_seek_frames: Arc<AtomicUsize>,
-    pub output_channels: u16,
-}
-
 /// Lecture d'une piste dans l'anneau du décodeur (le type concret varie selon l'appelant).
 pub trait SourcePcm: Send {
     fn read(&mut self, output: &mut [f32]) -> usize;
@@ -594,7 +577,7 @@ pub struct TrackStream {
     pub volume: Arc<AtomicU8>,
     pub current_position_frames: Arc<AtomicUsize>,
     pub seek_flush: Arc<AtomicBool>,
-    pub sym: WasapiSymphoniaState,
+    pub sym: crate::core::audio_player::output::SymphoniaSharedState,
     /// Levé au premier tampon de cette piste réellement écrit au DAC.
     pub stream_ready: Arc<AtomicBool>,
     /// Levé si le DAC n'a pas pu être ouvert.
@@ -761,6 +744,7 @@ fn engine_inner(
             };
             p.sym.full_buffer_cursor.store(new_frames * p.sym.output_channels as usize, Ordering::Relaxed);
             p.seek_flush.store(false, Ordering::Release);
+            p.sym.loops.sought();
             fade_in_samples = samples::FADE;
             output_bytes.clear();
             output_bytes.resize(available * bytes_per_frame, 0);
@@ -773,35 +757,13 @@ fn engine_inner(
         // LiveDecode (anneau) ou FullBuffer (piste décodée en RAM).
         interleaved_f32.clear();
         interleaved_f32.resize(needed_samples, 0.0);
-        let source_mode = p.sym.current_source.load(Ordering::Acquire);
-        let popped: usize = if source_mode == 0 {
-            p.source.read(&mut interleaved_f32)
-        } else if p.sym.is_full_buffer_ready.load(Ordering::Relaxed) {
-            match p.sym.full_buffer_data.read() {
-                Ok(fb) => {
-                    let cursor = p.sym.full_buffer_cursor.load(Ordering::Relaxed);
-                    let n = fb.len().saturating_sub(cursor).min(needed_samples);
-                    if n > 0 {
-                        interleaved_f32[..n].copy_from_slice(&fb[cursor..cursor + n]);
-                        p.sym.full_buffer_cursor.fetch_add(n, Ordering::Relaxed);
-                    }
-                    n
-                }
-                Err(_) => 0,
-            }
-        } else {
-            0
-        };
-        interleaved_f32[popped..].fill(0.0);
-
-        if popped > 0 {
-            if source_mode == 1 {
-                let cursor = p.sym.full_buffer_cursor.load(Ordering::Relaxed);
-                p.current_position_frames.store(cursor / p.sym.output_channels as usize, Ordering::Relaxed);
-            } else {
-                p.current_position_frames.fetch_add(popped / format.channels as usize, Ordering::Relaxed);
-            }
-        }
+        let source = &mut p.source;
+        crate::core::audio_player::track_loop::read_source(
+            &p.sym,
+            &p.current_position_frames,
+            &mut interleaved_f32,
+            |buf| source.read(buf),
+        );
 
         // Volume, Replay Gain et fondu ; neutres, ils laissent les échantillons intacts.
         let vol = p.volume.load(Ordering::Relaxed) as f32 / 100.0

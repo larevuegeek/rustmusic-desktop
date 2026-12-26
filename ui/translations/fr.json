@@ -245,6 +245,21 @@
     "size_mb": "{n} Mo",
     "year_albums": "Les albums de {y}"
   },
+  "loop": {
+    "title": "Boucle A-B",
+    "hint": "Arrivé à B, le titre reprend à A, sans coupure",
+    "start": "Début du titre",
+    "end": "Fin du titre",
+    "earlier": "Point {point} : 10 ms plus tôt",
+    "later": "Point {point} : 10 ms plus tard",
+    "here": "{point} ici",
+    "here_title": "Placer {point} à la position de lecture",
+    "seam": "Écouter le raccord",
+    "saved": "Gardés dans la bibliothèque",
+    "from_tags": "Lus dans les tags du fichier",
+    "unset": "Aucun point réglé",
+    "clear": "Effacer"
+  },
   "sleep": {
     "title": "Minuteur de veille",
     "subtitle": "Arrêter la lecture automatiquement",
@@ -265,6 +280,7 @@
     "lyrics_loading": "Chargement des paroles…",
     "lyrics_empty": "Aucune parole pour ce morceau",
     "pin": "Toujours au-dessus",
+    "pin_menu": "Toujours au-dessus (menu de la fenêtre)",
     "queue_tab": "File",
     "now_playing": "En cours",
     "next_count": "Ensuite · {n} titres",

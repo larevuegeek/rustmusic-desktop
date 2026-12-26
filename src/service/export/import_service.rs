@@ -34,7 +34,8 @@ use crate::repository::settings::settings_repository::SettingsRepository;
 /// `dlna_uuid` identifie ce serveur sur le réseau local. La restaurer sur une
 /// seconde machine ferait apparaître deux serveurs sous la même identité, et
 /// les appareils qui les découvrent choisiraient l'un ou l'autre au hasard.
-const NON_IMPORTABLE_SETTINGS: &[&str] = &["dlna_uuid"];
+/// `last_profile` est un numéro propre à chaque base.
+const NON_IMPORTABLE_SETTINGS: &[&str] = &["dlna_uuid", "last_profile"];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct ImportOptions {

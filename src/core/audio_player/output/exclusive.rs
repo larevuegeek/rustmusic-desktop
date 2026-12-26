@@ -67,6 +67,8 @@ where
         pending_seek_frames: Arc::new(AtomicUsize::new(usize::MAX)),
         output_channels: channels,
         promotion_armed: Arc::new(AtomicBool::new(false)),
+        // Le décodeur DSD boucle lui-même.
+        loops: Arc::new(crate::core::audio_player::track_loop::TrackLoop::new(rate)),
     };
     let mut output = exclusive_alsa::AlsaExclusiveOutput::try_new(
         hw_id,

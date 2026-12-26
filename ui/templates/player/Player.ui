@@ -180,6 +180,9 @@
                         <div class="min-w-9 text-right">{vm.position_label}</div>
                         <div class="flex-1 min-w-0">{@const progress_id = "player.progress"}{@include "PlayerProgressBar.ui"}</div>
                         <div class="min-w-9">{vm.duration_label}</div>
+                        {#if self.loop_available()}
+                            {@include "LoopButton.ui"}
+                        {/if}
                     </div>
                 </div>
 

@@ -143,87 +143,43 @@ impl Drop for CpalSymphoniaOutput {
 struct SourceReader<C> {
     consumer: C,
     current_position_frames: std::sync::Arc<std::sync::atomic::AtomicUsize>,
-    full_buffer_data: std::sync::Arc<std::sync::RwLock<Vec<f32>>>,
-    full_buffer_cursor: std::sync::Arc<std::sync::atomic::AtomicUsize>,
-    is_full_buffer_ready: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    current_source: std::sync::Arc<std::sync::atomic::AtomicU8>,
-    seek_flush: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    promotion_armed: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    output_channels: u16,
+    shared: SymphoniaSharedState,
 }
 
 impl<C: Consumer<Item = f32>> SourceReader<C> {
     /// Remplit `output` depuis la source ; rend le nombre d'échantillons lus (le reste est mis à zéro).
     fn read(&mut self, output: &mut [f32]) -> usize {
-        let source: u8 = self.current_source.load(Ordering::Acquire);
-        let mut samples_read: usize = 0;
+        let (consumer, shared) = (&mut self.consumer, &self.shared);
+        let mut samples_read = crate::core::audio_player::track_loop::read_source(
+            shared,
+            &self.current_position_frames,
+            output,
+            |buf| consumer.pop_slice(buf),
+        );
 
-        if source == 0 {
-            // Mode LiveDecode (RingBuffer)
-            samples_read = self.consumer.pop_slice(output);
-            if samples_read < output.len() {
-                output[samples_read..].fill(0.0);
-            }
-        } else {
-            // Mode FullBuffer
-            if self.is_full_buffer_ready.load(Ordering::Relaxed) {
-                if let Ok(fb) = self.full_buffer_data.read() {
-                    let cursor: usize = self.full_buffer_cursor.load(Ordering::Relaxed);
-                    let available: usize = fb.len().saturating_sub(cursor);
-                    samples_read = available.min(output.len());
-
-                    if samples_read > 0 {
-                        output[..samples_read]
-                            .copy_from_slice(&fb[cursor..cursor + samples_read]);
-                        self.full_buffer_cursor
-                            .fetch_add(samples_read, Ordering::Relaxed);
-                    }
-                    if samples_read < output.len() {
-                        output[samples_read..].fill(0.0);
-                    }
-                } else {
-                    output.fill(0.0);
-                }
-
-                // Enchaînement sans blanc : la piste finit au milieu de ce
-                // tampon, on prend la suivante ici même pour le compléter,
-                // au lieu de laisser des zéros jusqu'au fil de contrôle.
-                if samples_read < output.len()
-                    && self.promotion_armed.load(Ordering::Acquire)
-                    && crate::core::audio_player::preload::gapless_enabled()
+        // Enchaînement sans blanc : la piste finit au milieu de ce
+        // tampon, on prend la suivante ici même pour le compléter,
+        // au lieu de laisser des zéros jusqu'au fil de contrôle.
+        if samples_read < output.len()
+            && shared.current_source.load(Ordering::Acquire) == 1
+            && shared.promotion_armed.load(Ordering::Acquire)
+            && crate::core::audio_player::preload::gapless_enabled()
+        {
+            if let Ok(mut fb) = shared.full_buffer_data.try_write() {
+                let cursor: usize = shared.full_buffer_cursor.load(Ordering::Relaxed);
+                let channels = shared.output_channels.max(1) as usize;
+                if cursor >= fb.len()
+                    && !shared.loops.holds(fb.len() / channels)
+                    && crate::core::audio_player::preload::promote_from_callback(&mut fb)
                 {
-                    if let Ok(mut fb) = self.full_buffer_data.try_write() {
-                        let cursor: usize = self.full_buffer_cursor.load(Ordering::Relaxed);
-                        if cursor >= fb.len()
-                            && crate::core::audio_player::preload::promote_from_callback(
-                                &mut fb,
-                            )
-                        {
-                            let n = fb.len().min(output.len() - samples_read);
-                            output[samples_read..samples_read + n]
-                                .copy_from_slice(&fb[..n]);
-                            self.full_buffer_cursor.store(n, Ordering::Release);
-                            samples_read += n;
-                        }
+                    let n = fb.len().min(output.len() - samples_read);
+                    output[samples_read..samples_read + n].copy_from_slice(&fb[..n]);
+                    shared.full_buffer_cursor.store(n, Ordering::Release);
+                    samples_read += n;
+                    if !shared.seek_flush.load(Ordering::Relaxed) {
+                        self.current_position_frames.store(n / channels, Ordering::Relaxed);
                     }
                 }
-            } else {
-                output.fill(0.0);
-            }
-        }
-
-        // --- Mise à jour position ---
-        if samples_read > 0 && !self.seek_flush.load(Ordering::Relaxed) {
-            let source_mode = self.current_source.load(Ordering::Relaxed);
-            if source_mode == 1 {
-                // FullBuffer : dériver depuis le curseur (source de vérité)
-                let cursor = self.full_buffer_cursor.load(Ordering::Relaxed);
-                self.current_position_frames
-                    .store(cursor / self.output_channels as usize, Ordering::Relaxed);
-            } else {
-                // LiveDecode : incrémenter les frames jouées
-                let frames = samples_read / self.output_channels as usize;
-                self.current_position_frames.fetch_add(frames, Ordering::Relaxed);
             }
         }
         samples_read
@@ -254,13 +210,7 @@ where
     let mut reader = SourceReader {
         consumer,
         current_position_frames: current_position_frames.clone(),
-        full_buffer_data: shared.full_buffer_data.clone(),
-        full_buffer_cursor: full_buffer_cursor.clone(),
-        is_full_buffer_ready: shared.is_full_buffer_ready.clone(),
-        current_source: shared.current_source.clone(),
-        seek_flush: seek_flush.clone(),
-        promotion_armed: shared.promotion_armed.clone(),
-        output_channels,
+        shared,
     };
 
     // Compteur fade-in post-seek, mut local à la closure.
@@ -298,6 +248,7 @@ where
             full_buffer_cursor.store(new_cursor, Ordering::Relaxed);
 
             seek_flush.store(false, Ordering::Release);
+            reader.shared.loops.sought();
             stretcher.reset();
             fade_in_samples = 2048; // ~42 ms à 48 kHz
             output.fill(0.0);

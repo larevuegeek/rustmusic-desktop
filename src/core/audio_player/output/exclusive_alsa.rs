@@ -374,6 +374,7 @@ where
                 .store(new_frames * output_channels as usize, Ordering::Relaxed);
 
             shared.seek_flush.store(false, Ordering::Release);
+            shared.loops.sought();
             fade_in_samples = 2048;
             let _ = pcm.prepare();
             continue;
@@ -393,42 +394,12 @@ where
         }
 
         // ─── Remplissage depuis la source active ───
-        let mut samples_read = 0usize;
-        let source = shared.current_source.load(Ordering::Acquire);
-
-        if source == 0 {
-            samples_read = consumer.pop_slice(&mut scratch);
-        } else if shared.is_full_buffer_ready.load(Ordering::Relaxed) {
-            if let Ok(fb) = shared.full_buffer_data.read() {
-                let cursor = shared.full_buffer_cursor.load(Ordering::Relaxed);
-                let available = fb.len().saturating_sub(cursor);
-                samples_read = available.min(scratch.len());
-                if samples_read > 0 {
-                    scratch[..samples_read]
-                        .copy_from_slice(&fb[cursor..cursor + samples_read]);
-                    shared
-                        .full_buffer_cursor
-                        .fetch_add(samples_read, Ordering::Relaxed);
-                }
-            }
-        }
-        if samples_read < scratch.len() {
-            scratch[samples_read..].fill(0.0);
-        }
-
-        // ─── Position ───
-        if samples_read > 0 && !shared.seek_flush.load(Ordering::Relaxed) {
-            if source == 1 {
-                let cursor = shared.full_buffer_cursor.load(Ordering::Relaxed);
-                atomics
-                    .current_position_frames
-                    .store(cursor / output_channels as usize, Ordering::Relaxed);
-            } else {
-                atomics
-                    .current_position_frames
-                    .fetch_add(samples_read / output_channels as usize, Ordering::Relaxed);
-            }
-        }
+        crate::core::audio_player::track_loop::read_source(
+            &shared,
+            &atomics.current_position_frames,
+            &mut scratch,
+            |buf| consumer.pop_slice(buf),
+        );
 
         // ─── Volume + Replay Gain + fade-in post-seek + clipping ───
         // Exclusif : pas de marge — volume 100 % et gain neutre laissent les échantillons intacts.

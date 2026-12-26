@@ -154,6 +154,7 @@ fn track(paused: Arc<AtomicBool>, frames: usize) -> (Track, RenderFn) {
         pending_seek_frames: Arc::new(AtomicUsize::new(usize::MAX)),
         output_channels: 2,
         promotion_armed: Arc::new(AtomicBool::new(false)),
+        loops: Arc::new(crate::core::audio_player::track_loop::TrackLoop::new(44_100)),
     };
     let t = Track {
         cursor: shared.full_buffer_cursor.clone(),
@@ -178,6 +179,53 @@ impl Track {
         self.position.store(frames, Ordering::Release);
         self.seek_flush.store(true, Ordering::Release);
     }
+}
+
+/// Boucle A-B, titre suivant prêt à prendre la main : la boucle tourne, puis, retirée, laisse
+/// le titre s'enchaîner sans blanc.
+#[test]
+fn a_loop_holds_the_next_track_until_it_is_removed() {
+    use crate::core::audio_player::preload;
+    let (_, consumer) = ringbuf::HeapRb::<f32>::new(16).split();
+    let atomics = PlaybackAtomics {
+        is_paused: Arc::default(),
+        is_stopped: Arc::default(),
+        volume: Arc::new(AtomicU8::new(100)),
+        current_position_frames: Arc::default(),
+    };
+    let position = atomics.current_position_frames.clone();
+    let shared = SymphoniaSharedState {
+        full_buffer_data: Arc::new(RwLock::new(vec![0.25; 88_200 * 2])),
+        full_buffer_cursor: Arc::default(),
+        is_full_buffer_ready: Arc::new(AtomicBool::new(true)),
+        current_source: Arc::new(AtomicU8::new(1)),
+        seek_flush: Arc::default(),
+        pending_seek_frames: Arc::new(AtomicUsize::new(usize::MAX)),
+        output_channels: 2,
+        promotion_armed: Arc::new(AtomicBool::new(true)),
+        loops: Arc::new(crate::core::audio_player::track_loop::TrackLoop::new(44_100)),
+    };
+    shared.loops.set_ended(true);
+    shared.loops.set(Some((0.5, None)));
+    preload::test_ready("suivant.flac", vec![0.75; 88_200 * 2]);
+    let loops = shared.loops.clone();
+    let mut render = render_fn(consumer, atomics, shared, 1.0, 44_100);
+    let mut out = vec![0.0; 4_410 * 2];
+    for _ in 0..60 {
+        render(&mut out);
+        assert!(out.iter().all(|s| *s == 0.25), "blanc, ou titre suivant, dans la boucle");
+        assert!(position.load(Ordering::SeqCst) <= 88_200);
+    }
+    assert!(preload::is_ready() && !preload::promotion_pending());
+    loops.set(None);
+    let mut heard = Vec::new();
+    for _ in 0..25 {
+        render(&mut out);
+        heard.extend_from_slice(&out);
+    }
+    assert!(heard.iter().all(|s| *s != 0.0), "un blanc à l'enchaînement");
+    assert_eq!(heard.last(), Some(&0.75));
+    assert!(preload::take_promotion().is_some_and(|p| p.path.ends_with("suivant.flac")));
 }
 
 #[test]

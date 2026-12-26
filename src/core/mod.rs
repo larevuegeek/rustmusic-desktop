@@ -10,6 +10,7 @@ pub mod audio_player {
     pub mod replay_gain;
     pub mod startup_timer;
     pub mod time_stretch;
+    pub mod track_loop;
     // WASAPI exclusive mode — Windows only. Sur les autres OS le module est
     // entièrement skipped grâce au `#![cfg(target_os = "windows")]` interne.
     #[cfg(target_os = "windows")]
@@ -20,6 +21,7 @@ pub mod audio_player {
 
 pub mod audio_analyser {
     pub mod audio_analyser;
+    pub mod loop_tags;
 }
 
 pub mod settings_manager {
@@ -71,6 +73,7 @@ pub mod audio_decoder {
     pub mod dsd {
         pub mod dsd_container;
         pub mod dsd_converter;
+        pub mod dsd_loop;
         pub mod dsd_passage;
         pub mod dsd_remodulator;
         pub mod dsd_player;

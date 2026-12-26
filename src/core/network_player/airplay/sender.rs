@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 use std::net::{SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -82,7 +82,7 @@ impl Engine {
 static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// Trames rendues mais pas encore entendues : la position affichée les retranche.
-static LAG_FRAMES: AtomicUsize = AtomicUsize::new(0);
+static LAG_FRAMES: AtomicI64 = AtomicI64::new(0);
 static SELECTED: Mutex<Option<AirplayDevice>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// Infos du morceau qui démarre, prises par la session au tour suivant.
@@ -147,7 +147,8 @@ pub(crate) fn test_now_playing(title: &str, duration: f64) {
     *NOW_PLAYING.lock().unwrap() = Some(NowPlaying { text: dmap_item(title, None, None), artwork: None, duration: Some(duration) });
 }
 
-/// Retard entre le son rendu et le son entendu, en secondes.
+/// Retard entre le son rendu et le son entendu, en secondes. Négatif quand une boucle A-B est
+/// déjà revenue à A alors qu'on entend encore la fin de B.
 pub fn lag_secs() -> f64 {
     LAG_FRAMES.load(Ordering::Relaxed) as f64 / SAMPLE_RATE as f64
 }
@@ -377,6 +378,10 @@ impl Heard {
         self.entries.push_back((end_ts, position));
     }
 
+    fn last(&self) -> usize {
+        self.entries.back().map_or(self.base, |(_, position)| *position)
+    }
+
     fn at(&mut self, playing_ts: u64) -> usize {
         while let Some(&(end, position)) = self.entries.front() {
             if end > playing_ts {
@@ -570,18 +575,20 @@ impl Streamer {
         if seeking {
             self.heard.reset(position);
         }
+        // Boucle A-B : la barre de l'appareil repart de A.
+        let looped = self.heard.last() > position;
         self.send_samples();
         self.heard.push(self.conn.head, position);
         // `position` trames du morceau sont sorties jusqu'à `head`.
         self.track_start = self.conn.head.saturating_sub(position as u64);
-        if seeking || resumed {
+        if seeking || resumed || looped {
             // Après un seek ou une reprise, la progression repart de là.
             let text = self.announce.is_some_and(|(_, t)| t);
             self.announce = Some((self.conn.head - FRAMES_PER_PACKET as u64, text));
         }
         let playing = self.now_ts(now).saturating_sub(self.conn.latency);
         let heard = self.heard.at(playing);
-        LAG_FRAMES.store(position.saturating_sub(heard), Ordering::Relaxed);
+        LAG_FRAMES.store(position as i64 - heard as i64, Ordering::Relaxed);
         if let Some((ts, text)) = self.announce {
             if playing >= ts {
                 self.announce = None;
