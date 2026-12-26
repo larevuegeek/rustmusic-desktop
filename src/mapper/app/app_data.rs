@@ -38,6 +38,7 @@ impl Default for PlayerState {
             resumed_once: false,
             radio: None,
             closed: false,
+            loops: Default::default(),
         }
     }
 }

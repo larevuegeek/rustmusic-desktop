@@ -51,6 +51,21 @@ pub fn export(
             true
         });
     }
+    // Boucle A-B du lecteur, points d'exemple (« --open loop[:closed|:empty|:empty:closed|:tags|:mini|:micro|:stage] »).
+    if let Some(case) = value("--open").filter(|o| o == "loop" || o.starts_with("loop:")) {
+        use crate::models::app::{Menu, Msg};
+        use crate::models::player::MiniMsg;
+        match case.as_str() {
+            "loop:mini" => music.export_msgs.push(Msg::Mini(MiniMsg::Toggle)),
+            "loop:micro" => music.export_msgs.extend([Msg::Mini(MiniMsg::Toggle), Msg::Mini(MiniMsg::Micro)]),
+            "loop:stage" => music.export_msgs.push(Msg::Menu(Menu::File)),
+            _ => {}
+        }
+        music.backend.call(async { tokio::time::sleep(std::time::Duration::from_millis(800)).await }, move |me, ()| {
+            me.loop_preview(&case);
+            true
+        });
+    }
     // Source choisie après l'ouverture (« --source 1 ») : cet ordinateur 0, puis les serveurs.
     if let Some(i) = value("--source").and_then(|v| v.parse().ok()) {
         music.export_msgs.push(crate::models::app::Msg::ChooseSource(i));

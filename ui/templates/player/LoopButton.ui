@@ -1,0 +1,72 @@
+<div class="relative shrink-0 -ml-1.5">
+    {#if self.loop_bounds().is_some() || self.popup(PLAYER_LOOP)}
+        <button class="h-5.5 px-2 flex items-center justify-center rounded-full cursor-pointer transition-colors font-(--font-mono) text-[11px] font-bold bg-(--lc-acc)/20 text-(--lc-acc) hover:bg-(--lc-acc)/30"
+                title={t("loop.title")} aria-label={t("loop.title")} aria-haspopup="dialog" aria-expanded={self.popup(PLAYER_LOOP)}
+                onclick={Msg::Menu(Menu::Popup(PLAYER_LOOP))}>
+            <div>A-B</div>
+        </button>
+    {:else}
+        <button class="h-5.5 px-2 flex items-center justify-center rounded-full cursor-pointer transition-colors font-(--font-mono) text-[11px] font-bold bg-(--lc-trait) text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
+                title={t("loop.title")} aria-label={t("loop.title")} aria-haspopup="dialog" aria-expanded="false"
+                onclick={Msg::Menu(Menu::Popup(PLAYER_LOOP))}>
+            <div>A-B</div>
+        </button>
+    {/if}
+    <div id={PLAYER_LOOP} class="absolute left-0 right-0 bottom-5.5 h-15.75 max-lg:h-38 pointer-events-none" aria-hidden="true"></div>
+    {#if self.popup(PLAYER_LOOP)}
+        <k-popover anchor={Anchor::Element(ElementId::named(PLAYER_LOOP))} placement="top-start" offset="10" aria-label={t("loop.title")} onclose={Msg::CloseMenu}
+                   class="w-88 p-0 rounded-[18px] border overflow-hidden text-left font-(--font-maquette) bg-(--lc-menu) border-(--lc-menu-bd) text-(--lc-tx) shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+            <div class="flex items-center gap-2.5 px-4 pt-3.5 pb-3 border-b border-(--lc-menu-bd)">
+                <div class="w-8 h-8 shrink-0 flex items-center justify-center rounded-[10px] bg-(--lc-acc)/15 text-(--lc-acc)">
+                    <Icon icon="material-symbols-light:repeat-one-rounded" width={20} />
+                </div>
+                <div class="min-w-0 leading-[1.2]">
+                    <div class="text-[13px] font-bold">{t("loop.title")}</div>
+                    <div class="text-[11px] text-(--lc-mu)">{t("loop.hint")}</div>
+                </div>
+            </div>
+            <div class="px-4 pt-2 pb-3.5">
+                {#each [(LoopEdge::A, "loop.start"), (LoopEdge::B, "loop.end")] as row (row.0.letter())}
+                    {@const edge = row.0}
+                    {@const point = [("point", edge.letter())]}
+                    <div class="h-11 flex items-center gap-2">
+                        <div class="w-5.5 h-5.5 shrink-0 flex items-center justify-center rounded-full bg-(--lc-acc) text-(--lc-play-tx) text-[12px] leading-none font-extrabold" aria-hidden="true">{edge.letter()}</div>
+                        {#if let Some(time) = self.loop_time(edge)}
+                            <div class="flex-1 min-w-0 font-(--font-mono) text-[17px] font-bold tracking-[-0.02em] tabular-nums">{time}</div>
+                            <button class="w-8 h-8 shrink-0 flex items-center justify-center rounded-full border border-(--lc-menu-bd) cursor-pointer transition-colors text-(--lc-tx) hover:bg-(--lc-survol) disabled:opacity-35 disabled:cursor-default"
+                                    disabled={!self.loop_can_nudge(edge, -LOOP_STEP)} title={t_with("loop.earlier", &point)} aria-label={t_with("loop.earlier", &point)}
+                                    onclick={Msg::Loop(LoopMsg::Nudge(edge, -LOOP_STEP))}>
+                                <Icon icon="material-symbols-light:remove-rounded" width={18} />
+                            </button>
+                            <button class="w-8 h-8 shrink-0 flex items-center justify-center rounded-full border border-(--lc-menu-bd) cursor-pointer transition-colors text-(--lc-tx) hover:bg-(--lc-survol) disabled:opacity-35 disabled:cursor-default"
+                                    disabled={!self.loop_can_nudge(edge, LOOP_STEP)} title={t_with("loop.later", &point)} aria-label={t_with("loop.later", &point)}
+                                    onclick={Msg::Loop(LoopMsg::Nudge(edge, LOOP_STEP))}>
+                                <Icon icon="material-symbols-light:add-rounded" width={18} />
+                            </button>
+                        {:else}
+                            <div class="flex-1 min-w-0 truncate text-[13px] text-(--lc-mu)">{t(row.1)}</div>
+                        {/if}
+                        <button class="h-8 px-3 shrink-0 flex items-center justify-center rounded-[10px] border border-(--lc-menu-bd) cursor-pointer transition-colors text-[12.5px] font-bold whitespace-nowrap text-(--lc-tx) hover:bg-(--lc-survol)"
+                                title={t_with("loop.here_title", &point)} onclick={Msg::Loop(LoopMsg::Here(edge))}>
+                            <div>{t_with("loop.here", &point)}</div>
+                        </button>
+                    </div>
+                {/each}
+                <button class="mt-2.5 w-full h-9.5 flex items-center justify-center gap-1.5 rounded-[12px] cursor-pointer transition-colors text-[13px] font-bold bg-(--lc-acc)/20 text-(--lc-acc) hover:bg-(--lc-acc)/30 disabled:opacity-45 disabled:cursor-default"
+                        disabled={self.loop_bounds().is_none()} onclick={Msg::Loop(LoopMsg::Seam)}>
+                    <Icon icon="material-symbols-light:play-arrow-rounded" width={20} />
+                    <div>{t("loop.seam")}</div>
+                </button>
+            </div>
+            <div class="min-h-11 pl-4 pr-2 flex items-center justify-between gap-2.5 border-t border-(--lc-menu-bd) text-[12px] text-(--lc-mu)">
+                <div class="min-w-0 truncate">{self.loop_source_label()}</div>
+                {#if self.loop_can_clear()}
+                    <button class="h-8 px-2 shrink-0 flex items-center rounded-[9px] cursor-pointer transition-colors font-bold text-(--lc-tx) hover:bg-(--lc-survol)"
+                            onclick={Msg::Loop(LoopMsg::Clear)}>
+                        <div>{t("loop.clear")}</div>
+                    </button>
+                {/if}
+            </div>
+        </k-popover>
+    {/if}
+</div>

@@ -2,6 +2,13 @@
 
 ## [0.6.0] - Non publiée
 
+### Depuis la bêta 1
+- Tout ce qu'apporte la 0.5.14 : boucle A-B (#129), réouverture sur le dernier profil utilisé
+  (#130), blocs de l'accueil déplaçables pendant la lecture (#126), mini-lecteur sous Wayland
+  (#127, #128), file de lecture gardée pour chaque profil, fermeture soudaine sous Windows.
+- Fichiers WavPack et TTA abîmés (karbon-audio #1) : un en-tête faux ne réclame plus des
+  gigaoctets de mémoire et n'occupe plus le décodeur pendant une minute.
+
 ### Nouveautés
 - **Nouveau moteur audio** : lecture, décodage, tags et sortie son passent par karbon-audio, le
   moteur écrit pour RustMusic en Rust et déjà utilisé par RustMusic Server. Il remplace
@@ -32,10 +39,20 @@
 - Valeurs liées décalées quand une règle utilisait deux fois le même tag.
 
 ### Technique
-- karbon-audio 0.3.7. Une soixantaine de dépendances en moins ; compiler RustMusic ne demande
+- karbon-audio 0.3.9. Une soixantaine de dépendances en moins ; compiler RustMusic ne demande
   plus CMake ni libasound2-dev. Paquets Linux : ALSA et PulseAudio sont chargés au lancement.
 
 ## [0.5.14] - 2026-12-26
+
+### Nouveautés
+- **Boucle A-B** (#129) : avec « répéter le titre », un titre joue son intro, puis tourne sans fin
+  entre deux points, sans coupure. Pensé pour la musique de jeu. Le bouton « A-B », au bout de la
+  barre de lecture, pose les points à l'oreille, les ajuste à 10 ms près et fait écouter le raccord.
+  Ils sont gardés dans la bibliothèque, le fichier n'est pas modifié. Sans réglage, les tags
+  `LOOPSTART` avec `LOOPLENGTH` ou `LOOPEND` sont suivis. Un titre qui tourne compte pour une seule
+  écoute. Le bouton se retire dans Paramètres › Apparence. Merci à @CosmewGH.
+- **Dernier profil utilisé** (#130) : l'application se rouvre sur lui, et non plus toujours sur le
+  premier. Merci à @AJPoulter.
 
 ### Corrections
 - **Glisser un bloc de l'accueil** (#126) : en mode Personnaliser, le geste n'est plus coupé
@@ -48,7 +65,11 @@
   premier plan. Merci à @CosmewGH.
 - **Linux, Wayland : mini-lecteur depuis une fenêtre agrandie** (#128), en plein écran ou collée à
   un bord : il prend sa taille normale au lieu de rester trop grand. Merci à @CosmewGH.
-- karbon-ui 0.3.56.
+- **File de lecture des autres profils** : seule celle du premier profil était gardée. Chaque
+  profil retrouve maintenant la sienne.
+- **Windows : fermeture soudaine de l'application** (karbon-ui #3), quand un texte souligné et
+  raccourci par « … » mêlait deux sens d'écriture. Merci à @backtracker.
+- karbon-ui 0.3.57.
 
 ## [0.5.13] - 2026-12-25
 

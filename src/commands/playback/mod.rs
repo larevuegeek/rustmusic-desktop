@@ -1,3 +1,4 @@
+pub mod loop_command;
 pub mod player_command;
 pub mod playback;
 pub mod queue_command;

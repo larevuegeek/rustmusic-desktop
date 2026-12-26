@@ -10,16 +10,20 @@ use std::time::{Duration, Instant};
 
 use karbon_audio::library::TrackRef;
 use karbon_audio::output::airplay::{AirplayDevice, AirplayTarget};
-use karbon_audio::player::{AudioPlayer, OutputOpener, PlaybackState, QueueItemId, SourceProvider};
+use karbon_audio::player::{self, AudioPlayer, OutputOpener, PlaybackState, QueueItemId, SourceProvider};
 
 use super::airplay::{NetworkOpener, NetworkOutput};
 use super::settings::{volume_gain, EngineSettings, RELEASE_AFTER_PAUSE};
 use crate::app::AppHandle;
 use crate::core::cue::{passage, virtual_path};
 use crate::helper::error::app_error::ErrorCode;
+use crate::models::player::LoopRange;
 
 /// Attente au plus de l'arrêt du morceau précédent, avant une lecture qui part d'une position.
 const SETTLE: Duration = Duration::from_secs(1);
+
+/// Fin de boucle dépassée d'aussi peu : on vient de la poser, retour à A (comme karbon-audio).
+const JUST_PASSED: f64 = 1.0;
 
 /// Nom de la sortie ouverte, d'après celle demandée.
 pub type OutputLabel = Arc<dyn Fn(Option<&str>) -> String + Send + Sync>;
@@ -58,6 +62,8 @@ pub(super) struct PlayState {
     pub restart_at: Option<f64>,
     pub duration: f64,
     pub speed: f32,
+    /// Boucle A-B demandée par l'appli ; ne vaut que pour son titre, gardée d'un lecteur à l'autre.
+    pub loop_range: Option<LoopRange>,
     /// Le morceau en cours a échoué : sa fin n'est pas annoncée.
     pub failed: bool,
     /// Sortie perdue : son nom et l'instant.
@@ -80,6 +86,7 @@ impl Default for PlayState {
             restart_at: None,
             duration: 0.0,
             speed: 1.0,
+            loop_range: None,
             failed: false,
             lost: None,
             device: String::new(),
@@ -272,6 +279,7 @@ impl Engine {
         state.restart_at = None;
         state.failed = false;
         state.duration = 0.0;
+        apply_loop(&player, &state);
         drop(state);
         if let Some(seconds) = start {
             let _ = player.seek(seconds);
@@ -408,7 +416,10 @@ impl Engine {
         let Some(path) = wanted else { return };
         match track_ref(&path) {
             Ok(track) => match player.enqueue_next(track.clone()) {
-                Ok(id) => state.next = Some(Entry { id, path, track }),
+                Ok(id) => {
+                    state.next = Some(Entry { id, path, track });
+                    apply_loop(&player, &state);
+                }
                 Err(e) => log::warn!("⏭  Suite non confiée au lecteur : {e}"),
             },
             Err(e) => log::warn!("⏭  Suite illisible ({}) : {e}", path.display()),
@@ -417,6 +428,25 @@ impl Engine {
 
     pub fn gapless(&self) -> bool {
         self.settings().gapless
+    }
+
+    /// Boucle A-B (`None` : aucune), entendue tout de suite si son titre joue ; sinon elle
+    /// attend qu'il soit ouvert.
+    pub fn set_loop(&self, range: Option<LoopRange>) {
+        // Sans copie du lecteur, comme `progress` : l'interface appelle d'ici.
+        let player = self.shared.player.read().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state();
+        state.loop_range = range;
+        if let Some(player) = player.as_ref() {
+            apply_loop(player, &state);
+        }
+        // Lecteur recréé pendant une pause : « B = maintenant » fait repartir de A.
+        let range = state.current.as_ref().and_then(|current| loop_of(state.loop_range.as_ref(), &current.path));
+        if let (Some(at), Some(range)) = (state.restart_at.as_mut(), range) {
+            if range.end.is_some_and(|end| (0.0..=JUST_PASSED).contains(&(*at - end))) {
+                *at = range.start;
+            }
+        }
     }
 
     // ----- Réglages -----
@@ -534,6 +564,20 @@ pub(super) fn track_ref(path: &Path) -> Result<TrackRef, &'static str> {
         return Ok(TrackRef::with_range(virtual_path::real_file(path), passage.range()));
     }
     Ok(TrackRef::from(path))
+}
+
+/// La boucle demandée, si elle est pour `path`.
+fn loop_of(range: Option<&LoopRange>, path: &Path) -> Option<player::LoopRange> {
+    range.filter(|range| range.path == path).map(|range| player::LoopRange::new(range.start, range.end))
+}
+
+/// Donne sa boucle au morceau en cours et à celui qui suit, la retire aux autres titres.
+fn apply_loop(player: &AudioPlayer, state: &PlayState) {
+    for entry in state.current.iter().chain(&state.next) {
+        if let Err(e) = player.set_loop(entry.id, loop_of(state.loop_range.as_ref(), &entry.path)) {
+            log::warn!("🔁 Boucle refusée ({}) : {e}", entry.path.display());
+        }
+    }
 }
 
 /// Le morceau précédent s'est tu : une position demandée ne vise pas un ancien morceau en fondu.

@@ -186,10 +186,10 @@ impl ServerRepository {
         sqlx::query_scalar("SELECT lower(name) FROM library WHERE profil_id = ?").bind(profile_id).fetch_all(pool).await
     }
 
-    /// Traces d'un serveur liées par chemin seulement : cache des tags, file, hors ligne.
+    /// Traces d'un serveur liées par chemin seulement : cache des tags, file, hors ligne, boucles.
     async fn purge_prefix(conn: &mut sqlx::SqliteConnection, prefix: &str) -> Result<(), sqlx::Error> {
         let like = format!("{}%", prefix.replace('%', "").replace('_', "\\_"));
-        for table in ["queue_tracks", "offline_tracks", "library_cache"] {
+        for table in ["queue_tracks", "offline_tracks", "library_cache", "track_loops"] {
             sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE path LIKE ? ESCAPE '\\'")))
                 .bind(&like)
                 .execute(&mut *conn)
@@ -201,7 +201,7 @@ impl ServerRepository {
     /// Les mêmes traces pour des morceaux précis (disparus du serveur, bibliothèque retirée).
     pub async fn purge_paths(conn: &mut sqlx::SqliteConnection, paths: &[String]) -> Result<(), sqlx::Error> {
         for path in paths {
-            for table in ["queue_tracks", "track_liked", "offline_tracks", "library_cache"] {
+            for table in ["queue_tracks", "track_liked", "offline_tracks", "library_cache", "track_loops"] {
                 sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE path = ?"))).bind(path).execute(&mut *conn).await?;
             }
         }

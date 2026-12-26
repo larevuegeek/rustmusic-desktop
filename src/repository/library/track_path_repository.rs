@@ -21,7 +21,7 @@ fn file_name(path: &str) -> String {
 }
 
 /// Toutes les colonnes qui gardent un chemin absolu (fichiers et dossiers).
-const PATH_COLUMNS: [(&str, &str); 7] = [
+const PATH_COLUMNS: [(&str, &str); 8] = [
     ("library_dirs", "path"),
     ("library_files", "path"),
     ("library_cache", "path"),
@@ -29,6 +29,7 @@ const PATH_COLUMNS: [(&str, &str); 7] = [
     ("queue_tracks", "path"),
     ("recent_files", "path"),
     ("track_liked", "path"),
+    ("track_loops", "path"),
 ];
 
 /// Colonnes qui désignent une ligne de `library_cache`.
@@ -89,6 +90,13 @@ impl TrackPathRepository {
             .execute(&mut **tx)
             .await?;
 
+        // Boucle A-B : celle du fichier déplacé remplace une trace restée à la nouvelle place.
+        sqlx::query("UPDATE OR REPLACE track_loops SET path = ? WHERE path = ?")
+            .bind(to)
+            .bind(from)
+            .execute(&mut **tx)
+            .await?;
+
         Ok(())
     }
 
@@ -133,9 +141,9 @@ impl TrackPathRepository {
         Self::merge_cache_twins(tx, old, new).await.map_err(|e| format!("library_cache : {e}"))?;
         let mut files = 0;
         for (table, column) in PATH_COLUMNS {
-            // File, récents et likes : un doublon déjà présent sous le nouveau chemin
+            // File, récents, likes et boucles : un doublon déjà présent sous le nouveau chemin
             // l'emporte, l'ancienne ligne reste sans conséquence.
-            let ignore = matches!(table, "queue_tracks" | "recent_files" | "track_liked");
+            let ignore = matches!(table, "queue_tracks" | "recent_files" | "track_liked" | "track_loops");
             let sql = format!(
                 "UPDATE {} {table} SET {column} = ?2 || substr({column}, length(?1) + 1) \
                  WHERE {column} = ?1 OR substr({column}, 1, length(?1) + 1) = ?1 || '/'{}",

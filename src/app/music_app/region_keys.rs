@@ -118,6 +118,8 @@ impl MusicApp {
             self.data.player.status,
         );
         let _ = write!(key, "|{:?}{:?}", self.playing_version(), self.views.version_menu.is_some());
+        // Boucle A-B : ses points, et si elle est proposée.
+        let _ = write!(key, "|{:?}{}{}", self.data.player.loops, self.loop_available(), self.data.player.duration);
         // Pastilles des tâches (scan, import, pochettes, portraits) : elles avancent aussi sans lecture.
         let _ = write!(key, "|{:?}{:?}", vm.import, self.data.fetches);
         let logo = self.data.player.radio.as_ref().and_then(|r| r.logo.clone());

@@ -238,6 +238,8 @@ pub enum Msg {
     /// Compléter en ligne (atelier).
     Source(crate::models::tags::SourceMsg),
     Fix(crate::models::tags::FixMsg),
+    /// Boucle A-B du titre en cours.
+    Loop(crate::models::player::LoopMsg),
     /// Un morceau par son chemin, la file remplacée par `queue` (chemins) s'il y en a.
     PlayPath(String),
     /// Un morceau récent : la file devient l'historique.

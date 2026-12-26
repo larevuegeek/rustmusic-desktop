@@ -245,6 +245,21 @@
         "size_mb": "{n} MB",
         "year_albums": "{y} 年的专辑"
     },
+    "loop": {
+        "title": "A-B 循环",
+        "hint": "播放到 B 时无缝回到 A",
+        "start": "曲目开头",
+        "end": "曲目结尾",
+        "earlier": "{point} 点：提前 10 毫秒",
+        "later": "{point} 点：延后 10 毫秒",
+        "here": "{point} 设在此处",
+        "here_title": "将 {point} 设在当前播放位置",
+        "seam": "试听衔接处",
+        "saved": "已保存在音乐库中",
+        "from_tags": "读取自文件标签",
+        "unset": "未设置循环点",
+        "clear": "清除"
+    },
     "sleep": {
         "title": "睡眠定时",
         "subtitle": "自动停止播放",

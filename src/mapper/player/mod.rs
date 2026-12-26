@@ -8,3 +8,4 @@ pub(crate) mod pipeline;
 pub(crate) mod playing_links;
 pub(crate) mod queue;
 pub(crate) mod seek;
+pub(crate) mod track_loop;

@@ -182,6 +182,9 @@ use crate::models::player::LyricsStatus;
 use crate::models::player::{LyricsPrintMsg, PrintSize};
 use crate::models::player::MiniMsg;
 use crate::models::player::MiniTab;
+use crate::controller::player::track_loop::PLAYER_LOOP;
+use crate::mapper::player::track_loop::LOOP_STEP;
+use crate::models::player::{LoopEdge, LoopMsg};
 use crate::models::player::PlayingLink;
 use crate::models::player::StepTone;
 use crate::mapper::radios::variant_label as radio_variant_label;
@@ -383,6 +386,7 @@ impl Application for MusicApp {
     fn update(&mut self, message: Msg) -> bool {
         let before = self.history.current().clone();
         let changed = self.handle(message);
+        self.loop_sync();
         self.tray_sync();
         self.tray_menu_sync();
         self.follow_route(&before) || changed

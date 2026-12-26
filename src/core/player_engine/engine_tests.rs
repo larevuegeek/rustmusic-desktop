@@ -489,3 +489,6 @@ fn an_unreachable_airplay_device_is_reported_as_a_network_error() {
     assert_eq!(seen.count("playback-failed"), 0);
     assert!(!engine.is_active());
 }
+
+#[path = "engine_loop_tests.rs"]
+mod loops;

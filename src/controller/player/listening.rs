@@ -22,6 +22,7 @@ impl MusicApp {
         player.saved_position = 0.;
         player.counted = false;
         player.scrobbled = false;
+        player.loops.played = 0.;
         player.listen_started_at = chrono::Utc::now().timestamp();
         let (Some(profile), Some(path)) = (self.data.profile_id(), self.data.player.path.clone()) else {
             return;
@@ -60,7 +61,9 @@ impl MusicApp {
         }
 
         let threshold = listen_threshold(duration, self.data.setting("listen_threshold").unwrap_or("auto"));
-        if !self.data.player.counted && position >= threshold {
+        // Boucle A-B : les tours déjà joués comptent, dans la même écoute.
+        let heard = position + self.data.player.loops.played;
+        if !self.data.player.counted && heard >= threshold {
             self.data.player.counted = true;
             let (app, path) = (app.clone(), path.clone());
             self.backend.call(
@@ -77,7 +80,7 @@ impl MusicApp {
             );
         }
 
-        if !self.data.player.scrobbled && scrobble_threshold(duration).is_some_and(|t| position >= t) {
+        if !self.data.player.scrobbled && scrobble_threshold(duration).is_some_and(|t| heard >= t) {
             self.data.player.scrobbled = true;
             let Some(profile) = profile else { return };
             let started = self.data.player.listen_started_at;

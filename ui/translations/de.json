@@ -245,6 +245,21 @@
     "size_mb": "{n} MB",
     "year_albums": "Alben aus {y}"
   },
+  "loop": {
+    "title": "A-B-Schleife",
+    "hint": "Bei B springt der Titel ohne Unterbrechung zurück zu A",
+    "start": "Anfang des Titels",
+    "end": "Ende des Titels",
+    "earlier": "Punkt {point}: 10 ms früher",
+    "later": "Punkt {point}: 10 ms später",
+    "here": "{point} hier",
+    "here_title": "{point} an der Wiedergabeposition setzen",
+    "seam": "Übergang anhören",
+    "saved": "In der Bibliothek gespeichert",
+    "from_tags": "Aus den Tags der Datei gelesen",
+    "unset": "Kein Punkt gesetzt",
+    "clear": "Löschen"
+  },
   "sleep": {
     "title": "Sleep-Timer",
     "subtitle": "Wiedergabe automatisch stoppen",

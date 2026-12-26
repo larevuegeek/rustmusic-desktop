@@ -8,6 +8,15 @@ impl MusicApp {
         self.views.profiles.as_mut()
     }
 
+    /// Passe à ce profil (bibliothèques, file, likés) ; c'est lui que le prochain lancement rouvrira.
+    fn profile_use(&mut self, profile: Option<crate::entity::profile::profile::Profile>) {
+        if let Some(p) = &profile {
+            self.set_setting(LAST_PROFILE, p.id.to_string());
+        }
+        self.data.profile = profile;
+        self.load_profile_data();
+    }
+
     pub(crate) fn profiles_update(&mut self, msg: ProfileMsg) -> bool {
         match msg {
             ProfileMsg::Open => {
@@ -30,9 +39,7 @@ impl MusicApp {
                 if self.data.profile_id() == Some(id) {
                     return true;
                 }
-                self.data.profile = self.data.profiles.iter().find(|p| p.id == id).cloned();
-                // Bibliothèques, file, likés.
-                self.load_profile_data();
+                self.profile_use(self.data.profiles.iter().find(|p| p.id == id).cloned());
             }
             ProfileMsg::Create => {
                 let Some(s) = self.profiles() else { return false };
@@ -179,8 +186,7 @@ impl MusicApp {
                 Ok(()) => {
                     me.data.profiles.retain(|p| p.id != id);
                     if me.data.profile_id() == Some(id) {
-                        me.data.profile = me.data.profiles.first().cloned();
-                        me.load_profile_data();
+                        me.profile_use(me.data.profiles.first().cloned());
                     }
                     let _ = me.profiles_update(ProfileMsg::Back);
                 }

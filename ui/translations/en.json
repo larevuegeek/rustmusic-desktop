@@ -245,6 +245,21 @@
     "size_mb": "{n} MB",
     "year_albums": "Albums from {y}"
   },
+  "loop": {
+    "title": "A-B loop",
+    "hint": "At B, the track goes back to A, without a gap",
+    "start": "Start of track",
+    "end": "End of track",
+    "earlier": "Point {point}: 10 ms earlier",
+    "later": "Point {point}: 10 ms later",
+    "here": "{point} here",
+    "here_title": "Set {point} at the playback position",
+    "seam": "Hear the join",
+    "saved": "Kept in the library",
+    "from_tags": "Read from the file's tags",
+    "unset": "No point set",
+    "clear": "Clear"
+  },
   "sleep": {
     "title": "Sleep timer",
     "subtitle": "Automatically stop playback",

@@ -9,6 +9,7 @@ use crate::app::AppHandle;
 use crate::core::network_player::session;
 use crate::core::player_engine::{self, Engine};
 use crate::core::settings_manager::settings_manager::SettingsManager;
+use crate::models::player::LoopRange;
 
 /// Qui joue.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -175,6 +176,14 @@ pub fn set_next(path: Option<PathBuf>) {
                 engine.set_next(path);
             }
         }
+    }
+}
+
+/// Boucle A-B du titre `range.path` (`None` : aucune) : à B, la lecture reprend à A sans rien
+/// annoncer. Sans attente. Un lecteur UPnP joue lui-même : sans effet sur lui.
+pub fn set_loop(range: Option<LoopRange>) {
+    if let Some(engine) = player_engine::engine() {
+        engine.set_loop(range);
     }
 }
 

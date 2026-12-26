@@ -1,5 +1,6 @@
 pub mod audio_analyser {
     pub mod audio_analyser;
+    pub mod loop_tags;
 }
 
 pub mod settings_manager {

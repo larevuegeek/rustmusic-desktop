@@ -50,6 +50,7 @@ impl MusicApp {
                     });
                 }
             }
+            Msg::Loop(m) => return self.loop_update(m),
             Msg::PlayQueue(index) => {
                 self.views.queue_past.moved = false;
                 self.play_index(index);

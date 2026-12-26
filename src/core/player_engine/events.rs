@@ -55,6 +55,7 @@ impl Engine {
             PlayerEvent::QueueFinished => self.queue_finished(),
             PlayerEvent::Error { item, message, .. } => self.track_failed(item, &message),
             PlayerEvent::OutputLost { message } => self.output_lost(&message),
+            PlayerEvent::Looped { item, position_seconds, .. } => self.looped(item, position_seconds),
             PlayerEvent::BufferUnderrun { path, position_seconds, silence_seconds, .. } => log::warn!(
                 "💤 {silence_seconds:.1} s de silence à {position_seconds:.1} s dans {} : le fichier n'arrive pas assez vite (disque, réseau)",
                 path.display()
@@ -113,6 +114,14 @@ impl Engine {
         let api = if self.airplay_name().is_some() { "AirPlay".to_string() } else { api_name(&facts, output_id.as_deref()) };
         let info = PipelineInfo::new(&facts, &heard, &device, profile, &api);
         self.emit("playback-pipeline", info);
+    }
+
+    /// Retour à A : l'écran de l'appareil AirPlay suit ; l'interface lit la position.
+    fn looped(&self, item: QueueItemId, position: f64) {
+        let current = self.state().current.as_ref().is_some_and(|c| c.id == item);
+        if let Some(target) = self.airplay_target().filter(|_| current) {
+            target.set_position(position);
+        }
     }
 
     /// Plus rien à jouer : la fin du morceau, sauf s'il a échoué.

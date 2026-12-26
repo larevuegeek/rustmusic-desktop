@@ -77,6 +77,16 @@ pub fn cached(path: &Path) -> Option<PathBuf> {
     prepared().lock().unwrap_or_else(|e| e.into_inner()).get(path).cloned()
 }
 
+/// Fichier d'un morceau distant reçu en entier ? `None` : encore en route après `wait`.
+pub fn complete(path: &Path, wait: std::time::Duration) -> Option<bool> {
+    let Some(file) = cached(path) else { return Some(false) };
+    match download::get(&file) {
+        // Un échec n'est tranché qu'une fois le téléchargement retiré (fichier absent).
+        Some(dl) => dl.wait_for(u64::MAX, wait).is_ok().then_some(true),
+        None => Some(file.is_file()),
+    }
+}
+
 /// Entrée karbon-audio d'un morceau distant : son fichier du cache, peut-être encore en route ;
 /// `None` pour un chemin local.
 pub fn stream_input(path: &Path) -> Option<io::Result<StreamInput>> {
