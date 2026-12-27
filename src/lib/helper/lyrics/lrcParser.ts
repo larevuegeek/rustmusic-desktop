@@ -10,6 +10,8 @@
 export type LrcWord = {
     /** Timestamp de début du mot en millisecondes */
     timeMs: number;
+    /** Explicit closing timestamp if present in Enhanced LRC */
+    endMs?: number;
     /** Texte du mot */
     text: string;
 };
@@ -51,18 +53,49 @@ function parseEnhancedWords(rawText: string, offsetMs: number): { cleanText: str
         const start = (m.index ?? 0) + m[0].length;
         const end = i + 1 < tagMatches.length ? (tagMatches[i + 1].index ?? rawText.length) : rawText.length;
         const segment = rawText.slice(start, end).trim();
-        if (!segment) continue;
+        // If a tag precedes empty whitespace/EOL, treat it as an explicit closing endMs for the previous word
+        const tagMs = Math.max(0, toMs(m[1], m[2], m[3]) - offsetMs);
+        if (!segment) {
+            const prev = words[words.length - 1];
+            if (prev && prev.endMs === undefined && tagMs > prev.timeMs) {
+                prev.endMs = tagMs;
+            }
+            continue;
+        }
 
-        const timeMs = Math.max(0, toMs(m[1], m[2], m[3]) + offsetMs);
+        const nextTagMs =
+            i + 1 < tagMatches.length
+                ? Math.max(0, toMs(tagMatches[i + 1][1], tagMatches[i + 1][2], tagMatches[i + 1][3]) - offsetMs)
+                : undefined;
+
         // If a single timestamp covers multiple space-separated words, keep timing natural
         const parts = segment.split(/\s+/).filter(Boolean);
         for (let p = 0; p < parts.length; p++) {
-            words.push({ timeMs: timeMs + p * 120, text: parts[p] });
+            const wordStart = timeForPart(tagMs, p, parts.length, nextTagMs);
+            const wordEnd =
+                p + 1 < parts.length
+                    ? timeForPart(tagMs, p + 1, parts.length, nextTagMs)
+                    : nextTagMs !== undefined && nextTagMs > wordStart
+                        ? nextTagMs
+                        : undefined;
+            words.push({
+                timeMs: wordStart,
+                ...(wordEnd !== undefined ? { endMs: wordEnd } : {}),
+                text: parts[p],
+            });
         }
     }
 
     const cleanText = rawText.replace(WORD_TAG_RE, '').replace(/\s+/g, ' ').trim();
     return { cleanText, words: words.length > 0 ? words : undefined };
+}
+
+function timeForPart(groupStartMs: number, partIdx: number, count: number, groupEndMs?: number): number {
+    if (partIdx === 0) return groupStartMs;
+    if (groupEndMs !== undefined && groupEndMs > groupStartMs) {
+        return Math.round(groupStartMs + ((groupEndMs - groupStartMs) * partIdx) / count);
+    }
+    return groupStartMs + partIdx * 180;
 }
 
 /**
@@ -100,7 +133,9 @@ export function parseLrc(content: string): LrcLine[] {
         const { cleanText, words } = parseEnhancedWords(rawText, offsetMs);
 
         for (const m of matches) {
-            const timeMs = Math.max(0, toMs(m[1], m[2], m[3]) + offsetMs);
+            // Standard LRC spec: positive [offset:+500] shifts lyrics EARLIER (-500ms);
+            // negative [offset:-500] shifts lyrics LATER (+500ms).
+            const timeMs = Math.max(0, toMs(m[1], m[2], m[3]) - offsetMs);
             lines.push({
                 timeMs,
                 text: cleanText,
@@ -145,6 +180,33 @@ export function computeLineWords(
         cursor += (weights[idx] / totalWeight) * windowMs;
         return word;
     });
+}
+
+/**
+ * Computes strict [0, 1] linear progress for a real Enhanced LRC word token.
+ * Returns 0 before startMs and 1 at/after endMs (zero anticipation).
+ */
+export function computeEnhancedWordProgress(
+    words: LrcWord[],
+    wordIndex: number,
+    effectiveMs: number,
+    nextLineTimeMs: number | null,
+): number {
+    const word = words[wordIndex];
+    if (!word) return 0;
+    const startMs = word.timeMs;
+    if (effectiveMs < startMs) return 0;
+    const endMs =
+        word.endMs !== undefined && word.endMs > startMs
+            ? word.endMs
+            : wordIndex + 1 < words.length
+                ? words[wordIndex + 1].timeMs
+                : nextLineTimeMs !== null && nextLineTimeMs > startMs
+                    ? nextLineTimeMs
+                    : startMs + 500;
+    if (endMs <= startMs) return 1;
+    if (effectiveMs >= endMs) return 1;
+    return Math.max(0, Math.min(1, (effectiveMs - startMs) / (endMs - startMs)));
 }
 
 /**

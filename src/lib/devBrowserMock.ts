@@ -964,6 +964,23 @@ if (import.meta.env.DEV && typeof window !== "undefined" && !("__TAURI_INTERNALS
       case "get_lyrics":
       case "refresh_lyrics": {
         const active = TRACKS.find((item) => item.path === args.path) ?? TRACKS[0];
+        if (active.id === "trk-9") {
+          return {
+            track_id: active.id,
+            plain:
+              "Warm amber glowing on the studio glass\nHold every breath as the cymbals pass\nReels spin slow through the velvet night\nTracing every note in champagne light\nStatic fades softly when the chords collide\nStay right here on the analog side",
+            synced:
+              `[00:00.00]<00:00.00>Warm <00:00.70>amber <00:01.60>glowing <00:02.60>on <00:03.00>the <00:03.40>studio <00:04.40>glass<00:05.60>\n` +
+              `[00:06.50]<00:06.50>Hold <00:07.20>every <00:08.00>breath <00:09.00>as <00:09.40>the <00:09.85>cymbals <00:10.90>pass<00:12.10>\n` +
+              `[00:13.00]<00:13.00>Reels <00:13.80>spin <00:14.55>slow <00:15.40>through <00:16.10>the <00:16.55>velvet <00:17.50>night<00:18.80>\n` +
+              `[00:19.80]<00:19.80>Tracing <00:20.75>every <00:21.55>note <00:22.35>in <00:22.75>champagne <00:24.00>light<00:25.20>\n` +
+              `[00:26.20]<00:26.20>Static <00:27.15>fades <00:28.00>softly <00:29.00>when <00:29.60>the <00:30.05>chords <00:31.00>collide<00:32.30>\n` +
+              `[00:33.20]<00:33.20>Stay <00:34.00>right <00:34.80>here <00:35.60>on <00:36.05>the <00:36.50>analog <00:37.60>side<00:39.00>`,
+            source: "sidecar",
+            fetched_at: Date.now(),
+            lrclib_id: null,
+          };
+        }
         if (active.id === "trk-10") {
           return {
             track_id: active.id,

@@ -227,11 +227,7 @@ onMount(async () => {
     }
   }
 
-  // Auto-update : vérifie en silence 5s après le démarrage (anti cold-start
-  // slow). Si une update est dispo, le store updaterState passe en
-  // "available" et UpdateBanner s'affiche en bas à droite.
-  const { initUpdaterAutoCheck } = await import('#lib/services/updater/updater.service');
-  initUpdaterAutoCheck(5000);
+  // Upstream auto-updater disabled for Sonora v1.0.0 so launch never polls rustmusic.dev.
 });
 
 onDestroy(() => {

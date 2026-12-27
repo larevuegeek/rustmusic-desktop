@@ -29,6 +29,8 @@ const skipUnavailable = (track: QueueTrack) => serverStore.unavailable(track.pat
 let raf: number = 0;
 let basePos = 0;
 let baseTime = 0;
+let lastAnchoredRustPos = 0;
+let lastAnchorAt = 0;
 let playRequestId = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let seekPending = false;
@@ -214,6 +216,8 @@ class PlayerService {
                 // Resync de la base de l'animation au cas où elle tournait déjà.
                 basePos = 0;
                 baseTime = Date.now();
+                lastAnchoredRustPos = 0;
+                lastAnchorAt = baseTime;
             } else {
                 // Le son part vraiment maintenant : c'est ici, et nulle part
                 // avant, que l'animation a le droit de commencer.
@@ -455,6 +459,8 @@ class PlayerService {
                 // remis sa position à zéro pour la nouvelle piste.
                 basePos = 0;
                 baseTime = Date.now();
+                lastAnchoredRustPos = 0;
+                lastAnchorAt = baseTime;
                 playStartedAt = Date.now();
 
                 await queueState.setCurrentIndex(advanced.index);
@@ -699,6 +705,8 @@ class PlayerService {
         player.update({ jsPosition: safeTarget, rustPosition: safeTarget });
         basePos = safeTarget;
         baseTime = Date.now();
+        lastAnchoredRustPos = safeTarget;
+        lastAnchorAt = baseTime;
         seekPending = true; // Ignorer les prochaines rustPosition stale
         seekTarget = safeTarget;
         seekAt = Date.now();
@@ -886,6 +894,8 @@ class PlayerService {
                 }
             }
 
+            lastAnchoredRustPos = current;
+            lastAnchorAt = Date.now();
             player.update({
                 rustPosition: current,
                 duration: total
@@ -970,6 +980,8 @@ class PlayerService {
         const initialRust = get(player).rustPosition;
         basePos = Number.isFinite(initialRust) && initialRust >= 0 ? initialRust : 0;
         baseTime = Date.now();
+        lastAnchoredRustPos = basePos;
+        lastAnchorAt = baseTime;
 
         // Dernière valeur poussée dans le store, et seconde entière déjà
         // affichée. Voir la condition de poussée dans la boucle.
@@ -989,41 +1001,34 @@ class PlayerService {
             if (p.isPreparing) {
                 basePos = 0;
                 baseTime = Date.now();
+                lastAnchoredRustPos = 0;
+                lastAnchorAt = baseTime;
                 raf = requestAnimationFrame(loop);
                 return;
             }
 
-            // Se recaler sur la position Rust si drift trop important
-            // (seulement quand pas en seek — sinon le guard dans runPosition gère)
-            if (p.rustPosition > 0 && !seekPending) {
-                const drift = Math.abs((basePos + (Date.now() - baseTime) / 1000 * speed) - p.rustPosition);
-                if (drift > 2) {
-                    basePos = p.rustPosition;
-                    baseTime = Date.now();
+            // Tighten drift correction against latest rustPosition sample (180ms lock)
+            // so jsPosition never runs ahead of decoded audio.
+            const now = Date.now();
+            if (p.rustPosition > 0 && !seekPending && lastAnchorAt > 0) {
+                const extrapolated = basePos + (now - baseTime) / 1000 * speed;
+                const rustExpected = lastAnchoredRustPos + Math.min(1.15, (now - lastAnchorAt) / 1000) * speed;
+                if (Math.abs(extrapolated - rustExpected) > 0.18) {
+                    basePos = rustExpected;
+                    baseTime = now;
                 }
             }
 
-            const elapsed = (Date.now() - baseTime) / 1000 * speed;
-            const pos = basePos + elapsed;
+            const elapsed = (now - baseTime) / 1000 * speed;
+            let pos = basePos + elapsed;
 
-            // ─── Ne réveiller l'interface que quand ça se voit ───
-            //
-            // Cette boucle tourne à soixante images par seconde, et chaque
-            // écriture dans le store réveille les six composants qui s'y
-            // abonnent — lecteur, mini-lecteur, file d'attente, paroles — qui
-            // recalculent tous leurs dérivés et se redessinent.
-            //
-            // Or la position ne se voit qu'à deux endroits : une étiquette au
-            // format `m:ss`, qui change une fois par seconde, et une barre dont
-            // la largeur bouge d'un pixel tous les millièmes de morceau.
-            // Soixante hertz pour ça, ce sont cinquante rafraîchissements par
-            // seconde qui ne changent rien à l'écran.
-            //
-            // On pousse donc sur deux motifs : la seconde affichée change, ou
-            // un dixième de seconde s'est écoulé — un déplacement de barre
-            // largement sous le seuil de perception, et six fois moins de
-            // travail pour l'interface.
-            const now = Date.now();
+            // Clamp forward extrapolation to at most 1.15s past latest confirmed rustPosition
+            // if a get_progress poll stalls, preventing lyrics/time from racing ahead.
+            if (!seekPending && lastAnchorAt > 0 && lastAnchoredRustPos > 0) {
+                const maxPos = lastAnchoredRustPos + 1.15 * speed;
+                if (pos > maxPos) pos = maxPos;
+            }
+
             const whole = Math.floor(pos);
 
             if (whole !== lastWhole || now - lastPush >= 100) {

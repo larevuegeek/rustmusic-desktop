@@ -10,7 +10,8 @@
   import LogoRustMusic from "#lib/components/ui/logo/LogoRustMusic.svelte";
   import SidebarButton from "#lib/components/sidebar/SidebarButton.svelte";
   import { goto } from "$app/navigation";
-  import { closeNowPlaying } from "#lib/stores/player/nowPlayingOverlay.store";
+  import { page } from "$app/state";
+  import { closeNowPlaying, nowPlayingOpened } from "#lib/stores/player/nowPlayingOverlay.store";
   import { toasts } from "#lib/stores/ui/toast.store";
   import { portal } from "#lib/helper/portal";
   import type { Snippet } from "svelte";
@@ -86,15 +87,11 @@
     else appWindow.close();
   }
 
-  // ─── Creator Signature: About Popover (BETA click) + 5-click Easter Egg ───
+  // ─── About Sonora popover (wordmark click on Home) + 5-click Easter Egg ───
   let aboutOpen = $state(false);
   let aboutEl = $state<HTMLDivElement | null>(null);
   let logoClicks = 0;
   let logoClickTimer: ReturnType<typeof setTimeout> | undefined;
-
-  function handleBetaClick() {
-    aboutOpen = !aboutOpen;
-  }
 
   function openSocial(url: string) {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
@@ -105,15 +102,21 @@
   }
 
   function handleWordmarkClick() {
-    closeNowPlaying();
-    void goto("/");
+    const onHome = page.url.pathname === "/" && !$nowPlayingOpened;
+    if (onHome) {
+      aboutOpen = !aboutOpen;
+    } else {
+      aboutOpen = false;
+      closeNowPlaying();
+      void goto("/");
+    }
     logoClicks += 1;
     clearTimeout(logoClickTimer);
     if (logoClicks >= 5) {
       logoClicks = 0;
       toasts.push({
         type: "success",
-        title: "Sonora v2 — Crafted by @jodrony",
+        title: "Sonora v1.0.0 — Crafted by @jodrony",
         duration: 3200,
       });
       return;
@@ -211,7 +214,6 @@
       <LogoRustMusic
         width={140}
         onWordmarkClick={handleWordmarkClick}
-        onBetaClick={handleBetaClick}
       />
     </span>
 
@@ -221,9 +223,9 @@
         bind:this={aboutEl}
         role="dialog"
         aria-label="About Sonora"
-        class="sonora-about-popover fixed top-[58px] left-5 z-[9998] w-[264px] rounded-[14px] p-3.5 select-none"
+        class="sonora-about-popover fixed top-[58px] left-5 z-[9998] w-[276px] rounded-[14px] p-3.5 select-none"
       >
-        <!-- Top row: emblem + Sonora + v2 tag + close -->
+        <!-- Top row: emblem + Sonora v1.0.0 + close -->
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <img
@@ -237,27 +239,46 @@
             <span class="font-display text-[14.5px] font-semibold tracking-[0.04em] text-[#14161A] dark:text-[#F1F0EC]">
               Sonora
             </span>
-            <span class="px-1.5 py-[1px] rounded text-[10px] font-medium tabular-nums bg-black/6 text-[#5C6370] dark:bg-white/8 dark:text-[#C9A779] border border-black/8 dark:border-white/10">
-              v2
+            <span class="px-1.5 py-[1px] rounded text-[10px] font-medium tabular-nums bg-black/6 text-[#5B554D] dark:bg-white/8 dark:text-[#C9A779] border border-black/8 dark:border-white/10">
+              v1.0.0
             </span>
           </div>
           <button
             type="button"
             onclick={() => (aboutOpen = false)}
             aria-label="Close"
-            class="sonora-needle-btn w-6 h-6 rounded-md flex items-center justify-center cursor-pointer text-[#5C6370] dark:text-[#858A94] hover:text-[#14161A] dark:hover:text-[#F1F0EC] hover:bg-black/6 dark:hover:bg-white/8"
+            class="sonora-needle-btn w-6 h-6 rounded-md flex items-center justify-center cursor-pointer text-[#5B554D] dark:text-[#858A94] hover:text-[#14161A] dark:hover:text-[#F1F0EC] hover:bg-black/6 dark:hover:bg-white/8"
           >
             <Icon icon="lucide:x" width={13} />
           </button>
         </div>
 
-        <!-- Single clean credit line -->
-        <p class="mt-3 text-[12.5px] text-[#3F4652] dark:text-[#C6CBD4]">
-          Built by <span class="font-medium text-[#14161A] dark:text-[#F1F0EC]">Rony Biswas</span>
+        <!-- Author credit -->
+        <p class="mt-3 text-[12.5px] text-[#3A3631] dark:text-[#C6CBD4]">
+          By
+          <button
+            type="button"
+            onclick={() => openSocial("https://github.com/jodrony/Sonora")}
+            class="font-medium text-[#14161A] dark:text-[#F1F0EC] hover:text-[#8F6934] dark:hover:text-[#C9A779] cursor-pointer transition-colors"
+          >
+            @jodrony
+          </button>
         </p>
 
-        <!-- Tactile icon-badge social buttons (no raw URLs) -->
-        <div class="mt-3 grid grid-cols-2 gap-1.5">
+        <!-- Social & repository icon-badge buttons -->
+        <div class="mt-2.5 grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onclick={() => openSocial("https://github.com/jodrony/Sonora")}
+            aria-label="GitHub @jodrony/Sonora"
+            class="sonora-social-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-[9px] cursor-pointer text-[11px] font-medium min-w-0"
+          >
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" class="shrink-0" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.27 2.75 1.05A9.34 9.34 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
+            </svg>
+            <span class="truncate">@jodrony</span>
+          </button>
+
           <button
             type="button"
             onclick={() => openSocial("https://www.instagram.com/theonly_rony/")}
@@ -271,19 +292,20 @@
             </svg>
             <span class="truncate">@theonly_rony</span>
           </button>
+        </div>
 
+        <!-- Upstream attribution & license -->
+        <p class="mt-3 pt-2.5 border-t border-black/8 dark:border-white/8 text-[11px] leading-snug text-[#5B554D] dark:text-[#858A94]">
+          Forked from
           <button
             type="button"
-            onclick={() => openSocial("https://github.com/jodrony")}
-            aria-label="GitHub @jodrony"
-            class="sonora-social-btn inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-[9px] cursor-pointer text-[11px] font-medium min-w-0"
+            onclick={() => openSocial("https://github.com/larevuegeek/rustmusic-desktop")}
+            class="font-medium text-[#3A3631] dark:text-[#C6CBD4] hover:text-[#8F6934] dark:hover:text-[#C9A779] cursor-pointer transition-colors"
           >
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" class="shrink-0" aria-hidden="true">
-              <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.27 2.75 1.05A9.34 9.34 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z" />
-            </svg>
-            <span class="truncate">@jodrony</span>
+            RustMusic
           </button>
-        </div>
+          · Licensed under GPL-3.0
+        </p>
       </div>
     {/if}
     {#if avecSidebar}

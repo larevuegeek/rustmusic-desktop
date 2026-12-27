@@ -546,11 +546,8 @@ pub async fn run() {
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
-        // Auto-updater : interroge rustmusic.dev/api/releases pour vérifier
-        // s'il y a une version plus récente que la version locale. Côté
-        // frontend, la vérification est déclenchée au démarrage dans
-        // +layout.svelte → bannière de mise à jour si dispo.
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        // Upstream RustMusic auto-updater intentionally disabled for Sonora v1.0.0
+        // so builds never poll rustmusic.dev or throw EmptyEndpoints on startup.
         .setup(|app| {
             // Veille : pause avant la mise en veille (Linux), blocage pendant la lecture.
             crate::core::system_sleep::start(app.handle().clone());

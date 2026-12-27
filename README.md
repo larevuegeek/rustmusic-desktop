@@ -1,170 +1,103 @@
 <div align="center">
 
-# RustMusic
+<img src="sonora-logo.png" alt="Sonora logo" width="84" height="84">
 
-**Free, open-source Hi-Res music player for Windows, macOS and Linux.**
-Bit-perfect playback, native DSD, a beautiful library, no account, no ads, no tracking.
+# Sonora
 
-[![Latest release](https://img.shields.io/github/v/release/larevuegeek/rustmusic-desktop?label=release&color=22c55e)](https://rustmusic.dev/downloads)
-[![License: GPL-3.0](https://img.shields.io/github/license/larevuegeek/rustmusic-desktop?color=22c55e)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-22c55e)](https://rustmusic.dev/downloads)
-[![Website](https://img.shields.io/badge/website-rustmusic.dev-22c55e)](https://rustmusic.dev)
+**A refined, low-overhead audiophile music player for Windows.**  
+Built on the RustMusic audio engine with adaptive performance modes, tactile queue interaction, upgraded offline romanized lyrics, and strict Apple Music-style lyric synchronization.
 
-[**Website**](https://rustmusic.dev) · [**Download**](https://rustmusic.dev/downloads) · [**Documentation**](https://rustmusic.dev/en/docs) · [**Guides**](https://rustmusic.dev/en/guides) · [**Changelog**](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/version-v1.0.0-C9A779)](https://github.com/jodrony/Sonora/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-C9A779)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20(64--bit)-858A94)](https://github.com/jodrony/Sonora/releases/latest)
 
-🇫🇷 [Lire en français](README.fr.md)
-
-<img src=".github/assets/home.webp" alt="RustMusic home screen: now playing, up next and mixes generated from the library" width="100%">
+[**Download v1.0.0**](https://github.com/jodrony/Sonora/releases/latest) · [**Release Notes**](RELEASE_NOTES_v1.0.0.md) · [**License**](LICENSE)
 
 </div>
 
+<!--
+Screenshots (add captures to .github/assets/ and uncomment when ready):
+![Sonora Home — Dark Mode](.github/assets/sonora-home-dark.png)
+![Sonora Home — Light Mode](.github/assets/sonora-home-light.png)
+![Sonora Now Playing & Lyrics](.github/assets/sonora-now-playing.png)
+-->
+
 ---
-
-## Why RustMusic
-
-- **Bit-perfect output.** Exclusive mode sends your files to the DAC untouched, at their original sample rate: WASAPI exclusive on Windows, direct ALSA on Linux, CoreAudio hog mode on macOS.
-- **Native DSD.** DSF and DFF files go to your DAC over DoP, which decodes them natively, with no conversion to PCM.
-- **The same app on all three systems.** One interface, one library, the same audio settings on Windows, macOS (Apple Silicon and Intel) and Linux.
-- **A library you enjoy browsing.** Album and artist pages, daily mixes, smart playlists, tag editing, synced lyrics.
-- **Respects you.** Free, GPL-3.0, no account, no ads, no telemetry. It plays your files, that's it.
 
 ## Features
 
-### Audio
-- Formats: **FLAC, ALAC, WAV, AIFF, MP3, AAC / M4A, OGG Vorbis, Opus, DSF, DFF**
-- **Exclusive · bit-perfect** output mode, with automatic fallback to shared mode if the DAC rejects a format
-- **Native DSD over DoP** (DSD64, DSD128, DSD256 depending on your DAC); DSD to PCM conversion when DoP isn't supported
-- Multichannel SACD decoding, with correct ITU-R BS.775 downmix to stereo
-- High-precision resampling ([rubato](https://github.com/HEnquist/rubato)) when the output can't take the file's rate
-- Decoding quality profiles: Auto, Maximum, Balanced, Compatibility, Degraded (for modest machines and VMs)
-- Gapless playback, ReplayGain (track or album, with pre-amp), playback resume
-- Audio chain shown in the player: format, bit depth, sample rate, bit-perfect / native DSD / output badges
+### Adaptive Performance Modes (Low-End PC Friendly)
+- **Standard Mode:** Full frosted glass surfaces, ambient album-art backdrops, and subtle zero-idle-cost cursor spotlight.
+- **Low Power Mode:** Replaces blurred/glass surfaces with crisp opaque Obsidian (`#0B0C0E`) or warm Light Mode surfaces, unmounts spotlight and ambient backdrop layers, and disables decorative glows/flashes while preserving smooth playback and queue reordering.
+- **Mini Player Mode:** Compact playback-only layout that unmounts the full Library, Sidebar, Queue, and Lyrics views while reusing the shared audio engine and smooth scrollable volume. *(Note: Mini Player reduces GPU, CPU, and JS/DOM overhead; WebView2's baseline Chromium runtime memory stays resident.)*
+- **Auto-Suspend:** Automatically pauses UI progress animation ticks, pointer listeners, and non-essential polls when the window is hidden or minimized, then resyncs playback position immediately on return without interrupting audio.
 
-### Library
-- Several libraries per profile, local folders, external drives and NAS (network paths are pre-loaded to avoid dropouts)
-- Fast incremental scan: thousands of files in seconds, only new or changed files on rescan
-- Albums, Artists, Genres, Years, Folders and Tracks views, with filters, sorting and A–Z navigation
-- Album pages (best quality, discs, label, similar albums) and artist pages (portrait, discography, "Appears on")
-- Instant search (Ctrl K), liked tracks, recently played, pinned albums and artists
-- Multiple profiles, each with its own libraries, playlists and favorites
+### Playback & Audiophile Controls
+- Supports **FLAC, ALAC, WAV, AIFF, MP3, AAC / M4A, OGG Vorbis, Opus, DSF, and DFF**, with **WASAPI Exclusive**, **bit-perfect** output, and **native DSD over DoP**.
+- **Smooth scrollable volume** (`Now Playing`, bottom player bar, and `Mini Player`): non-passive wheel stepping (`2%` per notch, `1%` with `Shift`), short eased visual ramp, and coalesced IPC writes.
+- **`>= 1s` listened-only `Previous` history:** Tracks actually played for at least 1 second appear in the collapsed-by-default `Previous` accordion above `PLAYING NOW`; quick skips never pollute history.
+- **Tactile Queue reordering:** Pointer-event drag-and-drop with a fixed floating preview card, live parting rows, edge auto-scroll, `Escape` cancel, and animated `↑` / `↓` WAAPI swaps.
+- **Library Folder Picker & 3-state shuffle:** Queue or append indexed folders directly from the Queue header without interrupting playback, and cycle `Normal → Shuffle → Most Played`.
 
-### Tags, covers and lyrics
-- Tag editing for MP3, FLAC, DSF and DFF: single track, batch, or the spreadsheet-style **tag workshop**
-- Metadata and cover lookup through the public Deezer API (no account needed)
-- Covers from embedded art, `cover.jpg` / `folder.jpg`, Deezer or a file you pick
-- Synced lyrics from a `.lrc` file next to the track or from [LRCLIB](https://lrclib.net)
+### Lyrics & Offline Romanization
+- **Strict Apple Music-style sync:** Tight clock lock against decoded audio (`180ms` drift re-anchor, `1.15s` stall clamp), standard LRC `[offset:]` semantics, and zero fake lookahead on line-synced-only lyrics.
+- **Enhanced LRC word-by-word sweep:** Active-line-only linear fill sweep with word click-to-seek when inline `<mm:ss.xx>` timestamps are present.
+- **Persistent `Sync Offset` stepper:** Adjust lyrics from `-2000ms` to `+2000ms` (`25ms` steps) directly in the `Lyrics` header to compensate for HDMI, TV, or Bluetooth audio latency.
+- **Upgraded offline `Aa Romanize`:** Zero-dependency transliteration for **Devanagari (Hindi/Urdu/Haryanvi/Marathi)**, **Gurmukhi (Punjabi)**, and **Bengali** with an 836-word curated lyric override map, nuqta handling, schwa deletion, anusvara/chandrabindu assimilation, Gurmukhi `addak` doubling, Bengali phala/conjunct rules, and a bounded 500-line cache.
 
-### Playlists
-- Regular playlists, and **smart playlists** that build themselves from rules: 24 fields plus any tag in your files, nested AND/OR groups, limit and sorting, with the matching track count updated live
-- 8 ready-made presets: top rated, forgotten, high resolution, most played, never played, recently added, favorite artists, favorite styles
+### Dual Theme & Clean Branding
+- Refined **Obsidian Dark Mode** (`#0B0C0E` / `#C9A779` Champagne / `#F1F0EC` Ivory) and **Warm Alabaster Light Mode** (`#F5F3EE` / `#ECE9E1` linen / `#8F6934` burnished bronze / `#161513` charcoal controls).
+- Custom `Sonora` icons (app, taskbar, system tray, NSIS installer/uninstaller) and clean English tray menu (`Show Sonora`, `Quit`).
+- Upstream RustMusic auto-updater disabled so Sonora never polls or overwrites itself with upstream releases.
 
-### Network and system
-- Built-in **DLNA / UPnP media server**: play your library on a network amplifier, a TV or a connected speaker, files sent untouched
-- System media controls (Windows SMTC, macOS Now Playing, Linux MPRIS) and keyboard media keys
-- Mini player with queue and synced lyrics, sleep timer, listening statistics
-- Dark, light and high-contrast themes, configurable window buttons
-- Interface in **English, French, Spanish, German and Italian**
-- Signed in-app updates
+---
 
-## Screenshots
+## System Requirements
+- **Windows 10 or Windows 11 (64-bit)**
+- **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11 and most Windows 10 systems; downloaded automatically by the installer if missing)
 
-| | |
-|:---:|:---:|
-| <img src=".github/assets/albums.webp" alt="Albums view with filters and A–Z navigation"> | <img src=".github/assets/artist.webp" alt="Artist page"> |
-| Albums view | Artist page |
-| <img src=".github/assets/audio-settings.webp" alt="Audio settings: outputs, exclusive bit-perfect mode, native DSD"> | <img src=".github/assets/smart-playlist.webp" alt="Smart playlist editor with presets and rules"> |
-| Audio settings: exclusive mode and native DSD | Smart playlist editor |
-
-<sub>Screenshots use a fictional demo library.</sub>
+---
 
 ## Download
+Download the latest Windows installer from:  
+**[https://github.com/jodrony/Sonora/releases/latest](https://github.com/jodrony/Sonora/releases/latest)**
 
-Get the latest version from **[rustmusic.dev/downloads](https://rustmusic.dev/downloads)** or the [GitHub releases](https://github.com/larevuegeek/rustmusic-desktop/releases).
+> **Upgrade Note (Old Beta Users):** `v1.0.0` uses the decoupled app/installer identity `com.jodrony.sonora` (publisher `jodrony`) and a fresh WebView2 profile, so uninstall any older beta build once before installing `v1.0.0`. The existing SQLite library database and cover cache remain in the legacy `com.larevuegeek.rustmusic` folder to preserve local libraries until a future migration.
 
-| System | Package |
-|---|---|
-| Windows 10 / 11 (64-bit) | `.exe` installer |
-| macOS 10.15+ (Apple Silicon and Intel) | Universal `.dmg` |
-| Linux (64-bit) | `.deb` (Debian, Ubuntu, Mint), `.rpm` (Fedora, openSUSE), `.AppImage` |
+> **Windows SmartScreen Note:** Because this release is not signed with a commercial code-signing certificate, Windows SmartScreen may show a warning on first launch. Click **More info → Run anyway** after verifying the file's SHA-256 checksum from the release page.
 
-A glibc 2.35 compatibility build is available for older distributions (Ubuntu 22.04, Debian 12).
+---
 
-> The installers aren't signed with a commercial certificate, so Windows SmartScreen and macOS Gatekeeper show a warning on first launch. The [installation guide](https://rustmusic.dev/en/docs/installation) explains how to open the app. In-app updates are cryptographically signed and verified.
+## Build from Source
 
-## Build from source
-
-### Requirements
-
+### Prerequisites
+- [Node.js](https://nodejs.org) 24 (or 20+ supporting `Promise.withResolvers`)
 - [Rust](https://rustup.rs) (stable)
-- [Node.js](https://nodejs.org) 20 or later
-- [CMake](https://cmake.org) (used to build libopus for Opus playback)
+- [CMake](https://cmake.org) (required to build `libopus`)
+- Visual Studio Build Tools with C++ desktop workload (Windows)
 
-**Linux (Debian / Ubuntu)**
-
-```bash
-sudo apt install -y \
-  build-essential curl wget file git pkg-config cmake libssl-dev \
-  libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
-  libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev patchelf \
-  libasound2-dev libpulse-dev libdbus-1-dev
+### Commands
+```powershell
+npm ci
+# Development preview
+npm run dev
+# Frontend production build check
+npm run build
+# Windows installer bundle (NSIS)
+npm run tauri -- build
 ```
 
-**macOS**
+---
 
-```bash
-xcode-select --install
-brew install cmake
-```
+## License & Attribution
 
-**Windows**
+Sonora is distributed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE).
 
-Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) ("Desktop development with C++" workload), [CMake](https://cmake.org/download/) and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (already present on up-to-date Windows 10 and 11).
-
-### Build
-
-```bash
-git clone https://github.com/larevuegeek/rustmusic-desktop.git
-cd rustmusic-desktop
-npm install
-npm run tauri build
-```
-
-Packages are written to `src-tauri/target/release/bundle/`.
-
-### Development
-
-```bash
-npm run tauri dev
-```
-
-## Architecture
-
-```
-rustmusic-desktop/
-├── src/                       # Frontend: SvelteKit + TypeScript
-│   ├── lib/                   # Components, stores, services, types, i18n
-│   ├── routes/                # SvelteKit pages
-│   └── app.css                # Tailwind 4
-├── src-tauri/                 # Backend: Rust + Tauri 2
-│   ├── src/
-│   │   ├── core/              # Audio engine (player, decoders, resampler, DSD, DLNA)
-│   │   ├── commands/          # Tauri commands exposed to the frontend
-│   │   ├── repository/        # SQLite layer (sqlx)
-│   │   ├── mapper/            # Entity ↔ DTO mapping
-│   │   └── lib.rs             # Entry point
-│   ├── Cargo.toml
-│   └── tauri.conf.json
-└── CHANGELOG.md
-```
-
-**Stack:** SvelteKit and Svelte 5 (runes), TypeScript, Tailwind 4, Vite · Rust, Tauri 2, tokio, axum · CPAL, Symphonia, rubato, in-house DSD decoder · SQLite through sqlx with versioned migrations · souvlaki for system media controls.
-
-## Contributing
-
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for code style, commit conventions and the pull request process. To report a bug or suggest a feature, [open an issue](https://github.com/larevuegeek/rustmusic-desktop/issues); for security issues, see [SECURITY.md](SECURITY.md).
-
-If RustMusic is useful to you, a ⭐ on the repository helps other people find it.
-
-## License
-
-RustMusic is released under the [GNU General Public License v3.0](LICENSE).
+Forked from **[RustMusic](https://github.com/larevuegeek/rustmusic-desktop)** by LaRevueGeeK (also licensed under GPL-3.0).  
+Sonora builds on RustMusic's Rust audio engine and core desktop architecture with:
+- Custom Dark (`Obsidian` / `Champagne`) & Light (`Alabaster` / `Burnished Bronze`) design system
+- Adaptive performance modes (`Standard`, `Low Power`, `Mini Player`, and `Auto-Suspend`)
+- Smooth scrollable volume control and `>= 1s` listened-only `Previous` history
+- Physical queue drag-and-drop and WAAPI `↑` / `↓` swaps
+- Strict Apple Music-style lyric synchronization, Enhanced LRC word sweep, `Sync Offset` stepper, and upgraded offline `Aa Romanize`
+- Decoupled app identity (`com.jodrony.sonora`), custom Sonora icons, English tray labels, NSIS lifecycle hooks, and disabled upstream auto-updater

@@ -46,7 +46,6 @@
     "notification:allow-request-permission",
     "process:allow-restart",
     "process:allow-exit",
-    "updater:default",
     {
       "identifier": "opener:allow-open-path",
       "allow": [

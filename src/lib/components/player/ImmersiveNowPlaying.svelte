@@ -24,12 +24,13 @@ import { getLyrics, refreshLyrics, type Lyrics } from "#lib/services/lyrics/lyri
 import {
   parseLrc,
   findActiveLineIndex,
-  computeLineWords,
+  computeEnhancedWordProgress,
   findActiveWordIndex,
   type LrcLine,
   type LrcWord,
 } from "#lib/helper/lyrics/lrcParser";
 import { hasNonLatinIndic, romanizeLine } from "#lib/helper/lyrics/transliterate";
+import { readLocal, writeLocal } from "#lib/helper/tools/storage";
 import { resolveCoverSrc } from "#lib/helper/tools/coverHelper";
 import { displayTitle } from "#lib/helper/tools/stringTools";
 import { minutesSeconds, formatTime } from "#lib/helper/tools/dateTools";
@@ -47,6 +48,7 @@ import { liked } from "#lib/stores/playlist/like.store";
 import { chapters } from "#lib/stores/podcast/chapters.store";
 import { t, currentLocale } from "#lib/i18n";
 import { perfMode } from "#lib/stores/ui/perfMode.store";
+import { isDocumentHidden } from "#lib/stores/ui/visibility.store";
 import BlurredCover from "#lib/components/ui/image/BlurredCover.svelte";
 import CoverImg from "#lib/components/ui/image/CoverImg.svelte";
 import PlayerProgressBar from "#lib/components/player/PlayerProgressBar.svelte";
@@ -865,20 +867,71 @@ let lineRefs: Record<number, HTMLElement> = {};
 let lastScrolledIndex = -1;
 
 const ROMANIZE_KEY = "sonora:romanize-lyrics";
+const LYRICS_OFFSET_KEY = "sonora:lyrics-offset-ms";
+const OFFSET_MIN = -2000;
+const OFFSET_MAX = 2000;
+const OFFSET_STEP = 25;
+
 let romanizeEnabled = $state(
-  typeof window !== "undefined" ? window.localStorage.getItem(ROMANIZE_KEY) === "true" : false,
+  typeof window !== "undefined" ? readLocal(ROMANIZE_KEY, "false") === "true" : false,
 );
 
 function toggleRomanize() {
   romanizeEnabled = !romanizeEnabled;
-  try {
-    window.localStorage.setItem(ROMANIZE_KEY, String(romanizeEnabled));
-  } catch {
-    // ignore storage errors
-  }
+  writeLocal(ROMANIZE_KEY, String(romanizeEnabled));
 }
 
-const currentMs = $derived(($player?.jsPosition ?? 0) * 1000);
+function readSavedOffsetMs(): number {
+  if (typeof window === "undefined") return 0;
+  const n = Number(readLocal(LYRICS_OFFSET_KEY, "0"));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(OFFSET_MIN, Math.min(OFFSET_MAX, Math.round(n / OFFSET_STEP) * OFFSET_STEP));
+}
+
+let userLyricsOffsetMs = $state(readSavedOffsetMs());
+let offsetMenuOpen = $state(false);
+let offsetWrapEl = $state<HTMLDivElement | null>(null);
+
+function setLyricsOffset(next: number) {
+  const clamped = Math.max(OFFSET_MIN, Math.min(OFFSET_MAX, Math.round(next / OFFSET_STEP) * OFFSET_STEP));
+  userLyricsOffsetMs = clamped;
+  writeLocal(LYRICS_OFFSET_KEY, String(clamped));
+}
+
+function formatOffsetMs(ms: number): string {
+  if (ms === 0) return "0ms";
+  return ms > 0 ? `+${ms}ms` : `${ms}ms`;
+}
+
+$effect(() => {
+  if (!offsetMenuOpen) return;
+  const onDocClick = (e: MouseEvent) => {
+    const target = e.target as Node | null;
+    if (offsetWrapEl && target && !offsetWrapEl.contains(target)) {
+      offsetMenuOpen = false;
+    }
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      offsetMenuOpen = false;
+    }
+  };
+  const timer = setTimeout(() => {
+    document.addEventListener("click", onDocClick);
+  }, 20);
+  document.addEventListener("keydown", onKeyDown, true);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("click", onDocClick);
+    document.removeEventListener("keydown", onKeyDown, true);
+  };
+});
+
+// Strict clock lock: zero positive anticipation.
+// Positive userOffsetMs advances lyrics (earlier); negative delays lyrics (later, e.g. HDMI/TV audio).
+const currentMs = $derived(Math.max(0, ($player?.jsPosition ?? 0) * 1000 + userLyricsOffsetMs));
 const activeLineIndex = $derived(
   syncedLines.length > 0 ? findActiveLineIndex(syncedLines, currentMs) : -1,
 );
@@ -890,22 +943,81 @@ const lyricsHasIndic = $derived.by(() => {
 
 const showRomanized = $derived(romanizeEnabled && lyricsHasIndic);
 
-// Precompute word timing arrays per line once per lyrics/romanize change (zero per-frame allocations)
+// Strict Apple Music sync: ONLY compute word-level timing when real Enhanced LRC
+// word timestamps exist. Preserves 1:1 token length and startMs/endMs when romanized.
 const lineWordsMap = $derived.by(() => {
-  if (syncedLines.length === 0) return [] as LrcWord[][];
-  return syncedLines.map((line, i) => {
-    const nextTime = i + 1 < syncedLines.length ? syncedLines[i + 1].timeMs : null;
-    const rawWords = computeLineWords(line, nextTime);
-    if (!showRomanized) return rawWords;
-    return rawWords.map((w) => ({ timeMs: w.timeMs, text: romanizeLine(w.text) }));
+  if (syncedLines.length === 0) return [] as (LrcWord[] | null)[];
+  return syncedLines.map((line) => {
+    if (!line.words || line.words.length === 0) return null;
+    if (!showRomanized) return line.words;
+    return line.words.map((w) => ({
+      timeMs: w.timeMs,
+      ...(w.endMs !== undefined ? { endMs: w.endMs } : {}),
+      text: romanizeLine(w.text),
+    }));
   });
 });
 
 const activeWordIndex = $derived(
   activeLineIndex >= 0 && lineWordsMap[activeLineIndex]
-    ? findActiveWordIndex(lineWordsMap[activeLineIndex], currentMs)
+    ? findActiveWordIndex(lineWordsMap[activeLineIndex]!, currentMs)
     : -1,
 );
+
+// ─── Active-line-only rAF word sweep (zero repaints on inactive lines, stops when idle) ───
+let lastJsSampleMs = 0;
+let lastJsSampleAt = 0;
+let wordSweepRaf = 0;
+
+$effect(() => {
+  const pos = $player?.jsPosition ?? 0;
+  lastJsSampleMs = Number.isFinite(pos) && pos >= 0 ? pos * 1000 : 0;
+  lastJsSampleAt = performance.now();
+});
+
+$effect(() => {
+  const activeIdx = activeLineIndex;
+  const words = activeIdx >= 0 ? lineWordsMap[activeIdx] : null;
+  const activeEl = activeIdx >= 0 ? lineRefs[activeIdx] : null;
+  const playing = isPlaying;
+  const shouldRun =
+    playing &&
+    $nowPlayingOpened &&
+    $nowPlayingTab === "lyrics" &&
+    !$isDocumentHidden &&
+    Boolean(words && words.length > 0 && activeEl);
+
+  if (!shouldRun || !words || !activeEl) return;
+
+  const nextLineTimeMs = activeIdx + 1 < syncedLines.length ? syncedLines[activeIdx + 1].timeMs : null;
+
+  const tickSweep = () => {
+    wordSweepRaf = 0;
+    const elapsedMs = Math.min(1150, performance.now() - lastJsSampleAt);
+    const liveMs = Math.max(0, lastJsSampleMs + elapsedMs + userLyricsOffsetMs);
+    const spans = activeEl.querySelectorAll<HTMLElement>("[data-word-idx]");
+    for (const span of spans) {
+      const wi = Number(span.dataset.wordIdx);
+      if (!Number.isFinite(wi)) continue;
+      const p = computeEnhancedWordProgress(words, wi, liveMs, nextLineTimeMs);
+      span.style.setProperty("--word-p", p.toFixed(3));
+      const nextState = p <= 0 ? "future" : p >= 1 ? "past" : "active";
+      if (span.dataset.wordState !== nextState) {
+        span.dataset.wordState = nextState;
+      }
+    }
+    wordSweepRaf = requestAnimationFrame(tickSweep);
+  };
+
+  wordSweepRaf = requestAnimationFrame(tickSweep);
+
+  return () => {
+    if (wordSweepRaf) {
+      cancelAnimationFrame(wordSweepRaf);
+      wordSweepRaf = 0;
+    }
+  };
+});
 
 const displayPlainLyrics = $derived(
   lyrics?.plain
@@ -1458,6 +1570,76 @@ function handleSeekToLine(timeMs: number) {
                 </button>
               {/if}
               {#if lyricsStatus === "ready" && syncedLines.length > 0}
+                <div class="relative" bind:this={offsetWrapEl}>
+                  <button
+                    type="button"
+                    onclick={() => (offsetMenuOpen = !offsetMenuOpen)}
+                    aria-expanded={offsetMenuOpen}
+                    aria-label="Lyrics sync offset"
+                    title="Lyrics sync offset (compensate HDMI/TV audio latency)"
+                    class="sonora-offset-pill inline-flex items-center justify-center min-w-[50px] px-2 py-1 rounded-full text-[11px] font-medium tabular-nums cursor-pointer
+                           {userLyricsOffsetMs !== 0 || offsetMenuOpen
+                             ? 'is-active'
+                             : ''}"
+                  >
+                    {formatOffsetMs(userLyricsOffsetMs)}
+                  </button>
+
+                  {#if offsetMenuOpen}
+                    <div
+                      role="dialog"
+                      aria-label="Lyrics sync offset"
+                      class="sonora-offset-popover absolute right-0 top-full mt-2 w-[236px] rounded-[14px] p-3 z-40 select-none"
+                    >
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-(--np-eyebrow)">
+                          Sync Offset
+                        </span>
+                        <button
+                          type="button"
+                          onclick={() => setLyricsOffset(0)}
+                          disabled={userLyricsOffsetMs === 0}
+                          class="sonora-needle-btn text-[11px] font-medium text-(--np-accent-tx) disabled:opacity-35 disabled:cursor-default cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      </div>
+
+                      <div class="mt-2.5 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onclick={() => setLyricsOffset(userLyricsOffsetMs - OFFSET_STEP)}
+                          disabled={userLyricsOffsetMs <= OFFSET_MIN}
+                          aria-label="Delay lyrics 25ms (later)"
+                          title="Delay (later)"
+                          class="sonora-needle-btn w-8 h-8 rounded-[9px] flex items-center justify-center border border-(--np-capsule-bd) bg-(--np-capsule-bg) text-(--np-tx) hover:bg-(--np-row-hover) disabled:opacity-35 cursor-pointer"
+                        >
+                          <Icon icon="lucide:minus" width={14} />
+                        </button>
+
+                        <span class="min-w-[74px] text-center text-[13.5px] font-semibold tabular-nums text-(--np-tx)">
+                          {formatOffsetMs(userLyricsOffsetMs)}
+                        </span>
+
+                        <button
+                          type="button"
+                          onclick={() => setLyricsOffset(userLyricsOffsetMs + OFFSET_STEP)}
+                          disabled={userLyricsOffsetMs >= OFFSET_MAX}
+                          aria-label="Advance lyrics 25ms (earlier)"
+                          title="Advance (earlier)"
+                          class="sonora-needle-btn w-8 h-8 rounded-[9px] flex items-center justify-center border border-(--np-capsule-bd) bg-(--np-capsule-bg) text-(--np-tx) hover:bg-(--np-row-hover) disabled:opacity-35 cursor-pointer"
+                        >
+                          <Icon icon="lucide:plus" width={14} />
+                        </button>
+                      </div>
+
+                      <div class="mt-2 flex items-center justify-between text-[10px] text-(--np-mu)">
+                        <span>− Delay (later)</span>
+                        <span>+ Advance (earlier)</span>
+                      </div>
+                    </div>
+                  {/if}
+                </div>
                 <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-(--acc-500)/18 text-(--np-accent-tx) border border-(--acc-500)/30">
                   {$t("lyrics.synced")}
                 </span>
@@ -1732,7 +1914,8 @@ function handleSeekToLine(timeMs: number) {
                 {:else if syncedLines.length > 0}
                   <div class="flex flex-col gap-[1.55rem] py-[18vh]">
                     {#each syncedLines as line, i (i)}
-                      {@const words = lineWordsMap[i] ?? []}
+                      {@const words = lineWordsMap[i]}
+                      {@const nextLineTimeMs = i + 1 < syncedLines.length ? syncedLines[i + 1].timeMs : null}
                       {@const isActive = i === activeLineIndex}
                       {@const dist = activeLineIndex < 0 ? Math.min(3, i + 1) : Math.min(3, Math.abs(i - activeLineIndex))}
                       <button
@@ -1747,12 +1930,17 @@ function handleSeekToLine(timeMs: number) {
                                font-display font-bold tracking-[-0.022em]
                                hover:bg-(--np-row-hover)"
                       >
-                        {#if isActive && words.length > 0}
-                          {#each words as word, wi (wi)}{wi > 0 ? " " : ""}<span
-                              class="lyric-word"
-                              class:lyric-word-active={wi === activeWordIndex}
-                              class:lyric-word-past={wi < activeWordIndex}
-                              class:lyric-word-future={wi > activeWordIndex}
+                        {#if isActive && words && words.length > 0}
+                          {#each words as word, wi (wi)}{@const progress = computeEnhancedWordProgress(words, wi, currentMs, nextLineTimeMs)}{@const wState = progress <= 0 ? "future" : progress >= 1 ? "past" : "active"}{wi > 0 ? " " : ""}<span
+                              data-word-idx={wi}
+                              data-word-state={wState}
+                              class="lyric-word lyric-word-timed"
+                              style:--word-p={progress.toFixed(3)}
+                              role="presentation"
+                              onclick={(e) => {
+                                e.stopPropagation();
+                                handleSeekToLine(word.timeMs);
+                              }}
                             >{word.text}</span>{/each}
                         {:else}
                           {showRomanized ? romanizeLine(line.text) : (line.text || "♪")}

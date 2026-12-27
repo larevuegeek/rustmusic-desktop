@@ -6,10 +6,6 @@
   import OptionBlock from "#lib/components/ui/input/OptionBlock.svelte";
   import GhostButton from "#lib/components/ui/button/GhostButton.svelte";
   import Badge from "#lib/components/ui/text/Badge.svelte";
-  import { derniereVerification, updaterState } from "#lib/stores/updater/updater.store";
-  import { checkForUpdate, downloadAndInstall } from "#lib/services/updater/updater.service";
-  import { updateLabel } from "#lib/helper/updater/updateStatus";
-  import { platformFeatures } from "#lib/stores/settings/platform.store";
   import { SUPPORT_LINKS } from "#lib/config/support";
 
   let licenceOuverte = $state(false);
@@ -21,12 +17,6 @@
     { href: SUPPORT_LINKS.paypal, icon: "simple-icons:paypal", label: $t("support.paypal"), principal: false },
     { href: SUPPORT_LINKS.github, icon: "lucide:star", label: $t("support.star"), principal: false },
   ]);
-
-  const etat = $derived($updaterState);
-  // Flatpak : Flathub tient l'appli à jour, pas de vérification ici.
-  const statut = $derived($platformFeatures.flatpak ? $t("settings.update_flathub") : updateLabel($t, etat, $derniereVerification));
-  const installer = $derived(etat.kind === "available");
-  const occupe = $derived(["checking", "downloading", "installing", "ready"].includes(etat.kind));
 
   // Versions majeures.mineures de package.json et Cargo.toml.
   const technologies = $derived([
@@ -58,31 +48,35 @@
 
 <!-- ─── Carte d'identité ─── -->
 <OptionGroup>
-  <OptionBlock keywords="rustmusic version {$t('about.tagline')} {statut}" class="relative overflow-hidden flex items-center gap-5 p-6 max-sm:flex-col max-sm:items-start">
-    <div class="pointer-events-none absolute -top-28 -right-20 w-72 h-72 rounded-full bg-(--rg-g) opacity-12 blur-[80px]" aria-hidden="true"></div>
+  <OptionBlock keywords="sonora rustmusic version {$t('about.tagline')}" class="relative overflow-hidden flex items-center gap-5 p-6 max-sm:flex-col max-sm:items-start">
+    <div class="pointer-events-none absolute -top-28 -right-20 w-72 h-72 rounded-full bg-[#C9A779] opacity-12 blur-[80px]" aria-hidden="true"></div>
     <div class="relative flex-1 min-w-0 leading-[1.2]">
-      <p class="text-[30px] font-extrabold tracking-[-0.02em] text-(--rg-tx)">Rust<span class="text-(--rg-gtx)">Music</span></p>
-      <p class="mt-1.5 text-sm text-(--rg-mu)">{$t("about.tagline")}</p>
+      <div class="flex items-center gap-3">
+        <img
+          src="/sonora-logo.png"
+          alt=""
+          width="36"
+          height="36"
+          class="w-9 h-9 rounded-full shrink-0 object-cover"
+          draggable="false"
+        />
+        <p class="font-display text-[30px] font-bold tracking-[0.02em] text-[#161513] dark:text-[#F1F0EC]">
+          Son<span class="text-[#8F6934] dark:text-[#C9A779]">ora</span>
+        </p>
+      </div>
+      <p class="mt-2 text-sm text-(--rg-mu)">{$t("about.tagline")}</p>
       <div class="mt-3.5 flex flex-wrap items-center gap-2">
-        <Badge tone="green">v{__APP_VERSION__}</Badge>
-        <Badge tone="amber">{$t("settings.beta_badge")}</Badge>
-        <span class="text-[13px] {installer ? 'text-(--rg-gtx)' : 'text-(--rg-mu)'}">{statut}</span>
+        <Badge tone="amber">v{__APP_VERSION__}</Badge>
+        <span class="text-[12.5px] text-(--rg-mu)">GPL-3.0</span>
       </div>
       <p class="mt-3.5 text-[13px] text-(--rg-mu)">
-        {$t("about.developed_by")}
-        <a href="https://larevuegeek.fr" target="_blank" rel="noopener noreferrer" class="font-semibold text-(--rg-tx2) hover:text-(--rg-gtx) transition-colors">LaRevueGeeK</a>
+        By
+        <a href="https://github.com/jodrony/Sonora" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#161513] dark:text-[#F1F0EC] hover:text-[#8F6934] dark:hover:text-[#C9A779] transition-colors">@jodrony</a>
+        <span class="mx-1.5 opacity-45">·</span>
+        Forked from
+        <a href="https://github.com/larevuegeek/rustmusic-desktop" target="_blank" rel="noopener noreferrer" class="font-semibold text-(--rg-tx2) hover:text-[#8F6934] dark:hover:text-[#C9A779] transition-colors">RustMusic</a>
       </p>
     </div>
-    {#if !$platformFeatures.flatpak}
-    <div class="relative">
-      <GhostButton
-        icon={installer ? "material-symbols:download-rounded" : "material-symbols:sync-rounded"}
-        label={installer ? $t("settings.update_install") : $t("about.check_updates")}
-        busy={occupe}
-        onclick={() => (installer ? downloadAndInstall() : checkForUpdate(false))}
-      />
-    </div>
-    {/if}
   </OptionBlock>
 </OptionGroup>
 

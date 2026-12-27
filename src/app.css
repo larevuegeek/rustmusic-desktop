@@ -389,13 +389,45 @@ html, body {
   text-shadow: 0 0 18px rgba(241, 240, 236, 0.12);
 }
 
-/* Word-by-word highlights inside active line (inline & stationary to prevent jitter) */
+/* Word-by-word highlights inside active line (strict linear left-to-right sweep, zero anticipation) */
 .lyric-word {
-  display: inline;
-  transition:
-    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    text-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: inline-block;
+  transition: none;
+}
+
+.lyric-word-timed {
+  --fill-pct: calc(var(--word-p, 0) * 100%);
+  cursor: pointer;
+  background-image: linear-gradient(
+    90deg,
+    #F1F0EC 0%,
+    #C9A779 var(--fill-pct),
+    rgba(241, 240, 236, 0.32) var(--fill-pct),
+    rgba(241, 240, 236, 0.32) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transform: translate3d(0, 0, 0);
+}
+
+.lyric-word-timed[data-word-state="active"] {
+  transform: translate3d(0, -1px, 0);
+  text-shadow: 0 0 14px rgba(201, 167, 121, 0.22);
+}
+
+.lyric-word-timed[data-word-state="past"] {
+  background-image: none;
+  color: rgba(241, 240, 236, 0.92);
+  transform: translate3d(0, 0, 0);
+  text-shadow: none;
+}
+
+.lyric-word-timed[data-word-state="future"] {
+  background-image: none;
+  color: rgba(241, 240, 236, 0.32);
+  transform: translate3d(0, 0, 0);
+  text-shadow: none;
 }
 
 .lyric-word-future {
@@ -416,24 +448,108 @@ html, body {
   text-shadow: none;
 }
 
-/* Light-mode lyrics inside the daylight frosted Now Playing card */
+/* Minimal Sync Offset pill & popover in Lyrics header */
+.sonora-offset-pill {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background-color: rgba(15, 23, 42, 0.04);
+  color: #5C6370;
+  transition:
+    background-color 90ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 90ms cubic-bezier(0.2, 0, 0, 1),
+    color 90ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.sonora-offset-pill:hover {
+  background-color: rgba(15, 23, 42, 0.08);
+  color: #14161A;
+}
+
+.sonora-offset-pill.is-active {
+  border-color: rgba(168, 132, 80, 0.48);
+  background-color: rgba(201, 167, 121, 0.16);
+  color: #7D5C2E;
+}
+
+.dark .sonora-offset-pill {
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #9BA1AC;
+}
+
+.dark .sonora-offset-pill:hover {
+  background-color: rgba(255, 255, 255, 0.10);
+  color: #F1F0EC;
+}
+
+.dark .sonora-offset-pill.is-active {
+  border-color: rgba(201, 167, 121, 0.44);
+  background-color: rgba(201, 167, 121, 0.16);
+  color: #D6BE96;
+}
+
+.sonora-offset-popover {
+  background-color: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+}
+
+.dark .sonora-offset-popover {
+  background-color: rgba(16, 18, 24, 0.94);
+  border-color: rgba(241, 240, 236, 0.12);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.56);
+}
+
+/* Light-mode lyrics inside the warm frosted Now Playing card */
 :root:not(.dark) .sonora-immersive .lyric-line {
-  color: #14161A !important;
+  color: #161513 !important;
   text-shadow: none !important;
 }
 :root:not(.dark) .sonora-immersive .lyric-active,
 :root:not(.dark) .sonora-immersive .lyric-line[data-dist="0"] {
-  color: #14161A !important;
+  color: #161513 !important;
   text-shadow: none !important;
+}
+:root:not(.dark) .sonora-immersive .lyric-word-timed {
+  background-image: linear-gradient(
+    90deg,
+    #161513 0%,
+    #8F6934 var(--fill-pct),
+    rgba(22, 21, 19, 0.28) var(--fill-pct),
+    rgba(22, 21, 19, 0.28) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+:root:not(.dark) .sonora-immersive .lyric-word-timed[data-word-state="active"] {
+  transform: translate3d(0, -1px, 0);
+  text-shadow: none;
+}
+:root:not(.dark) .sonora-immersive .lyric-word-timed[data-word-state="past"] {
+  background-image: none;
+  color: #161513;
+}
+:root:not(.dark) .sonora-immersive .lyric-word-timed[data-word-state="future"] {
+  background-image: none;
+  color: rgba(22, 21, 19, 0.28);
 }
 :root:not(.dark) .sonora-immersive .lyric-word-future,
 :root:not(.dark) .sonora-immersive .lyric-word-past {
-  color: #14161A;
+  color: #161513;
   text-shadow: none;
 }
 :root:not(.dark) .sonora-immersive .lyric-word-active {
-  color: #8F6A36;
+  color: #8F6934;
   text-shadow: none;
+}
+
+/* Low Power Mode keeps clean word highlight without lift or glow */
+:root[data-perf-mode="low-power"] .lyric-word-timed[data-word-state="active"] {
+  transform: none !important;
+  text-shadow: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -969,19 +1085,19 @@ html, body {
 /* ═══════════════════════════════════════════════════════════════════════
    BARRE LATÉRALE — palette de la maquette, une seule source par thème
    ═══════════════════════════════════════════════════════════════════════ */
-/* Palette claire de la maquette : tons chauds, partagée par tout l'habillage. */
+/* Palette claire raffinée : albâtre chaud, lin, bronze bruni et cartes blanches nettes. */
 :root {
-  --c-barre: #efece5; --c-fond: #f6f4ef; --c-bord: #e2ddd3; --c-bord2: #cfc9bd; --c-kbd: #f1eee8;
+  --c-barre: #ECE9E1; --c-fond: #F6F4EE; --c-bord: rgba(22, 21, 19, 0.08); --c-bord2: rgba(22, 21, 19, 0.14); --c-kbd: #EFEDE7;
 }
 .dark {
   --c-barre: #0B0C0E; --c-fond: #0B0C0E; --c-bord: rgba(255, 255, 255, 0.10); --c-bord2: rgba(255, 255, 255, 0.14); --c-kbd: #17191D;
 }
 .sidebar {
-  --sb-bg: #efece5; --sb-s1: #f8f6f1; --sb-s2: #ebe7df; --sb-hover: #e8e4dc;
-  --sb-bd: #e2ddd3; --sb-bd2: #cfc9bd; --sb-sep: #e2ddd3;
-  --sb-tx: #1a1c1a; --sb-tx2: #3d403c; --sb-mu: #5e625d; --sb-mu2: #6f736d; --sb-hd: #5e625d;
-  --sb-g: #166534; --sb-gbg: #dcefe1; --sb-gbd: #dcefe1; --sb-point: #16a34a;
-  --sb-pied: #f8f6f1; --sb-piedbd: #e2ddd3;
+  --sb-bg: #ECE9E1; --sb-s1: #FFFFFF; --sb-s2: #E6E2D9; --sb-hover: rgba(22, 21, 19, 0.05);
+  --sb-bd: rgba(22, 21, 19, 0.08); --sb-bd2: rgba(22, 21, 19, 0.14); --sb-sep: rgba(22, 21, 19, 0.08);
+  --sb-tx: #161513; --sb-tx2: #3A3631; --sb-mu: #5B554D; --sb-mu2: #756E64; --sb-hd: #6A6359;
+  --sb-g: #8F6934; --sb-gbg: rgba(143, 105, 52, 0.12); --sb-gbd: rgba(143, 105, 52, 0.28); --sb-point: #8F6934;
+  --sb-pied: #F8F6F1; --sb-piedbd: rgba(22, 21, 19, 0.09);
   font-family: var(--font-sans);
 }
 .dark .sidebar {
@@ -1235,17 +1351,54 @@ html, body {
   backdrop-filter: none;
 }
 
+/* Light Mode card elevation & harmonized warm bronze/obsidian chips (zero loud neon stickers) */
+:root:not(.dark) .card-album,
+:root:not(.dark) .card-artist {
+  background-color: #FFFFFF;
+  border-color: rgba(22, 21, 19, 0.08);
+  box-shadow: 0 2px 8px rgba(22, 21, 19, 0.045);
+}
+
+:root:not(.dark) :is(.lecteur, .sonora-immersive) :is([class*="bg-sky-500/"], [class*="bg-emerald-500/"], [class*="bg-amber-500/"], [class*="bg-violet-500/"]) {
+  background-color: rgba(22, 21, 19, 0.045) !important;
+  border-color: rgba(22, 21, 19, 0.12) !important;
+  color: #3A3631 !important;
+}
+
+/* Crisp burnished-bronze Light Mode accents & warm alabaster Now Playing depth */
+:root:not(.dark):not([data-accent]) {
+  --acc-400: #B38A50;
+  --acc-500: #9E7740;
+  --acc-600: #8F6934;
+  --acc-700: #735225;
+  --acc-on: #FAF8F4;
+}
+
+:root:not(.dark) .lecteur:not(.fixed),
 :root:not(.dark) .lecteur.sonora-glass:not(.sonora-dark-glass) {
-  background: linear-gradient(100deg,
-    oklch(0.9 calc(0.06 * var(--ls)) var(--lh)),
-    oklch(0.95 calc(0.03 * var(--ls)) var(--lh)) 45%,
-    oklch(0.975 calc(0.012 * var(--ls)) var(--lh)));
-  border: none;
-  box-shadow: 0 16px 40px oklch(0.45 calc(0.06 * var(--ls)) var(--lh) / 0.16),
-              inset 0 1px 0 rgb(255 255 255 / 0.7), 0 0 0 1px oklch(0.78 calc(0.05 * var(--ls)) var(--lh) / 0.6);
+  --lc-acc: #8F6934;
+  --lc-play: #161513;
+  --lc-play-tx: #FAF8F4;
+  background-color: rgba(255, 253, 249, 0.84);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(246, 244, 238, 0.80) 100%);
+  border: 1px solid rgba(22, 21, 19, 0.09);
+  box-shadow: 0 12px 28px rgba(22, 21, 19, 0.08);
   color: var(--lc-tx);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+:root:not(.dark) [role="toolbar"] button[role="switch"] {
+  background-color: #E3DED4 !important;
+  border: 1px solid rgba(22, 21, 19, 0.14);
+}
+
+:root:not(.dark) [role="toolbar"] button[role="switch"] > span {
+  background-color: transparent !important;
+}
+
+:root:not(.dark) [role="toolbar"] button[role="switch"] > span > span {
+  box-shadow: 0 1px 3px rgba(22, 21, 19, 0.18), 0 0 0 1px rgba(22, 21, 19, 0.06);
 }
 
 .dark .lecteur.sonora-glass {
@@ -1466,9 +1619,46 @@ html, body {
   background-size: 100% 100%, 24px 24px;
 }
 
+:root:not(.dark):not([data-perf-mode="low-power"]) main.w-screen.h-screen {
+  background-color: var(--c-fond, #f6f4ef);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(15, 23, 42, 0.04) 100%),
+    radial-gradient(circle, rgba(20, 22, 26, 0.06) 1px, transparent 2.4px);
+  background-size: 100% 100%, 24px 24px;
+}
+
 .sonora-canvas-spotlight,
 .sonora-canvas-dots-glow {
   display: none;
+}
+
+:root:not(.dark) .sonora-canvas-spotlight {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
+  background: radial-gradient(
+    320px circle at var(--global-mx, 50%) var(--global-my, 50%),
+    rgba(168, 132, 80, 0.14),
+    rgba(92, 99, 112, 0.055) 42%,
+    transparent 72%
+  );
+  opacity: var(--global-active, 0);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root:not(.dark) .sonora-canvas-dots-glow {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(20, 22, 26, 0.22) 1.2px, transparent 2.6px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(280px circle at var(--global-mx, 50%) var(--global-my, 50%), #000 0%, transparent 72%);
+  mask-image: radial-gradient(280px circle at var(--global-mx, 50%) var(--global-my, 50%), #000 0%, transparent 72%);
 }
 
 .dark .sonora-canvas-spotlight {
@@ -1509,7 +1699,7 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   /* Keep the zero-motion dot-grid spotlight visible; remove fade transition only. */
-  .dark .sonora-canvas-spotlight {
+  .sonora-canvas-spotlight {
     transition: none;
   }
 }
@@ -2209,48 +2399,45 @@ button:not(:disabled):not([role="switch"]):not(.cursor-default):not(.fixed):not(
   pointer-events: none;
 }
 
-/* Theme-reactive Now Playing stage & Queue tokens (Light daylight defaults -> Dark Obsidian overrides) */
+/* Theme-reactive Now Playing stage & Queue tokens (Light warm alabaster defaults -> Dark Obsidian overrides) */
 .sonora-immersive {
-  --np-stage-bg: #F3F4F6;
-  --np-backdrop-opacity: 0.16;
+  --np-stage-bg: #F5F3EE;
+  --np-backdrop-opacity: 0.56;
   --np-scrim:
-    radial-gradient(85% 95% at 24% 48%, rgba(243, 244, 246, 0.42), rgba(243, 244, 246, 0.86) 76%),
-    linear-gradient(180deg, rgba(243, 244, 246, 0.62) 0%, rgba(243, 244, 246, 0.80) 100%);
-  --np-tx: #14161A;
-  --np-tx2: #3F4652;
-  --np-mu: #5C6370;
-  --np-eyebrow: #5C6370;
-  --np-accent-tx: var(--acc-700, #876539);
-  --np-art-bg: #E5E7EB;
-  --np-panel-bg: rgba(255, 255, 255, 0.72);
-  --np-panel-grad: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 249, 251, 0.62) 100%);
-  --np-panel-bd: rgba(15, 23, 42, 0.08);
-  --np-panel-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.90),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
-    0 22px 50px rgba(15, 23, 42, 0.10);
-  --np-divider: rgba(15, 23, 42, 0.08);
-  --np-hairline: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.12) 20%, rgba(15, 23, 42, 0.12) 80%, transparent);
-  --np-capsule-bg: rgba(15, 23, 42, 0.05);
-  --np-capsule-bd: rgba(15, 23, 42, 0.08);
-  --np-capsule-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  --np-tab-ind-bg: rgba(255, 255, 255, 0.92);
-  --np-tab-ind-bd: rgba(15, 23, 42, 0.09);
-  --np-tab-ind-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(15, 23, 42, 0.08);
-  --np-now-bg: linear-gradient(155deg, color-mix(in oklab, var(--acc-500, #D6BE96) 24%, rgba(255, 255, 255, 0.85)) 0%, color-mix(in oklab, var(--acc-500, #D6BE96) 14%, rgba(255, 255, 255, 0.78)) 100%);
-  --np-now-bd: color-mix(in oklab, var(--acc-600, #BEA276) 44%, rgba(15, 23, 42, 0.10));
-  --np-now-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 6px 18px rgba(15, 23, 42, 0.07);
-  --np-row-hover: rgba(15, 23, 42, 0.055);
-  --np-row-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 10px rgba(15, 23, 42, 0.05);
-  --np-icon-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.88) 0%, rgba(243, 244, 246, 0.74) 100%);
-  --np-icon-bg-hover: linear-gradient(160deg, #ffffff 0%, rgba(243, 244, 246, 0.90) 100%);
-  --np-icon-bd: rgba(15, 23, 42, 0.10);
-  --np-icon-bd-hover: rgba(15, 23, 42, 0.18);
-  --np-icon-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 14px rgba(15, 23, 42, 0.08);
-  --np-scroll-thumb: rgba(15, 23, 42, 0.18);
-  --np-scroll-thumb-hover: rgba(15, 23, 42, 0.30);
-  --lc-rail: rgba(15, 23, 42, 0.16);
-  --lc-acc: var(--acc-600, #A37E4C);
+    radial-gradient(85% 95% at 24% 48%, rgba(245, 243, 238, 0.14), rgba(245, 243, 238, 0.50) 78%),
+    linear-gradient(180deg, rgba(245, 243, 238, 0.20) 0%, rgba(245, 243, 238, 0.38) 100%);
+  --np-tx: #161513;
+  --np-tx2: #3A3631;
+  --np-mu: #5B554D;
+  --np-eyebrow: #5B554D;
+  --np-accent-tx: #7D5A2A;
+  --np-art-bg: #E8E4DB;
+  --np-panel-bg: rgba(255, 253, 249, 0.74);
+  --np-panel-grad: linear-gradient(160deg, rgba(255, 254, 251, 0.80) 0%, rgba(248, 245, 239, 0.68) 100%);
+  --np-panel-bd: rgba(22, 21, 19, 0.09);
+  --np-panel-shadow: 0 18px 42px rgba(22, 21, 19, 0.09);
+  --np-divider: rgba(22, 21, 19, 0.08);
+  --np-hairline: linear-gradient(90deg, transparent, rgba(22, 21, 19, 0.12) 20%, rgba(22, 21, 19, 0.12) 80%, transparent);
+  --np-capsule-bg: rgba(22, 21, 19, 0.05);
+  --np-capsule-bd: rgba(22, 21, 19, 0.09);
+  --np-capsule-shadow: none;
+  --np-tab-ind-bg: rgba(255, 255, 255, 0.94);
+  --np-tab-ind-bd: rgba(22, 21, 19, 0.09);
+  --np-tab-ind-shadow: 0 2px 6px rgba(22, 21, 19, 0.07);
+  --np-now-bg: linear-gradient(155deg, rgba(143, 105, 52, 0.14) 0%, rgba(255, 253, 249, 0.86) 100%);
+  --np-now-bd: rgba(143, 105, 52, 0.36);
+  --np-now-shadow: 0 4px 14px rgba(22, 21, 19, 0.06);
+  --np-row-hover: rgba(22, 21, 19, 0.05);
+  --np-row-hover-shadow: none;
+  --np-icon-bg: rgba(255, 253, 249, 0.78);
+  --np-icon-bg-hover: rgba(255, 255, 255, 0.96);
+  --np-icon-bd: rgba(22, 21, 19, 0.11);
+  --np-icon-bd-hover: rgba(22, 21, 19, 0.20);
+  --np-icon-shadow: 0 2px 8px rgba(22, 21, 19, 0.06);
+  --np-scroll-thumb: rgba(22, 21, 19, 0.18);
+  --np-scroll-thumb-hover: rgba(22, 21, 19, 0.30);
+  --lc-rail: rgba(22, 21, 19, 0.16);
+  --lc-acc: #8F6934;
   background: var(--np-stage-bg);
   opacity: 0;
   transform: scale(1.015);
@@ -2389,8 +2576,23 @@ button:not(:disabled):not([role="switch"]):not(.cursor-default):not(.fixed):not(
   transform: translateZ(0);
 }
 
+:root:not(.dark) .sonora-immersive-backdrop-img {
+  filter: blur(42px) saturate(165%) brightness(1.02);
+}
+
 :root:not(.dark) .sonora-art-halo {
-  opacity: 0.16;
+  opacity: 0.34;
+}
+
+:root:not(.dark) .sonora-immersive-play {
+  background: #161513;
+  color: #FAF8F4;
+  border: 1px solid rgba(22, 21, 19, 0.18);
+  box-shadow: 0 10px 24px rgba(22, 21, 19, 0.24);
+}
+
+:root:not(.dark) .sonora-stage-art {
+  box-shadow: 0 20px 44px rgba(22, 21, 19, 0.22);
 }
 
 /* Seamless header bleed while Now Playing is open */
@@ -3214,6 +3416,7 @@ body.sonora-queue-grabbing * {
   .sonora-mode-switcher,
   .sonora-about-popover,
   .sonora-perf-popover,
+  .sonora-offset-popover,
   .lecteur div[class*="bg-(--lc-menu)"],
   aside.fixed.right-0.top-0[class*="bg-[#0c0c0e]"],
   [role="menu"],
@@ -3271,6 +3474,7 @@ body.sonora-queue-grabbing * {
   .sonora-mode-switcher,
   .sonora-about-popover,
   .sonora-perf-popover,
+  .sonora-offset-popover,
   .lecteur div[class*="bg-(--lc-menu)"],
   [role="menu"],
   [role="listbox"],
