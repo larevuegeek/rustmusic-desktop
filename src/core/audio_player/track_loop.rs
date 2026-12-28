@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::core::audio_player::output::SymphoniaSharedState;
+use crate::core::audio_player::sample_store::Samples;
 use crate::models::player::LoopRange;
 
 /// Pas de boucle.
@@ -100,6 +101,12 @@ impl TrackLoop {
         self.hole.store(pack(clamp(from), clamp(to)), Ordering::Release);
     }
 
+    /// Titre suivant enchaîné sans blanc : tout son tampon est là.
+    pub fn next_track(&self) {
+        self.set_hole(0, 0);
+        self.set_ended(true);
+    }
+
     pub fn set_ended(&self, ended: bool) {
         self.ended.store(ended, Ordering::Release);
     }
@@ -108,6 +115,20 @@ impl TrackLoop {
     fn ready(&self, a: usize) -> bool {
         let (from, to) = unpack(self.hole.load(Ordering::Acquire));
         from >= to || a >= to || a + self.margin() <= from
+    }
+
+    /// A posée derrière la lecture : la fenêtre d'un long morceau tâche de la garder.
+    pub fn keep_from(&self, cursor: usize) -> Option<usize> {
+        let word = self.bounds.load(Ordering::Acquire);
+        let (a, b) = unpack(word);
+        (word != OFF && a <= cursor && cursor <= b).then_some(a)
+    }
+
+    /// B passé et A plus gardée : l'image où le décodeur doit repartir.
+    pub fn missed_return(&self) -> Option<usize> {
+        let word = self.bounds.load(Ordering::Acquire);
+        let (a, _) = unpack(word);
+        (word != OFF && self.late.load(Ordering::Relaxed) && !self.ready(a)).then_some(a)
     }
 
     /// Le décodeur doit-il combler le début sans attendre la fin du fichier ? Oui si la lecture
@@ -119,7 +140,7 @@ impl TrackLoop {
     }
 
     /// Lit le tampon complet depuis `cursor` (en échantillons), en revenant à A à chaque B.
-    pub fn read(&self, fb: &[f32], cursor: &AtomicUsize, out: &mut [f32], channels: usize) -> usize {
+    pub fn read<S: Samples + ?Sized>(&self, fb: &S, cursor: &AtomicUsize, out: &mut [f32], channels: usize) -> usize {
         let ch = channels.max(1);
         let from = cursor.load(Ordering::Acquire);
         let mut pos = from;
@@ -149,7 +170,7 @@ impl TrackLoop {
             if n == 0 {
                 break;
             }
-            out[done..done + n].copy_from_slice(&fb[pos..pos + n]);
+            fb.copy_to(pos, &mut out[done..done + n]);
             pos += n;
             done += n;
         }
@@ -189,7 +210,7 @@ pub fn read_source(
     }
     if shared.is_full_buffer_ready.load(Ordering::Relaxed) {
         if let Ok(fb) = shared.full_buffer_data.read() {
-            done += loops.read(&fb, &shared.full_buffer_cursor, &mut out[done..], ch);
+            done += loops.read(&*fb, &shared.full_buffer_cursor, &mut out[done..], ch);
         }
     }
     out[done..].fill(0.0);

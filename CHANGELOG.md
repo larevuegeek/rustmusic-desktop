@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.5.15] - 2026-12-28
+
+### Nouveautés
+- **File de lecture à réordonner** : un titre à venir se glisse à sa place par la poignée, dans le
+  panneau File comme dans le mini-lecteur. La liste défile près des bords et Échap annule. Un clic
+  droit propose « Lire ensuite », « Monter », « Descendre » et « Retirer de la file ».
+- **Décaler les paroles** : de 2 secondes plus tôt à 2 secondes plus tard, dans le menu des paroles,
+  pour une enceinte ou un casque qui joue en retard. Le réglage est gardé pour chaque sortie audio
+  et suivi par le mot à mot et le mini-lecteur.
+- **Molette sur le volume** : 5 % par cran, 1 % avec Maj, dans la barre de lecture, le lecteur en
+  grand et le mini-lecteur.
+- **Dossiers** : « Lire ensuite » et « Ajouter tout à la file » dans la vue Dossiers, et un menu au clic
+  droit sur chaque dossier, sous-dossiers compris. Le titre en cours continue.
+- **Mode économe** (Paramètres › Apparence) : un interrupteur coupe les fonds flous, les animations
+  et les décors, pour un ordinateur ancien ou une batterie. Les autres réglages sont gardés. Il
+  remplace « Effets visuels ».
+- **Lecteurs réseau (UPnP/DLNA) : conversion en WAV** quand l'appareil ne lit pas un format, par
+  exemple l'ALAC sur certains amplis. Un format qu'il n'annonce pas part en WAV au lieu d'être
+  refusé. Un morceau accepté, puis refusé ou arrêté aussitôt, est rejoué une fois en WAV, et ce
+  format part ensuite en WAV vers cet appareil jusqu'à la fermeture. Fréquence et profondeur du
+  fichier sont gardées, sauf au-delà de 4 Go ou des limites de l'appareil. Le son part sans attente
+  et le saut fonctionne. La chaîne audio montre la conversion. Ce que l'appareil lit déjà part
+  exactement comme avant, et le DSD n'est jamais converti.
+
+### Corrections
+- **Linux : « Dummy Output » et sorties muettes** (#123), suite de la 0.5.12 : la carte son est
+  rouverte à la fin d'une lecture exclusive même quand sa sortie d'origine a été rechoisie
+  entre-temps dans les réglages Son. Quitter pendant une lecture exclusive arrête la lecture avant
+  de rendre la carte. Une carte restée sans sortie est réparée au lancement et après chaque lecture
+  exclusive. Merci à @AJPoulter.
+- **Morceaux de plusieurs heures** (#132) : quand un fichier n'annonce pas sa durée ou en annonce
+  une fausse (MP3 mis bout à bout ou sans index, FLAC et WAV enregistrés en direct, M4A en
+  fragments), elle est retrouvée en quelques lectures. Le temps s'affiche, le morceau n'est plus
+  coupé et la barre de lecture mène au bon endroit au lieu de repartir du début. Une durée fausse
+  déjà dans la bibliothèque se corrige à la lecture du titre. Au-delà d'un quart d'heure, la
+  mémoire est plafonnée : environ 0,5 Go pour un FLAC de 3 h, au lieu de 4 Go. Merci à
+  @Sekharaiwb.
+- **Petits écrans** (1366 × 768, 1024 × 600) : la fenêtre s'ouvre à une taille qui tient à l'écran,
+  sans passer sous la barre des tâches, s'agrandit normalement sous Linux Mint Xfce et se réduit
+  jusqu'à 1024 × 560, au lieu de 1100 × 760.
+- **Paroles : balise `[offset:]` des fichiers `.lrc`** : elle décalait les lignes dans le mauvais
+  sens.
+- **File de lecture remplacée par l'ancienne** : de la musique lancée pendant l'ouverture de
+  RustMusic ou à la fin d'une analyse pouvait voir sa file revenir à la précédente.
+- **Onglets de la bibliothèque** : sur une fenêtre étroite, ils se resserrent au lieu de laisser une
+  grosse barre de défilement.
+- karbon-ui 0.3.58.
+
 ## [0.5.14] - 2026-12-26
 
 ### Nouveautés

@@ -111,7 +111,7 @@ fn forget_opus_preskip(track: &mut Track) {
 }
 
 /// `ticks` du conteneur → échantillons, au plus proche ; exact quand l'unité est l'échantillon.
-fn convert(ticks: i64, time_base: TimeBase, rate: u32) -> i64 {
+pub(super) fn convert(ticks: i64, time_base: TimeBase, rate: u32) -> i64 {
     let (numer, denom) = (i128::from(time_base.numer.get()) * i128::from(rate), i128::from(time_base.denom.get()));
     (i128::from(ticks) * numer + denom / 2).div_euclid(denom) as i64
 }

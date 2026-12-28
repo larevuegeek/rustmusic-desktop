@@ -9,13 +9,17 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 const PROFILE_OFF: &str = "off";
 /// La sonde, le rendu et les pistes suivantes réutilisent la prise pendant ce délai.
 const GRACE: Duration = Duration::from_secs(5);
+/// À la fermeture, le temps que la lecture lâche la carte.
+const CLOSING: Duration = Duration::from_secs(2);
+/// Deux relevés espacés d'autant : au démarrage de la session, les sorties se créent encore.
+const SETTLE: Duration = Duration::from_secs(1);
 
 struct Hold {
     count: u32,
@@ -142,9 +146,10 @@ pub fn release(card: u32) {
         if holds.get(&card).is_none_or(|h| h.count > 0 || h.generation != generation) {
             return;
         }
-        if let Some(restore) = holds.remove(&card).and_then(|h| h.restore) {
-            restore_profile(&restore);
-        }
+        let Some(restore) = holds.remove(&card).and_then(|h| h.restore) else { return };
+        restore_profile(&restore);
+        drop(holds);
+        reopen_silent_cards();
     });
 }
 
@@ -165,20 +170,51 @@ pub fn restore_now(card: u32) -> bool {
     };
     if let Some(restore) = hold.and_then(|h| h.restore) {
         restore_profile(&restore);
+        std::thread::spawn(reopen_silent_cards);
     }
     true
 }
 
-/// À la fermeture de l'application.
+/// À la fermeture de l'application, lecture arrêtée. PipeWire ne crée aucune sortie sur un
+/// périphérique que nous tenons encore : on attend qu'il soit lâché (#123).
 pub fn restore_all() {
+    let until = Instant::now() + CLOSING;
+    while holds().values().any(|h| h.count > 0 && h.restore.is_some()) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let pending: Vec<Hold> = holds().drain().map(|(_, h)| h).collect();
     for restore in pending.into_iter().filter_map(|h| h.restore) {
         restore_profile(&restore);
     }
 }
 
-/// Au lancement : cartes laissées hors service par un plantage.
+/// Au lancement : cartes laissées hors service par un plantage, ou restées sans sortie.
 pub fn restore_pending() {
+    restore_marked();
+    std::thread::spawn(reopen_silent_cards);
+}
+
+/// Au lancement et après chaque restitution : profil avec sortie mais aucune sortie créée,
+/// « Dummy Output » restait jusqu'au redémarrage de la session (#123).
+fn reopen_silent_cards() {
+    let silent = |objects: &[Value]| -> Vec<(u32, Card)> {
+        objects.iter().filter_map(parse_card).filter(|(index, card)| lacks_sink(objects, *index, card)).collect()
+    };
+    let Ok(first) = read_objects().map(|o| silent(&o)) else { return };
+    if first.is_empty() {
+        return;
+    }
+    std::thread::sleep(SETTLE);
+    let holds = holds();
+    let Ok(second) = read_objects().map(|o| silent(&o)) else { return };
+    for (index, card) in second {
+        if !holds.contains_key(&index) && first.iter().any(|(i, _)| *i == index) {
+            reopen(&card);
+        }
+    }
+}
+
+fn restore_marked() {
     let Some(path) = marker_path() else { return };
     let Ok(content) = std::fs::read_to_string(&path) else { return };
     for line in content.lines() {
@@ -192,23 +228,46 @@ pub fn restore_pending() {
     let _ = std::fs::remove_file(&path);
 }
 
+#[derive(Debug, PartialEq)]
+enum Handback {
+    /// Notre profil est toujours là : celui d'origine revient.
+    Restore,
+    /// Profil choisi ailleurs pendant la lecture, celui d'origine compris : PipeWire n'a pas pu
+    /// ouvrir la carte que nous tenions, on la lui fait rouvrir (#123).
+    Reopen,
+    /// Éteinte par quelqu'un d'autre.
+    Leave,
+}
+
+fn handback(current: &str, restore: &Restore) -> Handback {
+    if current == restore.applied {
+        Handback::Restore
+    } else if current == PROFILE_OFF {
+        Handback::Leave
+    } else {
+        Handback::Reopen
+    }
+}
+
 fn restore_profile(restore: &Restore) {
     match read_cards() {
-        Ok(cards) => match cards.into_iter().map(|c| c.1).find(|c| c.device == restore.device) {
-            Some(card) if card.profile == restore.applied => match apply_profile(&card, &restore.profile) {
-                Ok(()) => log::info!(
-                    "🔓 Carte audio rendue à PipeWire ({}, profil « {} »)",
-                    restore.device,
-                    restore.profile
-                ),
-                Err(e) => log::warn!("🔓 Profil de {} non rétabli : {e}", restore.device),
-            },
-            // Profil choisi ailleurs pendant la lecture (réglages Son…) : PipeWire n'a pas
-            // pu ouvrir la carte que nous tenions, on le lui fait rouvrir (#123).
-            Some(card) if card.profile != restore.profile && card.profile != PROFILE_OFF => reopen(&card),
-            // Déjà rétablie, ou carte débranchée.
-            _ => {}
-        },
+        Ok(cards) => {
+            // Absente : carte débranchée.
+            if let Some(card) = cards.into_iter().map(|c| c.1).find(|c| c.device == restore.device) {
+                match handback(&card.profile, restore) {
+                    Handback::Restore => match apply_profile(&card, &restore.profile) {
+                        Ok(()) => log::info!(
+                            "🔓 Carte audio rendue à PipeWire ({}, profil « {} »)",
+                            restore.device,
+                            restore.profile
+                        ),
+                        Err(e) => log::warn!("🔓 Profil de {} non rétabli : {e}", restore.device),
+                    },
+                    Handback::Reopen => reopen(&card),
+                    Handback::Leave => {}
+                }
+            }
+        }
         Err(e) => log::warn!("🔓 Profil de {} non rétabli : {e}", restore.device),
     }
     forget(&restore.device);
@@ -217,23 +276,33 @@ fn restore_profile(restore: &Restore) {
 fn reopen(card: &Card) {
     let result = apply_profile(card, PROFILE_OFF).and_then(|()| apply_profile(card, &card.profile));
     match result {
-        Ok(()) => log::info!(
-            "🔓 Profil de {} changé pendant la lecture exclusive : « {} » réappliqué",
-            card.device,
-            card.profile
-        ),
+        Ok(()) => log::info!("🔓 Carte {} rouverte par PipeWire (profil « {} »)", card.device, card.profile),
         Err(e) => log::warn!("🔓 Profil de {} non réappliqué : {e}", card.device),
     }
 }
 
+/// Le profil annonce une sortie, et PipeWire n'en a créé aucune pour cette carte.
+fn lacks_sink(objects: &[Value], index: u32, card: &Card) -> bool {
+    has_output(&card.profile)
+        && !objects.iter().any(|o| {
+            let props = &o["info"]["props"];
+            let alsa = number(&props["api.alsa.pcm.card"]).or_else(|| number(&props["alsa.card"]));
+            o["type"] == "PipeWire:Interface:Node"
+                && props["media.class"] == "Audio/Sink"
+                && (number(&props["device.id"]) == Some(card.id) || alsa == Some(index))
+        })
+}
+
 fn read_cards() -> Result<Vec<(u32, Card)>, String> {
+    Ok(read_objects()?.iter().filter_map(parse_card).collect())
+}
+
+fn read_objects() -> Result<Vec<Value>, String> {
     let output = Command::new("pw-dump").output().map_err(|e| format!("pw-dump: {e}"))?;
     if !output.status.success() {
         return Err(format!("pw-dump: {}", output.status));
     }
-    let objects: Vec<Value> =
-        serde_json::from_slice(&output.stdout).map_err(|e| format!("unreadable pw-dump: {e}"))?;
-    Ok(objects.iter().filter_map(parse_card).collect())
+    serde_json::from_slice(&output.stdout).map_err(|e| format!("unreadable pw-dump: {e}"))
 }
 
 fn parse_card(object: &Value) -> Option<(u32, Card)> {
@@ -463,5 +532,41 @@ mod tests {
         assert!(!frees("output:iec958-stereo", 0));
         assert!(!frees("pro-audio", 3));
         assert!(!frees("off", 3));
+    }
+
+    /// Profil d'origine rechoisi dans GNOME pendant la lecture : la carte restait muette (#123).
+    #[test]
+    fn card_changed_during_playback_is_reopened() {
+        let restore = Restore {
+            device: "alsa_card.pci".into(),
+            profile: "output:hdmi-stereo".into(),
+            applied: "output:analog-stereo".into(),
+        };
+        assert_eq!(handback("output:analog-stereo", &restore), Handback::Restore);
+        assert_eq!(handback("output:hdmi-stereo", &restore), Handback::Reopen);
+        assert_eq!(handback("output:hdmi-stereo+input:analog-stereo", &restore), Handback::Reopen);
+        assert_eq!(handback(PROFILE_OFF, &restore), Handback::Leave);
+
+        let usb = Restore { applied: PROFILE_OFF.into(), ..restore };
+        assert_eq!(handback(PROFILE_OFF, &usb), Handback::Restore);
+    }
+
+    #[test]
+    fn finds_cards_left_without_a_sink() {
+        let laptop = card(&[("output:hdmi-stereo", 5900, true), ("off", 0, true)]);
+        let node = |props: &str| -> Vec<Value> {
+            vec![serde_json::from_str(&format!(r#"{{ "id": 40, "type": "PipeWire:Interface:Node", "info": {{ "props": {props} }} }}"#)).unwrap()]
+        };
+        let dummy = node(r#"{ "media.class": "Audio/Sink", "node.name": "auto_null" }"#);
+        assert!(lacks_sink(&dummy, 0, &laptop));
+        assert!(!lacks_sink(&node(r#"{ "media.class": "Audio/Sink", "device.id": 1 }"#), 0, &laptop));
+        assert!(!lacks_sink(&node(r#"{ "media.class": "Audio/Sink", "alsa.card": "0" }"#), 0, &laptop));
+        // Le micro de la même carte ne compte pas.
+        assert!(lacks_sink(&node(r#"{ "media.class": "Audio/Source", "device.id": 1 }"#), 0, &laptop));
+
+        let off = card(&[("off", 0, true)]);
+        let mic = card(&[("input:analog-stereo", 65, true)]);
+        assert!(!lacks_sink(&dummy, 0, &off));
+        assert!(!lacks_sink(&dummy, 0, &mic));
     }
 }

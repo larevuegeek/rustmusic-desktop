@@ -156,7 +156,7 @@ mod tests {
             current_position_frames: Arc::new(AtomicUsize::new(0)),
         };
         let shared = SymphoniaSharedState {
-            full_buffer_data: Arc::new(RwLock::new(samples)),
+            full_buffer_data: Arc::new(RwLock::new(samples.into())),
             full_buffer_cursor: Arc::new(AtomicUsize::new(0)),
             is_full_buffer_ready: Arc::new(AtomicBool::new(true)),
             current_source: Arc::new(AtomicU8::new(1)),

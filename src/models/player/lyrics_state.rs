@@ -24,4 +24,6 @@ pub struct LyricsState {
     /// Paroles LRCLIB d'un fichier local : elles peuvent être écrites à côté.
     pub savable: bool,
     pub saving: bool,
+    /// Instant (ms) de la ligne cliquée, jusqu'au déplacement suivant.
+    pub clicked: Option<f64>,
 }

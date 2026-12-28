@@ -98,9 +98,11 @@ impl Controller {
         Ok(parse_position(&body))
     }
 
-    pub async fn transport_state(&self) -> Result<TransportState, String> {
+    /// État du transport, et si le lecteur se dit lui-même en erreur.
+    pub async fn transport_info(&self) -> Result<(TransportState, bool), String> {
         let body = self.av("GetTransportInfo", &[]).await?;
-        Ok(TransportState::parse(&xml::text(&body, "CurrentTransportState").unwrap_or_default()))
+        let trouble = xml::text(&body, "CurrentTransportStatus").is_some_and(|s| s.trim() == "ERROR_OCCURRED");
+        Ok((TransportState::parse(&xml::text(&body, "CurrentTransportState").unwrap_or_default()), trouble))
     }
 
     /// Volume 0–100, `None` si le lecteur ne le pilote pas.

@@ -90,15 +90,15 @@ pub(crate) fn statut(data: &Data) -> Statut {
     };
     let bits = (audio.bits_per_sample > 0 && !dsd).then(|| format!("{} bit", audio.bits_per_sample));
     let quality = [bits, frequency].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-    let output = data
-        .player
-        .pipeline
-        .as_ref()
+    let chain = data.player.pipeline.as_ref();
+    // Converti pour un lecteur réseau : « → WAV ».
+    let converted = chain.and_then(|p| p.get("converted_to")?.as_str()?.split(' ').next()).map(|f| format!("→ {f}"));
+    let output = chain
         .and_then(|p| p.get("output_sample_rate").or_else(|| p.get("output_rate")))
         .and_then(|v| v.as_u64())
         .filter(|rate| *rate as u32 != audio.sample_rate && *rate > 0)
-        .map(|rate| format!("→ {}", khz(rate as u32)))
-        .unwrap_or_default();
+        .map(|rate| format!("→ {}", khz(rate as u32)));
+    let output = [converted, output].into_iter().flatten().collect::<Vec<_>>().join(" ");
     let rate = if audio.bitrate > 0 { bitrate(audio.bitrate) } else { String::new() };
     let size = if audio.file_size > 0 { karbon_ui::intl::bytes(audio.file_size as u64) } else { String::new() };
     let bitrate = [&rate, &size].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");

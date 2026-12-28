@@ -3,6 +3,7 @@
 use std::time::Instant;
 use crate::models::app::Status;
 use crate::models::app::SleepTimer;
+use crate::models::player::VolumeWheel;
 use crate::commands::library::library_command;
 use crate::commands::playback::{player_command, queue_command, volume_command};
 use crate::entity::queue::queue_track::QueueTrack;
@@ -65,11 +66,8 @@ impl MusicApp {
         } else {
             self.views.queue_before_shuffle = None;
         }
-        self.data.queue.tracks = tracks.clone();
-        let app = self.backend.app.clone();
-        self.backend.fire(async move {
-            let _ = queue_command::replace_queue_tracks(app.state(), profile, tracks).await;
-        });
+        self.data.queue.tracks = tracks;
+        self.queue_save();
         self.play_index(index);
     }
 
@@ -100,6 +98,7 @@ impl MusicApp {
             .unwrap_or(0) as i32;
         self.data.queue.tracks = tracks.clone();
         self.data.queue.current_index = index;
+        self.queue_touched();
         self.queue_place();
         self.backend.fire(async move {
             let _ = queue_command::replace_queue_tracks(app.state(), profile, tracks).await;
@@ -126,6 +125,7 @@ impl MusicApp {
         }
         self.data.queue.tracks = tracks.clone();
         self.data.queue.current_index = index as i32;
+        self.queue_touched();
         let app = self.backend.app.clone();
         self.backend.fire(async move {
             let _ = queue_command::replace_queue_tracks(app.state(), profile, tracks).await;
@@ -293,10 +293,13 @@ impl MusicApp {
     }
 
     pub(crate) fn seek(&mut self, position: f64) {
-        let position = position.clamp(0., self.data.player.duration.max(0.));
+        // Durée inconnue : rien ne borne le saut, le lecteur s'arrête à la vraie fin.
+        let duration = self.data.player.duration;
+        let position = position.clamp(0., if duration > 0. { duration } else { f64::MAX });
         self.data.player.position = position;
         self.backend.fire(async move { player_command::seek_to(position).await });
         self.media_controls_sync();
+        self.views.lyrics.clicked = None;
     }
 
     /// `playback-ended` : le morceau suivant, selon la répétition.
@@ -324,6 +327,13 @@ impl MusicApp {
     pub(crate) fn set_volume(&mut self, volume: u8) {
         self.data.volume = volume;
         self.backend.fire(async move { volume_command::set_volume(volume).await });
+    }
+
+    /// Molette sur le volume : un cran, ou une part de cran au pavé tactile.
+    pub(crate) fn volume_wheel(&mut self, wheel: VolumeWheel) -> bool {
+        let Some(volume) = self.views.volume_wheel.volume(self.data.volume, wheel) else { return false };
+        self.set_volume(volume);
+        true
     }
 
     /// Sourdine, ou retour au volume d'avant (80 % s'il était déjà nul).

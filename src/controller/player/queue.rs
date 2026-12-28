@@ -1,6 +1,32 @@
+use std::sync::atomic::Ordering;
+
 use crate::app::music_app::MusicApp;
+use crate::models::player::QueueMark;
+use crate::query::queue::queue_state_row::QueueStateRow;
 
 impl MusicApp {
+    /// La file change à l'écran : une relecture de la base déjà demandée est périmée.
+    pub(crate) fn queue_touched(&mut self) {
+        self.views.queue_writes.profile = self.data.profile_id().unwrap_or(0);
+        self.views.queue_writes.turn += 1;
+    }
+
+    /// À prendre avant de relire la file dans la base.
+    pub(crate) fn queue_mark(&self) -> QueueMark {
+        let writes = &self.views.queue_writes;
+        QueueMark { turn: writes.turn, pending: writes.pending.load(Ordering::Acquire) > 0 }
+    }
+
+    /// Pose la file relue ; faux si celle à l'écran, changée entre-temps, est gardée.
+    pub(crate) fn queue_loaded(&mut self, queue: QueueStateRow, mark: QueueMark) -> bool {
+        let writes = &self.views.queue_writes;
+        if writes.profile == queue.profile_id && (mark.pending || writes.turn != mark.turn) {
+            return false;
+        }
+        self.data.queue = queue;
+        true
+    }
+
     pub(crate) fn queue_save(&mut self) {
         for (i, t) in self.data.queue.tracks.iter_mut().enumerate() {
             t.position = i as i32;
@@ -8,8 +34,18 @@ impl MusicApp {
         let all = self.data.queue.tracks.clone();
         let profile = self.data.profile_id().unwrap_or(0);
         let app = self.backend.app.clone();
+        self.queue_touched();
+        let writes = &self.views.queue_writes;
+        let (turn, written, pending) = (writes.turn, writes.written.clone(), writes.pending.clone());
+        pending.fetch_add(1, Ordering::AcqRel);
         self.backend.fire(async move {
-            let _ = crate::commands::playback::queue_command::replace_queue_tracks(app.state(), profile, all).await;
+            // Des écritures rapprochées peuvent arriver dans le désordre : la plus récente reste.
+            let mut written = written.lock().await;
+            if written.get(&profile).is_none_or(|last| *last < turn) {
+                written.insert(profile, turn);
+                let _ = crate::commands::playback::queue_command::replace_queue_tracks(app.state(), profile, all).await;
+            }
+            pending.fetch_sub(1, Ordering::AcqRel);
         });
     }
 
@@ -43,3 +79,6 @@ impl MusicApp {
         true
     }
 }
+
+#[cfg(test)]
+mod tests;

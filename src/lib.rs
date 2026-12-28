@@ -352,9 +352,14 @@ pub fn run() -> karbon_ui::Result<()> {
     single_instance::release();
     crate::core::system::window_geometry::on_exit();
     // Quitter pendant une lecture exclusive, ou dans les 5 s qui suivent :
-    // la carte mise hors service (profil « off ») revient à PipeWire.
+    // la carte mise hors service revient à PipeWire, une fois lâchée par la lecture (#123).
     #[cfg(target_os = "linux")]
-    crate::core::audio_player::output::pipewire_profile::restore_all();
+    {
+        crate::core::radio::live::stop();
+        crate::commands::playback::playback::stop_local();
+        crate::core::audio_player::output::dop_engine::teardown_engine();
+        crate::core::audio_player::output::pipewire_profile::restore_all();
+    }
     result
 }
 

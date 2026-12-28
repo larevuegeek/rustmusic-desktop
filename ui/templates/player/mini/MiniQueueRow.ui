@@ -1,24 +1,12 @@
-<div class="group flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] cursor-pointer transition-[background-color,opacity] hover:bg-(--lc-survol)" class:opacity-60={past} class:hover:opacity-100={past}
-     onclick={Msg::Mini(MiniMsg::Play(row.index))}>
-    {#if past}
-        <div class="w-3.5 shrink-0"></div>
-    {:else}
-        <div class="w-3.5 shrink-0 flex justify-center text-(--lc-mu2) opacity-0 group-hover:opacity-100 cursor-grab" title={t("mini.move")}>
-            <Icon icon="material-symbols-light:drag-indicator" width={16} />
-        </div>
-    {/if}
-    <div class="w-10 h-10 shrink-0 rounded-md overflow-hidden bg-(--lc-survol)">
-        <img class="w-full h-full object-cover" src={cx.resources.cover_small(&row.cover)} alt="">
+{#if past}
+    <div class="group flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] cursor-pointer transition-[background-color,opacity] hover:bg-(--lc-survol) opacity-60 hover:opacity-100" onclick={Msg::Mini(MiniMsg::Play(row.index))}>
+        {@include "MiniQueueRowBody.ui"}
     </div>
-    <div class="min-w-0 flex-1">
-        <div class="truncate text-sm font-semibold text-(--lc-tx)">{row.title}</div>
-        <div class="truncate text-xs text-(--lc-mu)">{row.artist}</div>
+{:else}
+    <div id={row_id(&row.queue_id)} class="group flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] cursor-pointer transition-[background-color,opacity] hover:bg-(--lc-survol)" onclick={Msg::Mini(MiniMsg::Play(row.index))}
+         draggable={(DRAG_QUEUE, drag_key(&row.queue_id))} dropzone={(DRAG_QUEUE, drag_key(&row.queue_id))} ondrop={|e: DropEvent| Msg::Queue(QueueMsg::Drop(e))}
+         onpress={{ let id = row.queue_id.clone(); move |down: bool| if down { Msg::Queue(QueueMsg::Grab(id.clone())) } else { Msg::Noop } }}
+         oncontextmenu={{ let id = row.queue_id.clone(); move |r: ContextMenuRequest| Msg::Queue(QueueMsg::Menu(TrackMenuAt::from_request(&r), id.clone())) }}>
+        {@include "MiniQueueRowBody.ui"}
     </div>
-    {#if let Some(duration) = &row.duration}
-        <div class="font-(--font-mono) text-[11px] tabular-nums text-(--lc-mu) group-hover:hidden">{duration}</div>
-    {/if}
-    <button class="flex items-center justify-center hidden group-hover:flex w-6.5 h-6.5 items-center justify-center rounded-md cursor-pointer text-(--lc-mu) hover:bg-(--lc-survol) hover:text-(--lc-tx)"
-            title={t("mini.remove")} aria-label={t("mini.remove")} onclick={Msg::Mini(MiniMsg::Remove(row.queue_id.clone()))}>
-        <Icon icon="material-symbols-light:close-rounded" width={16} />
-    </button>
-</div>
+{/if}

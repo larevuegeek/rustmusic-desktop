@@ -1,4 +1,5 @@
-<button class="group w-full flex flex-col gap-2.5 min-w-0 text-left cursor-pointer" class:opacity-40={self.selecting() && entry.checked.is_none()} title={entry.name.as_str()} onclick={entry.open.clone()}>
+<button class="group w-full flex flex-col gap-2.5 min-w-0 text-left cursor-pointer" class:opacity-40={self.selecting() && entry.checked.is_none()} title={entry.name.as_str()} onclick={entry.open.clone()}
+        oncontextmenu={{ let (path, name) = (entry.path.clone(), entry.name.clone()); move |r: ContextMenuRequest| Msg::CollOpen(TrackMenuAt::from_request(&r), name.clone(), CollectionSource::Folder(path.clone())) }}>
     <div class="relative w-full aspect-square mt-2">
         {#if let Some(checked) = entry.checked}<div class="absolute left-2 top-2 z-10">{@include "../tracks/TrackSelectionCheck.ui"}</div>{/if}
         {#if !entry.covers.is_empty() && entry.albums > 1}

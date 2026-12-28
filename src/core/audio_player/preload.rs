@@ -14,7 +14,7 @@
 //! déjà parti dans le tampon du système : il reste 10 à 40 ms avant que le DAC
 //! ne manque de données. C'est dans cette fenêtre que la **promotion** a lieu.
 //!
-//! Promouvoir ne copie rien : le `Vec` préchargé **remplace** celui du
+//! Promouvoir ne copie rien : le tampon préchargé **remplace** celui du
 //! FullBuffer (un déplacement, en temps constant) et le curseur repart à zéro.
 //! L'opération se fait sous le verrou en écriture, donc de façon atomique
 //! vis-à-vis du callback audio, qui lit données et curseur sous son propre
@@ -37,13 +37,13 @@ use std::sync::{Arc, Mutex};
 use symphonia::core::audio::GenericAudioBufferRef;
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::MetadataOptions;
-use symphonia::default::get_probe;
+use symphonia::core::formats::FormatReader;
+use symphonia::core::io::MediaSource;
 
+use crate::core::audio_format::open as format;
 use crate::core::audio_player::audio_utils::{adapt_channels, convert_audio_buffer_to_interleaved};
 use crate::core::audio_player::replay_gain;
+use crate::core::audio_player::sample_store::SampleStore;
 use crate::core::audio_resampler::resampler::Resampler;
 
 /// Plafond mémoire du préchargement. Au-delà, on n'enchaîne pas : mieux vaut
@@ -69,7 +69,7 @@ pub struct StreamFormat {
 pub struct PreloadedTrack {
     pub path: PathBuf,
     /// Échantillons f32 interleavés, déjà au format de sortie.
-    pub samples: Vec<f32>,
+    pub samples: SampleStore,
     /// Durée en secondes, pour mettre à jour la barre de progression.
     pub duration_secs: f64,
     /// Tags Replay Gain de CETTE piste ; le gain est calculé à la promotion.
@@ -130,7 +130,7 @@ pub(crate) fn test_ready(path: &str, samples: Vec<f32>) {
     let path = PathBuf::from(path);
     let mut st = lock();
     st.next_path = Some(path.clone());
-    st.ready = Some(PreloadedTrack { path, samples, duration_secs: 1.0, rg: Default::default() });
+    st.ready = Some(PreloadedTrack { path, samples: samples.into(), duration_secs: 1.0, rg: Default::default() });
 }
 
 fn lock() -> std::sync::MutexGuard<'static, PreloadState> {
@@ -196,7 +196,7 @@ pub struct Promotion {
     pub path: PathBuf,
     pub duration_secs: f64,
     /// Échantillons de la piste finie, libérés hors du fil temps réel.
-    pub old_samples: Vec<f32>,
+    pub old_samples: SampleStore,
 }
 
 static PROMOTION: Mutex<Option<Promotion>> = Mutex::new(None);
@@ -204,7 +204,7 @@ static PROMOTION: Mutex<Option<Promotion>> = Mutex::new(None);
 /// Enchaînement depuis le callback audio, quand le curseur atteint la fin de
 /// `buffer`. Jamais bloquant, et sans allocation : un verrou pris ou rien de
 /// prêt, et le fil de contrôle enchaîne lui-même comme avant.
-pub fn promote_from_callback(buffer: &mut Vec<f32>) -> bool {
+pub fn promote_from_callback(buffer: &mut SampleStore) -> bool {
     let Ok(mut promotion) = PROMOTION.try_lock() else {
         return false;
     };
@@ -330,13 +330,13 @@ fn decode_track(
     // Morceau distant : son fichier du cache (attendu s'il arrive encore).
     let opened = crate::core::subsonic::stream::open(path);
     let remote = opened.is_some();
-    let mss = match opened {
+    let source: Box<dyn MediaSource> = match opened {
         Some(result) => {
             let (source, ext) = result.map_err(|e| format!("opening: {e}"))?;
             if let Some(ext) = ext {
                 hint.with_extension(&ext);
             }
-            MediaSourceStream::new(source, Default::default())
+            source
         }
         None => {
             // Piste CUE : le fichier qui la porte.
@@ -345,18 +345,13 @@ fn decode_track(
             if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                 hint.with_extension(ext);
             }
-            MediaSourceStream::new(Box::new(file), Default::default())
+            Box::new(file)
         }
     };
 
-    let mut reader: Box<dyn FormatReader> = get_probe()
-        .probe(
-            &hint,
-            mss,
-            FormatOptions::default(),
-            MetadataOptions::default(),
-        )
-        .map_err(|e| format!("probe: {e}"))?;
+    // Distant : le fichier arrive peut-être encore, son en-tête est pris tel quel.
+    let opened = if remote { format::probe(source, &hint) } else { format::open(source, &hint) };
+    let mut reader: Box<dyn FormatReader> = opened.map_err(|e| format!("probe: {e}"))?;
 
     // Replay Gain : tags lus ici, gain calculé à la promotion (réglages du moment).
     let rg = crate::core::audio_metadata::tag_format::revisions::file_tags(&mut reader.metadata())
@@ -435,7 +430,7 @@ fn decode_track(
         crate::core::audio_player::audio_quality::current_profile(),
     )?;
 
-    let mut samples: Vec<f32> = Vec::with_capacity(estimated_bytes / 4);
+    let mut samples = SampleStore::default();
 
     loop {
         if GENERATION.load(Ordering::Relaxed) != generation
@@ -531,9 +526,10 @@ fn decode_track(
         }
     }
 
-    if samples.is_empty() {
+    if samples.len() == 0 {
         return Ok(None);
     }
+    samples.set_complete(true);
 
     let actual_secs = samples.len() as f64
         / (fmt.output_rate as f64 * fmt.output_channels as f64).max(1.0);

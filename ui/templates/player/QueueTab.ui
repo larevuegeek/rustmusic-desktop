@@ -74,6 +74,7 @@
                 {@const past = false}{@include "QueueRow.ui"}
             {/each}
         </k-virtual-grid>
+        {@include "QueueGrab.ui"}
     {:else if q.now_playing.is_none()}
         <div class="flex h-72 flex-col items-center justify-center text-center mt-12">
             <div class="flex h-20 w-20 items-center justify-center rounded-3xl mb-5 bg-white/6 border border-white/8 text-white/50">

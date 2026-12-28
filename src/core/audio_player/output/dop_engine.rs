@@ -592,7 +592,7 @@ fn dop_decode_loop(
         if seek_bits != u64::MAX {
             seek_position.store(u64::MAX, Ordering::Relaxed);
             let total = f64::from_bits(total_duration.load(Ordering::Relaxed));
-            let secs = f64::from_bits(seek_bits).max(0.0).min(total.max(0.0));
+            let secs = crate::core::audio_player::audio_player::seek_target(f64::from_bits(seek_bits), total);
             if let Ok(actual) = decoder.seek_to_seconds(secs) {
                 encoder.reset();
                 music_frames_played.store((actual * carrier_rate as f64) as usize, Ordering::Relaxed);

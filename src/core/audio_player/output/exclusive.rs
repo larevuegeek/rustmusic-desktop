@@ -57,7 +57,7 @@ where
     use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize};
     use std::sync::{Arc, RwLock};
     let shared = SymphoniaSharedState {
-        full_buffer_data: Arc::new(RwLock::new(Vec::new())),
+        full_buffer_data: Arc::new(RwLock::new(Default::default())),
         full_buffer_cursor: Arc::new(AtomicUsize::new(0)),
         is_full_buffer_ready: Arc::new(AtomicBool::new(false)),
         // 0 : le rendu lit le ring buffer.

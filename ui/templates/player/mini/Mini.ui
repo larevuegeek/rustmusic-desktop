@@ -3,5 +3,6 @@
         {@include "MicroPlayer.ui"}
     {:else}
         {@include "MiniPlayer.ui"}
+        {@include "../QueueMenu.ui"}
     {/if}
 </div>

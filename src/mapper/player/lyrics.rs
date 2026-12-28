@@ -100,9 +100,9 @@ impl MusicApp {
         if self.lyrics_words() { &self.views.lyrics.words } else { &self.views.lyrics.lines }
     }
 
-    /// Position de lecture (ms).
+    /// Instant des paroles (ms) : la position de lecture, au décalage de la sortie près.
     pub fn lyrics_ms(&self) -> f64 {
-        self.data.player.position * 1000.
+        super::lyrics_offset::shown_ms(self.data.player.position * 1000., self.lyrics_offset(), self.views.lyrics.clicked)
     }
 
     /// La dernière ligne commencée.

@@ -11,6 +11,7 @@ use crate::commands::playback::playback;
 use crate::entity::audio::audio_file::AudioFile;
 use crate::helper::error::app_error::ErrorCode;
 use crate::helper::files::reader::read_dir_deep;
+use crate::repository::library::library_track_repository::LibraryTrackRepository;
 use crate::service::podcast::podcast_service;
 use crate::service::external_server::track_service;
 use crate::app::platform::app_state::AppState;
@@ -28,19 +29,27 @@ pub async fn open_file(app: AppHandle, path: String) -> AudioFile {
         return file;
     }
 
-    let path_file: PathBuf = PathBuf::from(path);
+    let path_file: PathBuf = PathBuf::from(&path);
 
     // Épisode de podcast : sa fiche vient de la base, le fichier n'est peut-être pas encore là.
     if let Some(file) = podcast_service::audio_file(pool, &path_file).await {
         return file;
     }
 
-    let result_audio_file: Result<AudioFile, Box<dyn Error>> =
-        AudioAnalyser::analyse_audio_file(&path_file);
+    let result_audio_file = AudioAnalyser::analyse_audio_file(&path_file).map_err(|e| e.to_string());
 
     match result_audio_file {
         Ok(audio_file) => {
             log::debug!("✅ Analyse réussie : {}", audio_file.path);
+            // Durée fausse gardée par un ancien scan : corrigée sans attendre le prochain.
+            let seconds = f64::from(audio_file.duration);
+            if seconds > 0.0 {
+                match LibraryTrackRepository::correct_duration(pool, &path, seconds).await {
+                    Ok(true) => log::info!("⏱  Durée corrigée : {seconds:.0} s pour {path}"),
+                    Ok(false) => {}
+                    Err(e) => log::warn!("⏱  Durée non corrigée pour {path} : {e}"),
+                }
+            }
             audio_file
         }
         Err(e) => {

@@ -22,12 +22,9 @@ pub const MICRO_MAX: i32 = 660;
 pub(crate) const MICRO_SIZE_KEY: &str = "rustmusic:micro-size";
 
 impl MiniMsg {
-    /// Gestionnaire `onwheel` : un cran vers le haut monte le volume de 5, vers le bas le
-    /// baisse ; volume verrouillé (DoP) : l'événement passe.
+    /// Gestionnaire `onwheel` du volume ; verrouillé (DoP) : l'événement passe.
     pub fn wheel(locked: bool, hint: bool) -> impl Fn(karbon_ui::ui::runtime::WheelEvent) -> Option<Msg> + 'static {
-        move |e| {
-            (!locked && e.delta_y != 0.).then_some(Msg::Mini(MiniMsg::Wheel { up: e.delta_y < 0., hint }))
-        }
+        move |e| if locked { None } else { VolumeWheel::from_delta(e.delta_x, e.delta_y).map(|wheel| Msg::Mini(MiniMsg::Wheel { wheel, hint })) }
     }
 }
 

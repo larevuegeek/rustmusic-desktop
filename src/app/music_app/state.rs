@@ -38,7 +38,7 @@ pub struct MusicApp {
     pub viewport: std::cell::Cell<(f32, f32)>,
     /// Dernières variables de thème calculées (thème, contraste, teinte de la pochette,
     /// couleur d'accent).
-    pub(crate) theme_cache: std::cell::RefCell<Option<((bool, bool, u32, u32, Option<u32>), CssVariables)>>,
+    pub(crate) theme_cache: std::cell::RefCell<Option<((bool, bool, u32, u32, Option<u32>, bool), CssVariables)>>,
     pub footer_collapsed: bool,
     pub sidebar_collapsed: bool,
     /// Lecteur réduit à une vignette en bas à gauche (réglage `player_collapsed`).
@@ -93,6 +93,8 @@ pub struct MusicApp {
     /// Aperçu : réglages posés sur ceux lus, sans les enregistrer (« --setting clé=valeur »).
     pub export_settings: Vec<(String, String)>,
     pub export_popup: Option<&'static str>,
+    /// Export : menu d'une ligne (« queue », « folder ») et sa place.
+    pub export_row_menu: Option<(&'static str, (f32, f32))>,
     /// Export : réponses données aux dialogues de fichiers (« --pick backup-import:<chemin> »).
     pub export_picks: Vec<(crate::models::layout::Choice, String)>,
     /// Aperçu du lecteur en mode radio (`--radio live|delayed|connecting`).
@@ -166,6 +168,7 @@ impl MusicApp {
             export_msgs: Vec::new(),
             export_settings: Vec::new(),
             export_popup: None,
+            export_row_menu: None,
             export_picks: Vec::new(),
             export_radio: None,
             export_episode: None,

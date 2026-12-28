@@ -10,8 +10,8 @@
         </div>
 
         <div class="relative overflow-hidden rounded-3xl border px-8 py-10 @3xl:px-12 @3xl:py-12 bg-(--rg-carte) border-(--rg-bd)">
-            <div class="absolute -top-32 -right-20 w-[420px] h-[420px] rounded-full blur-[120px] opacity-25 bg-green-500"></div>
-            <div class="absolute -bottom-40 -left-24 w-80 h-80 rounded-full blur-[120px] opacity-10 bg-sky-500"></div>
+            {#if !self.eco_mode()}<div class="absolute -top-32 -right-20 w-[420px] h-[420px] rounded-full blur-[120px] opacity-25 bg-green-500"></div>{/if}
+            {#if !self.eco_mode()}<div class="absolute -bottom-40 -left-24 w-80 h-80 rounded-full blur-[120px] opacity-10 bg-sky-500"></div>{/if}
             <div class="relative flex flex-col gap-4 max-w-2xl">
                 <div class="flex">
                     <div class="h-7 px-3 flex items-center gap-1.5 rounded-full border text-[11px] font-bold uppercase tracking-[0.12em] bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-gtx)">
@@ -133,7 +133,7 @@
         </div>
 
         <div class="relative overflow-hidden flex flex-wrap items-center gap-5 px-6 py-5 rounded-2xl border bg-(--rg-carte) border-(--rg-bd)">
-            <div class="absolute -top-20 -left-10 w-60 h-60 rounded-full blur-[90px] opacity-10 bg-amber-500"></div>
+            {#if !self.eco_mode()}<div class="absolute -top-20 -left-10 w-60 h-60 rounded-full blur-[90px] opacity-10 bg-amber-500"></div>{/if}
             <div class="relative w-11 h-11 shrink-0 rounded-xl flex items-center justify-center bg-(--rg-creux) text-(--rg-tx)">
                 <Icon icon="simple-icons:github" width={22} />
             </div>

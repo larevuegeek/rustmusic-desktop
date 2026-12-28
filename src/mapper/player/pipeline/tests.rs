@@ -51,6 +51,22 @@ fn a_pcm_track_on_its_native_rate_has_a_source_and_an_output() {
 }
 
 #[test]
+fn a_file_sent_as_wav_says_so() {
+    let mut info = json!({
+        "converted_to": "WAV 24 bit", "source_format": "ALAC", "source_sample_rate": 96_000, "source_bits": 24, "source_channels": 2,
+        "output_sample_rate": 96_000, "output_bits": 24, "output_channels": 2, "device_name": "Ampli",
+    });
+    assert_eq!(chain_mode(&info, 100), "converted");
+    let steps = pipeline_steps(&info, "Ampli".into());
+    assert_eq!((steps.len(), steps[1].value.as_str(), steps[1].tone, steps[1].detail.is_none()), (3, "ALAC → WAV 24 bit", StepTone::Neutral, true));
+    assert!(steps[2].detail.as_deref().is_some_and(|d| d.ends_with("UPnP")));
+    // Fréquence réduite : le signal est recalculé, l'étape le montre.
+    info["output_sample_rate"] = 48_000.into();
+    let steps = pipeline_steps(&info, "Ampli".into());
+    assert!(steps[1].tone == StepTone::Amber && steps[1].detail.as_deref().is_some_and(|d| d.contains('→')));
+}
+
+#[test]
 fn the_summary_shows_the_output_rate_only_when_it_differs() {
     let dsd = json!({ "source_format": "DSD64", "source_sample_rate": 2_822_400, "output_sample_rate": 48_000 });
     let summary = chain_summary(&dsd);

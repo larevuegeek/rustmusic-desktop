@@ -79,6 +79,12 @@ pub struct Views {
     pub stage_display: bool,
     /// Menu « ⋯ » des paroles ouvert (mode de suivi et actions).
     pub lyrics_menu: bool,
+    /// File : titre saisi (`queue_id`), menu d'un titre.
+    pub queue_grab: Option<String>,
+    pub queue_menu: Option<crate::models::player::QueueMenu>,
+    pub queue_writes: crate::models::player::QueueWrites,
+    /// Reste d'un geste de molette sur le volume.
+    pub volume_wheel: crate::models::player::WheelNotches,
     /// Les dossiers d'une bibliothèque.
     pub library_folders: Option<crate::models::library::LibraryFolders>,
     /// La vérification des artistes, en cours ou terminée.

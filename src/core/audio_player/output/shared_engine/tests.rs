@@ -146,7 +146,7 @@ fn track(paused: Arc<AtomicBool>, frames: usize) -> (Track, RenderFn) {
         current_position_frames: Arc::new(AtomicUsize::new(0)),
     };
     let shared = SymphoniaSharedState {
-        full_buffer_data: Arc::new(RwLock::new(data)),
+        full_buffer_data: Arc::new(RwLock::new(data.into())),
         full_buffer_cursor: Arc::new(AtomicUsize::new(0)),
         is_full_buffer_ready: Arc::new(AtomicBool::new(true)),
         current_source: Arc::new(AtomicU8::new(1)),
@@ -195,7 +195,7 @@ fn a_loop_holds_the_next_track_until_it_is_removed() {
     };
     let position = atomics.current_position_frames.clone();
     let shared = SymphoniaSharedState {
-        full_buffer_data: Arc::new(RwLock::new(vec![0.25; 88_200 * 2])),
+        full_buffer_data: Arc::new(RwLock::new(vec![0.25; 88_200 * 2].into())),
         full_buffer_cursor: Arc::default(),
         is_full_buffer_ready: Arc::new(AtomicBool::new(true)),
         current_source: Arc::new(AtomicU8::new(1)),

@@ -168,7 +168,7 @@ fn points_outside_the_track_do_nothing() {
 
 fn shared(data: Vec<f32>) -> SymphoniaSharedState {
     SymphoniaSharedState {
-        full_buffer_data: Arc::new(RwLock::new(data)),
+        full_buffer_data: Arc::new(RwLock::new(data.into())),
         full_buffer_cursor: Arc::default(),
         is_full_buffer_ready: Arc::default(),
         current_source: Arc::new(AtomicU8::new(0)),

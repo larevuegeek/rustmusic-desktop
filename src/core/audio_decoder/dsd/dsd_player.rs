@@ -111,9 +111,7 @@ where
                 l.set_ended(false);
             }
             let total_dur = f64::from_bits(total_duration.load(Ordering::Relaxed));
-            let seek_seconds = f64::from_bits(seek_bits)
-                .max(0.0)
-                .min(total_dur.max(0.0));
+            let seek_seconds = crate::core::audio_player::audio_player::seek_target(f64::from_bits(seek_bits), total_dur);
 
             match decoder.seek_to_seconds(seek_seconds) {
                 Ok(actual_seconds) => {

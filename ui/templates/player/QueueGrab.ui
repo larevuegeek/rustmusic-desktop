@@ -1,0 +1,3 @@
+{#if let Some(grab) = self.queue_grab_outside()}
+    <div id={row_id(grab)} class="absolute w-0 h-0" aria-hidden="true" tabindex="-1" onclick={Msg::Noop} draggable={(DRAG_QUEUE, drag_key(grab))}></div>
+{/if}

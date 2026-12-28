@@ -110,20 +110,25 @@ impl MusicApp {
     }
 
     /// `queueState.addTrack` : juste après le morceau en cours.
-    pub(crate) fn queue_add_next(&mut self, mut q: crate::entity::queue::queue_track::QueueTrack) {
-        q.queue_id = uuid::Uuid::new_v4().to_string();
-        let file = &mut self.data.queue.tracks;
-        let current_item = self.data.player.path.as_deref().and_then(|p| file.iter().position(|x| x.path == p));
-        let rank = current_item.map_or(file.len(), |i| i + 1);
-        file.insert(rank, q);
-        for (i, t) in file.iter_mut().enumerate() {
-            t.position = i as i32;
-        }
-        let all = file.clone();
+    pub(crate) fn queue_add_next(&mut self, q: crate::entity::queue::queue_track::QueueTrack) {
+        self.queue_insert_next(vec![q]);
+    }
+
+    /// Ces titres, dans cet ordre, juste après le morceau en cours.
+    pub(crate) fn queue_insert_next(&mut self, mut added: Vec<crate::entity::queue::queue_track::QueueTrack>) {
         let profile = self.data.profile_id().unwrap_or(0);
-        let app = self.backend.app.clone();
-        self.backend.fire(async move {
-            let _ = crate::commands::playback::queue_command::replace_queue_tracks(app.state(), profile, all).await;
+        for q in &mut added {
+            q.queue_id = uuid::Uuid::new_v4().to_string();
+            q.profile_id = profile;
+        }
+        let queue = &mut self.data.queue;
+        // Le titre en cours par son rang, le même morceau peut être deux fois dans la file.
+        let current = self.data.player.path.as_deref().and_then(|path| {
+            let at = usize::try_from(queue.current_index).ok().filter(|i| queue.tracks.get(*i).is_some_and(|x| x.path == path));
+            at.or_else(|| queue.tracks.iter().position(|x| x.path == path))
         });
+        let rank = current.map_or(queue.tracks.len(), |i| i + 1);
+        queue.tracks.splice(rank..rank, added);
+        self.queue_save();
     }
 }

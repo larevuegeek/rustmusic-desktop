@@ -2,7 +2,7 @@
 <div class="relative flex-1 min-w-0 flex flex-col items-center px-12 pt-[min(72px,7vh)]">
     <div class="relative w-full max-w-180 flex-1 min-h-0 flex flex-col items-center justify-center">
         <div class="relative shrink-0 pointer-events-auto">
-            <div class="absolute -inset-20 rounded-full bg-(--lc-glow) opacity-45 blur-[90px]" aria-hidden="true"></div>
+            {#if !self.eco_mode()}<div class="absolute -inset-20 rounded-full bg-(--lc-glow) opacity-45 blur-[90px]" aria-hidden="true"></div>{/if}
             {#if vm.details.cover_path.is_some()}
                 <button class="relative block w-[min(360px,40vh)] h-[min(360px,40vh)] rounded-[18px] overflow-hidden cursor-pointer shadow-[0_30px_60px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/6"
                         aria-label={t("tags.cover")} onclick={Msg::CoverZoom(true)}>
@@ -120,12 +120,12 @@
         <div class="relative mt-4.5 flex items-center gap-2.5 pointer-events-auto">
             {#if muted}
                 <button class="w-8 h-8 flex items-center justify-center rounded-full cursor-pointer transition-colors text-red-400/85 hover:bg-(--lc-survol)"
-                        onclick={Msg::Mute} aria-label={t("player.unmute")} title={t("player.unmute")}>
+                        onclick={Msg::Mute} onwheel={volume_wheel(self.mini_dop())} aria-label={t("player.unmute")} title={t("player.unmute")}>
                     <Icon icon="material-symbols-light:no-sound-outline-rounded" width={22} />
                 </button>
             {:else}
                 <button class="w-8 h-8 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                        onclick={Msg::Mute} aria-label={t("player.mute")} title={t("player.mute")}>
+                        onclick={Msg::Mute} onwheel={volume_wheel(self.mini_dop())} aria-label={t("player.mute")} title={t("player.mute")}>
                     <Icon icon={self.volume_icon()} width={22} />
                 </button>
             {/if}

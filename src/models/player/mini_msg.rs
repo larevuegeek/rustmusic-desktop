@@ -21,9 +21,9 @@ pub enum MiniMsg {
     /// Bulle du volume : ouvrir ou fermer, sourdine.
     VolumeMenu(bool),
     Mute,
-    /// Molette (sur le volume du mini et du micro-lecteur) : ±5 ; `hint` affiche le niveau sur
+    /// Molette (sur le volume du mini et du micro-lecteur) ; `hint` affiche le niveau sur
     /// la pochette du micro le temps d'un tour de molette.
-    Wheel { up: bool, hint: bool },
+    Wheel { wheel: VolumeWheel, hint: bool },
     /// Fin de l'indication du niveau (900 ms après le dernier cran ; numéro du tour).
     HintEnd(u32),
 }

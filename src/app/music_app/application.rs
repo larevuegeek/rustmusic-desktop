@@ -178,7 +178,10 @@ use crate::mapper::tags::plural as src_plural;
 use crate::mapper::layout::layout_batch::failures_label as batch_failures_label;
 use crate::mapper::layout::layout_batch::file_name as batch_file_name;
 use crate::mapper::player::lyrics::lyrics_fallback;
-use crate::models::player::LyricsStatus;
+use crate::mapper::player::lyrics_offset::{OFFSET_MAX, OFFSET_STEP};
+use crate::mapper::player::queue_order::{drag_key, row_id, DRAG_QUEUE};
+use crate::mapper::player::volume_wheel::volume_wheel;
+use crate::models::player::{LyricsOffsetMsg, LyricsStatus};
 use crate::models::player::{LyricsPrintMsg, PrintSize};
 use crate::models::player::MiniMsg;
 use crate::models::player::MiniTab;
@@ -186,6 +189,7 @@ use crate::controller::player::track_loop::PLAYER_LOOP;
 use crate::mapper::player::track_loop::LOOP_STEP;
 use crate::models::player::{LoopEdge, LoopMsg};
 use crate::models::player::PlayingLink;
+use crate::models::player::{QueueMsg, QueueShift};
 use crate::models::player::StepTone;
 use crate::mapper::radios::variant_label as radio_variant_label;
 use crate::mapper::podcasts::{speed_label as podcast_speed_label, SPEEDS as PODCAST_SPEEDS, SPEED_STEP as PODCAST_SPEED_STEP};
@@ -315,6 +319,9 @@ impl Application for MusicApp {
                 self.lyrics_preview(mini, case);
                 self.settle(std::time::Duration::from_secs(10));
             }
+            if let Some((kind, at)) = self.export_row_menu.take() {
+                self.row_menu_preview(kind, at);
+            }
             if let Some(query) = self.export_search.take() {
                 self.update(Msg::Search(query));
                 self.settle(std::time::Duration::from_secs(10));
@@ -364,7 +371,7 @@ impl Application for MusicApp {
         // Variantes du thème (voir assets/css/theme-modes.css) ; l'état de référence (sombre,
         // contraste élevé) garde les valeurs de `:root` compilées.
         let accent = super::accent::custom(self.data.setting("accent_color")).is_some();
-        let variables = (!(dark && contrast) || accent).then(|| self.theme_variables(assets, &vm, dark, contrast));
+        let variables = (!(dark && contrast) || accent || self.eco_mode()).then(|| self.theme_variables(assets, &vm, dark, contrast));
         let cx = TemplateContext::new(assets, "rustmusic");
         let cx = match &variables {
             Some(variables) => cx.with_variables(variables),

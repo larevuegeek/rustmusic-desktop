@@ -25,6 +25,7 @@ pub fn export(
     music.export_toast = value("--open").as_deref() == Some("error-toast");
     music.export_lyrics = value("--open").and_then(|o| match o.as_str() {
         "lyrics-words" => Some((false, "")),
+        "lyrics-words:more" => Some((false, "more")),
         "lyrics-words:mini" => Some((true, "")),
         "lyrics-words:file" => Some((false, "file")),
         "lyrics-hidden" => Some((false, "hidden")),
@@ -154,6 +155,10 @@ pub fn export(
         match o.as_str() {
             "micro-player" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Micro)),
             "mini-player:queue" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Tab(MiniTab::Queue))),
+            "mini-player:queue-menu" => {
+                music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Tab(MiniTab::Queue)));
+                music.export_row_menu = Some(("queue", (90., 420.)));
+            }
             "mini-player:lyrics" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Tab(MiniTab::Lyrics))),
             "mini-player:volume" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::VolumeMenu(true))),
             _ => {}
@@ -222,6 +227,15 @@ pub fn export(
     // Paroles : ouvertes par un message, qui lance aussi leur chargement.
     if value("--open").as_deref() == Some("lyrics") {
         music.export_msgs.push(crate::models::app::Msg::Menu(crate::models::app::Menu::Lyrics));
+    }
+    // Menu d'un titre à venir (« --open queue-menu »), d'un dossier (« --open folder-menu »).
+    if value("--open").as_deref() == Some("queue-menu") {
+        music.export_msgs.push(crate::models::app::Msg::Menu(crate::models::app::Menu::File));
+        let width = value("--size").and_then(|s| s.split('x').next()?.parse::<f32>().ok()).unwrap_or(1280.);
+        music.export_row_menu = Some(("queue", (width - 420., 420.)));
+    }
+    if value("--open").as_deref() == Some("folder-menu") {
+        music.export_row_menu = Some(("folder", (420., 330.)));
     }
     // Impression des paroles (« --open lyrics-print[:small|large|karaoke][:center][:2] »).
     if let Some(rest) = value("--open").and_then(|o| o.strip_prefix("lyrics-print").map(String::from)) {
@@ -520,6 +534,13 @@ pub fn export(
             "intermediate_pcm_rate": 88_200, "dsd_filter_taps": 2048, "dsd_decimation": 32,
             "output_sample_rate": 48_000, "output_channels": 2, "device_name": "Haut-parleurs (Realtek(R) Audio)",
             "resampler_active": true, "quality_profile": "high", "backend": "CPAL shared", "bit_perfect": false,
+        }));
+    }
+    // ALAC envoyé en WAV à un lecteur réseau (« --open pipeline-wav[:menu] »).
+    if value("--open").is_some_and(|o| o.starts_with("pipeline-wav")) {
+        music.data.player.pipeline = Some(serde_json::json!({
+            "converted_to": "WAV 24 bit", "source_format": "ALAC", "source_sample_rate": 96_000, "source_bits": 24, "source_channels": 2,
+            "output_sample_rate": 96_000, "output_bits": 24, "output_channels": 2, "device_name": "Marantz NR1200",
         }));
     }
     // Image d'une page agrandie (« --open image-zoom:<chemin>[:round] »).

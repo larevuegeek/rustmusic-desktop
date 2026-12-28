@@ -115,14 +115,9 @@ impl MusicApp {
     pub(crate) fn enqueue(&mut self, added: Vec<crate::entity::queue::queue_track::QueueTrack>) {
         let profile = self.data.profile_id().unwrap_or(0);
         self.data.queue.tracks.extend(added);
-        for (i, t) in self.data.queue.tracks.iter_mut().enumerate() {
+        for t in self.data.queue.tracks.iter_mut() {
             t.profile_id = profile;
-            t.position = i as i32;
         }
-        let all = self.data.queue.tracks.clone();
-        let app = self.backend.app.clone();
-        self.backend.fire(async move {
-            let _ = crate::commands::playback::queue_command::replace_queue_tracks(app.state(), profile, all).await;
-        });
+        self.queue_save();
     }
 }

@@ -12,7 +12,7 @@
         {/if}
         {#if let Some(sv) = &self.stats_view()}
             <div class="relative overflow-hidden flex flex-wrap items-end gap-x-12 gap-y-8 px-8 py-9 rounded-3xl border bg-(--rg-carte) border-(--rg-bd)">
-                <div class="absolute -top-36 -left-24 w-[460px] h-[460px] rounded-full blur-[130px] opacity-20" style:background_color={sv.color}></div>
+                {#if !self.eco_mode()}<div class="absolute -top-36 -left-24 w-[460px] h-[460px] rounded-full blur-[130px] opacity-20" style:background_color={sv.color}></div>{/if}
                 <div class="relative min-w-0 flex-[1_1_360px] flex flex-col gap-2">
                     <div class="text-[11px] font-bold uppercase tracking-[0.14em] text-(--rg-mu)">{sv.kicker}</div>
                     <div class="flex flex-wrap items-baseline gap-x-3">

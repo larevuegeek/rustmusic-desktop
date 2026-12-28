@@ -147,10 +147,7 @@ impl MusicApp {
         match msg {
             CollectionMenuMsg::PlayAll => self.play_collection(m.source),
             CollectionMenuMsg::PlayNext => self.collection_with_tracks(m.source, move |me, tracks_list| {
-                // Insérés un à un après le morceau en cours : le dernier ajouté passe en premier.
-                for q in crate::controller::tracks::track_rows::to_queue(profile, &tracks_list).into_iter().rev() {
-                    me.queue_add_next(q);
-                }
+                me.queue_insert_next(crate::controller::tracks::track_rows::to_queue(profile, &tracks_list));
                 me.toast(ToastKind::Success, t("notify.added_next"), Some(count(tracks_list.len(), "notify.next_one", "notify.next_n")));
                 true
             }),

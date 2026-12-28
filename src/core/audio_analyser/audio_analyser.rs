@@ -10,13 +10,11 @@ use base64::engine::general_purpose;
 use base64::Engine;
 use symphonia::core::codecs::audio::{well_known as codec_ids, AudioCodecId};
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::formats::FormatReader;
 use symphonia::core::meta::{
-    MetadataOptions, MetadataRevision, StandardTag, StandardVisualKey, Visual,
+    MetadataRevision, StandardTag, StandardVisualKey, Visual,
 };
 use symphonia::core::units::Timestamp;
-use symphonia::default::get_probe;
 
 pub struct AudioAnalyser;
 
@@ -97,18 +95,11 @@ impl AudioAnalyser {
         let file_size: u64 = file.metadata()?.len();
         let source: Box<File> = Box::new(file);
 
-        //Enveloppe le fichier dans un flux média lisible par Symphonia (buffering, seeking, etc.).
-        let mss: MediaSourceStream = MediaSourceStream::new(source, Default::default());
-
-        //Options pour l’analyse du conteneur (format) et des métadonnées. Valeurs par défaut
-        let format_opts: FormatOptions = Default::default();
-        let metadata_opts: MetadataOptions = Default::default();
-
         //Sonde qui permet à symphonia de récupérer le format du fichier audio.
         //0.6 : probe() retourne directement le FormatReader ; les métadonnées
         //lues pendant le probe sont disponibles sur le reader lui-même.
-        let mut format: Box<dyn FormatReader> =
-            get_probe().probe(&hint, mss, format_opts, metadata_opts)?;
+        //Longueur rétablie quand l'en-tête l'omet ou se trompe.
+        let mut format: Box<dyn FormatReader> = crate::core::audio_format::open::open(source, &hint)?;
         // Récupérer les infos de la première piste audio trouvé dans le fichier (qui possède un SampleRate)
         let (track_id, codec_params, track_duration, track_time_base, track_num_frames) = {
             let track = format

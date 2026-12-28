@@ -7,11 +7,13 @@ use karbon_ui::intl::{self, t};
 use serde_json::Value;
 
 /// Mode de la chaîne : DSD natif (DoP), DSD converti en PCM, rééchantillonnée,
-/// bit-perfect (volume à 100 %), exclusive, ou partagée.
+/// bit-perfect (volume à 100 %), exclusive, convertie pour un lecteur réseau, ou partagée.
 pub(crate) fn chain_mode(info: &Value, volume: u8) -> &'static str {
     let backend = info.get("backend").and_then(Value::as_str).unwrap_or("");
     let flag = |key: &str| info.get(key).and_then(Value::as_bool).unwrap_or(false);
-    if backend.ends_with("DoP") {
+    if info.get("converted_to").is_some() {
+        "converted"
+    } else if backend.ends_with("DoP") {
         "dop"
     } else if info.get("intermediate_pcm_rate").is_some_and(|v| !v.is_null()) {
         "dsd"
@@ -114,6 +116,19 @@ pub(crate) fn pipeline_steps(info: &Value, device: String) -> Vec<PipelineStep> 
             tone: StepTone::Amber,
         });
     }
+    let converted = info.get("converted_to").and_then(Value::as_str);
+    if let Some(format) = converted {
+        // Sans perte, sauf fréquence ou profondeur réduites pour tenir dans ce que lit l'appareil.
+        let reduced = output_rate < source_rate || number("output_bits").is_some_and(|bits| bits < source_bits.min(24));
+        steps.push(PipelineStep {
+            icon: "material-symbols:swap-horiz-rounded",
+            title: t("pipeline.conversion"),
+            value: format!("{} → {format}", text("source_format")),
+            detail: (output_rate != source_rate).then(|| format!("{} → {}", readable_rate(source_rate), readable_rate(output_rate))),
+            mono: true,
+            tone: if reduced { StepTone::Amber } else { StepTone::Neutral },
+        });
+    }
     if dop {
         steps.push(PipelineStep {
             icon: "material-symbols:swap-horiz-rounded",
@@ -135,7 +150,9 @@ pub(crate) fn pipeline_steps(info: &Value, device: String) -> Vec<PipelineStep> 
         });
     }
     // « WASAPI DoP » → « WASAPI · DoP (DSD natif) ».
-    let engine = if dop {
+    let engine = if converted.is_some() {
+        "UPnP".to_string()
+    } else if dop {
         format!("{} · {}", backend.trim_end_matches(" DoP"), t("pipeline.dop_backend"))
     } else if backend.is_empty() {
         "CPAL shared".to_string()

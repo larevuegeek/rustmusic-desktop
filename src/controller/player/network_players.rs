@@ -76,6 +76,9 @@ impl MusicApp {
     pub(crate) fn network_family_toggled(&mut self, kind: &'static str, on: bool) {
         let playing_there = self.data.network.selected.as_ref().is_some_and(|d| d.kind == kind);
         let resume = if !on && playing_there { self.resume_point() } else { None };
+        if !on && playing_there {
+            self.data.player.pipeline = None;
+        }
         self.backend.call(
             async move {
                 let _ = if kind == "airplay" {

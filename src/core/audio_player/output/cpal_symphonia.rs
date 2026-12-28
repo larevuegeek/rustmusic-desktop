@@ -18,6 +18,7 @@ use ringbuf::traits::Consumer;
 
 use super::traits::{AudioOutput, AudioOutputError};
 use super::types::{AudioBackend, PlaybackAtomics, SymphoniaSharedState};
+use crate::core::audio_player::sample_store::Samples;
 
 /// Backend CPAL pour la lecture Symphonia (LiveDecode + FullBuffer + seek).
 pub struct CpalSymphoniaOutput {
@@ -169,12 +170,14 @@ impl<C: Consumer<Item = f32>> SourceReader<C> {
                 let cursor: usize = shared.full_buffer_cursor.load(Ordering::Relaxed);
                 let channels = shared.output_channels.max(1) as usize;
                 if cursor >= fb.len()
+                    && fb.is_complete()
                     && !shared.loops.holds(fb.len() / channels)
                     && crate::core::audio_player::preload::promote_from_callback(&mut fb)
                 {
                     let n = fb.len().min(output.len() - samples_read);
-                    output[samples_read..samples_read + n].copy_from_slice(&fb[..n]);
+                    fb.copy_to(0, &mut output[samples_read..samples_read + n]);
                     shared.full_buffer_cursor.store(n, Ordering::Release);
+                    shared.loops.next_track();
                     samples_read += n;
                     if !shared.seek_flush.load(Ordering::Relaxed) {
                         self.current_position_frames.store(n / channels, Ordering::Relaxed);

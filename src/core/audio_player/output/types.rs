@@ -8,6 +8,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize};
 use std::sync::{Arc, RwLock};
 
+use crate::core::audio_player::sample_store::SampleStore;
 use crate::core::audio_player::track_loop::TrackLoop;
 
 // ============================================================================
@@ -37,21 +38,21 @@ pub struct PlaybackAtomics {
 // La voie Symphonia gère deux modes :
 //   - **LiveDecode** (source=0) : le décodeur pousse dans le RingBuffer, le
 //     backend audio le consomme.
-//   - **FullBuffer** (source=1) : le fichier est décodé entièrement en RAM,
-//     le backend audio lit dans un Vec<f32> indexé par un curseur.
+//   - **FullBuffer** (source=1) : le fichier est décodé en RAM (entier, ou une
+//     fenêtre d'un long morceau), le backend audio y lit à un curseur.
 //
 // Le seek coordonne les deux via `seek_flush` + `pending_seek_frames`.
 
-/// Wrapper du Vec<f32> du FullBuffer. RwLock pour permettre la croissance
+/// Le morceau décodé du FullBuffer. RwLock pour permettre la croissance
 /// pendant le pre-fill (write occasionnel) et la lecture concurrente (read
 /// fréquent par le backend audio).
-pub type FullBufferData = Arc<RwLock<Vec<f32>>>;
+pub type FullBufferData = Arc<RwLock<SampleStore>>;
 
 /// État spécifique à la voie Symphonia. À passer au backend output qui doit
 /// gérer le seek_flush et le switch LiveDecode ↔ FullBuffer.
 #[derive(Clone)]
 pub struct SymphoniaSharedState {
-    /// Vec<f32> contenant l'audio en mode FullBuffer (Minimal profile).
+    /// L'audio décodé, en mode FullBuffer.
     pub full_buffer_data: FullBufferData,
     /// Curseur de lecture dans `full_buffer_data` (en samples, pas en frames).
     pub full_buffer_cursor: Arc<AtomicUsize>,

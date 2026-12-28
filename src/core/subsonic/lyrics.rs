@@ -30,10 +30,11 @@ fn parse_structured(resp: &Value) -> Option<ServerLyrics> {
     if pick["synced"].as_bool() != Some(true) {
         return Some(ServerLyrics { plain, synced: None });
     }
+    // OpenSubsonic : un décalage positif fait paraître les paroles plus tôt.
     let offset = pick["offset"].as_i64().unwrap_or(0);
     let synced = lines
         .iter()
-        .map(|l| format!("{}{}", lrc_time(l["start"].as_i64().unwrap_or(0) + offset), l["value"].as_str().unwrap_or("")))
+        .map(|l| format!("{}{}", lrc_time(l["start"].as_i64().unwrap_or(0) - offset), l["value"].as_str().unwrap_or("")))
         .collect::<Vec<_>>()
         .join("\n");
     Some(ServerLyrics { plain: None, synced: Some(synced) })
@@ -71,7 +72,7 @@ mod tests {
             { "synced": true, "offset": -100, "line": [{ "start": 1100, "value": "Premier" }, { "start": 65_430, "value": "Second" }] }
         ] } });
         let l = parse_structured(&resp).unwrap();
-        assert_eq!(l.synced.as_deref(), Some("[00:01.00]Premier\n[01:05.33]Second"));
+        assert_eq!(l.synced.as_deref(), Some("[00:01.20]Premier\n[01:05.53]Second"));
         assert_eq!(l.plain, None);
     }
 

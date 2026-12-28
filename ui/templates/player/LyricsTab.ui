@@ -26,7 +26,7 @@
                 {#if ly.saving || ly.refreshing}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={16} /></div>{:else}<Icon icon="material-symbols:more-horiz" width={18} />{/if}
             </button>
             {#if self.views.lyrics_menu}
-                <k-popover anchor="lyrics.more" placement="bottom-end" offset="6" aria-label={t("lyrics.more")} onclose={Msg::LyricsMenu(false)} class="rg-menu w-64">
+                <k-popover anchor="lyrics.more" placement="bottom-end" offset="6" aria-label={t("lyrics.more")} onclose={Msg::LyricsMenu(false)} class="rg-menu w-72">
                     {#if !ly.words.is_empty()}
                         {@const words = self.lyrics_words()}
                         <div class="px-1.5 pt-1.5 pb-2 flex flex-col gap-2">
@@ -45,6 +45,7 @@
                         </div>
                         <div class="h-px mx-2 mb-1 bg-(--rg-bd) dark:bg-white/8"></div>
                     {/if}
+                    {#if self.lyrics_timed()}{@include "LyricsOffset.ui"}{/if}
                     {#if ly.savable}
                         <MenuItem icon="lucide:save" onclick={Msg::LyricsSave}>{t("lyrics.save")}</MenuItem>
                     {/if}
@@ -68,7 +69,7 @@
         <div class="flex flex-col items-center justify-center h-full text-center">
             <div class="relative mb-4">
                 <div class="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center text-white"><div class="flex animate-spin"><Icon icon="lucide:loader-2" width={20} /></div></div>
-                <div class="absolute inset-0 rounded-full bg-emerald-500/30 blur-xl animate-pulse"></div>
+                {#if !self.eco_mode()}<div class="absolute inset-0 rounded-full bg-emerald-500/30 blur-xl animate-pulse"></div>{/if}
             </div>
             <p class="m-0 text-sm text-white/80 font-medium mb-1">{t("lyrics.searching")}</p>
             <p class="m-0 text-xs text-white/40">{t("lyrics.searching_desc")}</p>
@@ -100,7 +101,7 @@
                     <div class="rg-parole w-full px-2 py-3 rounded-lg cursor-pointer text-5xl leading-[1.1] font-black tracking-tight origin-left scroll-mt-[140px] transition-[color,transform,background-color] duration-500 ease-out hover:bg-white/5"
                          class:rg-parole-active={active == Some(i)} class:rg-parole-passee={active.is_some_and(|a| i < a)}
                          style:scroll_into_view={active == Some(i)}
-                         onclick={Msg::Seek(line.at / 1000.)}>{#if words && active == Some(i) && !line.words.is_empty()}<div>{#each line.words as (j, w) (j)}{#if w.end <= ms}<span class="text-white">{w.text}</span>{:else if w.at <= ms}<span class="text-accent-400">{w.text}</span>{:else}<span class="text-white/55">{w.text}</span>{/if}{/each}</div>{:else}<div>{if line.text.is_empty() { "♪".to_string() } else { line.text.clone() }}</div>{/if}{#each line.translation as (j, tr) (j)}<div class="mt-1.5 text-2xl leading-[1.2] font-semibold tracking-normal opacity-60">{tr}</div>{/each}</div>
+                         onclick={Msg::LyricsSeek(line.at)}>{#if words && active == Some(i) && !line.words.is_empty()}<div>{#each line.words as (j, w) (j)}{#if w.end <= ms}<span class="text-white">{w.text}</span>{:else if w.at <= ms}<span class="text-accent-400">{w.text}</span>{:else}<span class="text-white/55">{w.text}</span>{/if}{/each}</div>{:else}<div>{if line.text.is_empty() { "♪".to_string() } else { line.text.clone() }}</div>{/if}{#each line.translation as (j, tr) (j)}<div class="mt-1.5 text-2xl leading-[1.2] font-semibold tracking-normal opacity-60">{tr}</div>{/each}</div>
                 {/each}
                 <div class="h-[55vh] shrink-0"></div>
             </div>

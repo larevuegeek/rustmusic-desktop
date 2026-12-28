@@ -10,9 +10,7 @@ use std::sync::Mutex;
 
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::MetadataOptions;
+use symphonia::core::formats::FormatReader;
 
 use crate::core::audio_decoder::dsd::dff_decoder::DffDecoder;
 use crate::core::audio_decoder::dsd::dsd_container::DsdContainerReader;
@@ -95,9 +93,7 @@ pub(super) fn open(audio: &Path, passage: &Passage) -> Result<PassageReader, Str
         hint.with_extension(ext);
     }
     let file = File::open(audio).map_err(|e| format!("opening: {e}"))?;
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
-    let inner = symphonia::default::get_probe()
-        .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+    let inner = crate::core::audio_format::open::open(Box::new(file), &hint)
         .map_err(|_| ErrorCode::PlayerUnsupportedFormat.legacy().to_string())?;
     PassageReader::open(inner, passage).map_err(|e| format!("cue: {e}"))
 }
@@ -206,7 +202,8 @@ fn dsf_header(rate: u32, channels: u8, samples: u64, data_len: u64) -> Vec<u8> {
     h
 }
 
-fn header(rate: u32, channels: u16, bytes: u16, data_len: u32) -> [u8; HEADER as usize] {
+/// En-tête d'un WAV PCM.
+pub(crate) fn header(rate: u32, channels: u16, bytes: u16, data_len: u32) -> [u8; HEADER as usize] {
     let frame = channels * bytes;
     let mut h = [0u8; HEADER as usize];
     h[0..4].copy_from_slice(b"RIFF");

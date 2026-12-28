@@ -8,6 +8,7 @@ pub mod audio_player {
     pub mod pipeline_info;
     pub mod preload;
     pub mod replay_gain;
+    pub mod sample_store;
     pub mod startup_timer;
     pub mod time_stretch;
     pub mod track_loop;
@@ -17,6 +18,12 @@ pub mod audio_player {
     pub mod audio_output_wasapi;
     // Backends de sortie audio abstraits derrière le trait `AudioOutput`.
     pub mod output;
+}
+
+pub mod audio_format {
+    pub mod length;
+    pub mod open;
+    pub mod patched_source;
 }
 
 pub mod audio_analyser {
@@ -162,10 +169,13 @@ pub mod network_player {
     pub mod control;
     pub mod didl;
     pub mod discovery;
+    pub mod formats;
     pub mod interfaces;
     pub mod media;
+    mod pcm_source;
     pub mod session;
     pub mod sonos;
+    pub mod wav_stream;
 }
 /// Télécommande d'ampli (Onkyo/Pioneer/Integra, Denon/Marantz, Yamaha) : pilotage par le réseau.
 pub mod amp_remote {
@@ -247,6 +257,7 @@ pub mod system {
     pub mod media_controls;
     pub mod program;
     pub mod remount;
+    pub mod eco_mode;
     pub mod render_mode;
     pub mod sandbox;
     pub mod sleep;

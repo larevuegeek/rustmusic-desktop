@@ -94,6 +94,8 @@ pub enum Msg {
     Seek(f64),
     SeekBy(f64),
     Volume(f64),
+    /// Molette sur le volume.
+    VolumeWheel(crate::models::player::VolumeWheel),
     /// Préampli du Replay Gain : pendant le glissement, puis au relâchement.
     Preamp(f64),
     /// Fenêtre (`Popin`) : fermer, ou confirmer son action.
@@ -131,6 +133,8 @@ pub enum Msg {
     QueueClear,
     QueueRemove(String),
     QueueRange(std::ops::Range<usize>),
+    /// Réordonner les titres à venir.
+    Queue(crate::models::player::QueueMsg),
     /// Titres précédents : plier ou déplier, titres à bâtir ; défilement de la file.
     QueuePast,
     QueuePastRange(std::ops::Range<usize>),
@@ -164,6 +168,9 @@ pub enum Msg {
     /// Paroles : écrire à côté du morceau, suivre les mots (`true`) ou les lignes.
     LyricsSave,
     LyricsWords(bool),
+    /// Paroles : aller à une ligne (ms), décalage pour la sortie qui joue.
+    LyricsSeek(f64),
+    LyricsOffset(crate::models::player::LyricsOffsetMsg),
     /// Paroles : texte brut dans le dossier Téléchargements, fenêtre d'impression.
     LyricsDownload,
     LyricsPrint(crate::models::player::LyricsPrintMsg),

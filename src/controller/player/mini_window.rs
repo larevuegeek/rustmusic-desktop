@@ -16,8 +16,8 @@ use karbon_ui::storage;
 mod tests;
 
 /// Plancher du mode normal (comme `ui::run`) et taille de départ quand la taille gardée
-/// n'est pas fiable.
-pub const NORMAL_MIN: (i32, i32) = (1100, 760);
+/// n'est pas fiable. Le plancher tient sur un portable de 1366 × 768 et sur 1024 × 600.
+pub const NORMAL_MIN: (i32, i32) = (1024, 560);
 
 pub(crate) const NORMAL_SIZE: (i32, i32) = (1280, 900);
 
@@ -100,8 +100,7 @@ impl MusicApp {
             MiniMsg::Play(index) => return self.handle(Msg::PlayQueue(index)),
             MiniMsg::VolumeMenu(open) => self.views.mini.volume_open = open,
             MiniMsg::Mute => return self.handle(Msg::Mute),
-            MiniMsg::Wheel { up, hint } => {
-                let target = (i32::from(self.data.volume) + if up { 5 } else { -5 }).clamp(0, 100);
+            MiniMsg::Wheel { wheel, hint } => {
                 if hint {
                     let m = &mut self.views.mini;
                     m.volume_hint = true;
@@ -112,7 +111,7 @@ impl MusicApp {
                         move |me, ()| me.mini_update(MiniMsg::HintEnd(turn)),
                     );
                 }
-                return self.handle(Msg::Volume(f64::from(target))) || hint;
+                return self.handle(Msg::VolumeWheel(wheel)) || hint;
             }
             MiniMsg::HintEnd(turn) => {
                 let m = &mut self.views.mini;
@@ -188,8 +187,8 @@ impl MusicApp {
             WindowChange::Resizable(true),
             WindowChange::MinSize(Some(NORMAL_MIN)),
         ];
-        let reliable =
-            saved.filter(|s| s.geometry.2 >= NORMAL_MIN.0 && s.geometry.3 >= NORMAL_MIN.1);
+        // Plus large que tout mini-lecteur : une taille sous le plancher vient d'un petit écran.
+        let reliable = saved.filter(|s| s.geometry.2 > MICRO_MAX);
         match reliable {
             Some(Saved {
                 geometry: (x, y, width, height),
@@ -274,6 +273,7 @@ impl MusicApp {
 
     /// Anime la hauteur vers celle du panneau ouvert ou replié.
     pub(crate) fn mini_expand(&mut self, open: bool) {
+        let eco = self.eco_mode();
         let m = &mut self.views.mini;
         let to = if open {
             COLLAPSED_H + PANEL_H
@@ -284,7 +284,9 @@ impl MusicApp {
             m.height = to;
             return;
         }
-        m.anim = Some((m.height, to, Instant::now()));
+        // Mode économe : la hauteur change d'un coup.
+        let start = if eco { Instant::now().checked_sub(ANIM) } else { None };
+        m.anim = Some((m.height, to, start.unwrap_or_else(Instant::now)));
         self.mini_anim_step();
     }
 

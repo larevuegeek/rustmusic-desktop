@@ -2,6 +2,7 @@ use crate::models::player::*;
 use crate::app::music_app::MusicApp;
 use crate::helper::lrc::parse_lrc;
 use crate::helper::lyricsfile::parse_lyricsfile;
+use crate::mapper::player::lyrics_offset::{seek_target, OFFSETS_KEY};
 use crate::models::app::Menu;
 use crate::models::layout::ToastKind;
 use crate::commands::tags::lyrics_command;
@@ -173,6 +174,7 @@ impl MusicApp {
                 self.views.lyrics.words_online = true;
             }
             "hidden" => self.views.lyrics = LyricsState { path: self.views.lyrics.path.take(), status: LyricsStatus::Empty, plain_hidden: true, ..Default::default() },
+            "more" => self.views.lyrics_menu = true,
             _ => {}
         }
         self.data.player.position = 13.5;
@@ -182,6 +184,27 @@ impl MusicApp {
         } else {
             self.menu = Some(Menu::Lyrics);
         }
+    }
+
+    /// Va au début d'une ligne cliquée (`at` en ms).
+    pub(crate) fn lyrics_seek(&mut self, at: f64) {
+        self.seek(seek_target(at, self.lyrics_offset()) / 1000.);
+        self.views.lyrics.clicked = Some(at);
+    }
+
+    /// Décalage des paroles pour la sortie qui joue ; enregistré au relâchement.
+    pub(crate) fn lyrics_offset_update(&mut self, message: LyricsOffsetMsg) -> bool {
+        match message {
+            LyricsOffsetMsg::Slide(ms) => {
+                let all = self.lyrics_offsets_with(ms);
+                self.data.settings.insert(OFFSETS_KEY.into(), all);
+            }
+            LyricsOffsetMsg::Set(ms) => {
+                let all = self.lyrics_offsets_with(ms);
+                self.set_setting(OFFSETS_KEY, all);
+            }
+        }
+        true
     }
 
     /// Écrit les paroles LRCLIB à côté du morceau ; `quiet` (enregistrement automatique) :
