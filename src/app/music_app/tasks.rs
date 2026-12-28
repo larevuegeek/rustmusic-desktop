@@ -101,7 +101,7 @@ pub(crate) fn reveal(path: &str) {
     #[cfg(all(unix, not(target_os = "macos")))]
     let result = {
         let dir = std::path::Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
-        std::process::Command::new("xdg-open").arg(dir).spawn()
+        crate::core::system::external::command("xdg-open").arg(dir).spawn()
     };
     if let Err(e) = result {
         log::warn!("Afficher dans le dossier ({path}) : {e}");

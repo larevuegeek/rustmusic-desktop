@@ -13,6 +13,10 @@
   réglages Son. Quitter pendant une lecture exclusive arrête la lecture avant de rendre la carte.
   Une carte restée sans sortie est réparée au lancement et après chaque lecture exclusive. Merci à
   @AJPoulter.
+- **Linux, AppImage : « Afficher dans le dossier » n'ouvrait rien** (#134) : les programmes ouverts par
+  RustMusic (gestionnaire de fichiers, navigateur, outils PipeWire) recevaient les bibliothèques de
+  l'AppImage et plantaient sur un système plus récent, comme Ubuntu 26.04. Ils démarrent maintenant
+  avec l'environnement du système. Merci à @CosmewGH.
 - **Morceaux de plusieurs heures** (#132) : quand un fichier n'annonce pas sa durée ou en annonce
   une fausse (MP3 ou Ogg mis bout à bout, MP3 sans index, FLAC et WAV enregistrés en direct), elle
   est retrouvée en quelques lectures. Le temps s'affiche, le morceau n'est plus coupé et la barre

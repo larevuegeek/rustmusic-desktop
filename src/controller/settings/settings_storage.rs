@@ -126,7 +126,7 @@ impl MusicApp {
             }
             StorageTask::OpenData => {
                 let dir = crate::app::platform::paths::app_data_dir();
-                if let Err(e) = std::process::Command::new(if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
+                if let Err(e) = crate::core::system::external::command(if cfg!(target_os = "windows") { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
                     .arg(&dir)
                     .spawn()
                 {

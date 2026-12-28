@@ -6,12 +6,13 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+
+use crate::core::system::external::command;
 
 const PROFILE_OFF: &str = "off";
 /// La sonde, le rendu et les pistes suivantes réutilisent la prise pendant ce délai.
@@ -298,7 +299,7 @@ fn read_cards() -> Result<Vec<(u32, Card)>, String> {
 }
 
 fn read_objects() -> Result<Vec<Value>, String> {
-    let output = Command::new("pw-dump").output().map_err(|e| format!("pw-dump: {e}"))?;
+    let output = command("pw-dump").output().map_err(|e| format!("pw-dump: {e}"))?;
     if !output.status.success() {
         return Err(format!("pw-dump: {}", output.status));
     }
@@ -342,7 +343,7 @@ fn number(value: &Value) -> Option<u32> {
 /// Carte et périphérique ALSA de la sortie PipeWire qui porte ce nom. Le nom vient
 /// souvent de la base USB (« Fiio E10 ») et pas de la carte (« DigiHug USB Audio »).
 pub fn alsa_pcm_for(name: &str) -> Option<(u32, u32)> {
-    let output = Command::new("pw-dump").output().ok()?;
+    let output = command("pw-dump").output().ok()?;
     if !output.status.success() {
         return None;
     }
@@ -376,7 +377,7 @@ fn apply_profile(card: &Card, profile: &str) -> Result<(), String> {
         .find(|p| p.name == profile)
         .map(|p| p.index)
         .ok_or_else(|| format!("profile \"{profile}\" unknown to {}", card.device))?;
-    let output = Command::new("pw-cli")
+    let output = command("pw-cli")
         .args([
             "set-param",
             &card.id.to_string(),

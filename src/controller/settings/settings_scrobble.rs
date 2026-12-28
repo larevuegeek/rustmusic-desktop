@@ -23,7 +23,7 @@ pub fn open_url(url: &str) {
     #[cfg(target_os = "macos")]
     let r = std::process::Command::new("open").arg(url).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let r = std::process::Command::new("xdg-open").arg(url).spawn();
+    let r = crate::core::system::external::command("xdg-open").arg(url).spawn();
     if let Err(e) = r {
         log::warn!("Ouvrir {url} : {e}");
     }

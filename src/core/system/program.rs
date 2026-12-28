@@ -26,7 +26,7 @@ fn replaced(path: PathBuf, exists: impl Fn(&Path) -> bool) -> PathBuf {
 /// Ouvre une nouvelle instance ; un échec est écrit dans le journal.
 pub fn relaunch() {
     let started = path().and_then(|program| {
-        std::process::Command::new(&program).spawn().map_err(|e| format!("{}: {e}", program.display()))
+        super::external::command(&program).spawn().map_err(|e| format!("{}: {e}", program.display()))
     });
     if let Err(e) = started {
         log::error!("Relance de RustMusic impossible, à rouvrir à la main : {e}");
