@@ -12,6 +12,14 @@
                             title={t("folders_view.play_folder")} onclick={Msg::Folders(FoldersMsg::PlayFolder)}>
                         <div class="text-(--rg-g)"><Icon icon="material-symbols:play-arrow-rounded" width={18} /></div><div class="@max-7xl:hidden">{t("folders_view.play_folder")}</div>
                     </button>
+                    <button class="w-9 h-9 flex items-center justify-center rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx) shrink-0"
+                            title={t("track_view.play_next")} aria-label={t("track_view.play_next")} onclick={Msg::Folders(FoldersMsg::PlayNext)}>
+                        <Icon icon="lucide:list-start" width={18} />
+                    </button>
+                    <button class="w-9 h-9 flex items-center justify-center rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx) shrink-0"
+                            title={t("menu.enqueue_all")} aria-label={t("menu.enqueue_all")} onclick={Msg::Folders(FoldersMsg::Enqueue)}>
+                        <Icon icon="lucide:list-end" width={18} />
+                    </button>
                     {#if !page.is_remote}
                     <button class="w-9 h-9 flex items-center justify-center rounded-[10px] border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors bg-(--rg-carte) border-(--rg-bd) text-(--rg-tx2) hover:border-(--rg-bd2) hover:text-(--rg-tx) shrink-0"
                             title={t("workshop.fix_tags")} aria-label={t("workshop.fix_tags")} onclick={Msg::Folders(FoldersMsg::EditTags)}>

@@ -156,6 +156,7 @@ impl MusicApp {
         );
         let app = self.backend.app.clone();
         let radios_on = self.data.flag("radios");
+        let mark = self.queue_mark();
         self.backend.call(
             async move {
                 let queue = queue_command::get_queue(app.state(), profile).await;
@@ -170,18 +171,21 @@ impl MusicApp {
                 }
                 (queue, radios, recent)
             },
-            |me, (queue, radios, recent)| {
+            move |me, (queue, radios, recent)| {
                 if let Some(r) = radios {
                     me.data.radios = r;
                 }
                 match queue {
                     Ok(q) => {
-                        me.data.queue = q;
+                        // Musique lancée pendant la relecture : sa file reste.
+                        let loaded = me.queue_loaded(q, mark);
                         let launching = std::mem::take(&mut me.launch_play_pending);
-                        if launching {
+                        if launching && loaded {
                             me.radio_restore(&recent);
                         }
-                        me.restore_current_track();
+                        if loaded {
+                            me.restore_current_track();
+                        }
                         if launching {
                             me.run_launch_commands();
                         }

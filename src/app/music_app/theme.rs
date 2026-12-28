@@ -12,7 +12,8 @@ impl MusicApp {
     pub(crate) fn theme_variables(&self, assets: &Assets, vm: &ViewModel, dark: bool, contrast: bool) -> CssVariables {
         let (h, s) = cover_hue(assets, vm);
         let accent = super::accent::custom(self.data.setting("accent_color"));
-        let key = (dark, contrast, h.to_bits(), s.to_bits(), accent);
+        let eco = self.eco_mode();
+        let key = (dark, contrast, h.to_bits(), s.to_bits(), accent, eco);
         let mut cache = self.theme_cache.borrow_mut();
         if let Some((k, variables)) = cache.as_ref() {
             if *k == key {
@@ -70,6 +71,12 @@ impl MusicApp {
         if let Some(rgb) = accent {
             for (name, color) in super::accent::variables(rgb, dark) {
                 set(name.as_str(), color);
+            }
+        }
+        // Mode économe : les flous de Tailwind (`blur-*`, `backdrop-blur-*`) tombent à zéro.
+        if eco {
+            for name in ["--blur-xs", "--blur-sm", "--blur-md", "--blur-lg", "--blur-xl", "--blur-2xl", "--blur-3xl"] {
+                v.set(name, VariableValue::Length(Length::Px(0.)));
             }
         }
         *cache = Some((key, v.clone()));

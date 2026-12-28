@@ -80,6 +80,7 @@ impl MusicApp {
             SettingsMsg::BackupReplace => return self.backup_replace(),
             SettingsMsg::BackupConfirm => return self.backup_confirm(),
             m @ (SettingsMsg::AmpSearch | SettingsMsg::AmpSelect(_)) => return self.settings_remote_update(m),
+            SettingsMsg::AirplayForget => return self.airplay_forget(),
             m @ (SettingsMsg::DlnaToggle | SettingsMsg::DlnaName(_) | SettingsMsg::DlnaPort(_) | SettingsMsg::DlnaSave) => {
                 return self.settings_network_update(m);
             }

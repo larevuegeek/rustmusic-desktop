@@ -15,6 +15,16 @@ pub(crate) const WINDOW_ICON: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFES
 #[cfg(not(target_os = "macos"))]
 pub(crate) const WINDOW_ICON: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/icons/128x128@2x.png"));
 
+/// Mode économe enregistré : la fenêtre s'ouvre sans animation.
+fn eco_mode_at_boot(pool: &sqlx::SqlitePool) -> bool {
+    use crate::core::system::eco_mode;
+    use crate::repository::settings::settings_repository::SettingsRepository;
+    let read = |key| crate::app::platform::runtime::block_on(SettingsRepository::get(pool, key)).ok().flatten();
+    let on = eco_mode::wanted(read(eco_mode::KEY).as_deref(), read(eco_mode::LEGACY_KEY).as_deref());
+    eco_mode::set_boot(on);
+    on
+}
+
 /// Ouvre la fenêtre principale et rend la main à sa fermeture.
 pub fn run(app: AppHandle, events: Receiver<Event>) -> karbon_ui::Result<()> {
     // Langue par défaut (traductions et formats de `karbon_ui::intl`) jusqu'aux réglages.
@@ -61,6 +71,7 @@ pub fn run(app: AppHandle, events: Receiver<Event>) -> karbon_ui::Result<()> {
     }
     let options = WindowOptions {
         renderer: if chosen { options.renderer } else { renderer },
+        reduced_motion: options.reduced_motion || eco_mode_at_boot(&pool),
         ..options
     };
     let mut options = WindowOptions {

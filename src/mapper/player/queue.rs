@@ -42,7 +42,7 @@ pub fn following_index(current: i32, len: usize, repeat_mode: &str) -> Option<us
 }
 
 /// Rang du premier titre après le morceau en cours.
-fn next_index(queue: &QueueStateRow) -> usize {
+pub(crate) fn next_index(queue: &QueueStateRow) -> usize {
     usize::try_from(queue.current_index + 1).unwrap_or(0)
 }
 

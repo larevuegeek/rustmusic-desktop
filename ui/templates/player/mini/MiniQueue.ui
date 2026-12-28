@@ -52,6 +52,7 @@
                 {@const past = false}{@include "MiniQueueRow.ui"}
             {/each}
             </k-virtual-grid>
+            {@include "../QueueGrab.ui"}
         {/if}
     </div>
     {/each}

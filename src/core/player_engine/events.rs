@@ -105,13 +105,17 @@ impl Engine {
             state.output_id.clone()
         };
         // AirPlay : titre, artiste et pochette sur l'écran de l'appareil.
+        let mut airplay = "AirPlay";
         if let Some(target) = self.airplay_target() {
+            airplay = super::airplay::api_name(&target);
+            // AirPlay 2 refusé, AirPlay 1 a pris le relais : le journal dit pourquoi.
+            super::airplay::log_report(&target);
             super::airplay::show(target, &path, status.position_seconds);
         }
         let Some(facts) = ChainFacts::from_status(&status) else { return };
         let profile = quality_profile(self.settings().profile).name();
         let heard = status.path.clone().unwrap_or(path);
-        let api = if self.airplay_name().is_some() { "AirPlay".to_string() } else { api_name(&facts, output_id.as_deref()) };
+        let api = if self.airplay_name().is_some() { airplay.to_string() } else { api_name(&facts, output_id.as_deref()) };
         let info = PipelineInfo::new(&facts, &heard, &device, profile, &api);
         self.emit("playback-pipeline", info);
     }

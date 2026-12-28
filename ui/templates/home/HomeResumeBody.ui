@@ -1,9 +1,11 @@
+    {#if !self.eco_mode()}
     <div class="hero-fond absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
         <div class="w-full h-full scale-125">
             <img class="w-full h-full object-cover opacity-80 dark:hidden blur-[60px] saturate-[2.4]" src={cx.resources.cover_opt(&f.cover_path)} alt="">
             <img class="w-full h-full object-cover opacity-80 hidden dark:block blur-[60px] saturate-[1.4]" src={cx.resources.cover_opt(&f.cover_path)} alt="">
         </div>
     </div>
+    {/if}
     <div class="hero-voile absolute inset-0 pointer-events-none" aria-hidden="true"></div>
 
     <button class="group relative w-full aspect-square rounded-xl overflow-hidden bg-white/5 cursor-pointer

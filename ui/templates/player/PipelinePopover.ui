@@ -10,7 +10,7 @@
                 <div class="absolute inset-x-0 top-0 h-28 pointer-events-none bg-linear-to-b from-sky-500/16 to-transparent"></div>
             {:else if pv.mode == "dop"}
                 <div class="absolute inset-x-0 top-0 h-28 pointer-events-none bg-linear-to-b from-violet-500/18 to-transparent"></div>
-            {:else if pv.mode == "shared"}
+            {:else if pv.mode == "shared" || pv.mode == "converted"}
                 <div class="absolute inset-x-0 top-0 h-28 pointer-events-none bg-linear-to-b from-white/6 to-transparent"></div>
             {:else}
                 <div class="absolute inset-x-0 top-0 h-28 pointer-events-none bg-linear-to-b from-amber-500/16 to-transparent"></div>
@@ -26,7 +26,7 @@
                     <div class="h-6 px-2.5 flex items-center gap-1.5 rounded-full border text-[11px] font-semibold whitespace-nowrap bg-sky-500/12 border-sky-600/25 text-sky-800 dark:border-sky-400/25 dark:text-sky-300"><div class="w-1.5 h-1.5 rounded-full bg-current shadow-[0_0_8px_currentColor]"></div><div>{pv.label}</div></div>
                 {:else if pv.mode == "dop"}
                     <div class="h-6 px-2.5 flex items-center gap-1.5 rounded-full border text-[11px] font-semibold whitespace-nowrap bg-violet-500/12 border-violet-600/25 text-violet-800 dark:border-violet-400/30 dark:text-violet-300"><div class="w-1.5 h-1.5 rounded-full bg-current shadow-[0_0_8px_currentColor]"></div><div>{pv.label}</div></div>
-                {:else if pv.mode == "shared"}
+                {:else if pv.mode == "shared" || pv.mode == "converted"}
                     <div class="h-6 px-2.5 flex items-center gap-1.5 rounded-full border text-[11px] font-semibold whitespace-nowrap bg-(--lc-survol) border-(--lc-trait) text-(--lc-tx2)"><div class="w-1.5 h-1.5 rounded-full bg-current"></div><div>{pv.label}</div></div>
                 {:else}
                     <div class="h-6 px-2.5 flex items-center gap-1.5 rounded-full border text-[11px] font-semibold whitespace-nowrap bg-amber-500/14 border-amber-600/30 text-amber-800 dark:border-amber-400/25 dark:text-amber-300"><div class="w-1.5 h-1.5 rounded-full bg-current shadow-[0_0_8px_currentColor]"></div><div>{pv.label}</div></div>

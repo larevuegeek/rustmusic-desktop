@@ -4,6 +4,7 @@ use crate::app::music_app::MusicApp;
 use karbon_ui::ui::prelude::Color;
 use crate::helper::color::hex;
 use karbon_ui::intl::t;
+use crate::core::system::eco_mode;
 use crate::mapper::settings::segments;
 use crate::mapper::settings::set_msg;
 use crate::mapper::settings::toggle_msg;
@@ -263,6 +264,32 @@ impl MusicApp {
             Control::Select("interface_zoom", self.zoom_percent().to_string(), ZOOMS.iter().map(|z| (z.to_string(), format!("{z} %"))).collect()),
         );
 
+        // Mode économe : devant les réglages de fond et d'animation, qui gardent leur valeur.
+        let eco = self.eco_mode();
+        let (light, reason) = light_effects();
+        let advised = (*light && !eco).then(|| t("settings.eco_mode_advised").replace("{reason}", reason.as_deref().unwrap_or("")));
+        let eco_row = OptionRow::new(
+            eco_mode::KEY,
+            t("settings.eco_mode"),
+            [Some(t("settings.eco_mode_desc")), advised].into_iter().flatten().collect::<Vec<_>>().join(" "),
+            Control::Toggle(set_msg(eco_mode::KEY, if eco { "false" } else { "true" }), eco),
+        );
+        let eco_restart = (eco != eco_mode::boot()).then(|| {
+            OptionRow::new(
+                "eco_restart",
+                t("settings.restart_now_title"),
+                t(if eco { "settings.eco_mode_restart_on" } else { "settings.eco_mode_restart_off" }),
+                Control::Buttons(vec![Ghost::new("ph:arrow-clockwise-bold", t("settings.restart_now"), Msg::Restart)]),
+            )
+        });
+        let under_eco = |mut row: OptionRow| {
+            if eco {
+                row.disabled = true;
+                row.desc = t("settings.eco_mode_overrides");
+            }
+            row
+        };
+
         // ─── Barre latérale ───
         let open_it = s("show_open_buttons") == "true";
         let playlists = self.visible("show_sidebar_playlists");
@@ -486,28 +513,6 @@ impl MusicApp {
         );
 
         // ─── Options expert ───
-        let effects = s("visual_effects");
-        let effects = if effects == "full" || effects == "light" { effects } else { "auto".into() };
-        let (light, reason) = light_effects();
-        let auto_txt = if *light {
-            t("settings.visual_effects_auto_light").replace("{reason}", reason.as_deref().unwrap_or(""))
-        } else {
-            t("settings.visual_effects_auto_full")
-        };
-        let effects_row = OptionRow::new(
-            "visual_effects",
-            t("settings.visual_effects"),
-            format!("{} {}", t("settings.visual_effects_desc"), auto_txt),
-            Control::Segmented(
-                segments(
-                    "visual_effects",
-                    &effects,
-                    &[("auto", t("settings.visual_effects_auto")), ("full", t("settings.visual_effects_full")), ("light", t("settings.visual_effects_light"))],
-                ),
-                false,
-            ),
-        );
-
         // Mode de rendu : appliqué au prochain démarrage.
         let render = s(crate::core::system::render_mode::KEY);
         let render_mode = crate::core::system::render_mode::RenderMode::parse_or_auto(Some(&render));
@@ -545,7 +550,6 @@ impl MusicApp {
         if pending {
             expert.push(self.keep(restart_row, "relancer redémarrer"));
         }
-        expert.push(self.keep(effects_row, "effets flou fondu lent performance vieux pc vm"));
 
         vec![
             self.option_group(
@@ -557,6 +561,8 @@ impl MusicApp {
                     self.keep(theme_cards, &theme_words),
                     self.keep(accent_row, "accent couleur color"),
                     self.keep(contrast_row, "contrast"),
+                    self.keep(eco_row, "effets visuels flou fondu animation lent performance vieux pc vm eco econome leger light slow"),
+                    eco_restart.and_then(|row| self.keep(row, "relancer redémarrer eco")),
                     if zoom_supported() { self.keep(zoom_row, "zoom taille size echelle scale agrandir") } else { None },
                     self.toggle_row("show_help_bubbles", t("settings.help_bubbles"), t("settings.help_bubbles_desc"), "aide help glossary dac dsd"),
                 ],
@@ -599,7 +605,7 @@ impl MusicApp {
                 Some(t("settings.player_group")),
                 Some(t("settings.player_group_hint")),
                 Some("settings.player_group"),
-                vec![self.keep(artists_row, "artistes artists album"), self.keep(pane_row, "en cours now playing file queue paroles lyrics flou blur"), self.keep(backdrop_row, "en cours now playing fond pochette cover flou blur transparence"), self.keep(motion_row, "en cours now playing animation volets fondu fade motion")],
+                vec![self.keep(artists_row, "artistes artists album"), self.keep(pane_row, "en cours now playing file queue paroles lyrics flou blur"), self.keep(under_eco(backdrop_row), "en cours now playing fond pochette cover flou blur transparence"), self.keep(under_eco(motion_row), "en cours now playing animation volets fondu fade motion")],
             ),
             self.option_group("mini", Some(t("settings.mini_group")), Some(t("settings.mini_group_hint")), Some("settings.mini_group"), vec![self.keep(mini_row, "mini volume")]),
             self.option_group(

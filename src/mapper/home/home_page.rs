@@ -333,6 +333,7 @@ impl ViewModel {
             network: [
                 data.flag("network_players"),
                 data.flag("airplay"),
+                data.airplay2(),
                 data.flag("dlna_enabled"),
             ],
             open_buttons: data.flag("show_open_buttons"),

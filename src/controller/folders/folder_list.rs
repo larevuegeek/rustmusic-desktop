@@ -3,6 +3,9 @@
 use crate::models::folders::*;
 use crate::app::music_app::MusicApp;
 use crate::commands::library::library_command;
+use crate::controller::library::collection_menu::count;
+use crate::models::layout::ToastKind;
+use karbon_ui::intl::t;
 
 impl MusicApp {
     pub(crate) fn folders_open(&mut self) {
@@ -99,27 +102,29 @@ impl MusicApp {
                 return true;
             }
             FoldersMsg::PlayFile(_) | FoldersMsg::PlayFolder if self.views.folders.is_some() => {
-                let files: Vec<_> = self.views.folders.as_ref().map(|p| p.entries.iter().filter(|e| !e.is_dir).cloned().collect()).unwrap_or_default();
-                let profile = self.data.profile_id().unwrap_or(0);
-                let queue: Vec<_> = files
-                    .iter()
-                    .map(|e| crate::entity::queue::queue_track::QueueTrack {
-                        queue_id: String::new(),
-                        profile_id: profile,
-                        path: e.path.clone(),
-                        title: e.title.clone().unwrap_or_else(|| e.name.clone()),
-                        artist: e.artist.clone(),
-                        duration: e.duration,
-                        cover: e.thumbnail_path.clone(),
-                        position: 0,
-                    })
-                    .collect();
+                let queue = crate::controller::tracks::track_rows::to_queue(self.data.profile_id().unwrap_or(0), &self.folder_tracks());
                 let start = match &msg {
                     FoldersMsg::PlayFile(p) => p.clone(),
                     _ => queue.first().map(|q| q.path.clone()).unwrap_or_default(),
                 };
                 if !queue.is_empty() {
                     self.play_list(queue, &start);
+                }
+                return true;
+            }
+            FoldersMsg::PlayNext | FoldersMsg::Enqueue => {
+                let tracks = self.folder_tracks();
+                let n = tracks.len();
+                if n == 0 {
+                    return false;
+                }
+                if msg == FoldersMsg::PlayNext {
+                    let profile = self.data.profile_id().unwrap_or(0);
+                    self.queue_insert_next(crate::controller::tracks::track_rows::to_queue(profile, &tracks));
+                    self.toast(ToastKind::Success, t("notify.added_next"), Some(count(n, "notify.next_one", "notify.next_n")));
+                } else {
+                    self.enqueue_views(&tracks);
+                    self.toast(ToastKind::Success, t("notify.queued"), Some(count(n, "notify.queued_one", "notify.queued_n")));
                 }
                 return true;
             }

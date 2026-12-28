@@ -139,10 +139,17 @@ pub(crate) fn network_devices(data: &Data) -> Vec<DeviceView> {
 pub(crate) fn network_outputs(data: &Data) -> (Vec<Output>, Option<usize>) {
     let devices = network_devices(data);
     let selected = data.network.selected.as_ref().and_then(|s| devices.iter().position(|d| d.id == s.id));
+    // La génération vraiment utilisée n'est connue qu'une fois la lecture partie.
+    let airplay2 = data.player.pipeline.as_ref().is_some_and(|p| p["api"] == "AirPlay 2");
     let outputs = devices
         .iter()
-        .map(|d| {
-            let brand = if d.kind == "airplay" { "AirPlay" } else { d.manufacturer.as_str() };
+        .enumerate()
+        .map(|(i, d)| {
+            let brand = match d.kind {
+                "airplay" if airplay2 && selected == Some(i) => "AirPlay 2",
+                "airplay" => "AirPlay",
+                _ => d.manufacturer.as_str(),
+            };
             let detail = [brand, d.model.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
             Output {
                 name: d.id.clone(),

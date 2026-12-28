@@ -2,7 +2,7 @@
     <div class="min-h-full flex flex-col items-center justify-center py-16 px-6">
         <div class="flex flex-col items-center max-w-sm w-full">
             <div class="relative w-32 h-32 mb-8">
-                <div class="absolute inset-2 rounded-full bg-emerald-500/15 blur-xl animate-pulse" aria-hidden="true"></div>
+                {#if !self.eco_mode()}<div class="absolute inset-2 rounded-full bg-emerald-500/15 blur-xl animate-pulse" aria-hidden="true"></div>{/if}
                 <div class="relative w-32 h-32"><ProgressRing percent={p.percent} size={128.} /></div>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
                     {#if p.listing}

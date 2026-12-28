@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use karbon_audio::output::airplay::AirplayDevice;
 use karbon_audio::player::{DsdOutput, KeepOutput, MultichannelDsd, PlayerOptions, QualityProfile, ReplayGainMode, ReplayGainSettings};
 
+use super::airplay::AirplayChoice;
 use super::audio_quality::AudioQualityProfile;
 use super::replay_gain::ReplayGainMode as AppReplayGain;
 
@@ -29,7 +29,7 @@ pub struct EngineSettings {
     pub preamp_db: f32,
     pub gapless: bool,
     /// Appareil AirPlay choisi comme sortie ; `None` : la carte son.
-    pub airplay: Option<AirplayDevice>,
+    pub airplay: Option<AirplayChoice>,
 }
 
 impl Default for EngineSettings {
@@ -59,7 +59,7 @@ pub struct OutputKey {
     release_on_pause: bool,
     profile: AudioQualityProfile,
     multichannel_dsd: MultichannelDsd,
-    airplay: Option<AirplayDevice>,
+    airplay: Option<AirplayChoice>,
 }
 
 impl EngineSettings {

@@ -1,5 +1,6 @@
 <div class="group/vol relative w-full h-5 flex items-center"
-     style:--volume={volume} title={vm.volume_label.as_str()}>
+     style:--volume={volume} onwheel={volume_wheel(self.mini_dop())}
+     title={if self.mini_dop() {t("player.volume_dop_locked")} else {vm.volume_label.clone()}}>
     <div class="relative w-full h-1.25 group-hover/vol:h-1.5 rounded-full bg-(--lc-rail) transition-[height] duration-150">
         {#if muted}
             <div class="absolute inset-y-0 left-0 rounded-full bg-red-500/60 w-[calc((100%-12px)*var(--volume,0.8)+6px)]"></div>

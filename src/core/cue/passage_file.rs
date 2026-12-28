@@ -244,7 +244,8 @@ fn dsf_header(rate: u32, channels: u8, samples: u64, data_len: u64) -> Vec<u8> {
     h
 }
 
-fn header(rate: u32, channels: u16, bytes: u16, data_len: u32) -> [u8; HEADER as usize] {
+/// En-tête d'un WAV PCM.
+pub(crate) fn header(rate: u32, channels: u16, bytes: u16, data_len: u32) -> [u8; HEADER as usize] {
     let frame = channels * bytes;
     let mut h = [0u8; HEADER as usize];
     h[0..4].copy_from_slice(b"RIFF");

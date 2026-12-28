@@ -112,7 +112,7 @@ impl PipelineInfo {
 }
 
 /// « FLAC », « DSD64 », « WAV »…
-fn format_label(codec: Option<AudioCodec>, decoded: AudioSpec, path: &Path) -> String {
+pub(crate) fn format_label(codec: Option<AudioCodec>, decoded: AudioSpec, path: &Path) -> String {
     if decoded.format == SampleFormat::Dsd {
         let label = crate::helper::audio::dsd_label(decoded.sample_rate);
         return if codec == Some(AudioCodec::Dst) { label.replace("DSD", "DST") } else { label };
@@ -148,7 +148,7 @@ fn format_label(codec: Option<AudioCodec>, decoded: AudioSpec, path: &Path) -> S
 }
 
 /// Profondeur du fichier ; les formats avec perte n'en ont pas.
-fn source_bits(codec: Option<AudioCodec>, decoded: AudioSpec) -> u32 {
+pub(crate) fn source_bits(codec: Option<AudioCodec>, decoded: AudioSpec) -> u32 {
     let lossless = matches!(
         codec,
         Some(AudioCodec::Flac | AudioCodec::Alac | AudioCodec::Pcm | AudioCodec::Ape | AudioCodec::WavPack | AudioCodec::Tta | AudioCodec::Wma | AudioCodec::Dts) | None

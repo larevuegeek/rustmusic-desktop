@@ -210,12 +210,18 @@ impl MusicApp {
 
     /// Derrière le panneau « En cours » : la pochette floutée (#93), sinon l'interface en transparence.
     pub fn stage_on_cover(&self) -> bool {
-        self.data.setting("now_playing_backdrop") == Some("cover")
+        self.data.setting("now_playing_backdrop") == Some("cover") && !self.eco_mode()
     }
 
     /// Lecteur en grand : les volets apparaissent en fondu au lieu de glisser.
     pub fn stage_fade(&self) -> bool {
-        self.data.setting("now_playing_motion") == Some("fade")
+        self.data.setting("now_playing_motion") == Some("fade") || self.eco_mode()
+    }
+
+    /// Mode économe : ni flou, ni animation, ni décor ; les réglages concernés sont gardés.
+    pub fn eco_mode(&self) -> bool {
+        use crate::core::system::eco_mode;
+        eco_mode::wanted(self.data.setting(eco_mode::KEY), self.data.setting(eco_mode::LEGACY_KEY))
     }
 
     /// Les onglets de bibliothèque sont dans la barre latérale (seuls ou avec ceux du haut).
@@ -263,3 +269,6 @@ impl MusicApp {
         .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

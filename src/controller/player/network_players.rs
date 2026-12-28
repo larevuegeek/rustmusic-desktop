@@ -3,8 +3,9 @@
 
 use karbon_ui::intl::t;
 use crate::app::music_app::*;
-use crate::commands::network::network_player_command;
+use crate::commands::network::{airplay_pairing_command, network_player_command};
 use crate::commands::playback::{player_command, volume_command};
+use crate::helper::error::app_error::ErrorCode;
 use crate::models::app::Status;
 use crate::models::layout::ToastKind;
 
@@ -40,9 +41,20 @@ impl MusicApp {
     /// périphérique `local_device` s'il est choisi en même temps).
     pub(crate) fn network_choose(&mut self, id: Option<String>, local_device: Option<String>) {
         self.menu = None;
-        if self.data.network.selected.as_ref().map(|d| d.id.as_str()) == id.as_deref() {
+        let same = self.data.network.selected.as_ref().map(|d| d.id.as_str()) == id.as_deref();
+        if same && !id.as_deref().is_some_and(network_player_command::network_player_can_change) {
             return;
         }
+        // AirPlay 2 : le code d'abord, la sortie en cours reste en attendant.
+        if let Some(device) = id.as_deref().and_then(network_player_command::network_player_code_needed) {
+            self.airplay_code_open(device);
+            return;
+        }
+        self.network_apply(id, local_device, false);
+    }
+
+    /// Change de sortie ; `airplay1` : en AirPlay 1 même si l'appareil connaît AirPlay 2.
+    pub(crate) fn network_apply(&mut self, id: Option<String>, local_device: Option<String>, airplay1: bool) {
         let resume = self.resume_point();
         let app = self.backend.app.clone();
         self.backend.call(
@@ -51,7 +63,7 @@ impl MusicApp {
                 if let Some(device) = local_device {
                     volume_command::set_device(Some(device)).await;
                 }
-                let selected = network_player_command::network_player_select(app.state(), id).await;
+                let selected = network_player_command::network_player_select(app.state(), id, airplay1).await;
                 (selected, crate::commands::playback::playback::volume().await)
             },
             move |me, (selected, volume)| {
@@ -71,13 +83,47 @@ impl MusicApp {
         );
     }
 
+    /// Oublie les appareils associés avec un code. Celui qui joue rend la main à la sortie locale.
+    pub(crate) fn airplay_forget(&mut self) -> bool {
+        let resume = if airplay_pairing_command::airplay_paired_in_use() {
+            self.data.player.pipeline = None;
+            self.resume_point()
+        } else {
+            None
+        };
+        let app = self.backend.app.clone();
+        self.backend.call(async move { airplay_pairing_command::airplay_forget_all(app.state()).await }, |me, forgotten| {
+            me.data.network.selected = network_player_command::network_player_selected();
+            match forgotten {
+                Ok(()) => {
+                    me.toast(ToastKind::Success, t("network_player.airplay2_forgotten"), None);
+                    me.resume_on_new_output(resume);
+                }
+                Err(e) => me.toast_error(t("network_player.airplay2_forget"), e),
+            }
+            true
+        });
+        false
+    }
+
     /// Une famille (UPnP/DLNA ou AirPlay) activée ou coupée. Coupée pendant qu'elle joue :
     /// retour à la sortie locale, le morceau y reprend.
     pub(crate) fn network_family_toggled(&mut self, kind: &'static str, on: bool) {
-        let playing_there = self.data.network.selected.as_ref().is_some_and(|d| d.kind == kind);
+        let airplay2 = kind == "airplay2";
+        let playing_there = if airplay2 {
+            network_player_command::found_with_airplay2()
+        } else {
+            self.data.network.selected.as_ref().is_some_and(|d| d.kind == kind)
+        };
         let resume = if !on && playing_there { self.resume_point() } else { None };
+        if !on && playing_there {
+            self.data.player.pipeline = None;
+        }
         self.backend.call(
             async move {
+                if airplay2 {
+                    return network_player_command::set_airplay2_enabled(on).await;
+                }
                 let _ = if kind == "airplay" {
                     network_player_command::set_airplay_enabled(on).await
                 } else {
@@ -87,7 +133,7 @@ impl MusicApp {
             move |me, ()| {
                 let network = &mut me.data.network;
                 network.selected = network_player_command::network_player_selected();
-                network.devices.retain(|d| on || d.kind != kind);
+                network.devices.retain(|d| if airplay2 { d.kind != "airplay" } else { on || d.kind != kind });
                 network.searched = false;
                 me.resume_on_new_output(resume);
                 true
@@ -105,6 +151,13 @@ impl MusicApp {
     pub(crate) fn network_player_error(&mut self, message: String) {
         self.data.player.preparing = false;
         self.set_status(Status::Ended);
+        // L'appareil a oublié RustMusic : le choisir de nouveau redemandera un code.
+        if message == ErrorCode::AirplayPairingRequired.legacy() {
+            if let Some(id) = airplay_pairing_command::airplay_pairing_lost() {
+                let app = self.backend.app.clone();
+                self.backend.fire(async move { airplay_pairing_command::airplay_pairing_erase(app.state(), id).await });
+            }
+        }
         self.toast_error(t("network_player.error"), message);
     }
 

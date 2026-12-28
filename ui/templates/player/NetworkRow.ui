@@ -4,7 +4,7 @@
     {:else}
         <div class="block truncate text-[13px] font-semibold text-(--lc-mu)">{service.1}</div>
     {/if}
-    {#if i == 2 && vm.network[i]}
+    {#if i == 3 && vm.network[i]}
         <div class="flex items-center gap-1.5 text-[11.5px] text-(--rg-gtx)">
             <div class="w-1.5 h-1.5 shrink-0 rounded-full bg-(--rg-g) shadow-[0_0_6px_var(--rg-g)]"></div>
             <div class="truncate">{self.network_status(i)}</div>

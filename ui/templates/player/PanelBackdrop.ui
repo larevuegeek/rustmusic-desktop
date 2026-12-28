@@ -1,5 +1,7 @@
 <div class="absolute top-0 bottom-0 w-[100vw] overflow-hidden pointer-events-none" class:left-0={backdrop_left} class:right-0={!backdrop_left} aria-hidden="true">
-    {#if self.stage_on_cover()}
+    {#if self.eco_mode()}
+        <div class="absolute inset-0 bg-[#0b0e0c]"></div>
+    {:else if self.stage_on_cover()}
         {#if let Some(background) = self.current_cover()}
             <img class="absolute -inset-10 object-cover blur-[60px] saturate-[1.5] scale-110 opacity-90" src={cx.resources.cover_opt(&Some(background.clone()))} alt="">
         {:else}

@@ -197,7 +197,7 @@ pub async fn apply(
     // ─── Réglages ───
     if options.settings {
         for (key, value) in &bundle.settings {
-            if NON_IMPORTABLE_SETTINGS.contains(&key.as_str()) {
+            if NON_IMPORTABLE_SETTINGS.contains(&key.as_str()) || SettingsRepository::is_secret(key) {
                 report.settings_skipped += 1;
                 continue;
             }
@@ -572,6 +572,7 @@ mod tests {
             settings: [
                 ("theme".to_string(), "light".to_string()),
                 ("dlna_uuid".to_string(), "ne-doit-pas-passer".to_string()),
+                ("airplay2_keys:AABBCCDDEEFF".to_string(), "airplay2-1:secret".to_string()),
             ]
             .into_iter()
             .collect(),
@@ -653,6 +654,27 @@ mod tests {
         assert_eq!(order[1].0, "t2");
     }
 
+    /// Clés d'association AirPlay 2 : jamais dans une sauvegarde, ni dans ce que lit l'interface.
+    #[tokio::test]
+    async fn the_airplay_keys_never_leave_the_database() {
+        const SECRET: &str = "airplay2-1:5345:cafe:4445:beef";
+        let pool = base_de_test().await;
+        SettingsRepository::set(&pool, "airplay2", "true").await.unwrap();
+        SettingsRepository::set(&pool, "airplay2_keys:AABBCCDDEEFF", SECRET).await.unwrap();
+
+        let bundle = crate::service::export::export_service::collect(&pool, "0.6.0", "2026-12-28T00:00:00Z").await.unwrap();
+        let file = serde_json::to_string(&bundle).unwrap();
+        assert!(!file.contains(SECRET) && !file.contains("airplay2_keys"), "{file}");
+        assert_eq!(bundle.settings.get("airplay2").map(String::as_str), Some("true"), "le réglage, lui, est sauvegardé");
+        assert!(SettingsRepository::get_all(&pool).await.unwrap().iter().all(|(key, value)| !key.contains("keys") && value != SECRET));
+
+        let kept = SettingsRepository::with_prefix(&pool, "airplay2_keys:").await.unwrap();
+        assert_eq!(kept, [("airplay2_keys:AABBCCDDEEFF".to_string(), SECRET.to_string())]);
+        SettingsRepository::delete_with_prefix(&pool, "airplay2_keys:").await.unwrap();
+        assert!(SettingsRepository::with_prefix(&pool, "airplay2_keys:").await.unwrap().is_empty());
+        assert_eq!(SettingsRepository::get(&pool, "airplay2").await.unwrap().as_deref(), Some("true"));
+    }
+
     #[tokio::test]
     async fn the_dlna_setting_does_not_cross_the_import() {
         let pool = base_de_test().await;
@@ -663,7 +685,7 @@ mod tests {
             .expect("import");
 
         assert_eq!(r.settings, 1);
-        assert_eq!(r.settings_skipped, 1);
+        assert_eq!(r.settings_skipped, 2, "identité DLNA et clés AirPlay 2");
 
         let uuid: Option<String> =
             sqlx::query_scalar("SELECT value FROM settings WHERE key = 'dlna_uuid'")
@@ -671,6 +693,11 @@ mod tests {
                 .await
                 .expect("lecture");
         assert!(uuid.is_none(), "l'identité DLNA a été importée");
+        let keys: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM settings WHERE key LIKE 'airplay2_keys:%'")
+            .fetch_one(&pool)
+            .await
+            .expect("lecture");
+        assert_eq!(keys, 0, "des clés d'association ont été importées");
     }
 
     #[tokio::test]

@@ -1,0 +1,37 @@
+<div class="flex flex-col gap-5">
+    <div class="flex items-center gap-4 p-3.5 rounded-2xl border border-(--rg-gbd) bg-(--rg-gbg)">
+        <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center bg-(--rg-gbg) border border-(--rg-gbd) text-(--rg-g)">
+            {#if ac.asking() || ac.checking()}<div class="flex animate-spin"><Icon icon="lucide:loader-2" width={22} /></div>
+            {:else}<Icon icon="material-symbols:tv-outline-rounded" width={24} />{/if}
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="m-0 text-[15px] leading-snug font-bold text-(--rg-tx)">{ac.title()}</p>
+            <p class="m-0 mt-0.5 text-xs leading-relaxed text-(--rg-mu)">{t("network_player.code_hint")}</p>
+        </div>
+    </div>
+    <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-bold uppercase tracking-[0.1em] text-(--rg-mu)">{t("network_player.code_label")}</div>
+        {#if ac.ready() && ac.error.is_some()}
+            <input id={ac.field_id().as_str()} autofocus
+                   class="w-full h-14 px-4 rounded-xl text-center font-mono text-[24px] font-semibold tracking-[0.3em] outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) border border-red-500/60"
+                   type="text" value={ac.code.as_str()} aria-label={t("network_player.code_label")}
+                   oninput={|v: String| Msg::AirplayCode(AirplayCodeMsg::Code(v))} onkeydown={|k: Key| Msg::AirplayCode(AirplayCodeMsg::KeyDown(k))}>
+        {:else if ac.ready()}
+            <input id={ac.field_id().as_str()} autofocus
+                   class="w-full h-14 px-4 rounded-xl text-center font-mono text-[24px] font-semibold tracking-[0.3em] outline-none transition-colors bg-(--rg-champ) text-(--rg-tx) border border-(--rg-bd) hover:border-(--rg-bd2) focus:border-(--rg-g)"
+                   type="text" value={ac.code.as_str()} aria-label={t("network_player.code_label")}
+                   oninput={|v: String| Msg::AirplayCode(AirplayCodeMsg::Code(v))} onkeydown={|k: Key| Msg::AirplayCode(AirplayCodeMsg::KeyDown(k))}>
+        {:else}
+            <div class="w-full h-14 px-4 rounded-xl flex items-center justify-center font-mono text-[24px] font-semibold tracking-[0.3em] bg-(--rg-hover) text-(--rg-mu) border border-(--rg-bd)">{ac.code}</div>
+        {/if}
+        {#if let Some(e) = &ac.error}
+            <div class="flex items-start gap-1.5 text-xs leading-relaxed text-red-600 dark:text-red-400">
+                <div class="flex shrink-0 mt-0.5"><Icon icon="material-symbols:error-outline-rounded" width={15} /></div><div class="flex-1 min-w-0">{e}</div>
+            </div>
+        {/if}
+    </div>
+    {#if ac.airplay1}
+        <button class="self-start h-8 -ml-2.5 -my-2 px-2.5 flex items-center rounded-lg text-[13px] font-semibold cursor-pointer transition-colors text-(--rg-gtx) hover:bg-(--rg-hover)"
+                onclick={Msg::AirplayCode(AirplayCodeMsg::UseAirplay1)}><div>{t("network_player.code_airplay1")}</div></button>
+    {/if}
+</div>

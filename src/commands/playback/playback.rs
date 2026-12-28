@@ -98,9 +98,16 @@ pub fn stop_local() {
     }
 }
 
+/// Arrête le lecteur local et rend sa sortie au système.
+pub fn release_local() {
+    if let Some(engine) = player_engine::engine() {
+        engine.stop_and_release();
+    }
+}
+
 /// Arrête ce qui joue, avant de changer de sortie.
 pub async fn stop_all() {
-    stop_local();
+    release_local();
     match target() {
         Target::Upnp => {
             let _ = session::stop().await;

@@ -25,6 +25,7 @@ pub fn export(
     music.export_toast = value("--open").as_deref() == Some("error-toast");
     music.export_lyrics = value("--open").and_then(|o| match o.as_str() {
         "lyrics-words" => Some((false, "")),
+        "lyrics-words:more" => Some((false, "more")),
         "lyrics-words:mini" => Some((true, "")),
         "lyrics-words:file" => Some((false, "file")),
         "lyrics-hidden" => Some((false, "hidden")),
@@ -154,6 +155,10 @@ pub fn export(
         match o.as_str() {
             "micro-player" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Micro)),
             "mini-player:queue" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Tab(MiniTab::Queue))),
+            "mini-player:queue-menu" => {
+                music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Tab(MiniTab::Queue)));
+                music.export_row_menu = Some(("queue", (90., 420.)));
+            }
             "mini-player:lyrics" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::Tab(MiniTab::Lyrics))),
             "mini-player:volume" => music.export_msgs.push(crate::models::app::Msg::Mini(MiniMsg::VolumeMenu(true))),
             _ => {}
@@ -222,6 +227,15 @@ pub fn export(
     // Paroles : ouvertes par un message, qui lance aussi leur chargement.
     if value("--open").as_deref() == Some("lyrics") {
         music.export_msgs.push(crate::models::app::Msg::Menu(crate::models::app::Menu::Lyrics));
+    }
+    // Menu d'un titre à venir (« --open queue-menu »), d'un dossier (« --open folder-menu »).
+    if value("--open").as_deref() == Some("queue-menu") {
+        music.export_msgs.push(crate::models::app::Msg::Menu(crate::models::app::Menu::File));
+        let width = value("--size").and_then(|s| s.split('x').next()?.parse::<f32>().ok()).unwrap_or(1280.);
+        music.export_row_menu = Some(("queue", (width - 420., 420.)));
+    }
+    if value("--open").as_deref() == Some("folder-menu") {
+        music.export_row_menu = Some(("folder", (420., 330.)));
     }
     // Impression des paroles (« --open lyrics-print[:small|large|karaoke][:center][:2] »).
     if let Some(rest) = value("--open").and_then(|o| o.strip_prefix("lyrics-print").map(String::from)) {
@@ -526,6 +540,54 @@ pub fn export(
             sample["fallback"] = code.into();
         }
         music.data.player.pipeline = Some(sample);
+    }
+    // Code d'un appareil AirPlay 2, sans réseau (« --open airplay-code[:asking|:error|:checking|:failed][:both] »).
+    if let Some(o) = value("--open").filter(|o| o.starts_with("airplay-code")) {
+        music.backend.call(async { tokio::time::sleep(std::time::Duration::from_millis(800)).await }, move |me, ()| {
+            use crate::models::layout::{Popin, PopinBody};
+            use crate::models::player::{AirplayCode, AirplayCodeStep};
+            use karbon_ui::intl::t;
+            let has = |part: &str| o.split(':').any(|p| p == part);
+            let device = crate::commands::network::network_player_command::CodeNeeded { id: String::new(), name: "Apple TV du salon".into(), airplay1: has("both") };
+            let mut form = AirplayCode::new(device);
+            (form.step, form.code, form.error) = match () {
+                () if has("asking") => (AirplayCodeStep::Asking, String::new(), None),
+                () if has("error") => (AirplayCodeStep::Ready, String::new(), Some(t("errors.airplay_wrong_code"))),
+                () if has("checking") => (AirplayCodeStep::Checking, "4821".into(), None),
+                () if has("failed") => (AirplayCodeStep::Failed, String::new(), Some(t("errors.airplay_pairing_refused"))),
+                () => (AirplayCodeStep::Ready, "4821".into(), None),
+            };
+            let popin = Popin::new(t("network_player.code_title"), PopinBody::AirplayCode(Box::new(form)));
+            me.open_popin(Popin { icon: Some("material-symbols-light:airplay-rounded"), ..popin });
+            true
+        });
+    }
+    // Menu de sortie avec des appareils AirPlay d'exemple, l'un joué en AirPlay 2 (« --open airplay-output »).
+    if value("--open").as_deref() == Some("airplay-output") {
+        music.backend.call(async { tokio::time::sleep(std::time::Duration::from_millis(800)).await }, |me, ()| {
+            let device = |name: &str, model: &str| crate::commands::network::network_player_command::DeviceView {
+                id: name.into(),
+                name: name.into(),
+                manufacturer: String::new(),
+                model: model.into(),
+                icon_url: None,
+                ip: "192.0.2.1".into(),
+                kind: "airplay",
+            };
+            me.data.network.devices = vec![device("Apple TV du salon", "AppleTV14,1"), device("Ampli", "TX-RZ900")];
+            me.data.network.searched = true;
+            me.handle(crate::models::app::Msg::Menu(crate::models::app::Menu::Output));
+            me.data.network.selected = me.data.network.devices.first().cloned();
+            me.data.player.pipeline = Some(serde_json::json!({ "api": "AirPlay 2", "output_sample_rate": 44_100, "output_bits": 16, "output_channels": 2 }));
+            true
+        });
+    }
+    // ALAC envoyé en WAV à un lecteur réseau (« --open pipeline-wav[:menu] »).
+    if value("--open").is_some_and(|o| o.starts_with("pipeline-wav")) {
+        music.data.player.pipeline = Some(serde_json::json!({
+            "converted_to": "WAV 24 bit", "source_format": "ALAC", "source_sample_rate": 96_000, "source_bits": 24, "source_channels": 2,
+            "output_sample_rate": 96_000, "output_bits": 24, "output_channels": 2, "device_name": "Marantz NR1200",
+        }));
     }
     // Image d'une page agrandie (« --open image-zoom:<chemin>[:round] »).
     if let Some(rest) = value("--open").and_then(|o| o.strip_prefix("image-zoom:").map(String::from)) {

@@ -1,0 +1,26 @@
+{#if let Some(m) = self.queue_menu_view()}
+    <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={m.title.as_str()}
+               onclose={Msg::Queue(QueueMsg::CloseMenu)}
+               class="w-56 py-1.5 bg-(--rg-s2) border border-(--rg-bd) dark:border-[#2a312d] rounded-xl shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)] overflow-hidden">
+        <div class="px-3.5 py-1.5 mb-1">
+            <p class="m-0 text-[10px] uppercase tracking-widest text-(--rg-mu) truncate">{m.title.as_str()}</p>
+        </div>
+        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-hover) dark:hover:bg-[#252b28] transition-colors disabled:opacity-40 disabled:cursor-default"
+                disabled={!m.can_rise} onclick={Msg::Queue(QueueMsg::Shift(QueueShift::Next))}>
+            <div class="flex opacity-60"><Icon icon="lucide:list-start" width={14} /></div><div>{t("track_view.play_next")}</div>
+        </button>
+        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-hover) dark:hover:bg-[#252b28] transition-colors disabled:opacity-40 disabled:cursor-default"
+                disabled={!m.can_rise} onclick={Msg::Queue(QueueMsg::Shift(QueueShift::Up))}>
+            <div class="flex opacity-60"><Icon icon="lucide:arrow-up" width={14} /></div><div>{t("sidebar.move_up")}</div>
+        </button>
+        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-hover) dark:hover:bg-[#252b28] transition-colors disabled:opacity-40 disabled:cursor-default"
+                disabled={!m.can_sink} onclick={Msg::Queue(QueueMsg::Shift(QueueShift::Down))}>
+            <div class="flex opacity-60"><Icon icon="lucide:arrow-down" width={14} /></div><div>{t("sidebar.move_down")}</div>
+        </button>
+        <div class="h-px mx-3 my-1 bg-(--rg-bd) dark:bg-white/8" role="separator"></div>
+        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-hover) dark:hover:bg-[#252b28] transition-colors"
+                onclick={Msg::Queue(QueueMsg::Remove)}>
+            <div class="flex opacity-60"><Icon icon="lucide:x" width={14} /></div><div>{t("queue_panel.remove")}</div>
+        </button>
+    </k-popover>
+{/if}

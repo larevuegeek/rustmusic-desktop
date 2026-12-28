@@ -18,6 +18,8 @@ pub enum SettingsMsg {
     DlnaName(String),
     DlnaPort(String),
     DlnaSave,
+    /// Réseau : oublie les appareils AirPlay 2 associés.
+    AirplayForget,
     /// Écoute en ligne : historique des podcasts ou des radios (demande, puis confirmé).
     ClearHistory(&'static str, bool),
     Scrobble(crate::models::settings::ScrobbleMsg),

@@ -115,12 +115,17 @@ impl MusicApp {
                 wasapi_command::set_dop_preference(on);
             }
             Msg::ToggleNetwork(i) => {
-                let key = ["network_players", "airplay", "dlna_enabled"][i.min(2)];
+                let key = ["network_players", "airplay", "airplay2", "dlna_enabled"][i.min(3)];
+                // AirPlay 2 dépend d'AirPlay.
+                if key == "airplay2" && !self.data.flag("airplay") {
+                    return false;
+                }
                 let on = !self.data.flag(key);
                 self.set_setting(key, if on { "true" } else { "false" });
                 match i {
                     0 => self.network_family_toggled("upnp", on),
                     1 => self.network_family_toggled("airplay", on),
+                    2 => self.network_family_toggled("airplay2", on),
                     _ => {
                         let app = self.backend.app.clone();
                         self.backend.fire(async move {
@@ -171,6 +176,7 @@ impl MusicApp {
                     "search_recent" if !next => self.recent_clear_all(),
                     "network_players" => self.network_family_toggled("upnp", next),
                     "airplay" => self.network_family_toggled("airplay", next),
+                    "airplay2" => self.network_family_toggled("airplay2", next),
                     "dlna_enabled" => {
                         let app = self.backend.app.clone();
                         self.backend.fire(async move {

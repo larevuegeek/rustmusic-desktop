@@ -3,15 +3,39 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use karbon_audio::output::airplay::{AirplayDevice, AirplayDisplay, AirplayEncryption, AirplayFailure, AirplayTarget, NowPlaying};
+use karbon_audio::output::airplay::{Airplay2Report, AirplayDevice, AirplayDisplay, AirplayEncryption, AirplayEndpoint, AirplayFailure, AirplayOptions, AirplayTarget, NowPlaying};
 use karbon_audio::player::OutputOpener;
 
 use crate::core::network_player::airplay::device::{AirplayDevice as FoundDevice, Encryption};
 use crate::core::radio::live;
 use crate::helper::error::app_error::ErrorCode;
+
+/// Appareil AirPlay choisi comme sortie.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AirplayChoice {
+    /// Réglage « AirPlay 2 » éteint : AirPlay 1.
+    First(AirplayDevice),
+    /// Réglage allumé : AirPlay 2 d'abord, avec les clés de l'appareil (jamais écrites par `Debug`).
+    Both(Box<AirplayEndpoint>, AirplayOptions),
+}
+
+impl AirplayChoice {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::First(device) => &device.name,
+            Self::Both(endpoint, _) => &endpoint.name,
+        }
+    }
+}
+
+impl From<AirplayDevice> for AirplayChoice {
+    fn from(device: AirplayDevice) -> Self {
+        Self::First(device)
+    }
+}
 
 /// Sortie ouverte pour un appareil : son ouverture et sa session (absente en essai).
 #[derive(Clone)]
@@ -21,11 +45,14 @@ pub struct NetworkOutput {
 }
 
 /// Ouvre la sortie d'un appareil ; `None` dans `Backend` : une vraie session AirPlay.
-pub type NetworkOpener = Arc<dyn Fn(&AirplayDevice) -> NetworkOutput + Send + Sync>;
+pub type NetworkOpener = Arc<dyn Fn(&AirplayChoice) -> NetworkOutput + Send + Sync>;
 
 /// La session AirPlay de l'appareil.
-pub(super) fn open(device: &AirplayDevice) -> NetworkOutput {
-    let target = AirplayTarget::new(device.clone());
+pub(super) fn open(choice: &AirplayChoice) -> NetworkOutput {
+    let target = match choice {
+        AirplayChoice::First(device) => AirplayTarget::new(device.clone()),
+        AirplayChoice::Both(endpoint, options) => AirplayTarget::with_options(endpoint, options),
+    };
     NetworkOutput { opener: target.opener(), target: Some(target) }
 }
 
@@ -46,14 +73,40 @@ pub fn to_karbon(device: &FoundDevice) -> AirplayDevice {
 }
 
 /// Pourquoi l'appareil ne joue pas, en code traduit par l'interface.
-pub(super) fn failure_code(failure: AirplayFailure) -> ErrorCode {
+pub(crate) fn failure_code(failure: AirplayFailure) -> ErrorCode {
     match failure {
         AirplayFailure::Unreachable => ErrorCode::AirplayUnreachable,
         AirplayFailure::Busy => ErrorCode::AirplayBusy,
         AirplayFailure::PasswordRequired => ErrorCode::AirplayPassword,
         AirplayFailure::Lost => ErrorCode::AirplayLost,
+        AirplayFailure::PairingRequired => ErrorCode::AirplayPairingRequired,
+        AirplayFailure::WrongCode => ErrorCode::AirplayWrongCode,
+        AirplayFailure::ClockRefused => ErrorCode::AirplayClock,
         _ => ErrorCode::AirplayRefused,
     }
+}
+
+/// « AirPlay 2 » si la session ouverte l'est, « AirPlay » sinon (repli compris).
+pub(super) fn api_name(target: &AirplayTarget) -> &'static str {
+    if target.is_airplay2() { "AirPlay 2" } else { "AirPlay" }
+}
+
+/// Dernier déroulé écrit au journal : le même n'y revient pas à chaque morceau.
+static LOGGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Déroulé d'une connexion AirPlay 2 ratée, au journal ; il ne contient ni clé ni code.
+pub(super) fn log_report(target: &AirplayTarget) {
+    let Some(report) = target.airplay2_report().filter(|report| report.error.is_some()) else { return };
+    let mut logged = LOGGED.lock().unwrap_or_else(PoisonError::into_inner);
+    if *logged != report.log {
+        log::warn!("📡 AirPlay 2 ({}) : {}", target.device().name, report_text(&report));
+        *logged = report.log;
+    }
+}
+
+fn report_text(report: &Airplay2Report) -> String {
+    let lines: String = report.log.iter().map(|line| format!("\n    {line}")).collect();
+    format!("arrêt à l'étape {:?}, horloge demandée {} fois, {} paquets envoyés, {} renvoyés{lines}", report.step, report.clock_requests, report.packets_sent, report.packets_resent)
 }
 
 /// Texte de `network-player-error` : un code connu reste tel quel (traduit par l'interface),
@@ -129,6 +182,7 @@ fn radio_info(station: &str, title: Option<&str>, artwork_jpeg: Option<Vec<u8>>)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::network_player::airplay::fake_receiver;
 
     #[test]
     fn a_radio_shows_its_station_then_the_announced_title() {
@@ -147,5 +201,21 @@ mod tests {
         assert_eq!(failure_code(AirplayFailure::Unreachable).legacy(), "airplay_unreachable");
         assert_eq!(ErrorCode::from_legacy("airplay_busy"), Some(ErrorCode::AirplayBusy));
         assert_eq!(error_text("Salon", "airplay_busy"), "airplay_busy");
+        assert_eq!(failure_code(AirplayFailure::PairingRequired).legacy(), "airplay_pairing_required");
+        assert_eq!(failure_code(AirplayFailure::ClockRefused).legacy(), "airplay_clock");
+    }
+
+    /// Le choix est écrit au journal (`OutputKey`) : ses clés ne doivent pas s'y lire.
+    #[test]
+    fn the_choice_never_shows_its_keys() {
+        let keys = fake_receiver::credentials();
+        let device = karbon_audio::output::airplay::Airplay2Device::at("Bureau", std::net::Ipv4Addr::LOCALHOST, 7000);
+        let options = AirplayOptions { airplay2: true, credentials: Some(keys.clone()), sender_name: "RustMusic".into() };
+        let choice = AirplayChoice::Both(Box::new(fake_receiver::endpoint("airplay:B1@Bureau", device, false)), options);
+        let shown = format!("{choice:?}");
+        assert!(shown.contains("Bureau"));
+        for part in keys.export().split(':').skip(1) {
+            assert!(!shown.contains(part), "{shown}");
+        }
     }
 }

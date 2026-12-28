@@ -1646,6 +1646,24 @@ impl LibraryTrackRepository {
         query.fetch_all(exec).await
     }
 
+    /// Durée trouvée à la lecture : elle remplace celle d'un scan qui s'était trompé (#132).
+    /// Vrai si la base a changé.
+    pub async fn correct_duration(pool: &sqlx::SqlitePool, path: &str, seconds: f64) -> Result<bool, sqlx::Error> {
+        // Un écart d'une seconde, ou de 1 % : l'estimation d'un fichier sans index, pas une erreur.
+        let wrong = "ABS(COALESCE(duration, 0) - ?2) > MAX(1.0, ?2 * 0.01)";
+        let mut tx = pool.begin().await?;
+        let sql = format!("UPDATE library_cache SET duration = ?2 WHERE path = ?1 AND {wrong}");
+        let cached = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(path).bind(seconds).execute(&mut *tx).await?;
+        let sql = format!(
+            "UPDATE library_tracks SET duration = ?2 WHERE file_id IN (SELECT id FROM library_files WHERE path = ?1) AND {wrong} RETURNING library_album_id"
+        );
+        let albums: Vec<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).bind(path).bind(seconds).fetch_all(&mut *tx).await?;
+        for album in albums.iter().flatten() {
+            super::library_album_repository::LibraryAlbumRepository::recount(&mut *tx, album).await?;
+        }
+        tx.commit().await?;
+        Ok(cached.rows_affected() > 0 || !albums.is_empty())
+    }
 }
 
 #[cfg(test)]
@@ -1662,6 +1680,36 @@ mod reimport_tests {
             tags: Some(serde_json::json!({ "composer": composer }).to_string()),
             duration: Some(100.0), bitrate: None, sample_rate: None, rating: None,
         }
+    }
+
+    /// Durée fausse gardée par un scan : la lecture la corrige, album compris, et une seule fois.
+    #[tokio::test]
+    async fn the_duration_found_while_playing_replaces_a_wrong_one() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        for sql in [
+            "INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'Socle')",
+            "INSERT INTO library (id, profil_id, name) VALUES (1, 1, 'L')",
+            "INSERT INTO artists (id, name, name_normalized, sort_name) VALUES ('ar', 'A', 'a', 'A')",
+            "INSERT INTO library_albums (id, library_id, artist_id, title, title_normalized) VALUES ('al', 1, 'ar', 'x', 'x')",
+            "INSERT INTO library_files (id, library_id, path, filename) VALUES ('f1', 1, '/m/set.mp3', 'set')",
+            "INSERT INTO library_cache (id, path, duration) VALUES (1, '/m/set.mp3', 1)",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let wrong = LibraryTrackCreate { duration: Some(1.0), ..track("al", "Set", "") };
+        LibraryTrackRepository::insert_library_track(&pool, wrong).await.unwrap();
+
+        assert!(LibraryTrackRepository::correct_duration(&pool, "/m/set.mp3", 10_800.0).await.unwrap());
+        let durations: (f64, f64, f64) = sqlx::query_as(
+            "SELECT (SELECT duration FROM library_tracks), (SELECT duration FROM library_cache), (SELECT total_duration FROM library_albums)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(durations, (10_800.0, 10_800.0, 10_800.0));
+        assert!(!LibraryTrackRepository::correct_duration(&pool, "/m/set.mp3", 10_850.0).await.unwrap(), "écart d'estimation");
+        assert!(!LibraryTrackRepository::correct_duration(&pool, "/m/other.mp3", 60.0).await.unwrap());
     }
 
     /// Tags réécrits puis relus : la piste suit le fichier, la note et les écoutes restent, l'ancien album vide part.

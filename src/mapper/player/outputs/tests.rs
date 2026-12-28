@@ -49,3 +49,24 @@ fn a_lone_output_keeps_its_whole_name() {
     let all = vec![device("Fosi Audio K7 Analog Stereo"), device("Built-in Audio Analog Stereo")];
     assert_eq!(describe_output(&all[0], &all).label, "Fosi Audio K7 Analog Stereo");
 }
+
+#[test]
+fn the_airplay_generation_in_use_is_shown() {
+    let device = |id: &str| DeviceView {
+        id: id.into(),
+        name: id.into(),
+        manufacturer: String::new(),
+        model: "AppleTV14,1".into(),
+        icon_url: None,
+        ip: "192.0.2.1".into(),
+        kind: "airplay",
+    };
+    let mut data = Data::default();
+    data.network.devices = vec![device("a"), device("b")];
+    data.network.selected = Some(device("b"));
+    let details = |data: &Data| network_outputs(data).0.into_iter().map(|o| o.detail).collect::<Vec<_>>();
+    data.player.pipeline = Some(serde_json::json!({ "api": "AirPlay" }));
+    assert_eq!(details(&data), ["AirPlay · AppleTV14,1", "AirPlay · AppleTV14,1"]);
+    data.player.pipeline = Some(serde_json::json!({ "api": "AirPlay 2" }));
+    assert_eq!(details(&data), ["AirPlay · AppleTV14,1", "AirPlay 2 · AppleTV14,1"]);
+}

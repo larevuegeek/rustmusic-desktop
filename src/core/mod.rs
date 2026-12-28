@@ -92,15 +92,24 @@ pub mod network_player {
     /// AirPlay : recherche des appareils ; le son passe par karbon-audio (`player_engine::airplay`).
     pub mod airplay {
         pub mod device;
+        /// AirPlay 2 (à l'essai) : appareils des deux générations, clés gardées, association.
+        pub mod endpoint;
+        #[cfg(test)]
+        pub mod fake_receiver;
+        pub mod keys;
         pub mod mdns;
+        pub mod pairing;
     }
     pub mod control;
     pub mod didl;
     pub mod discovery;
+    pub mod formats;
     pub mod interfaces;
     pub mod media;
+    mod pcm_source;
     pub mod session;
     pub mod sonos;
+    pub mod wav_stream;
 }
 /// Télécommande d'ampli (Onkyo/Pioneer/Integra, Denon/Marantz, Yamaha) : pilotage par le réseau.
 pub mod amp_remote {
@@ -185,6 +194,7 @@ pub mod system {
     pub mod media_controls;
     pub mod program;
     pub mod remount;
+    pub mod eco_mode;
     pub mod render_mode;
     pub mod sandbox;
     pub mod sleep;

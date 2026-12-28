@@ -1,0 +1,30 @@
+{@const offset = self.lyrics_offset()}
+<div class="px-1.5 pt-1.5 pb-2 flex flex-col gap-1.5">
+    <div class="h-6 flex items-center justify-between gap-2">
+        <div class="text-[12px] font-semibold text-(--rg-mu)">{t("lyrics.offset")}</div>
+        {#if offset != 0}
+            <button class="h-6 px-1.75 flex items-center gap-1 rounded-md text-[11.5px] font-semibold whitespace-nowrap cursor-pointer text-(--rg-gtx) hover:bg-(--rg-s2) dark:hover:bg-white/8 transition-colors"
+                    onclick={Msg::LyricsOffset(LyricsOffsetMsg::Set(0.))}>
+                <Icon icon="lucide:rotate-ccw" width={12} />
+                <div>{t("lyrics.offset_reset")}</div>
+            </button>
+        {/if}
+    </div>
+    <div class="flex items-center gap-1.5">
+        <button class="w-7 h-7 shrink-0 flex items-center justify-center rounded-lg cursor-pointer bg-(--rg-s2) text-(--rg-tx) hover:text-(--rg-gtx) dark:bg-white/8 dark:hover:bg-white/14 transition-colors"
+                title={t("lyrics.offset_minus")} aria-label={t("lyrics.offset_minus")} onclick={Msg::LyricsOffset(LyricsOffsetMsg::Set(f64::from(offset - OFFSET_STEP)))}>
+            <Icon icon="lucide:minus" width={14} />
+        </button>
+        <input class="flex-1 min-w-0 cursor-pointer accent-(--rg-g)" type="range" min={f64::from(-OFFSET_MAX)} max={f64::from(OFFSET_MAX)} step={f64::from(OFFSET_STEP)} value={f64::from(offset)}
+               oninput={|v: f64| Msg::LyricsOffset(LyricsOffsetMsg::Slide(v))} onchange={|v: f64| Msg::LyricsOffset(LyricsOffsetMsg::Set(v))} aria-label={t("lyrics.offset")}>
+        <button class="w-7 h-7 shrink-0 flex items-center justify-center rounded-lg cursor-pointer bg-(--rg-s2) text-(--rg-tx) hover:text-(--rg-gtx) dark:bg-white/8 dark:hover:bg-white/14 transition-colors"
+                title={t("lyrics.offset_plus")} aria-label={t("lyrics.offset_plus")} onclick={Msg::LyricsOffset(LyricsOffsetMsg::Set(f64::from(offset + OFFSET_STEP)))}>
+            <Icon icon="lucide:plus" width={14} />
+        </button>
+    </div>
+    <div class="flex items-center justify-between gap-2 text-[12px]">
+        <div class="shrink-0 font-semibold tabular-nums whitespace-nowrap text-(--rg-tx)">{self.lyrics_offset_label()}</div>
+        <div class="min-w-0 truncate text-(--rg-mu)" title={self.lyrics_output_label()}>{self.lyrics_output_label()}</div>
+    </div>
+</div>
+<div class="h-px mx-2 mb-1 bg-(--rg-bd) dark:bg-white/8"></div>

@@ -1,7 +1,7 @@
 {#if let Some(drop) = self.file_drop_view()}
 <div class="absolute inset-0 z-[90] overflow-hidden bg-(--rg-bg) text-(--rg-tx) animate-[popin-fade-in_150ms_linear]" data-exit="popin-fade-out 150ms linear" role="group" aria-label={t("file_drop.add")}>
     {#if let DropView::Zones(v) = &drop}
-        {#if let Some(ambient) = v.covers.first()}
+        {#if let Some(ambient) = v.covers.first().filter(|_| !self.eco_mode())}
             <img class="drop-ambient absolute -inset-30 object-cover blur-[90px] saturate-[1.25]" src={cx.resources.cover_opt(&Some(ambient.clone()))} alt="">
         {/if}
         <div class="absolute inset-0 bg-(--drop-veil)"></div>

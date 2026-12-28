@@ -138,6 +138,14 @@ pub enum ErrorCode {
     AirplayRefused,
     /// L'appareil AirPlay a coupé pendant la lecture.
     AirplayLost,
+    /// AirPlay 2 : l'appareil veut être associé, ou a oublié l'association.
+    AirplayPairingRequired,
+    /// AirPlay 2 : code d'association faux.
+    AirplayWrongCode,
+    /// AirPlay 2 : l'appareil refuse de s'associer.
+    AirplayPairingRefused,
+    /// AirPlay 2 : l'appareil n'a pas pu suivre notre horloge.
+    AirplayClock,
     /// Aucun ampli piloté.
     NoAmp,
     /// Le service en ligne est surchargé.
@@ -191,7 +199,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 95] = [
+    pub const ALL: [ErrorCode; 99] = [
         Self::ImportBusy,
         Self::Busy,
         Self::NotAnImage,
@@ -262,6 +270,10 @@ impl ErrorCode {
         Self::AirplayPassword,
         Self::AirplayRefused,
         Self::AirplayLost,
+        Self::AirplayPairingRequired,
+        Self::AirplayWrongCode,
+        Self::AirplayPairingRefused,
+        Self::AirplayClock,
         Self::NoAmp,
         Self::ServiceBusy,
         Self::BadId,
@@ -362,6 +374,10 @@ impl ErrorCode {
             Self::AirplayPassword => "airplay_password",
             Self::AirplayRefused => "airplay_refused",
             Self::AirplayLost => "airplay_lost",
+            Self::AirplayPairingRequired => "airplay_pairing_required",
+            Self::AirplayWrongCode => "airplay_wrong_code",
+            Self::AirplayPairingRefused => "airplay_pairing_refused",
+            Self::AirplayClock => "airplay_clock",
             Self::NoAmp => "no_amp",
             Self::ServiceBusy => "service_busy",
             Self::BadId => "bad_id",

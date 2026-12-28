@@ -204,6 +204,7 @@ impl MusicApp {
                 self.views.lyrics_menu = false;
                 return self.lyrics_print_update(m);
             }
+            Msg::LyricsOffset(m) => return self.lyrics_offset_update(m),
             Msg::LyricsWords(on) => self.set_setting("lyrics_word_sync", if on { "true" } else { "false" }),
             Msg::BatchCancel => return self.batch_cancel(),
             Msg::PlaylistForm(m) => return self.playlist_form_update(m),
@@ -214,6 +215,7 @@ impl MusicApp {
             Msg::Typed(m) => return self.typed_update(m),
             Msg::ServerForm(m) => return self.server_form_update(m),
             Msg::Dlna(m) => return self.dlna_update(m),
+            Msg::AirplayCode(m) => return self.airplay_code_update(m),
             Msg::PodcastPreview(m) => return self.podcast_preview_update(m),
             Msg::Device(m) => return self.device_update(m),
             Msg::TagEditor(m) => return self.tag_editor_update(m),
@@ -247,6 +249,7 @@ impl MusicApp {
             Msg::ChainMenu => return self.chain_menu(),
             Msg::CopyText(text) => return self.copy_text(text),
             Msg::QueueRemove(id) => return self.queue_remove(&id),
+            Msg::Queue(m) => return self.queue_update(m),
             Msg::QueueRange(range) => return self.views.queue_window.requested(range, self.export),
             Msg::QueuePast => return self.queue_past_toggle(),
             Msg::QueuePastRange(range) => return self.views.queue_past.window.requested(range, self.export),

@@ -15,8 +15,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
 use tower::ServiceExt;
-use tower_http::services::ServeFile;
+use tower_http::services::{ServeDir, ServeFile};
 
+use super::wav_stream::WavPlan;
 use crate::core::dlna_server::library::sqlite_provider::guess_mime_from_extension;
 
 /// Port préféré (règle de pare-feu stable) ; un port libre sinon.
@@ -33,6 +34,8 @@ struct Entry {
     token: String,
     path: PathBuf,
     mime: String,
+    /// Converti à la volée ; `None` : le fichier lui-même.
+    wav: Option<WavPlan>,
     /// Image et son type, servis à `/art/{token}`.
     cover: Option<std::sync::Arc<(Vec<u8>, String)>>,
 }
@@ -80,12 +83,29 @@ pub async fn ensure_started() -> Result<u16, String> {
     Ok(port)
 }
 
+fn extension(path: &Path) -> String {
+    path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase()
+}
+
 /// Rend une adresse que `host` (notre IP vue du lecteur) peut servir pour `path`.
 pub async fn publish(path: &Path, cover: Option<(Vec<u8>, String)>, host: Ipv4Addr) -> Result<Published, String> {
-    let port = ensure_started().await?;
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = extension(path);
     let mime = guess_mime_from_extension(&ext);
+    add(path, &ext, mime, None, cover, host).await
+}
 
+/// Le même fichier, sous le nom que le lecteur donne à son format.
+pub async fn publish_as(path: &Path, mime: &str, cover: Option<(Vec<u8>, String)>, host: Ipv4Addr) -> Result<Published, String> {
+    add(path, &extension(path), mime.to_string(), None, cover, host).await
+}
+
+/// Le morceau converti en WAV à mesure que le lecteur le demande.
+pub async fn publish_wav(plan: &WavPlan, mime: &str, cover: Option<(Vec<u8>, String)>, host: Ipv4Addr) -> Result<Published, String> {
+    add(Path::new(""), "wav", mime.to_string(), Some(plan.clone()), cover, host).await
+}
+
+async fn add(path: &Path, ext: &str, mime: String, wav: Option<WavPlan>, cover: Option<(Vec<u8>, String)>, host: Ipv4Addr) -> Result<Published, String> {
+    let port = ensure_started().await?;
     let has_cover = cover.is_some();
     let cover = cover.map(std::sync::Arc::new);
     // Jeton neuf à chaque publication : la même piste rejouée (répéter une)
@@ -93,7 +113,7 @@ pub async fn publish(path: &Path, cover: Option<(Vec<u8>, String)>, host: Ipv4Ad
     let token = {
         let mut list = entries();
         let token = uuid::Uuid::new_v4().simple().to_string();
-        list.push(Entry { token: token.clone(), path: path.to_path_buf(), mime: mime.clone(), cover });
+        list.push(Entry { token: token.clone(), path: path.to_path_buf(), mime: mime.clone(), wav, cover });
         if list.len() > MAX_ENTRIES {
             list.remove(0);
         }
@@ -125,7 +145,10 @@ async fn stream(UrlPath(token): UrlPath<String>, request: Request<Body>) -> Resp
         entry.path.display(),
         request.headers().get(header::RANGE).and_then(|v| v.to_str().ok()).unwrap_or("aucune")
     );
-    let mut response = serve(&entry.path, request).await;
+    let mut response = match &entry.wav {
+        Some(plan) => serve_wav(plan, request).await,
+        None => serve(&entry.path, request).await,
+    };
     let headers = response.headers_mut();
     if let Ok(v) = HeaderValue::from_str(&entry.mime) {
         headers.insert(header::CONTENT_TYPE, v);
@@ -151,12 +174,27 @@ async fn serve(path: &Path, request: Request<Body>) -> Response {
     }
 }
 
+/// Morceau converti, avec les mêmes plages, dates et `HEAD` qu'un fichier.
+async fn serve_wav(plan: &WavPlan, request: Request<Body>) -> Response {
+    let service = ServeDir::with_backend("", plan.clone()).append_index_html_on_directories(false).with_buf_chunk_size(64 * 1024);
+    match service.oneshot(request).await {
+        Ok(resp) => resp.map(Body::new).into_response(),
+        Err(never) => match never {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::network_player::session::fake_renderer::block_on;
 
-    #[tokio::test]
-    async fn serves_only_published_files_with_dlna_headers() {
+    #[test]
+    fn serves_only_published_files_with_dlna_headers() {
+        // Le serveur vit sur le runtime commun à ces essais.
+        block_on(published_files_only());
+    }
+
+    async fn published_files_only() {
         let dir = std::env::temp_dir().join(format!("rm-media-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("piste.flac");

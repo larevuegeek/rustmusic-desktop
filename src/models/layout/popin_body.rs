@@ -41,4 +41,6 @@ pub enum PopinBody {
     ImportPreview(Box<crate::models::settings::ImportPreview>),
     /// Mise en page des paroles à imprimer.
     LyricsPrint(Box<crate::models::player::LyricsPrintState>),
+    /// Code affiché par un appareil AirPlay 2.
+    AirplayCode(Box<crate::models::player::AirplayCode>),
 }

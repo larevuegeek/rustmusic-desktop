@@ -90,6 +90,7 @@
             {#if let Some(f) = &popin.playlist_form()}{@include "../playlists/PlaylistForm.ui"}{/if}
             {#if let Some(sv) = &popin.server_folders()}{@include "../servers/ServerFolders.ui"}{/if}
             {#if let Some(lf) = &popin.library_form()}{@include "../library/LibraryForm.ui"}{/if}
+            {#if let Some(ac) = &popin.airplay_code()}{@include "../player/AirplayCode.ui"}{/if}
         </div>
         {/if}
         {#if let Some(c) = &popin.confirmation()}
@@ -114,6 +115,7 @@
         {/if}
         {#if let Some(f) = &popin.playlist_form()}{@include "../playlists/PlaylistFormFooter.ui"}{/if}
         {#if let Some(lf) = &popin.library_form()}{@include "../library/LibraryFormFooter.ui"}{/if}
+        {#if let Some(ac) = &popin.airplay_code()}{@include "../player/AirplayCodeFooter.ui"}{/if}
         {#if popin.add_server_split().is_none() && popin.add_server().is_none()}
             {#if let Some(ft) = &popin.server_form_footer()}{@include "../servers/ServerFormFooter.ui"}{/if}
         {/if}

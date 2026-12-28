@@ -7,6 +7,9 @@ pub enum FoldersMsg {
     /// Clic sur un fichier : lecture dans l'ordre du dossier.
     PlayFile(String),
     PlayFolder,
+    /// Les fichiers du dossier ouvert dans la file, sans toucher à la lecture.
+    PlayNext,
+    Enqueue,
     /// En sélection : coche ou décoche le fichier de ce rang (parmi les fichiers du dossier).
     Pick(usize),
     /// Les fichiers du dossier dans l'atelier de tags.

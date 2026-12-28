@@ -112,6 +112,11 @@ impl Data {
         self.setting(key) == Some("true")
     }
 
+    /// AirPlay 2 (à l'essai) : sans effet tant qu'AirPlay est éteint.
+    pub fn airplay2(&self) -> bool {
+        self.flag("airplay") && self.flag("airplay2")
+    }
+
     /// Vrai sans réglage.
     pub fn flag_default_on(&self, key: &str) -> bool {
         self.setting(key) != Some("false")

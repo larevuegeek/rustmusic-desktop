@@ -5,7 +5,7 @@
     </button>
 
     <div class="relative overflow-hidden min-h-0 border-r border-(--rg-line)">
-        {#if let Some(img) = &pp.image}
+        {#if let Some(img) = pp.image.as_ref().filter(|_| !self.eco_mode())}
             <img class="absolute inset-0 w-full h-full object-cover scale-150 blur-3xl opacity-35" src={cx.resources.cover(img)} alt="">
         {/if}
         <div class="absolute inset-0 bg-linear-to-b from-transparent via-(--rg-carte)/60 to-(--rg-carte)"></div>

@@ -32,6 +32,7 @@ pub fn badge_keys(mode: &str) -> (&'static str, &'static str) {
         "dop" => ("pipeline.badge_dop", "pipeline.dop_desc"),
         "resampled" => ("pipeline.badge_resampled", "pipeline.resampled_desc"),
         "dsd" => ("pipeline.badge_dsd_pcm", "pipeline.dsd_pcm_desc"),
+        "converted" => ("pipeline.badge_converted", "pipeline.converted_desc"),
         _ => ("pipeline.badge_shared", "pipeline.shared_desc"),
     }
 }

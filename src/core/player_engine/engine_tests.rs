@@ -9,10 +9,11 @@ use karbon_audio::output::{AudioOutput, HardwareFormat, HardwareSample, OutputOp
 use karbon_audio::player::OutputOpener;
 use serde_json::Value;
 
-use karbon_audio::output::airplay::{AirplayDevice, AirplayDisplay, AirplayEncryption};
+use karbon_audio::output::airplay::{AirplayDevice, AirplayDisplay, AirplayEncryption, AirplayOptions};
 
 use super::{Backend, Engine};
-use crate::core::player_engine::airplay::{NetworkOpener, NetworkOutput};
+use crate::core::network_player::airplay::fake_receiver::{self, FakeReceiver};
+use crate::core::player_engine::airplay::{AirplayChoice, NetworkOpener, NetworkOutput};
 use crate::app::{AppHandle, Event};
 use crate::core::cue::{passage, virtual_path};
 use crate::core::player_engine::settings::EngineSettings;
@@ -401,8 +402,8 @@ fn native_settings() -> EngineSettings {
     EngineSettings { dsd_native: true, ..EngineSettings::default() }
 }
 
-fn salon() -> AirplayDevice {
-    AirplayDevice {
+fn salon() -> AirplayChoice {
+    AirplayChoice::First(AirplayDevice {
         id: "airplay:0011223344@Salon".into(),
         name: "Salon".into(),
         model: String::new(),
@@ -410,7 +411,7 @@ fn salon() -> AirplayDevice {
         port: 7000,
         encryption: AirplayEncryption::None,
         display: AirplayDisplay::default(),
-    }
+    })
 }
 
 /// Moteur avec une fausse carte et un faux appareil AirPlay ; compte les sessions ouvertes.
@@ -419,8 +420,8 @@ fn with_airplay(airplay: OutputOpener) -> (Engine, Seen, Recorded, Arc<Mutex<Vec
     let (opener, recorded) = mock(false);
     let sessions: Arc<Mutex<Vec<String>>> = Arc::default();
     let opened = Arc::clone(&sessions);
-    let network: NetworkOpener = Arc::new(move |device: &AirplayDevice| {
-        opened.lock().unwrap().push(device.name.clone());
+    let network: NetworkOpener = Arc::new(move |device: &AirplayChoice| {
+        opened.lock().unwrap().push(device.name().to_string());
         NetworkOutput { opener: airplay.clone(), target: None }
     });
     let backend = Backend { opener: Some(opener), sources: None, label: Some(Arc::new(|_| "Fake DAC".to_string())), airplay: Some(network) };
@@ -492,3 +493,23 @@ fn an_unreachable_airplay_device_is_reported_as_a_network_error() {
 
 #[path = "engine_loop_tests.rs"]
 mod loops;
+
+/// Vraie sortie AirPlay 2 contre un faux appareil de 127.0.0.1 qui veut être associé.
+#[test]
+fn an_airplay_2_device_that_wants_a_code_is_told_by_its_own_message() {
+    let directory = TempDir::new("airplay2-code");
+    let path = wav(&directory.0, "a.wav", SECOND);
+    let (app, events) = AppHandle::new();
+    let (opener, _local) = mock(false);
+    let backend = Backend { opener: Some(opener), sources: None, label: Some(Arc::new(|_| "Fake DAC".to_string())), airplay: None };
+    let engine = Engine::new(app, backend, EngineSettings::default());
+    let mut seen = Seen { events, log: Vec::new(), cursor: 0 };
+    let receiver = FakeReceiver::start();
+    let endpoint = fake_receiver::endpoint("airplay:C1@Bureau", receiver.device(0), true);
+    let options = AirplayOptions { airplay2: true, ..AirplayOptions::default() };
+    engine.update(|s| s.airplay = Some(AirplayChoice::Both(Box::new(endpoint), options)));
+    engine.play(path, None).unwrap();
+    let error = seen.wait("network-player-error", |_| true).expect("erreur réseau");
+    assert_eq!(error, "airplay_pairing_required");
+    assert!(receiver.count("/pair-setup") >= 1 && receiver.count("ANNOUNCE") == 0);
+}

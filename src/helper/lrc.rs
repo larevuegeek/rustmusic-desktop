@@ -2,7 +2,7 @@
 
 use crate::models::player::LyricLine;
 
-/// Lignes triées par instant, décalage `[offset:]` appliqué. Une ligne sans horodatage
+/// Lignes triées par instant, décalage `[offset:]` appliqué (positif : plus tôt). Une ligne sans horodatage
 /// est rattachée à la ligne horodatée qui la précède, comme traduction.
 pub fn parse_lrc(content: &str) -> Vec<LyricLine> {
     let mut offset = 0f64;
@@ -48,9 +48,12 @@ pub fn parse_lrc(content: &str) -> Vec<LyricLine> {
         let text = rest.trim().to_string();
         let start = lines.len();
         for t in instants {
-            lines.push(LyricLine { at: (t + offset).max(0.), text: text.clone(), ..Default::default() });
+            lines.push(LyricLine { at: t, text: text.clone(), ..Default::default() });
         }
         last = start..lines.len();
+    }
+    for l in &mut lines {
+        l.at = (l.at - offset).max(0.);
     }
     lines.sort_by(|a, b| a.at.total_cmp(&b.at));
     lines
@@ -91,7 +94,13 @@ mod tests {
 
     #[test]
     fn the_offset_shifts_every_line() {
+        // Positif : les paroles paraissent plus tôt ; négatif : plus tard.
         let lrc = "[offset:500]\n[00:01.00] Un\nOne\n";
-        assert_eq!(texts(&parse_lrc(lrc)), vec![(1_500., "Un", vec!["One"])]);
+        assert_eq!(texts(&parse_lrc(lrc)), vec![(500., "Un", vec!["One"])]);
+        assert_eq!(texts(&parse_lrc("[offset:+250]\n[00:01.00] Un\n")), vec![(750., "Un", vec![])]);
+        assert_eq!(texts(&parse_lrc("[offset:-500]\n[00:01.00] Un\n")), vec![(1_500., "Un", vec![])]);
+        assert_eq!(texts(&parse_lrc("[offset:5000]\n[00:01.00] Un\n")), vec![(0., "Un", vec![])], "jamais avant le début");
+        // La balise vaut pour tout le fichier, où qu'elle soit.
+        assert_eq!(texts(&parse_lrc("[00:01.00] Un\n[offset:500]\n[00:02.00] Deux\n")), vec![(500., "Un", vec![]), (1_500., "Deux", vec![])]);
     }
 }

@@ -81,7 +81,8 @@ pub struct ViewModel {
     pub radio_logo: Option<String>,
     pub exclusive: bool,
     pub dop: bool,
-    pub network: [bool; 3],
+    /// Lecteurs UPnP/DLNA, AirPlay, AirPlay 2, serveur DLNA.
+    pub network: [bool; 4],
     pub open_buttons: bool,
     pub shortcuts: [bool; 2],
     pub home_empty: bool,

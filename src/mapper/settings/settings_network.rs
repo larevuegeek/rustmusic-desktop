@@ -3,10 +3,12 @@ use karbon_ui::intl::t;
 use crate::models::app::Msg;
 use crate::mapper::settings::toggle_msg;
 use crate::models::settings::Control;
+use crate::models::settings::Ghost;
 use crate::models::settings::GroupAction;
 use crate::models::settings::OptionGroup;
 use crate::models::settings::OptionRow;
 use crate::models::settings::SettingsMsg;
+use crate::commands::network::airplay_pairing_command::airplay_paired_count;
 
 impl MusicApp {
     pub(crate) fn settings_network(&self) -> Vec<OptionGroup> {
@@ -26,16 +28,39 @@ impl MusicApp {
         let players = |key: &'static str, title: &str, desc: &str, words: &str| {
             self.keep(OptionRow::new(key, t(title), t(desc), Control::Toggle(toggle_msg(key), self.data.flag(key))), words)
         };
+        let airplay = self.data.flag("airplay");
+        let airplay2_desc = if airplay { t("network_player.airplay2_toggle_desc") } else { t("network_player.menu_needs_airplay") };
+        let mut network_players = vec![
+            players("network_players", "network_player.toggle", "network_player.toggle_desc", "wiim upnp dlna ampli renderer cast"),
+            players("airplay", "network_player.airplay_toggle", "network_player.airplay_toggle_desc", "airplay apple raop onkyo denon"),
+            self.keep(
+                OptionRow::new("airplay2", t("network_player.airplay2_toggle"), airplay2_desc, Control::Toggle(toggle_msg("airplay2"), self.data.airplay2()))
+                    .disabled(!airplay),
+                "airplay 2 apple tv homepod code essai beta",
+            ),
+        ];
+        if airplay_paired_count() > 0 {
+            network_players.push(self.keep(
+                OptionRow::new(
+                    "airplay2_forget",
+                    t("network_player.airplay2_forget"),
+                    t("network_player.airplay2_forget_desc"),
+                    Control::Buttons(vec![Ghost::new(
+                        "material-symbols:link-off-rounded",
+                        t("network_player.airplay2_forget_btn"),
+                        Msg::Settings(SettingsMsg::AirplayForget),
+                    )]),
+                ),
+                "airplay 2 apple tv code association",
+            ));
+        }
         vec![
             self.option_group(
                 "network_player",
                 Some(t("network_player.group")),
                 Some(t("network_player.group_hint")),
                 Some("network_player.group"),
-                vec![
-                    players("network_players", "network_player.toggle", "network_player.toggle_desc", "wiim upnp dlna ampli renderer cast"),
-                    players("airplay", "network_player.airplay_toggle", "network_player.airplay_toggle_desc", "airplay apple raop onkyo denon"),
-                ],
+                network_players,
             )
             .with_action(GroupAction::Badge(t("settings.beta_badge"), "amber")),
             self.option_group("dlna", Some(t("settings.dlna_group")), Some(t("settings.dlna_group_hint")), Some("settings.dlna_group"), dlna),

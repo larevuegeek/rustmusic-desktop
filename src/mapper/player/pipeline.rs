@@ -7,9 +7,11 @@ use karbon_ui::intl::{self, t};
 use serde_json::Value;
 
 /// Mode de la chaîne : DSD natif (DoP), DSD converti en PCM, rééchantillonnée,
-/// bit-perfect (volume à 100 %), exclusive, ou partagée.
+/// bit-perfect (volume à 100 %), exclusive, convertie pour un lecteur réseau, ou partagée.
 pub(crate) fn chain_mode(info: &Value, volume: u8) -> &'static str {
-    if flag(info, "dop") {
+    if info.get("converted_to").is_some() {
+        "converted"
+    } else if flag(info, "dop") {
         "dop"
     } else if dsd_to_pcm(info).is_some() {
         "dsd"
@@ -136,6 +138,19 @@ pub(crate) fn pipeline_steps(info: &Value, device: String) -> Vec<PipelineStep> 
             tone: StepTone::Amber,
         });
     }
+    let converted = info.get("converted_to").and_then(Value::as_str);
+    if let Some(format) = converted {
+        // Sans perte, sauf fréquence ou profondeur réduites pour tenir dans ce que lit l'appareil.
+        let reduced = output_rate < source_rate || number("output_bits").is_some_and(|bits| bits < source_bits.min(24));
+        steps.push(PipelineStep {
+            icon: "material-symbols:swap-horiz-rounded",
+            title: t("pipeline.conversion"),
+            value: format!("{} → {format}", text("source_format")),
+            detail: (output_rate != source_rate).then(|| format!("{} → {}", readable_rate(source_rate), readable_rate(output_rate))),
+            mono: true,
+            tone: if reduced { StepTone::Amber } else { StepTone::Neutral },
+        });
+    }
     if dop {
         steps.push(PipelineStep {
             icon: "material-symbols:swap-horiz-rounded",
@@ -156,7 +171,7 @@ pub(crate) fn pipeline_steps(info: &Value, device: String) -> Vec<PipelineStep> 
             tone: StepTone::Amber,
         });
     }
-    let engine = engine_label(info);
+    let engine = if converted.is_some() { "UPnP".to_string() } else { engine_label(info) };
     steps.push(PipelineStep {
         icon: "material-symbols-light:speaker-outline-rounded",
         title: t("pipeline.output"),

@@ -88,7 +88,7 @@ fn airplay_opens_shared_and_converts_dsd() {
         encryption: karbon_audio::output::airplay::AirplayEncryption::None,
         display: karbon_audio::output::airplay::AirplayDisplay::default(),
     };
-    let settings = EngineSettings { exclusive: true, dsd_native: true, airplay: Some(device), ..EngineSettings::default() };
+    let settings = EngineSettings { exclusive: true, dsd_native: true, airplay: Some(device.into()), ..EngineSettings::default() };
     let options = settings.player_options(None, 1.0);
     assert!(!options.output.exclusive);
     assert_eq!(options.dsd_output, DsdOutput::Pcm);

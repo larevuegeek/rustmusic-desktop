@@ -9,10 +9,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use karbon_audio::library::TrackRef;
-use karbon_audio::output::airplay::{AirplayDevice, AirplayTarget};
+use karbon_audio::output::airplay::AirplayTarget;
 use karbon_audio::player::{self, AudioPlayer, OutputOpener, PlaybackState, QueueItemId, SourceProvider};
 
-use super::airplay::{NetworkOpener, NetworkOutput};
+use super::airplay::{AirplayChoice, NetworkOpener, NetworkOutput};
 use super::settings::{volume_gain, EngineSettings, RELEASE_AFTER_PAUSE};
 use crate::app::AppHandle;
 use crate::core::cue::{passage, virtual_path};
@@ -104,7 +104,7 @@ pub(super) struct Shared {
     settings: Mutex<EngineSettings>,
     state: Mutex<PlayState>,
     /// Sortie AirPlay du lecteur en service, gardée d'un lecteur à l'autre pour le même appareil.
-    airplay: Mutex<Option<(AirplayDevice, NetworkOutput)>>,
+    airplay: Mutex<Option<(AirplayChoice, NetworkOutput)>>,
     /// Lecteur en service : les événements d'un ancien lecteur sont ignorés.
     pub generation: AtomicU64,
 }
@@ -178,7 +178,7 @@ impl Engine {
     }
 
     /// La sortie de l'appareil AirPlay : celle déjà ouverte pour lui, ou une nouvelle session.
-    fn airplay_output(&self, device: &AirplayDevice) -> NetworkOutput {
+    fn airplay_output(&self, device: &AirplayChoice) -> NetworkOutput {
         let mut slot = guard(&self.shared.airplay);
         if let Some((_, output)) = slot.as_ref().filter(|(open, _)| open == device) {
             return output.clone();
@@ -213,13 +213,16 @@ impl Engine {
 
     /// Nom de l'appareil AirPlay choisi comme sortie.
     pub(super) fn airplay_name(&self) -> Option<String> {
-        self.settings().airplay.map(|d| d.name)
+        self.settings().airplay.map(|d| d.name().to_string())
     }
 
     /// Une lecture n'a pas pu partir : AirPlay le dit par `network-player-error`, comme la 0.5.
     pub(super) fn report_failure(&self, path: &Path, message: &str) {
         match self.airplay_name() {
             Some(device) => {
+                if let Some(target) = self.airplay_target() {
+                    super::airplay::log_report(&target);
+                }
                 let text = match self.airplay_target() {
                     // L'appareil est en cause, ou bien le fichier : le détail est au journal.
                     Some(target) => target.failure().map(super::airplay::failure_code).map_or_else(
@@ -345,6 +348,14 @@ impl Engine {
         }
         if let Some(player) = self.player() {
             let _ = player.stop();
+        }
+    }
+
+    /// Arrêt qui rend la sortie tout de suite, sans la garder pour le morceau suivant.
+    pub fn stop_and_release(&self) {
+        self.stop();
+        if let Some(player) = self.player() {
+            let _ = player.release_output();
         }
     }
 

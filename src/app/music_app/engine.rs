@@ -77,7 +77,8 @@ impl MusicApp {
                 true
             }
             "playback-pipeline" => {
-                self.data.player.pipeline = Some(payload);
+                // Nul : le morceau part tel quel vers un lecteur réseau, qui le décode.
+                self.data.player.pipeline = (!payload.is_null()).then_some(payload);
                 true
             }
             "track-advanced" => {

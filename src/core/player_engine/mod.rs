@@ -48,7 +48,7 @@ pub fn update(change: impl FnOnce(&mut EngineSettings)) {
 
 /// Joue sur l'appareil AirPlay `device`, ou sur la carte son (`None`) ; rend la main une
 /// fois l'ancienne sortie fermée et le nouveau lecteur prêt.
-pub fn set_airplay(device: Option<karbon_audio::output::airplay::AirplayDevice>) {
+pub fn set_airplay(device: Option<airplay::AirplayChoice>) {
     let Some(engine) = engine() else { return };
     if let Some(rebuild) = engine.update(|s| s.airplay = device) {
         let _ = rebuild.join();
