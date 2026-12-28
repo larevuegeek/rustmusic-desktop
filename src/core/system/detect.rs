@@ -13,7 +13,7 @@
 /// 2. Fall back to the `hypervisor` CPU flag in `/proc/cpuinfo`.
 #[cfg(target_os = "linux")]
 pub fn detect_linux_virt() -> Option<String> {
-    if let Ok(output) = std::process::Command::new("systemd-detect-virt").output() {
+    if let Ok(output) = super::external::command("systemd-detect-virt").output() {
         let virt = String::from_utf8_lossy(&output.stdout).trim().to_string();
         if !virt.is_empty() && virt != "none" {
             return Some(virt);

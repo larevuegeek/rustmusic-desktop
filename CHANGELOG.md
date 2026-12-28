@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.16] - Non publiée
+
+### Corrections
+- **Linux, AppImage : « Afficher dans le dossier » n'ouvrait rien** (#134) : les programmes ouverts par
+  RustMusic (gestionnaire de fichiers, navigateur, outils PipeWire) recevaient les bibliothèques de
+  l'AppImage et plantaient sur un système plus récent, comme Ubuntu 26.04. Ils démarrent maintenant
+  avec l'environnement du système. Merci à @CosmewGH.
+
 ## [0.5.15] - 2026-12-28
 
 ### Nouveautés
