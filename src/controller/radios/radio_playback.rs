@@ -97,7 +97,7 @@ impl MusicApp {
     }
 
     /// La radio en cours relancée telle quelle (après une erreur ou un arrêt).
-    fn radio_restart(&mut self) {
+    pub(crate) fn radio_restart(&mut self) {
         if let Some(r) = self.data.player.radio.clone() {
             self.radio_start(r.station, r.radio_id, r.logo);
         }

@@ -243,6 +243,16 @@ pub fn run() -> karbon_ui::Result<()> {
     #[cfg(all(target_os = "linux", debug_assertions))]
     register_dev_desktop_entry();
 
+    // Sortie tenue en exclusif, choisie dans les réglages du système : le lecteur la lui rend (#123).
+    #[cfg(target_os = "linux")]
+    {
+        let app = app.clone();
+        crate::core::audio_player::output::profile_watch::on_claim(move |card| {
+            crate::core::audio_player::output::set_output_yielded(true);
+            let _ = app.emit("audio-output-yielded", card);
+        });
+    }
+
     // Une carte laissée hors service par un plantage en pleine lecture exclusive revient à PipeWire.
     #[cfg(target_os = "linux")]
     crate::core::audio_player::output::pipewire_profile::restore_pending();

@@ -169,6 +169,7 @@ impl MusicApp {
                     let _ = podcast_command::set_podcast_pinned(app.state(), id, pinned).await;
                 });
             }
+            PodcastsMsg::Unsubscribe(id) => self.podcast_unsubscribe(id),
             PodcastsMsg::CheckAll => {
                 let Some(profile) = self.data.profile_id() else { return false };
                 self.views.podcasts.verification = true;

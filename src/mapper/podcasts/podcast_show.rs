@@ -123,7 +123,6 @@ impl MusicApp {
             unplayed_only: page.unplayed_only,
             verification: page.verification,
             menu: self.menu == Some(Menu::Popup("podcast.subscription")),
-            confirm: page.confirm,
         })
     }
 }

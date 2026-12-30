@@ -128,6 +128,18 @@ pub fn release_paused() {
     local(|p| p.release_if_paused());
 }
 
+/// Sortie exclusive cédée au système : arrête le morceau et attend que la carte lui soit rendue.
+pub fn yield_output(card: u32) {
+    stop_local();
+    #[cfg(target_os = "linux")]
+    {
+        crate::core::audio_player::output::dop_engine::teardown_engine();
+        crate::core::audio_player::output::pipewire_profile::hand_over(card);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = card;
+}
+
 /// (position, durée) en secondes.
 pub fn progress() -> (f64, f64) {
     match target() {

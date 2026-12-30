@@ -4,6 +4,7 @@
 use karbon_ui::intl::{t, t_with};
 
 use crate::app::music_app::MusicApp;
+use crate::app::platform::runtime::spawn_blocking;
 use crate::commands::playback::playback;
 use crate::core::audio_player::output::shared_engine;
 use crate::models::app::Status;
@@ -14,6 +15,8 @@ const POSITION_DRIFT: f64 = 1.0;
 
 /// Un avis qui interrompt la lecture reste le temps d'être lu.
 const LOST_MS: u64 = 6000;
+/// Deux phrases, dont la marche à suivre.
+const YIELDED_MS: u64 = 12000;
 
 impl MusicApp {
     /// Le morceau vient d'être mis en pause : la sortie est rendue si la pause dure.
@@ -66,6 +69,41 @@ impl MusicApp {
         }
         self.toast_for(ToastKind::Error, t("player.output_lost"), Some(t_with("player.output_stopped", &[("lost", lost)])), LOST_MS);
         true
+    }
+
+    /// `audio-output-yielded` : la sortie tenue en exclusif a été choisie dans les réglages du
+    /// système. Elle lui est rendue, et la lecture reprend au même endroit en mode partagé (#123).
+    pub(crate) fn output_yielded(&mut self, payload: &serde_json::Value) -> bool {
+        let Some(card) = payload.as_u64().and_then(|card| u32::try_from(card).ok()) else { return false };
+        // Un appareil du réseau vient de prendre le relais : la carte est déjà en train d'être rendue.
+        if self.data.network.selected.is_some() {
+            return false;
+        }
+        let device = self.output_name();
+        let path = self.data.player.path.clone();
+        let position = resume_position(self.data.player.position, playback::progress().0);
+        self.data.player.preparing = self.data.player.status == Status::Playing && self.data.player.radio.is_none();
+        self.backend.call(async move { spawn_blocking(move || playback::yield_output(card)).await }, move |me, _| {
+            // Un autre morceau lancé entre-temps joue déjà en partagé.
+            if me.data.player.path == path {
+                me.resume_shared(position);
+            }
+            true
+        });
+        self.toast_for(ToastKind::Info, t("player.output_yielded"), Some(t_with("player.output_yielded_desc", &[("device", &device)])), YIELDED_MS);
+        true
+    }
+
+    /// La carte est rendue : ce qui jouait repart, ce qui était en pause repartira à la reprise.
+    fn resume_shared(&mut self, position: f64) {
+        self.data.player.preparing = false;
+        match (self.data.player.status, self.data.player.radio.is_some()) {
+            (Status::Playing, true) => self.radio_restart(),
+            (Status::Playing, false) => self.restart_current(position),
+            (Status::Paused, true) => self.radio_hold(),
+            (Status::Paused, false) => self.hold_at(position),
+            (Status::Ready | Status::Ended, _) => {}
+        }
     }
 
     /// En pause à `position` ; la reprise relancera le morceau.

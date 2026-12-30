@@ -345,6 +345,12 @@ pub fn export(
     if let Some(id) = value("--open").and_then(|o| o.strip_prefix("server-folders:").and_then(|i| i.parse().ok())) {
         music.export_msgs.push(crate::models::app::Msg::ServerForm(crate::models::servers::ServerFormMsg::OpenFolders(id)));
     }
+    // Confirmation avant de se désabonner (« --open unsubscribe:<id> »).
+    if let Some(id) = value("--open").and_then(|o| o.strip_prefix("unsubscribe:").and_then(|i| i.parse().ok())) {
+        let at = crate::models::tracks::TrackMenuAt::Point(400., 300.);
+        music.export_msgs.push(crate::models::app::Msg::PodcastMenu(crate::models::podcasts::PodcastMenuMsg::OpenFollowed(at, id)));
+        music.export_msgs.push(crate::models::app::Msg::PodcastMenu(crate::models::podcasts::PodcastMenuMsg::Unfollow));
+    }
     // Aperçu d'un podcast suivi (« --open pod-preview:<id> »).
     if let Some(id) = value("--open").and_then(|o| o.strip_prefix("pod-preview:").and_then(|i| i.parse().ok())) {
         music.export_msgs.push(crate::models::app::Msg::PodcastMenu(crate::models::podcasts::PodcastMenuMsg::OpenFollowed(crate::models::tracks::TrackMenuAt::Point(400., 300.), id)));

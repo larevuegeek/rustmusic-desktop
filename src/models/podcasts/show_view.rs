@@ -25,5 +25,4 @@ pub struct ShowView {
     pub unplayed_only: bool,
     pub verification: bool,
     pub menu: bool,
-    pub confirm: bool,
 }

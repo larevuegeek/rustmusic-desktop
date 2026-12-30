@@ -1,12 +1,20 @@
 # Changelog
 
-## [0.5.16] - Non publiée
+## [0.5.16] - 2026-12-30
 
 ### Corrections
 - **Linux, AppImage : « Afficher dans le dossier » n'ouvrait rien** (#134) : les programmes ouverts par
   RustMusic (gestionnaire de fichiers, navigateur, outils PipeWire) recevaient les bibliothèques de
   l'AppImage et plantaient sur un système plus récent, comme Ubuntu 26.04. Ils démarrent maintenant
   avec l'environnement du système. Merci à @CosmewGH.
+- **Linux, sortie exclusive : « Dummy Output » pendant la lecture** (#123) : choisir dans les réglages
+  Son du système la sortie que RustMusic occupait en exclusif la laissait muette. RustMusic la rend
+  maintenant au système et continue au même endroit en mode partagé, avec un avis. La choisir de
+  nouveau dans RustMusic rétablit le mode exclusif. Merci à @AJPoulter.
+- **Podcasts : impossible de se désabonner** (#135) : le menu se fermait avant de demander la
+  confirmation, et rien n'était supprimé. « Se désabonner » ouvre maintenant une fenêtre de
+  confirmation, depuis une carte comme depuis la page du podcast. Même correction pour supprimer une
+  playlist de serveur depuis son menu. Merci à @aef100.
 
 ## [0.5.15] - 2026-12-28
 

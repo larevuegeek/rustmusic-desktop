@@ -35,13 +35,15 @@ pub mod dop_alsa;
 pub mod device_reservation;
 #[cfg(target_os = "linux")]
 pub mod pipewire_profile;
+#[cfg(target_os = "linux")]
+pub mod profile_watch;
 #[cfg(target_os = "macos")]
 pub mod dop_coreaudio;
 pub mod samples;
 pub mod device_lookup;
 pub mod shared_engine;
 
-pub use preference::{current_preference, dop_enabled, set_dop_enabled, set_shared_only, set_wasapi_exclusive};
+pub use preference::{current_preference, dop_enabled, set_dop_enabled, set_output_yielded, set_shared_only, set_wasapi_exclusive};
 pub use traits::{AudioOutput, AudioOutputError};
 pub use types::{AudioBackend, PlaybackAtomics, SymphoniaSharedState};
 

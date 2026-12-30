@@ -19,6 +19,14 @@ pub fn set_shared_only(on: bool) {
     SHARED_ONLY.store(on, Ordering::Relaxed);
 }
 
+/// Linux : la sortie que nous tenions a été choisie dans le système, qui l'a reprise (#123).
+/// Lecture partagée jusqu'à ce que la sortie ou le mode exclusif soit choisi de nouveau ici.
+static OUTPUT_YIELDED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_output_yielded(yielded: bool) {
+    OUTPUT_YIELDED.store(yielded, Ordering::Relaxed);
+}
+
 /// Préférence « DSD natif (DoP) ». Quand activée ET que WASAPI exclusive est
 /// actif ET que le DAC accepte le format porteur, les fichiers DSD sont
 /// envoyés en DoP (DSD over PCM) au lieu d'être convertis en PCM.
@@ -33,7 +41,7 @@ pub fn dop_enabled() -> bool {
     // Sans accès direct à la carte (Flatpak), le DSD passe par la conversion en PCM.
     #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
     {
-        return DSD_DOP.load(Ordering::Relaxed) && crate::core::system::sandbox::exclusive_possible();
+        return DSD_DOP.load(Ordering::Relaxed) && !OUTPUT_YIELDED.load(Ordering::Relaxed) && crate::core::system::sandbox::exclusive_possible();
     }
     #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     {
@@ -54,7 +62,8 @@ pub fn set_dop_enabled(enabled: bool) {
 /// `wasapi_exclusive`, conservée pour ne pas perdre le choix des utilisateurs
 /// Windows existants) ; c'est la plateforme qui décide du backend concret.
 pub fn current_preference() -> AudioBackend {
-    if WASAPI_EXCLUSIVE.load(Ordering::Relaxed) && !SHARED_ONLY.load(Ordering::Relaxed) {
+    let shared = SHARED_ONLY.load(Ordering::Relaxed) || OUTPUT_YIELDED.load(Ordering::Relaxed);
+    if WASAPI_EXCLUSIVE.load(Ordering::Relaxed) && !shared {
         if let Some(exclusive) = AudioBackend::platform_exclusive() {
             return exclusive;
         }
@@ -67,8 +76,12 @@ pub fn current_preference() -> AudioBackend {
 /// arrêter / relancer pour voir le changement de backend).
 pub fn set_wasapi_exclusive(enabled: bool) {
     WASAPI_EXCLUSIVE.store(enabled, Ordering::Relaxed);
+    set_output_yielded(false);
     log::info!(
         "🎚️  Sortie exclusive (bit-perfect) : {}",
         if enabled { "ON" } else { "OFF" }
     );
 }
+
+#[cfg(test)]
+mod tests;

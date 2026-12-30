@@ -58,6 +58,7 @@ impl MusicApp {
             }
             "playback-failed" => self.resume_failed(payload.as_str().unwrap_or_default()),
             "audio-output-lost" => self.output_lost(&payload),
+            "audio-output-yielded" => self.output_yielded(&payload),
             "network-player-lost" => {
                 self.network_player_lost(payload.as_str().unwrap_or_default().to_string());
                 true

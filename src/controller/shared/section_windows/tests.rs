@@ -3,7 +3,7 @@ use std::time::Duration;
 use karbon_ui::navigation::History;
 use karbon_ui::platform::headless::{HeadlessApp, HeadlessOptions};
 use karbon_ui::ui::runtime::UiEvent;
-use karbon_ui::ui::scene::PointF;
+use karbon_ui::ui::scene::{DrawCommand, PointF};
 
 use crate::app::music_app::MusicApp;
 use crate::app::AppHandle;
@@ -94,6 +94,26 @@ fn scroll(app: &mut HeadlessApp<MusicApp>, delta_y: f32) {
     for _ in 0..12 {
         app.advance(Duration::from_millis(100)).unwrap();
     }
+}
+
+/// Un vrai clic sur le texte `wanted` le plus bas de l'écran.
+pub(crate) fn click_text(app: &mut HeadlessApp<MusicApp>, wanted: &str) {
+    // Le menu a fini de s'ouvrir.
+    for _ in 0..5 {
+        app.advance(Duration::from_millis(100)).unwrap();
+    }
+    let r = app
+        .scene()
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            DrawCommand::Text { rect, text, .. } | DrawCommand::FontText { rect, text, .. } | DrawCommand::FormattedText { rect, text, .. }
+                if **text == *wanted => Some(*rect),
+            _ => None,
+        })
+        .max_by(|a, b| a.top.total_cmp(&b.top))
+        .unwrap_or_else(|| panic!("« {wanted} » n'est pas à l'écran"));
+    app.click_at(PointF { x: r.left + 4., y: (r.top + r.bottom) / 2. }).unwrap();
 }
 
 /// Sur la pile qu'il faut à une vue compilée sans optimisation.

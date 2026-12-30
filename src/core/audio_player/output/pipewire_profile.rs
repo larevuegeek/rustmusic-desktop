@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::profile_watch;
 use crate::core::system::external::command;
 
 const PROFILE_OFF: &str = "off";
@@ -19,6 +20,8 @@ const PROFILE_OFF: &str = "off";
 const GRACE: Duration = Duration::from_secs(5);
 /// À la fermeture, le temps que la lecture lâche la carte.
 const CLOSING: Duration = Duration::from_secs(2);
+/// Le temps que PipeWire recrée la sortie d'une carte rendue.
+const SINK_BACK: Duration = Duration::from_secs(3);
 /// Deux relevés espacés d'autant : au démarrage de la session, les sorties se créent encore.
 const SETTLE: Duration = Duration::from_secs(1);
 
@@ -43,7 +46,20 @@ struct Card {
     id: u32,
     device: String,
     profile: String,
+    /// Profil choisi par l'utilisateur (réglages Son, pavucontrol) : PipeWire l'enregistre.
+    /// Les nôtres et ceux que WirePlumber choisit seul ne le sont pas.
+    saved: bool,
     profiles: Vec<Profile>,
+}
+
+/// L'utilisateur a choisi dans le système la sortie que nous tenons.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Claim {
+    pub card: u32,
+    pub profile: String,
+    device: String,
+    /// La prise en cours à ce moment-là.
+    generation: u64,
 }
 
 #[derive(Debug, PartialEq)]
@@ -78,11 +94,13 @@ pub fn acquire(card: u32, pcm: u32) -> Result<(), String> {
         }
         hold.count += 1;
         hold.generation = next_generation();
+        profile_watch::start();
         return Ok(());
     }
 
     let restore = take(card, pcm, None)?;
     holds.insert(card, Hold { count: 1, restore, generation: next_generation(), pcm });
+    profile_watch::start();
     Ok(())
 }
 
@@ -154,6 +172,49 @@ pub fn release(card: u32) {
     });
 }
 
+/// Sans aucune carte prise, délai de grâce compris : lance `idle` sous le verrou et rend `true`.
+pub(super) fn when_idle(idle: impl FnOnce()) -> bool {
+    let holds = holds();
+    if holds.is_empty() {
+        idle();
+    }
+    holds.is_empty()
+}
+
+/// Une carte que nous jouons, dont l'utilisateur vient de choisir la sortie dans le système.
+pub(super) fn claimed() -> Option<Claim> {
+    let playing: Vec<(u32, u32, u64)> =
+        holds().iter().filter(|(_, h)| h.count > 0).map(|(card, h)| (*card, h.pcm, h.generation)).collect();
+    if playing.is_empty() {
+        return None;
+    }
+    let cards = read_cards().ok()?;
+    playing.into_iter().find_map(|(index, pcm, generation)| {
+        let card = cards.iter().find(|(i, card)| *i == index && claims(card, pcm)).map(|(_, card)| card)?;
+        Some(Claim { card: index, profile: card.profile.clone(), device: card.device.clone(), generation })
+    })
+}
+
+/// Ce choix ouvre `pcm`, que nous tenons.
+fn claims(card: &Card, pcm: u32) -> bool {
+    card.saved && card.profile != PROFILE_OFF && !frees(&card.profile, pcm)
+}
+
+/// La prise est toujours celle de `claim`. Le profil n'avait pas changé quand nous l'avons
+/// prise : la carte sera quand même à rouvrir.
+pub(super) fn confirm_claim(claim: &Claim) -> bool {
+    let mut holds = holds();
+    let Some(hold) = holds.get_mut(&claim.card).filter(|h| h.count > 0 && h.generation == claim.generation) else {
+        return false;
+    };
+    hold.restore.get_or_insert_with(|| Restore {
+        device: claim.device.clone(),
+        profile: claim.profile.clone(),
+        applied: PROFILE_OFF.into(),
+    });
+    true
+}
+
 /// Carte hors service de notre fait : sa sortie a disparu de PipeWire.
 pub fn is_held(card: u32) -> bool {
     holds().get(&card).is_some_and(|h| h.restore.is_some())
@@ -174,6 +235,34 @@ pub fn restore_now(card: u32) -> bool {
         std::thread::spawn(reopen_silent_cards);
     }
     true
+}
+
+/// Carte cédée au système, lecture arrêtée : elle lui revient dès qu'elle est lâchée, puis on
+/// attend sa sortie, où la lecture reprend.
+pub fn hand_over(card: u32) {
+    let until = Instant::now() + CLOSING;
+    while !restore_now(card) {
+        if Instant::now() >= until {
+            log::warn!("🔓 Carte {card} toujours prise : elle n'est pas rendue");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let until = Instant::now() + SINK_BACK;
+    while Instant::now() < until {
+        if read_objects().is_ok_and(|objects| has_sink(&objects, card)) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    log::warn!("🔓 La sortie de la carte {card} n'est pas revenue dans PipeWire");
+}
+
+fn has_sink(objects: &[Value], index: u32) -> bool {
+    objects
+        .iter()
+        .filter_map(parse_card)
+        .any(|(i, card)| i == index && has_output(&card.profile) && !lacks_sink(objects, i, &card))
 }
 
 /// À la fermeture de l'application, lecture arrêtée. PipeWire ne crée aucune sortie sur un
@@ -324,12 +413,14 @@ fn parse_card(object: &Value) -> Option<(u32, Card)> {
             })
         })
         .collect();
+    let current = info["params"]["Profile"].get(0)?;
     Some((
         index,
         Card {
             id: object["id"].as_u64()? as u32,
             device: info["props"]["device.name"].as_str()?.to_string(),
-            profile: info["params"]["Profile"].get(0)?["name"].as_str()?.to_string(),
+            profile: current["name"].as_str()?.to_string(),
+            saved: current["save"].as_bool().unwrap_or(false),
             profiles,
         },
     ))
@@ -487,6 +578,7 @@ mod tests {
             id: 1,
             device: "alsa_card.pci".into(),
             profile: profiles[0].0.into(),
+            saved: false,
             profiles: profiles
                 .iter()
                 .enumerate()
@@ -550,6 +642,36 @@ mod tests {
 
         let usb = Restore { applied: PROFILE_OFF.into(), ..restore };
         assert_eq!(handback(PROFILE_OFF, &usb), Handback::Restore);
+    }
+
+    /// Sortie tenue choisie dans GNOME pendant la lecture : elle est cédée (#123).
+    #[test]
+    fn only_a_user_choice_of_our_output_claims_the_card() {
+        let chosen = |profile: &str, saved: bool| Card { saved, ..card(&[(profile, 0, true)]) };
+        assert!(claims(&chosen("output:hdmi-stereo+input:analog-stereo", true), 3));
+        assert!(claims(&chosen("pro-audio", true), 3));
+        assert!(claims(&chosen("output:analog-stereo", true), 0));
+        // Choisi par WirePlumber (écran rebranché, sortie de veille) : la lecture continue.
+        assert!(!claims(&chosen("output:hdmi-stereo+input:analog-stereo", false), 3));
+        // Haut-parleurs choisis pendant une lecture sur le HDMI : rien à céder.
+        assert!(!claims(&chosen("output:analog-stereo+input:analog-stereo", true), 3));
+        assert!(!claims(&chosen(PROFILE_OFF, true), 3));
+    }
+
+    #[test]
+    fn reads_whether_the_user_chose_the_profile() {
+        let saved = |current: &str| {
+            let object: Value = serde_json::from_str(&format!(
+                r#"{{ "id": 7, "type": "PipeWire:Interface:Device", "info": {{
+                    "props": {{ "api.alsa.card": 0, "device.name": "alsa_card.pci" }},
+                    "params": {{ "EnumProfile": [], "Profile": [ {current} ] }} }} }}"#
+            ))
+            .unwrap();
+            parse_card(&object).unwrap().1.saved
+        };
+        assert!(saved(r#"{ "index": 1, "name": "output:hdmi-stereo", "save": true }"#));
+        assert!(!saved(r#"{ "index": 1, "name": "output:hdmi-stereo", "save": false }"#));
+        assert!(!saved(r#"{ "index": 1, "name": "output:hdmi-stereo" }"#));
     }
 
     #[test]

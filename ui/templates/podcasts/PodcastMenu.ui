@@ -38,7 +38,7 @@
                 <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-red-400 hover:bg-red-500/10"
                         onclick={Msg::PodcastMenu(PodcastMenuMsg::Unfollow)}>
                     <div class="flex opacity-70"><Icon icon="material-symbols:do-not-disturb-on-outline-rounded" width={17} /></div>
-                    {#if m.confirm}<div>{t("podcasts.unsubscribe_sure")}</div>{:else}<div>{t("podcasts.unsubscribe")}</div>{/if}
+                    <div>{t("podcasts.unsubscribe")}</div>
                 </button>
             {/if}
             {#if m.followed.is_none()}

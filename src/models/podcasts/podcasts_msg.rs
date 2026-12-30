@@ -17,6 +17,8 @@ pub enum PodcastsMsg {
     Follow(char, usize),
     PlayLatest(i64),
     Pin(i64, bool),
+    /// Confirmé : l'abonnement et l'écoute disparaissent.
+    Unsubscribe(i64),
     CheckAll,
     EmptyListen,
     ListMenu,

@@ -6,7 +6,6 @@ pub enum ShowMsg {
     Pin,
     AutoDownload,
     SubscriptionMenu,
-    ConfirmUnsubscribe(bool),
     Unsubscribe,
     MarkAllPlayed,
     Order,

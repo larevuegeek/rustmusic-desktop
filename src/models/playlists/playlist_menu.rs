@@ -9,7 +9,6 @@ pub struct PlaylistMenu {
     pub server: bool,
     /// `source_id` : playlist d'une source distante (pas d'export .m3u).
     pub remote: bool,
-    pub confirm: bool,
     /// Export automatique : son état, pour une playlist de cet ordinateur hors mix.
     pub auto_export: Option<bool>,
 }

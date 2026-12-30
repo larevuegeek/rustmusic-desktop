@@ -85,6 +85,8 @@ pub async fn set_device(device_name: Option<String>) {
             log::info!("Device sélectionné : {:?}", device_name);
         }
     }
+    // Choisie ici : la sortie cédée au système peut être reprise en exclusif.
+    crate::core::audio_player::output::set_output_yielded(false);
 
     // Persister la sélection pour la restaurer au prochain démarrage
     // (indispensable au DoP : sinon le device revient à "défaut" et
