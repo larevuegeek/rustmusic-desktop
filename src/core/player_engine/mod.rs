@@ -12,6 +12,7 @@ pub mod linux {
     pub mod device_reservation;
     pub mod output;
     pub mod pipewire_profile;
+    pub mod profile_watch;
 }
 pub mod outputs;
 pub mod pipeline;

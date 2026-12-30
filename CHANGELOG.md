@@ -17,6 +17,14 @@
   RustMusic (gestionnaire de fichiers, navigateur, outils PipeWire) recevaient les bibliothèques de
   l'AppImage et plantaient sur un système plus récent, comme Ubuntu 26.04. Ils démarrent maintenant
   avec l'environnement du système. Merci à @CosmewGH.
+- **Linux, sortie exclusive : « Dummy Output » pendant la lecture** (#123) : choisir dans les réglages
+  Son du système la sortie que RustMusic occupait en exclusif la laissait muette. RustMusic la rend
+  maintenant au système et continue au même endroit en mode partagé, avec un avis. La choisir de
+  nouveau dans RustMusic rétablit le mode exclusif. Merci à @AJPoulter.
+- **Podcasts : impossible de se désabonner** (#135) : le menu se fermait avant de demander la
+  confirmation, et rien n'était supprimé. « Se désabonner » ouvre maintenant une fenêtre de
+  confirmation, depuis une carte comme depuis la page du podcast. Même correction pour supprimer une
+  playlist de serveur depuis son menu. Merci à @aef100.
 - **Morceaux de plusieurs heures** (#132) : quand un fichier n'annonce pas sa durée ou en annonce
   une fausse (MP3 ou Ogg mis bout à bout, MP3 sans index, FLAC et WAV enregistrés en direct), elle
   est retrouvée en quelques lectures. Le temps s'affiche, le morceau n'est plus coupé et la barre

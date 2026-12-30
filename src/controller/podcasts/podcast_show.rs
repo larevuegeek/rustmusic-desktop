@@ -24,7 +24,6 @@ impl MusicApp {
                 open_items: Vec::new(),
                 downloads: Vec::new(),
                 verification: false,
-                confirm: false,
                 menu_episode: None,
             });
         }
@@ -111,32 +110,9 @@ impl MusicApp {
                 });
             }
             ShowMsg::SubscriptionMenu => {
-                if let Some(p) = self.views.show.as_mut() {
-                    p.confirm = false;
-                }
                 self.menu = if self.popup("podcast.subscription") { None } else { Some(Menu::Popup("podcast.subscription")) };
             }
-            ShowMsg::ConfirmUnsubscribe(on) => {
-                if let Some(p) = self.views.show.as_mut() {
-                    p.confirm = on;
-                }
-            }
-            ShowMsg::Unsubscribe => {
-                self.menu = None;
-                let profile = self.data.profile_id().unwrap_or(0);
-                let app = self.backend.app.clone();
-                self.backend.call(
-                    async move {
-                        let _ = podcast_command::podcast_unsubscribe(app.state(), id).await;
-                        podcast_command::get_podcasts(app.state(), profile).await.unwrap_or_default()
-                    },
-                    |me, all| {
-                        me.data.podcasts = all;
-                        me.views.show = None;
-                        me.handle(Msg::Go(Route::Podcasts))
-                    },
-                );
-            }
+            ShowMsg::Unsubscribe => return self.ask_unsubscribe(id),
             ShowMsg::MarkAllPlayed => {
                 if let Some(p) = self.views.show.as_mut() {
                     for e in p.episodes.iter_mut() {

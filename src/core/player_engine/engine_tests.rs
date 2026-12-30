@@ -332,6 +332,26 @@ fn a_new_output_restarts_the_playing_track_where_it_was_heard() {
     assert!(rest > 0.0);
 }
 
+/// La sortie tenue en exclusif est choisie dans le système (#123) : rendue, puis reprise en partagé.
+#[test]
+fn a_yielded_output_goes_on_shared_where_it_was_heard() {
+    let directory = TempDir::new("yielded");
+    let path = wav(&directory.0, "a.wav", 10 * SECOND);
+    let (engine, mut seen, recorded) = engine(EngineSettings { exclusive: true, ..EngineSettings::default() }, false);
+    engine.play(path.clone(), None).unwrap();
+    seen.wait("playback-preparing", |v| v == &Value::Bool(false)).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    let before = engine.progress().0;
+    engine.update(|s| s.output_yielded = true).expect("lecteur recréé").join().unwrap();
+    assert!(seen.wait_path("playback-ended", &path).is_some());
+    let opened = recorded.lock().unwrap();
+    assert_eq!(opened.len(), 2);
+    assert!(opened[0].closed, "carte lâchée avant la reprise");
+    assert!(opened[0].format.exclusive && !opened[1].format.exclusive);
+    let rest = opened[1].frames as f64;
+    assert!(rest > 0.0 && rest < (10.0 - before) * SECOND as f64 + 2048.0, "reprise à {before:.2} s au moins : {rest} trames");
+}
+
 #[test]
 fn a_new_output_during_a_pause_restarts_at_the_resume() {
     let directory = TempDir::new("rebuild-paused");

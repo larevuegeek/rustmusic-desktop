@@ -5,7 +5,7 @@ use karbon_ui::intl::t;
 use crate::models::app::Msg;
 use crate::models::app::Route;
 use crate::models::library::CollectionSource;
-use crate::models::layout::ToastKind;
+use crate::models::layout::{Popin, ToastKind};
 use crate::models::playlists::PlaylistsMsg;
 use crate::commands::playlist::playlist_command;
 
@@ -15,30 +15,22 @@ impl MusicApp {
             PlaylistMenuMsg::Open(at, id) => {
                 let Some(p) = self.data.playlists.iter().find(|p| p.id == id) else { return false };
                 self.menu = None;
-                self.views.playlist_menu = Some(PlaylistMenu { at, id, name: p.name.clone(), smart: p.is_smart, pinned: p.pinned, server: p.server_id.is_some(), remote: p.source_id != 0, confirm: false, auto_export: (p.server_id.is_none() && p.source_id == 0 && !p.is_mix).then_some(p.auto_export) });
+                self.views.playlist_menu = Some(PlaylistMenu { at, id, name: p.name.clone(), smart: p.is_smart, pinned: p.pinned, server: p.server_id.is_some(), remote: p.source_id != 0, auto_export: (p.server_id.is_none() && p.source_id == 0 && !p.is_mix).then_some(p.auto_export) });
             }
             PlaylistMenuMsg::Delete => {
-                let Some(m) = self.views.playlist_menu.as_mut() else { return false };
-                if m.server && !m.confirm {
-                    m.confirm = true;
+                let Some(m) = self.views.playlist_menu.take() else { return false };
+                if !m.server {
+                    self.playlist_delete(m.id, m.name);
                     return true;
                 }
-                let Some(m) = self.views.playlist_menu.take() else { return false };
-                let app = self.backend.app.clone();
-                let (id, name) = (m.id, m.name);
-                self.backend.call(async move { playlist_command::delete_playlist(app.state(), id).await }, move |me, r| {
-                    match r {
-                        Ok(_) => {
-                            me.toast(ToastKind::Success, name, Some(t("playlist.deleted")));
-                            me.load_playlists();
-                            if *me.route() == Route::Playlist(id) {
-                                return me.handle(Msg::Go(Route::Home));
-                            }
-                        }
-                        Err(e) => me.toast_error(t("notify.error"), e),
-                    }
-                    true
-                });
+                self.open_popin(Popin::confirm(
+                    m.name.clone(),
+                    t("servers.playlist_delete_confirm"),
+                    t("common.delete"),
+                    t("common.cancel"),
+                    true,
+                    Msg::Playlists(PlaylistsMsg::Delete(m.id, m.name)),
+                ));
             }
             PlaylistMenuMsg::Play => {
                 let Some(m) = self.views.playlist_menu.take() else { return false };
@@ -97,4 +89,24 @@ impl MusicApp {
         }
         true
     }
+
+    pub(crate) fn playlist_delete(&mut self, id: i64, name: String) {
+        let app = self.backend.app.clone();
+        self.backend.call(async move { playlist_command::delete_playlist(app.state(), id).await }, move |me, r| {
+            match r {
+                Ok(_) => {
+                    me.toast(ToastKind::Success, name, Some(t("playlist.deleted")));
+                    me.load_playlists();
+                    if *me.route() == Route::Playlist(id) {
+                        return me.handle(Msg::Go(Route::Home));
+                    }
+                }
+                Err(e) => me.toast_error(t("notify.error"), e),
+            }
+            true
+        });
+    }
 }
+
+#[cfg(test)]
+mod tests;

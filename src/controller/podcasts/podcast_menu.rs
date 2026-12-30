@@ -12,13 +12,13 @@ impl MusicApp {
             PodcastMenuMsg::OpenFollowed(at, id) => {
                 let Some(p) = self.data.podcasts.iter().find(|p| p.id == id) else { return false };
                 self.menu = None;
-                self.views.podcast_menu = Some(PodcastMenu { at, title: p.title.clone(), followed: Some((p.id, p.pinned)), directory: None, confirm: false, episode: None });
+                self.views.podcast_menu = Some(PodcastMenu { at, title: p.title.clone(), followed: Some((p.id, p.pinned)), directory: None, episode: None });
             }
             PodcastMenuMsg::OpenDirectory(at, l, i) => {
                 let Some(r) = self.directory_at(l, i) else { return false };
                 let tracked = self.data.podcasts.iter().find(|p| p.feed_url == r.feed_url).map(|p| (p.id, p.pinned));
                 self.menu = None;
-                self.views.podcast_menu = Some(PodcastMenu { at, title: r.title, followed: tracked, directory: Some((l, i)), confirm: false, episode: None });
+                self.views.podcast_menu = Some(PodcastMenu { at, title: r.title, followed: tracked, directory: Some((l, i)), episode: None });
             }
             PodcastMenuMsg::OpenEpisode(at, id) => {
                 let Some(e) = self.views.podcasts.latest.iter().find(|e| e.episode.id == id) else { return false };
@@ -28,7 +28,6 @@ impl MusicApp {
                     title: e.episode.title.clone(),
                     followed: Some((e.episode.podcast_id, pinned)),
                     directory: None,
-                    confirm: false,
                     episode: Some(id),
                 };
                 self.menu = None;
@@ -57,27 +56,8 @@ impl MusicApp {
                 );
             }
             PodcastMenuMsg::Unfollow => {
-                let Some(m) = self.views.podcast_menu.as_mut() else { return false };
-                if !m.confirm {
-                    m.confirm = true;
-                    return true;
-                }
                 let Some((id, _)) = self.views.podcast_menu.take().and_then(|m| m.followed) else { return false };
-                let app = self.backend.app.clone();
-                let profile = self.data.profile_id().unwrap_or(0);
-                self.backend.call(
-                    async move {
-                        podcast_command::podcast_unsubscribe(app.state(), id).await?;
-                        podcast_command::get_podcasts(app.state(), profile).await
-                    },
-                    |me, r| {
-                        match r {
-                            Ok(l) => me.data.podcasts = l,
-                            Err(e) => me.toast_error(t("notify.error"), e),
-                        }
-                        true
-                    },
-                );
+                return self.ask_unsubscribe(id);
             }
             PodcastMenuMsg::Preview => return self.podcast_preview_update(crate::models::podcasts::PodcastPreviewMsg::Open),
             PodcastMenuMsg::Close => self.views.podcast_menu = None,

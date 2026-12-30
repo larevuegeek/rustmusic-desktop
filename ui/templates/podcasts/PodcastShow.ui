@@ -73,18 +73,12 @@
                         </button>
                         {#if sv.menu}
                             <k-popover anchor="podcast.subscription" menu placement="bottom-start" offset="8" aria-label={t("podcasts.following")} onclose={Msg::CloseMenu} class="rg-menu w-72">
-                                {#if sv.confirm}
-                                    <p class="m-0 px-2.5 pt-1.5 pb-2 text-[13px] leading-snug text-(--rg-tx2)">{t("podcasts.unsubscribe_confirm")}</p>
-                                    <MenuItem icon="material-symbols:do-not-disturb-on-outline-rounded" danger onclick={Msg::Show(ShowMsg::Unsubscribe)}>{t("podcasts.unsubscribe")}</MenuItem>
-                                    <MenuItem icon="material-symbols:close-rounded" onclick={Msg::Show(ShowMsg::ConfirmUnsubscribe(false))}>{t("common.cancel")}</MenuItem>
-                                {:else}
-                                    <MenuItem icon="material-symbols:refresh-rounded" onclick={Msg::Show(ShowMsg::Refresh)}>{t("podcasts.refresh")}</MenuItem>
-                                    <MenuItem icon="material-symbols:download-for-offline-outline-rounded" active={sv.auto_download} onclick={Msg::Show(ShowMsg::AutoDownload)}>
-                                        {t("podcasts.auto_download")}
-                                        {#if sv.auto_download}<div slot="fin"><Icon icon="material-symbols:check-rounded" width={17} /></div>{/if}
-                                    </MenuItem>
-                                    <MenuItem icon="material-symbols:do-not-disturb-on-outline-rounded" danger onclick={Msg::Show(ShowMsg::ConfirmUnsubscribe(true))}>{t("podcasts.unsubscribe")}</MenuItem>
-                                {/if}
+                                <MenuItem icon="material-symbols:refresh-rounded" onclick={Msg::Show(ShowMsg::Refresh)}>{t("podcasts.refresh")}</MenuItem>
+                                <MenuItem icon="material-symbols:download-for-offline-outline-rounded" active={sv.auto_download} onclick={Msg::Show(ShowMsg::AutoDownload)}>
+                                    {t("podcasts.auto_download")}
+                                    {#if sv.auto_download}<div slot="fin"><Icon icon="material-symbols:check-rounded" width={17} /></div>{/if}
+                                </MenuItem>
+                                <MenuItem icon="material-symbols:do-not-disturb-on-outline-rounded" danger onclick={Msg::Show(ShowMsg::Unsubscribe)}>{t("podcasts.unsubscribe")}</MenuItem>
                             </k-popover>
                         {/if}
                     </div>

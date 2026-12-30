@@ -20,6 +20,9 @@ pub struct EngineSettings {
     pub exclusive: bool,
     /// « DSD natif (DoP) » ; sinon le DSD est converti en PCM.
     pub dsd_native: bool,
+    /// Linux : la sortie que nous tenions a été choisie dans le système, qui l'a reprise (#123).
+    /// Lecture partagée jusqu'à ce que la sortie ou le mode exclusif soit choisi de nouveau ici.
+    pub output_yielded: bool,
     pub release_on_pause: bool,
     pub profile: AudioQualityProfile,
     pub multichannel_dsd: MultichannelDsd,
@@ -38,6 +41,7 @@ impl Default for EngineSettings {
             device: None,
             exclusive: false,
             dsd_native: false,
+            output_yielded: false,
             release_on_pause: false,
             profile: AudioQualityProfile::Medium,
             multichannel_dsd: MultichannelDsd::StereoDsd,
@@ -66,13 +70,18 @@ impl EngineSettings {
     pub fn output_key(&self) -> OutputKey {
         OutputKey {
             device: self.device.clone(),
-            exclusive: self.exclusive,
-            dsd_native: self.dsd_native,
+            exclusive: self.direct(self.exclusive),
+            dsd_native: self.direct(self.dsd_native),
             release_on_pause: self.release_on_pause,
             profile: self.profile,
             multichannel_dsd: self.multichannel_dsd,
             airplay: self.airplay.clone(),
         }
+    }
+
+    /// `wanted`, sauf si la carte a été cédée au système.
+    fn direct(&self, wanted: bool) -> bool {
+        wanted && !self.output_yielded
     }
 
     pub fn replay_gain_settings(&self) -> ReplayGainSettings {
@@ -83,9 +92,9 @@ impl EngineSettings {
     pub fn player_options(&self, device_id: Option<String>, speed: f32) -> PlayerOptions {
         let mut options = PlayerOptions::for_profile(quality_profile(self.profile));
         options.output.device_id = device_id;
-        options.output.exclusive = self.exclusive;
+        options.output.exclusive = self.direct(self.exclusive);
         options.dsd_buffer_seconds = DSD_BUFFER_SECONDS;
-        options.dsd_output = if self.dsd_native { DsdOutput::Native } else { DsdOutput::Pcm };
+        options.dsd_output = if self.direct(self.dsd_native) { DsdOutput::Native } else { DsdOutput::Pcm };
         options.multichannel_dsd = self.multichannel_dsd;
         options.release_after_pause = self.release_on_pause.then_some(RELEASE_AFTER_PAUSE);
         options.keep_output_after_stop = KeepOutput::default();

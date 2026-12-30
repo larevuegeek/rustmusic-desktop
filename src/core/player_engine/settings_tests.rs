@@ -63,6 +63,20 @@ fn only_output_settings_rebuild_the_player() {
     assert_ne!(base.output_key(), device.output_key());
 }
 
+/// Sortie choisie dans le système pendant une lecture exclusive (#123).
+#[test]
+fn an_output_yielded_to_the_system_plays_shared() {
+    let direct = EngineSettings { exclusive: true, dsd_native: true, ..EngineSettings::default() };
+    let yielded = EngineSettings { output_yielded: true, ..direct.clone() };
+    let options = yielded.player_options(None, 1.0);
+    assert!(!options.output.exclusive);
+    assert_eq!(options.dsd_output, DsdOutput::Pcm);
+    assert_ne!(direct.output_key(), yielded.output_key(), "le lecteur est recréé");
+    // Déjà en partagé : rien à rouvrir.
+    let shared = EngineSettings::default();
+    assert_eq!(shared.output_key(), EngineSettings { output_yielded: true, ..shared.clone() }.output_key());
+}
+
 #[test]
 fn the_multichannel_setting_maps_to_karbon() {
     assert_eq!(multichannel_dsd_from(None), MultichannelDsd::StereoDsd, "DSD stéréo par défaut, comme la 0.5");

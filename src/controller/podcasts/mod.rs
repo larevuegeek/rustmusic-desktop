@@ -4,3 +4,4 @@ pub(crate) mod podcast_menu;
 pub(crate) mod podcast_playback;
 pub(crate) mod podcast_preview;
 pub(crate) mod podcast_show;
+pub(crate) mod podcast_unsubscribe;

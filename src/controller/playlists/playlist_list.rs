@@ -53,6 +53,7 @@ impl MusicApp {
                     let _ = playlist_command::set_playlist_pinned(app.state(), id, pinned).await;
                 });
             }
+            PlaylistsMsg::Delete(id, name) => self.playlist_delete(id, name),
             PlaylistsMsg::Play(id) => {
                 self.play_collection(crate::models::library::CollectionSource::Playlist(id));
                 return false;

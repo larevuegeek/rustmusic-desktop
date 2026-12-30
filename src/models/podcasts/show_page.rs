@@ -14,6 +14,5 @@ pub struct ShowPage {
     pub open_items: Vec<(i64, Option<String>)>,
     pub downloads: Vec<i64>,
     pub verification: bool,
-    pub confirm: bool,
     pub menu_episode: Option<i64>,
 }

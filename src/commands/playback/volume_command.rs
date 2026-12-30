@@ -10,7 +10,11 @@ pub async fn get_volume() -> u8 {
 
 pub async fn set_device(device_name: Option<String>) {
     // Le moteur rouvre la sortie : le morceau en cours y reprend à sa position.
-    crate::core::player_engine::update(|s| s.device = device_name.clone());
+    crate::core::player_engine::update(|s| {
+        s.device = device_name.clone();
+        // Choisie ici : la sortie cédée au système peut être reprise en exclusif.
+        s.output_yielded = false;
+    });
     log::info!("Device sélectionné : {:?}", device_name);
 
     // Persister la sélection pour la restaurer au prochain démarrage

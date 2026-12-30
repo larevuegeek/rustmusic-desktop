@@ -11,6 +11,8 @@ use crate::models::layout::ToastKind;
 
 /// Un avis qui interrompt la lecture reste le temps d'être lu.
 const LOST_MS: u64 = 6000;
+/// Deux phrases, dont la marche à suivre.
+const YIELDED_MS: u64 = 12000;
 
 impl MusicApp {
     /// `playback-failed` : la reprise n'a pas pu rouvrir la sortie. Le morceau reste en pause à sa place.
@@ -42,6 +44,14 @@ impl MusicApp {
             self.backend.fire(async { playback::stop_local() });
         }
         self.toast_for(ToastKind::Error, t("player.output_lost"), Some(t_with("player.output_stopped", &[("lost", lost)])), LOST_MS);
+        true
+    }
+
+    /// `audio-output-yielded` : la sortie tenue en exclusif a été choisie dans les réglages du
+    /// système. Le moteur la lui rend et reprend au même endroit en mode partagé (#123).
+    pub(crate) fn output_yielded(&mut self) -> bool {
+        let device = self.output_name();
+        self.toast_for(ToastKind::Info, t("player.output_yielded"), Some(t_with("player.output_yielded_desc", &[("device", &device)])), YIELDED_MS);
         true
     }
 
