@@ -43,7 +43,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("auto_start", "false"), ("interface_zoom", "100"), ("check_updates", "true"), ("minimize_to_tray", "true"), ("show_notifications", "false"),
     ("scan_on_startup", "false"), ("single_click_play", "false"), ("show_sleep_timer", "true"),
     ("show_whats_new_button", "true"), ("show_whats_new_at_startup", "false"), ("show_theme_toggle", "true"), ("system_media_controls", "true"),
-    ("wasapi_exclusive", "false"), ("dsd_dop", "false"), ("release_output_on_pause", "false"), ("merge_versions", "true"), ("preferred_quality", "best"), ("gapless", "true"), ("resume_playback", "true"),
+    ("wasapi_exclusive", "false"), ("dsd_dop", "false"), ("release_output_on_pause", "false"), ("merge_versions", "true"), ("preferred_quality", "best"), ("gapless", "true"), ("endless_play", "false"), ("resume_playback", "true"),
     ("play_on_start", "false"), ("listen_threshold", "auto"), ("prevent_sleep", "true"), ("theme", "dark"),
     ("contrast", "normal"), ("window_controls_style", "auto"), ("window_controls_position", "right"),
     ("show_liked_in_playlists", "true"), ("show_recent_in_playlists", "true"), ("show_recent_in_home", "true"),
@@ -71,7 +71,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 #[allow(clippy::type_complexity)]
 pub const SECTIONS: &[(SettingsPage, &str, &str, &str, &str, &str, &[&str], Option<&str>)] = &[
     (SettingsPage::General, "general", "material-symbols:tune-rounded", "settings.general", "settings.general_hint", "settings.general_desc",
-     &["auto_start", "check_updates", "minimize_to_tray", "scan_on_startup", "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "gapless",
+     &["auto_start", "check_updates", "minimize_to_tray", "scan_on_startup", "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "gapless", "endless_play",
        "prevent_sleep", "system_media_controls", "show_notifications", "show_whats_new_at_startup",
        "lyrics_word_sync", "lyrics_autosave", "lyrics_save_format", "lyrics_synced_only", "search_recent", "search_recent_style", "search_recent_count"], None),
     (SettingsPage::Appearance, "appearance", "material-symbols:palette-outline-rounded", "settings.appearance", "settings.appearance_hint", "settings.appearance_desc",

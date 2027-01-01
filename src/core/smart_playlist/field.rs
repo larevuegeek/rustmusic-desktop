@@ -22,6 +22,8 @@ pub enum FieldKind {
     /// l'ordre lexicographique de l'ISO 8601 est l'ordre chronologique.
     Date,
     Bool,
+    /// Année, seule ou dans une date : du texte, qui se compare aussi comme un nombre.
+    Year,
 }
 
 /// Une expression SQL, et la valeur à lier si elle en contient une.
@@ -49,7 +51,7 @@ const FIELDS: &[(&str, &str, &str, FieldKind)] = &[
     ("album", "Album", "la.title", FieldKind::Text),
     ("album_artist", "Artiste d'album", "lc.album_artist", FieldKind::Text),
     ("genre", "Genre", "lc.genre", FieldKind::Text),
-    ("year", "Année", "lc.year", FieldKind::Text),
+    ("year", "Année", "lc.year", FieldKind::Year),
     ("audio_format", "Format", "lc.audio_format", FieldKind::Text),
     ("extension", "Extension", "lf.extension", FieldKind::Text),
     ("filename", "Nom de fichier", "lf.filename", FieldKind::Text),
@@ -80,6 +82,12 @@ pub const TRACK_FROM: &str = "\
     LEFT JOIN library_cache lc ON lc.id = lt.cache_id
     LEFT JOIN library_albums la ON la.id = lt.library_album_id
     LEFT JOIN artists a ON a.id = lt.artist_id";
+
+/// L'année en nombre : « 1969 », « 1969-07-20 » ou « 20-07-1969 ». Aucune pour un champ vide ou
+/// à zéro, qui passerait sinon pour antérieur à tout.
+pub const YEAR_NUMBER: &str = "\
+    NULLIF(CASE WHEN lc.year GLOB '[0-9][0-9][0-9][0-9]*' THEN CAST(substr(lc.year, 1, 4) AS INTEGER) \
+                WHEN lc.year GLOB '*[0-9][0-9][0-9][0-9]' THEN CAST(substr(lc.year, -4) AS INTEGER) END, 0)";
 
 /// Rend la liste des champs bâtis, pour l'interface.
 pub fn known_fields() -> Vec<FieldInfo> {

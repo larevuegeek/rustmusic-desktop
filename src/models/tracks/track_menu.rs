@@ -11,6 +11,7 @@ pub struct TrackMenu {
     pub remove: Option<String>,
     /// Format réinscriptible : « Modifier les tags » proposé (vérifié à l'ouverture).
     pub writable: bool,
-    /// Ouvert par le bouton « Ajouter à une playlist » du lecteur : les playlists seules.
-    pub playlists_only: bool,
+    /// Menu du lecteur : le texte cherché parmi les playlists, et la ligne qu'Entrée choisit.
+    pub playlist_query: String,
+    pub playlist_cursor: Option<usize>,
 }

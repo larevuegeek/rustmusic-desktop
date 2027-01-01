@@ -1,14 +1,8 @@
-{#if let Some(m) = &self.views.track_menu}
+{#if let Some(m) = self.views.track_menu.as_ref().filter(|_| !self.player_add_open())}
     <k-popover anchor={m.at.anchor()} menu placement="bottom-start" offset="0" aria-label={t("tracks_view.more")}
                onclose={Msg::TrackMenu(TrackMenuMsg::Close)}
                class="w-60 py-1.5 bg-(--rg-s2) border border-(--rg-bd) dark:border-[#2a312d] rounded-xl shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)] overflow-hidden">
         <div class="flex flex-col max-h-full overflow-y-auto scrollbar-app">
-            {#if m.playlists_only}
-            <div class="px-3.5 pt-1 pb-2 flex items-center gap-2.5 text-sm font-semibold text-(--rg-tx)">
-                <div class="flex opacity-60"><Icon icon="lucide:list-plus" width={14} /></div><div class="truncate">{t("menu.add_to_playlist")}</div>
-            </div>
-            {@include "TrackMenuPlaylists.ui"}
-            {:else}
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-green-500/15 hover:text-(--rg-gtx) transition-colors"
                     onclick={Msg::TrackMenu(TrackMenuMsg::Play)}>
                 <div class="flex opacity-60"><Icon icon="lucide:play" width={14} /></div><div>{t("actions.play_now")}</div>
@@ -20,6 +14,10 @@
             <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
                     onclick={Msg::TrackMenu(TrackMenuMsg::Enqueue)}>
                 <div class="flex opacity-60"><Icon icon="lucide:list-end" width={14} /></div><div>{t("albums_view.enqueue")}</div>
+            </button>
+            <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28] transition-colors"
+                    onclick={Msg::TrackMenu(TrackMenuMsg::Mix)}>
+                <div class="flex opacity-60"><Icon icon="lucide:wand-sparkles" width={14} /></div><div>{t("mix_view.start")}</div>
             </button>
             <div class="h-px mx-2 my-1 bg-(--rg-bd) dark:bg-white/8"></div>
             {#if self.is_liked(&m.track.path)}
@@ -98,7 +96,6 @@
                         onclick={Msg::TrackMenu(TrackMenuMsg::Remove)}>
                     <div class="flex"><Icon icon="lucide:list-x" width={14} /></div><div>{label}</div>
                 </button>
-            {/if}
             {/if}
         </div>
     </k-popover>

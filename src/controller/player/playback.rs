@@ -273,6 +273,7 @@ impl MusicApp {
         } else {
             self.stop();
             self.set_status(Status::Ended);
+            self.endless_resume();
         }
     }
 
@@ -373,6 +374,7 @@ impl MusicApp {
 
     pub(crate) fn tick(&mut self) -> bool {
         self.loop_sync();
+        self.endless_sync();
         self.sync_next_track();
         self.media_controls_sync();
         self.track_notification_sync();

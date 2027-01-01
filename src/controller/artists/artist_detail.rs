@@ -150,6 +150,10 @@ impl MusicApp {
                     self.play_tracks_view(tracks, &first);
                 }
             }
+            ArtistMsg::Mix => {
+                let Some((id, name)) = self.views.artist.as_ref().and_then(|p| p.artist.as_ref()).map(|a| (a.id.clone(), a.name.clone())) else { return false };
+                self.play_collection_mix(crate::models::library::CollectionSource::Artist(id), name);
+            }
             ArtistMsg::PlayGroup(key) => {
                 let Some(g) = self.artist_groups().into_iter().find(|g| g.key == key) else { return false };
                 if let Some(first) = g.tracks_list.first().map(|t| t.path.clone()) {

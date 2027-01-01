@@ -13,6 +13,7 @@ pub mod genre_index;
 pub mod library_service;
 pub mod missing_files;
 pub mod move_service;
+pub mod rating_check;
 pub mod relocate;
 pub mod remote_folders;
 pub mod scan_finish;

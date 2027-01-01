@@ -83,6 +83,7 @@ pub struct Views {
     pub queue_grab: Option<String>,
     pub queue_menu: Option<crate::models::player::QueueMenu>,
     pub queue_writes: crate::models::player::QueueWrites,
+    pub endless: crate::models::player::EndlessState,
     /// Reste d'un geste de molette sur le volume.
     pub volume_wheel: crate::models::player::WheelNotches,
     /// Les dossiers d'une bibliothèque.

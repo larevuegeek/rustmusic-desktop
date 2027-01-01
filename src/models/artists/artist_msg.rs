@@ -9,6 +9,8 @@ pub enum ArtistMsg {
     ToggleDiscography,
     PlayAll,
     Shuffle,
+    /// « Lancer un mix » : l'artiste et ceux qui lui ressemblent.
+    Mix,
     LikeAll,
     PlayGroup(String),
 }

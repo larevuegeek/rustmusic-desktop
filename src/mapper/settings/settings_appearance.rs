@@ -108,7 +108,7 @@ pub const SHOWN_BUTTONS: [(&str, &str, &[ShownSpec]); 5] = [
             ("show_player_like", "player.like", &["material-symbols-light:favorite-rounded"]),
             ("show_player_queue", "player.queue", &["material-symbols-light:queue-music-rounded"]),
             ("show_player_lyrics", "player.lyrics", &["material-symbols-light:lyrics-outline-rounded"]),
-            ("show_player_add", "menu.add_to_playlist", &["material-symbols-light:playlist-add-rounded"]),
+            ("show_player_add", "menu.add_to_playlist", &["material-symbols-light:add-rounded"]),
             ("show_player_loop", "loop.title", &["material-symbols-light:repeat-one-rounded"]),
             ("show_player_output", "player.output_name", &["material-symbols-light:speaker-outline-rounded"]),
         ],

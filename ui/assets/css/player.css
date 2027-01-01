@@ -22,6 +22,8 @@
 /* Menus Sortie et Réseau : des k-popover hors de la carte, que la classe menu met en
    Inter ; ils reprennent la police de .lecteur. */
 .lecteur-menu { font-family: var(--font-maquette); }
+/* Ligne qu'Entrée choisit (player/PlayerAddList.ui). */
+.player-add-active { background: var(--lc-survol); }
 
 /* Mini-lecteur (app.css : .dark .mini-lecteur) : dégradé vertical ; ses jetons (onglets,
    panneau, paroles) sont dans theme.css, teinte du morceau figée comme le reste du lecteur. */

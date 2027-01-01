@@ -23,7 +23,7 @@ pub struct OpInfo {
 #[derive(Debug, Serialize)]
 pub struct RuleVocabulary {
     pub fields: Vec<field::FieldInfo>,
-    /// Opérateurs par nature de champ : `text`, `number`, `date`, `bool`.
+    /// Opérateurs par nature de champ : `text`, `number`, `date`, `bool`, `year`.
     pub operators: std::collections::BTreeMap<String, Vec<OpInfo>>,
 }
 
@@ -68,7 +68,7 @@ pub fn get_rule_vocabulary() -> RuleVocabulary {
     use field::FieldKind::*;
 
     let mut operators = std::collections::BTreeMap::new();
-    for (name, kind) in [("text", Text), ("number", Number), ("date", Date), ("bool", Bool)] {
+    for (name, kind) in [("text", Text), ("number", Number), ("date", Date), ("bool", Bool), ("year", Year)] {
         operators.insert(
             name.to_string(),
             rules::Op::for_kind(kind)

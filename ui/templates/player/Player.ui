@@ -101,6 +101,16 @@
                                         {/if}
                                     {/each}
                                 {/if}
+                                {#if self.visible("show_player_add") && self.views.episode.path.is_none() && self.data.player.radio.is_none() && !vm.details.path.is_empty()}
+                                    <button id="player.add" class="group shrink-0 w-6 h-6 -my-1 flex items-center justify-center cursor-pointer"
+                                            onclick={Msg::PlayerAddToPlaylist(vm.details.path.clone())}
+                                            title={t("menu.add_to_playlist")} aria-label={t("menu.add_to_playlist")} aria-haspopup="menu" aria-expanded={self.player_add_open()}>
+                                        <div class="w-4 h-4 rounded-full flex items-center justify-center transition-colors ring-1 ring-(--lc-trait) text-(--lc-mu)
+                                                    group-hover:bg-(--lc-survol) group-hover:text-(--lc-tx)">
+                                            <Icon icon="material-symbols:add-rounded" width={11} />
+                                        </div>
+                                    </button>
+                                {/if}
                             </div>
                         {/if}
                     </div>
@@ -192,13 +202,6 @@
                     {/if}
                     {#if self.speed_available(vm.network_player.is_some())}
                         {@include "SpeedButton.ui"}
-                    {/if}
-                    {#if self.visible("show_player_add") && self.views.episode.path.is_none() && self.data.player.radio.is_none() && !vm.details.path.is_empty()}
-                        <button id="player.add" class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"
-                                onclick={Msg::PlayerAddToPlaylist(vm.details.path.clone())}
-                                title={t("menu.add_to_playlist")} aria-label={t("menu.add_to_playlist")} aria-haspopup="menu" aria-expanded={self.player_add_open()}>
-                            <Icon icon="material-symbols-light:playlist-add-rounded" width={22} />
-                        </button>
                     {/if}
                     {#if self.visible("show_player_queue")}
                         <button id="player.file" class="relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)"

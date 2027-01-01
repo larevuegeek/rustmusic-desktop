@@ -75,6 +75,15 @@ pub struct IncompleteRow {
     pub genre: Option<String>,
 }
 
+/// Un fichier et la note de son morceau.
+#[derive(Debug, Clone, FromRow)]
+pub struct RatedFile {
+    pub id: String,
+    pub path: String,
+    pub library_dir_id: Option<String>,
+    pub rating: f64,
+}
+
 /// Une ligne d'un fichier audio : le fichier entier ou une de ses pistes CUE.
 #[derive(Debug, Clone, FromRow)]
 pub struct AudioRow {

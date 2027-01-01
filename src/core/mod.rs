@@ -29,6 +29,7 @@ pub mod audio_format {
 pub mod audio_analyser {
     pub mod audio_analyser;
     pub mod loop_tags;
+    pub mod rating_tag;
 }
 
 pub mod settings_manager {

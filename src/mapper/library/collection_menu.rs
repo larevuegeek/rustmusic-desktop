@@ -18,6 +18,11 @@ impl CollectionMenu {
         matches!(self.source, CollectionSource::Album { .. })
     }
 
+    /// « Lancer un mix » : un album ou un artiste.
+    pub fn can_mix(&self) -> bool {
+        matches!(self.source, CollectionSource::Album { .. } | CollectionSource::Artist(_))
+    }
+
     /// « Afficher dans l'Explorateur » : un album ou un artiste.
     pub fn can_reveal(&self) -> bool {
         matches!(self.source, CollectionSource::Album { .. } | CollectionSource::Artist(_))

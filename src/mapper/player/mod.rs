@@ -6,6 +6,7 @@ pub(crate) mod now_playing_stage;
 pub(crate) mod mini;
 pub(crate) mod outputs;
 pub(crate) mod pipeline;
+pub(crate) mod player_add_menu;
 pub(crate) mod playing_links;
 pub(crate) mod queue;
 pub(crate) mod queue_order;

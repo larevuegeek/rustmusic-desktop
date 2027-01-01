@@ -122,6 +122,10 @@ impl Op {
             FieldKind::Number => &[Eq, Neq, Gt, Gte, Lt, Lte, Between, IsEmpty, IsNotEmpty],
             FieldKind::Date => &[Before, After, InLast, NotInLast, IsEmpty, IsNotEmpty],
             FieldKind::Bool => &[IsTrue, IsFalse],
+            FieldKind::Year => &[
+                Is, IsNot, Gt, Gte, Lt, Lte, Between, Contains, NotContains, StartsWith, EndsWith,
+                IsEmpty, IsNotEmpty, InTopPlayed,
+            ],
         }
     }
 
@@ -276,8 +280,8 @@ fn rule_sql(rule: &Rule, binds: &mut Vec<Bind>) -> Result<String, String> {
         binds.push(Bind::Text(name));
     }
 
-    let e = &field.sql;
     use Op::*;
+    let e = if rule.field == "year" && matches!(rule.op, Eq | Neq | Gt | Gte | Lt | Lte | Between) { field::YEAR_NUMBER } else { field.sql.as_str() };
 
     let sql = match rule.op {
         // ── Texte ──

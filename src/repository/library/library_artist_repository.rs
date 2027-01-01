@@ -79,6 +79,7 @@ impl LibraryArtistRepository {
             -- Les deux rattachements : `library_tracks.artist_id` (principal)
             -- et `library_track_artists` (tous). `UNION` et non `UNION ALL`,
             -- le principal figure souvent dans les deux.
+            -- `CROSS JOIN` part des pistes, lues dans `idx_lt_scan`.
             LEFT JOIN (
                 SELECT artist_id, COUNT(*) AS cnt, COALESCE(SUM(duration), 0.0) AS dur
                 FROM (
@@ -89,20 +90,20 @@ impl LibraryArtistRepository {
                     UNION
 
                     SELECT lta.artist_id, lt.id, lt.duration
-                    FROM library_track_artists lta
-                    INNER JOIN library_tracks lt ON lt.id = lta.library_track_id
-                    WHERE lta.library_id = ?1
+                    FROM library_tracks lt
+                    CROSS JOIN library_track_artists lta ON lta.library_track_id = lt.id
+                    WHERE lt.library_id = ?1
                 )
                 GROUP BY artist_id
             ) track_stats ON track_stats.artist_id = a.id
 
-            -- Première cover trouvée
+            -- Première cover trouvée ; le `+` garde la lecture dans `idx_lt_scan`
             LEFT JOIN (
-                SELECT lt.artist_id, lc.thumbnail_path
+                SELECT lt.artist_id, lc.thumbnail_path, MIN(lt.rowid)
                 FROM library_tracks lt
                 INNER JOIN library_cache lc ON lc.id = lt.cache_id
                 WHERE lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
-                GROUP BY lt.artist_id
+                GROUP BY +lt.artist_id
             ) cover ON cover.artist_id = a.id
 
             WHERE lart.library_id = ?1
@@ -188,7 +189,7 @@ impl LibraryArtistRepository {
                     SELECT lc.thumbnail_path
                     FROM library_tracks lt
                     INNER JOIN library_cache lc ON lc.id = lt.cache_id
-                    WHERE lt.artist_id = a.id AND lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
+                    WHERE lt.artist_id = a.id AND +lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
                     LIMIT 1
                 )) AS thumbnail_path
             FROM picked p

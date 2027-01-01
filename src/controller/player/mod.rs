@@ -1,5 +1,6 @@
 pub(crate) mod audio_chain;
 pub(crate) mod cover_zoom;
+pub(crate) mod endless;
 pub(crate) mod listening;
 pub(crate) mod lyrics;
 pub(crate) mod lyrics_print;

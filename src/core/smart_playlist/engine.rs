@@ -347,6 +347,39 @@ mod tests {
         assert_eq!(count(&pool, &is(Op::Contains, "jazz"), None).await.unwrap(), 2);
     }
 
+    /// Une année se compare comme un nombre, écrite seule ou dans une date (#136). Un morceau
+    /// sans année n'est avant ni après aucune.
+    #[tokio::test]
+    async fn a_year_rule_compares_numbers() {
+        let pool = base().await;
+        for (id, year) in [
+            ("y1944", Some("1944")), ("y1945", Some("1945")), ("y1957", Some("1957-08-17")), ("y1969", Some("31-12-1969")),
+            ("y1970", Some("1970")), ("empty", Some("")), ("zero", Some("0000")), ("none", None),
+        ] {
+            insert_track(&pool, id, id, "A", "G", None, 0, None).await;
+            sqlx::query("UPDATE library_cache SET year = ? WHERE path = ?").bind(year).bind(format!("S:/m/{id}.flac")).execute(&pool).await.unwrap();
+        }
+        let one = |op, n: f64| (op, Value::Number(n));
+        for ((op, value), expected) in [
+            ((Op::Between, Value::Pair(1945.0, 1969.0)), vec!["y1945", "y1957", "y1969"]),
+            ((Op::Between, Value::Pair(1969.0, 1945.0)), vec!["y1945", "y1957", "y1969"]),
+            (one(Op::Gt, 1957.0), vec!["y1969", "y1970"]),
+            (one(Op::Gte, 1957.0), vec!["y1957", "y1969", "y1970"]),
+            (one(Op::Lt, 1957.0), vec!["y1944", "y1945"]),
+            (one(Op::Lte, 1957.0), vec!["y1944", "y1945", "y1957"]),
+            // Saisi au clavier, le nombre arrive en texte.
+            ((Op::Lt, Value::Text("1945".into())), vec!["y1944"]),
+            // Les règles déjà enregistrées gardent leur sens.
+            ((Op::StartsWith, Value::Text("194".into())), vec!["y1944", "y1945"]),
+            ((Op::Is, Value::Text("1970".into())), vec!["y1970"]),
+        ] {
+            let rules = make_rules(Match::All, vec![r("year", op, Some(value))], None);
+            let mut found: Vec<String> = evaluate(&pool, 1, &rules, None).await.unwrap().into_iter().map(|t| t.library_track_id).collect();
+            found.sort();
+            assert_eq!(found, expected, "{op:?}");
+        }
+    }
+
     #[tokio::test]
     async fn a_rule_targets_a_free_tag() {
         // Le cœur de la richesse : filtrer sur un tag que seul le fichier porte.

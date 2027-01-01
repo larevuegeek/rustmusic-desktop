@@ -10,30 +10,37 @@ impl LibraryVersionRepository {
         E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
     {
         sqlx::query_as::<_, VersionRow>(
-            "WITH files AS MATERIALIZED (
-                 SELECT lt.id, lf.path, COALESCE(lt.title, '') AS title, la.id AS album_id, la.title_normalized,
-                        COALESCE(la.artist_id, '') AS artist_id, COALESCE(la.album_dir, '') AS album_dir,
-                        la.version_sound, lt.version_pick,
-                        COALESCE(lt.disc_number, lc.disc_number, 1) AS disc_number,
-                        COALESCE(lt.track_number, lc.track_number) AS track_number,
-                        COALESCE(lt.duration, lc.duration, 0.0) AS duration,
-                        COALESCE(lc.file_size, lf.size, 0) AS size,
-                        UPPER(COALESCE(lc.audio_format, '')) AS audio_format,
-                        COALESCE(lc.bits_per_sample, 0) AS bits_per_sample,
-                        COALESCE(lt.sample_rate, lc.sample_rate, 0) AS sample_rate,
-                        COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) AS bitrate
+            // Les albums concernés d'abord, sans lire les pistes en entier ; puis leurs seuls fichiers.
+            "WITH families AS MATERIALIZED (
+                 SELECT la.title_normalized, COALESCE(la.artist_id, '') AS artist_id
                    FROM library_tracks lt
-                   JOIN library_files lf ON lf.id = lt.file_id
                    JOIN library_albums la ON la.id = lt.library_album_id
                    LEFT JOIN library_cache lc ON lc.id = lt.cache_id
-                  WHERE lt.library_id = ?
-             ), families AS (
-                 SELECT title_normalized, artist_id FROM files
-                  GROUP BY title_normalized, artist_id
-                 HAVING COUNT(DISTINCT audio_format || '|' || bits_per_sample || '|' || sample_rate) > 1
+                  WHERE lt.library_id = ?1
+                  GROUP BY 1, 2
+                 HAVING COUNT(DISTINCT UPPER(COALESCE(lc.audio_format, '')) || '|' || COALESCE(lc.bits_per_sample, 0)
+                              || '|' || COALESCE(lt.sample_rate, lc.sample_rate, 0)) > 1
+             ), albums AS MATERIALIZED (
+                 SELECT la.id FROM library_albums la
+                   JOIN families f ON f.title_normalized = la.title_normalized AND f.artist_id = COALESCE(la.artist_id, '')
              )
-             SELECT files.* FROM files JOIN families USING (title_normalized, artist_id)
-              ORDER BY files.album_id, files.disc_number, files.track_number, files.path",
+             SELECT lt.id, lf.path, COALESCE(lt.title, '') AS title, la.id AS album_id, la.title_normalized,
+                    COALESCE(la.artist_id, '') AS artist_id, COALESCE(la.album_dir, '') AS album_dir,
+                    la.version_sound, lt.version_pick,
+                    COALESCE(lt.disc_number, lc.disc_number, 1) AS disc_number,
+                    COALESCE(lt.track_number, lc.track_number) AS track_number,
+                    COALESCE(lt.duration, lc.duration, 0.0) AS duration,
+                    COALESCE(lc.file_size, lf.size, 0) AS size,
+                    UPPER(COALESCE(lc.audio_format, '')) AS audio_format,
+                    COALESCE(lc.bits_per_sample, 0) AS bits_per_sample,
+                    COALESCE(lt.sample_rate, lc.sample_rate, 0) AS sample_rate,
+                    COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) AS bitrate
+               FROM library_tracks lt
+               JOIN library_files lf ON lf.id = lt.file_id
+               JOIN library_albums la ON la.id = lt.library_album_id
+               LEFT JOIN library_cache lc ON lc.id = lt.cache_id
+              WHERE lt.library_id = ?1 AND lt.library_album_id IN (SELECT id FROM albums)
+              ORDER BY la.id, disc_number, track_number, lf.path",
         )
         .bind(library_id)
         .fetch_all(exec)

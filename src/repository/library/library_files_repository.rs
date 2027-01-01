@@ -1,7 +1,7 @@
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::entity::library::library_files::{AudioRow, FileFingerprint, IncompleteRow, LibraryFile};
+use crate::entity::library::library_files::{AudioRow, FileFingerprint, IncompleteRow, LibraryFile, RatedFile};
 use crate::entity::library::library_files::LibraryFileCreate;
 
 pub struct LibraryFilesRepository;
@@ -330,6 +330,24 @@ impl LibraryFilesRepository {
              WHERE lf.library_id = ? AND lf.status = 'indexed' AND lf.extension = 'mp3' AND lf.path NOT LIKE '%#cue/%'
                AND (TRIM(COALESCE(lc.title, '')) = '' OR TRIM(COALESCE(lc.artist, '')) = '' OR TRIM(COALESCE(lc.album, '')) = ''
                     OR CAST(COALESCE(lc.year, '') AS INTEGER) < 1900 OR TRIM(COALESCE(lc.genre, '')) = '')
+             ORDER BY lf.path",
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await
+    }
+
+    /// Fichiers entiers notés une demi-étoile au plus, d'après leur tag et non par l'utilisateur.
+    pub async fn find_lowest_rated<'e, E>(exec: E, library_id: i64) -> Result<Vec<RatedFile>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_as(
+            "SELECT lf.id, lf.path, lf.library_dir_id, lt.rating
+             FROM library_files lf
+             JOIN library_tracks lt ON lt.file_id = lf.id
+             WHERE lf.library_id = ? AND lf.status = 'indexed' AND lf.path NOT LIKE '%#cue/%'
+               AND lt.rating <= 0.5 AND lt.rating = json_extract(lt.tags, '$.rating')
              ORDER BY lf.path",
         )
         .bind(library_id)

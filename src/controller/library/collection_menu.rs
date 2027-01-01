@@ -156,6 +156,7 @@ impl MusicApp {
                 me.toast(ToastKind::Success, t("notify.queued"), Some(count(tracks_list.len(), "notify.queued_one", "notify.queued_n")));
                 true
             }),
+            CollectionMenuMsg::Mix => self.play_collection_mix(m.source, m.title),
             CollectionMenuMsg::AddTo(id) => {
                 let name = self.data.playlists.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
                 self.collection_with_tracks(m.source, move |me, tracks_list| {

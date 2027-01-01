@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use crate::core::audio_analyser::rating_tag;
 use crate::core::audio_metadata::extractor::extractor as audio_metadata_extractor;
 use crate::entity::audio::audio_file::{AudioFile, AudioFormat};
 use crate::entity::audio::audio_tags::{AttachedImage, AudioTags, ImageType};
@@ -195,6 +196,10 @@ impl AudioAnalyser {
                 .iter()
                 .chain(metadata_rev.per_track.iter().flat_map(|pt| pt.metadata.visuals.iter()));
             for visual in visuals {
+                // Sans image lisible, la pochette du dossier prend la suite.
+                if scan && crate::helper::library::image_fetch::readable_image(&visual.data).is_none() {
+                    continue;
+                }
                 cover_found = true;
 
                 let attached_image: AttachedImage = Self::visual_tag_reader(visual, !scan);
@@ -263,6 +268,9 @@ impl AudioAnalyser {
             .iter()
             .chain(metadata_rev.per_track.iter().flat_map(|pt| pt.metadata.tags.iter()));
 
+        if let Some(stars) = rating_tag::stars(all_tags.clone()) {
+            tags.rating = Some(stars);
+        }
         for tag in all_tags {
             if let Some(std_tag) = &tag.std {
                 match std_tag {
@@ -320,17 +328,8 @@ impl AudioAnalyser {
                     StandardTag::TrackTotal(num) => tags.total_tracks = u16::try_from(*num).ok(),
                     StandardTag::DiscTotal(num) => tags.total_discs = u16::try_from(*num).ok(),
                     StandardTag::Comment(v) => tags.comment = Some(v.to_string()),
-                    StandardTag::Rating(ppm) => {
-                        // 0.6 normalise le rating en PPM (0..=1_000_000),
-                        // quel que soit le format source (POPM, Vorbis…).
-                        //
-                        // Cette échelle est bien plus fine que ce qu'on affiche :
-                        // on peut donc arrondir à la demi-étoile sans rien
-                        // inventer, là où l'arrondi à l'étoile entière jetait la
-                        // moitié de l'information portée par le fichier.
-                        let steps = ((*ppm as f64 / 1_000_000.0) * 10.0).round();
-                        tags.rating = Some(steps.clamp(0.0, 10.0) / 2.0);
-                    }
+                    // Lue plus haut : l'échelle dépend du champ.
+                    StandardTag::Rating(_) => {}
                     other => {
                         // Clé connue mais non encore mappée : on garde la clé
                         // brute du fichier + sa valeur telle qu'écrite.
@@ -349,7 +348,7 @@ impl AudioAnalyser {
     }
 
     /// Un tag libre sous ses trois formes : `NOM` (Vorbis), `TXXX:NOM` (ID3), `…iTunes:NOM` (MP4).
-    fn is_free_tag(raw: &symphonia::core::meta::RawTag, name: &str) -> bool {
+    pub(super) fn is_free_tag(raw: &symphonia::core::meta::RawTag, name: &str) -> bool {
         let last = raw.key.rsplit(':').next().unwrap_or_default();
         let txxx = raw.key.eq_ignore_ascii_case("txxx")
             && raw.sub_fields.iter().flatten().any(|f| f.value.to_string().eq_ignore_ascii_case(name));
@@ -646,6 +645,43 @@ mod tests {
             let audio = AudioAnalyser::analyse_for_import(&fixtures.join(file)).unwrap();
             assert_eq!((format!("{:?}", audio.audio_format).as_str(), audio.bits_per_sample), (format, bits), "{file}");
         }
+    }
+
+    /// Le FLAC d'essai, avec ces images à la suite de son premier bloc.
+    fn flac_with_pictures(pictures: &[(u32, &[u8])]) -> Vec<u8> {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/flac16.flac");
+        let mut head = std::fs::read(source).unwrap();
+        let audio = head.split_off(42);
+        let last = head[4] & 0x80;
+        head[4] &= 0x7F;
+        for (i, (kind, data)) in pictures.iter().enumerate() {
+            let mime = b"image/jpeg";
+            let mut body = [kind.to_be_bytes(), (mime.len() as u32).to_be_bytes()].concat();
+            body.extend(mime);
+            body.extend([0; 20]);
+            body.extend((data.len() as u32).to_be_bytes());
+            body.extend(*data);
+            let flag = if i + 1 == pictures.len() { last } else { 0 };
+            head.extend((((u32::from(flag) | 6) << 24) | body.len() as u32).to_be_bytes());
+            head.extend(body);
+        }
+        [head, audio].concat()
+    }
+
+    /// Du texte rangé à la place d'une image (#137) : la suivante, sinon la pochette du dossier.
+    #[test]
+    fn a_picture_that_is_not_an_image_leaves_its_place() {
+        let dir = folder("illisible", &[]);
+        let file = dir.join("01.flac");
+        let image = || AudioAnalyser::analyse_for_scan(&file).unwrap().tags.attached_images.pop().map(|image| image.image_data);
+        let leaflet = b"\xFF\xD8\xFFLIVRET";
+        std::fs::write(&file, flac_with_pictures(&[(3, b"Rip"), (5, leaflet)])).unwrap();
+        assert_eq!(image().as_deref(), Some(&leaflet[..]));
+        std::fs::write(&file, flac_with_pictures(&[(3, b"Rip")])).unwrap();
+        assert_eq!(image(), None);
+        std::fs::write(dir.join("cover.jpg"), b"\xFF\xD8\xFFDOSSIER").unwrap();
+        assert_eq!(image().as_deref(), Some(&b"\xFF\xD8\xFFDOSSIER"[..]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

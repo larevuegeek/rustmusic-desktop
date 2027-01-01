@@ -62,7 +62,8 @@ pub async fn add_files(
     Ok(tracks)
 }
 
-/// Une fois après une mise à jour : albums découpés par leur feuille CUE, MP3 aux tags complétés.
+/// Une fois après une mise à jour : albums découpés par leur feuille CUE, MP3 aux tags complétés,
+/// notes relues à la bonne échelle.
 pub async fn recheck_indexed_files(app: crate::app::AppHandle, state: State<'_, AppState>) {
     let ctx = create_context(app.clone(), &state.pool);
     let albums = crate::service::library::cue_check::run(&ctx, &IMPORT).await.unwrap_or_else(|e| {
@@ -73,8 +74,12 @@ pub async fn recheck_indexed_files(app: crate::app::AppHandle, state: State<'_, 
         log::warn!("🏷  Relecture des MP3 incomplets : {e}");
         0
     });
-    if albums + tracks > 0 {
-        let _ = app.emit("library-rechecked", serde_json::json!({ "albums": albums, "tracks": tracks }));
+    let ratings = crate::service::library::rating_check::run(&ctx.pool).await.unwrap_or_else(|e| {
+        log::warn!("⭐ Relecture des notes : {e}");
+        0
+    });
+    if albums + tracks + ratings > 0 {
+        let _ = app.emit("library-rechecked", serde_json::json!({ "albums": albums, "tracks": tracks, "ratings": ratings }));
     }
 }
 
@@ -1719,6 +1724,32 @@ pub async fn get_mix_tracks(
     limit: i64,
 ) -> Result<Vec<TrackListRow>, AppError> {
     LibraryTrackRepository::find_mix_tracks(&state.pool, library_id, &kind, genre.as_deref(), decade, year, limit.clamp(1, 200))
+        .await
+        .map_err(AppError::from)
+}
+
+/// Le mix tiré autour d'un morceau, d'un album ou d'un artiste.
+pub async fn get_related_mix(
+    state: State<'_, AppState>,
+    library_id: i64,
+    seed: crate::core::smart_playlist::related_mix::MixSeed,
+    limit: i64,
+) -> Result<Vec<TrackListRow>, AppError> {
+    crate::repository::library::library_mix_repository::LibraryMixRepository::find_related_mix(&state.pool, library_id, &seed, limit.clamp(1, 200) as usize)
+        .await
+        .map_err(AppError::from)
+}
+
+/// La suite d'une file de lecture qui se termine (`queue` : ses chemins), prise dans `libraries`,
+/// `current` d'abord.
+pub async fn get_more_like(
+    state: State<'_, AppState>,
+    libraries: Vec<i64>,
+    current: i64,
+    queue: Vec<String>,
+    limit: i64,
+) -> Result<Vec<TrackListRow>, AppError> {
+    crate::repository::library::library_mix_repository::LibraryMixRepository::find_more_like(&state.pool, &libraries, current, &queue, limit.clamp(1, 200) as usize)
         .await
         .map_err(AppError::from)
 }

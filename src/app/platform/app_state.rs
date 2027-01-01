@@ -113,6 +113,11 @@ impl AppState {
             // WHERE library_id + ORDER BY play_count → page stats top écoutés
             "CREATE INDEX IF NOT EXISTS idx_lt_play_count ON library_tracks(library_id, play_count DESC)",
 
+            // Toute la bibliothèque d'un coup (accueil, statistiques, albums, mix). `tags` précède
+            // la durée et les écoutes dans la ligne : sans cet index, les lire fait traverser
+            // tous les tags, plus d'un gigaoctet sur une grande bibliothèque (#137).
+            "CREATE INDEX IF NOT EXISTS idx_lt_scan ON library_tracks(library_id, library_album_id, id, cache_id, file_id, artist_id, duration, bitrate, sample_rate, play_count, last_played_at)",
+
             // library_albums : WHERE library_id = ?
             "CREATE INDEX IF NOT EXISTS idx_la_library_id ON library_albums(library_id)",
             // library_albums : WHERE artist_id = ? → page artiste (albums de l'artiste)
