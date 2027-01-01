@@ -1,0 +1,13 @@
+<div>
+    <div class="flex items-center gap-3 px-2 pt-1.5 pb-2.5">
+        <div class="relative w-10 h-10 shrink-0 rounded-[10px] overflow-hidden">
+            <img class="w-full h-full object-cover" src={cx.resources.cover_opt(&m.track.thumbnail_path)} alt="">
+            <div class="absolute inset-0 rounded-[10px] ring-1 ring-inset ring-black/8 dark:ring-white/8 pointer-events-none"></div>
+        </div>
+        <div class="flex-1 min-w-0">
+            <div class="text-[11px] font-semibold text-(--lc-mu)">{t("menu.add_to_playlist")}</div>
+            <div class="mt-0.5 text-[14px] font-bold truncate">{m.track.title.clone()}</div>
+        </div>
+    </div>
+    <div class="h-px mx-2 mb-1.5 bg-(--lc-menu-bd)"></div>
+</div>

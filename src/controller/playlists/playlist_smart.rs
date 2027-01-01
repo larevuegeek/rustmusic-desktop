@@ -218,7 +218,6 @@ impl MusicApp {
             },
             move |me, (voc, tags, rules)| {
                 let Some(f) = me.smart_form() else { return false };
-                let vocab = Vocab::from_json(&voc, &tags);
                 match rules {
                     Ok(Some(r)) => {
                         f.group = Group::from_json(&r);
@@ -236,7 +235,8 @@ impl MusicApp {
                 if f.group.rules.is_empty() {
                     f.group = Group { all: true, rules: vec![Node::Rule { field: "rating".into(), op: "gte".into(), value: json!("4") }] };
                 }
-                f.vocab = Some(vocab);
+                let used: Vec<String> = f.group.fields().into_iter().chain(f.limit.sort.clone()).collect();
+                f.vocab = Some(Vocab::from_json(&voc, &tags, &used));
                 me.smart_changed();
                 true
             },
@@ -333,3 +333,6 @@ impl MusicApp {
         true
     }
 }
+
+#[cfg(test)]
+mod tests;

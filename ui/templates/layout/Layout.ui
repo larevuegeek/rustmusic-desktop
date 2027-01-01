@@ -64,6 +64,7 @@
     {@include "../player/SidePanel.ui"}
     {@include "../player/CoverZoom.ui"}
     {@include "../player/QueueMenu.ui"}
+    {@include "../player/PlayerAddMenu.ui"}
     {@include "../tracks/TrackMenu.ui"}
     {@include "../tracks/TrackColumnMenu.ui"}
     {@include "TabMenu.ui"}

@@ -335,17 +335,23 @@ impl MusicApp {
         let merge = self.merge_versions().then(|| self.version_policy());
         self.backend.call(
             async move {
-                let versions = match merge {
-                    Some(policy) => crate::controller::quality::versions::load_versions(&app, id, policy).await,
-                    None => Default::default(),
+                // Ensemble plutôt qu'à la suite : l'accueil attend la plus lente, pas leur somme.
+                let versions = async {
+                    match merge {
+                        Some(policy) => crate::controller::quality::versions::load_versions(&app, id, policy).await,
+                        None => Default::default(),
+                    }
                 };
-                let stats = library_command::get_library_stats(app.state(), id).await;
-                let genres = library_command::get_genres(app.state(), id).await;
-                let mix_genres = library_command::get_mix_genres(app.state(), id).await;
-                let albums = library_command::get_albums(app.state(), id, None).await;
-                let artists = library_command::get_artists(app.state(), id).await;
-                let last_scan = library_command::get_library_last_scan(app.state(), id).await;
-                let random = library_command::get_mix_tracks(app.state(), id, "hasard".into(), None, None, None, 4).await;
+                let (versions, stats, genres, mix_genres, albums, artists, last_scan, random) = tokio::join!(
+                    versions,
+                    library_command::get_library_stats(app.state(), id),
+                    library_command::get_genres(app.state(), id),
+                    library_command::get_mix_genres(app.state(), id),
+                    library_command::get_albums(app.state(), id, None),
+                    library_command::get_artists(app.state(), id),
+                    library_command::get_library_last_scan(app.state(), id),
+                    library_command::get_mix_tracks(app.state(), id, "hasard".into(), None, None, None, 4),
+                );
                 (stats, genres, mix_genres, (albums, versions), artists, last_scan, random)
             },
             move |me, (stats, genres, mix_genres, (albums, versions), artists, last_scan, random)| {

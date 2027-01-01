@@ -15,6 +15,10 @@ use crate::mapper::playlists::playlist_form::ICONS;
 /// `MAX_DEPTH` : le moteur refuse au-delà de trois niveaux.
 pub const MAX_DEPTH: usize = 3;
 
+/// Champs proposés au plus. karbon-ui refuse toute la vue si une liste dépasse 512 choix, et
+/// celle du tri en a deux de plus (#137).
+pub const MAX_FIELDS: usize = 500;
+
 /// Les tailles proposées pour un mix, toujours tiré au hasard.
 pub const SIZES: [i64; 3] = [30, 50, 100];
 
@@ -189,15 +193,36 @@ impl SmartForm {
 }
 
 impl Vocab {
-    /// Le vocabulaire du moteur (`get_rule_vocabulary`), puis les tags recensés.
-    pub fn from_json(voc: &Value, tags: &[(String, i64)]) -> Self {
+    /// Le vocabulaire du moteur (`get_rule_vocabulary`), puis les tags recensés, du plus répandu au
+    /// plus rare. Au-delà de `MAX_FIELDS`, les plus rares sont écartés, jamais ceux de `used`.
+    pub fn from_json(voc: &Value, tags: &[(String, i64)], used: &[String]) -> Self {
         let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
         let mut fields: Vec<Field> = voc
             .get("fields")
             .and_then(Value::as_array)
             .map(|a| a.iter().map(|f| Field { key: text(f, "key"), label: text(f, "label"), kind: text(f, "kind") }).collect())
             .unwrap_or_default();
-        fields.extend(tags.iter().map(|(key, _)| Field {
+        let mut missing: Vec<&str> = Vec::new();
+        for key in used.iter().filter_map(|k| k.strip_prefix("tag:")) {
+            if !missing.contains(&key) {
+                missing.push(key);
+            }
+        }
+        let mut room = MAX_FIELDS.saturating_sub(fields.len() + missing.len());
+        let mut offered: Vec<&str> = Vec::new();
+        for (key, _) in tags {
+            if let Some(i) = missing.iter().position(|k| k == key) {
+                missing.remove(i);
+            } else if room == 0 {
+                continue;
+            } else {
+                room -= 1;
+            }
+            offered.push(key);
+        }
+        // Un tag de la playlist que plus aucun morceau ne porte.
+        offered.extend(missing);
+        fields.extend(offered.into_iter().map(|key| Field {
             key: format!("tag:{key}"),
             label: key.strip_prefix("custom:").map(str::to_string).unwrap_or_else(|| key.replace('_', " ")),
             kind: "text".into(),
@@ -305,6 +330,19 @@ impl Group {
             })
             .unwrap_or_default();
         Group { all: v.get("match").and_then(Value::as_str) != Some("any"), rules }
+    }
+}
+
+impl Group {
+    /// Les champs de toutes les conditions, sous-groupes compris.
+    pub fn fields(&self) -> Vec<String> {
+        self.rules
+            .iter()
+            .flat_map(|n| match n {
+                Node::Group(g) => g.fields(),
+                Node::Rule { field, .. } => vec![field.clone()],
+            })
+            .collect()
     }
 }
 

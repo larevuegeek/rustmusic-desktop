@@ -83,6 +83,7 @@
                 <div class="flex flex-wrap items-center gap-2.5 mt-2">
                     <PlayButton large label={t("artist_view.play_all")} onclick={Msg::Artist(ArtistMsg::PlayAll)} />
                     <RoundButton icon="material-symbols:shuffle-rounded" title={t("album_view.shuffle")} disabled={!av.has_tracks} onclick={Msg::Artist(ArtistMsg::Shuffle)} />
+                    <RoundButton icon="lucide:wand-sparkles" title={t("mix_view.start")} disabled={!av.has_tracks} onclick={Msg::Artist(ArtistMsg::Mix)} />
                     {#if av.liked_all}
                         <RoundButton icon="material-symbols:favorite-rounded" pressed title={t("album_view.fav_remove")} onclick={Msg::Artist(ArtistMsg::LikeAll)} />
                     {:else}

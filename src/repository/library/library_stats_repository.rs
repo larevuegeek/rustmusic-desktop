@@ -118,10 +118,11 @@ impl LibraryStatsRepository {
 
     pub async fn get_top_genres(pool: &SqlitePool, library_id: i64) -> Vec<(String, i64)> {
         sqlx::query_as::<_, (String, i64)>(sqlx::AssertSqlSafe(format!(
-            "WITH {GENRE_NAMES}
-             SELECT n.name, COUNT(*) AS cnt FROM tagged g
-             JOIN names n ON n.k = g.k
-             GROUP BY g.k ORDER BY cnt DESC LIMIT 10"
+            "WITH {GENRE_NAMES},
+             per_k AS (SELECT k, COUNT(*) AS cnt FROM tagged GROUP BY k ORDER BY cnt DESC, k LIMIT 10)
+             SELECT n.name, p.cnt FROM per_k p
+             JOIN names n ON n.k = p.k
+             ORDER BY p.cnt DESC, p.k"
         )))
         .bind(library_id)
         .fetch_all(pool)
@@ -141,9 +142,8 @@ impl LibraryStatsRepository {
 
                    UNION
 
-                   SELECT lta.artist_id, lt.id
+                   SELECT lta.artist_id, lta.library_track_id
                    FROM library_track_artists lta
-                   INNER JOIN library_tracks lt ON lt.id = lta.library_track_id
                    WHERE lta.library_id = ?1
                ) paires
                INNER JOIN artists a ON a.id = paires.artist_id
@@ -162,10 +162,11 @@ impl LibraryStatsRepository {
         sqlx::query_as::<_, (String, String, i64, Option<String>)>(
             r#"SELECT
                 COALESCE(lt.title, '') AS title,
-                COALESCE(lt.artist, '') AS artist,
+                COALESCE(a.name, '') AS artist,
                 lt.play_count,
                 lc.thumbnail_path
                FROM library_tracks lt
+               LEFT JOIN artists a ON a.id = lt.artist_id
                LEFT JOIN library_cache lc ON lc.id = lt.cache_id
                WHERE lt.library_id = ? AND lt.play_count > 0
                ORDER BY lt.play_count DESC LIMIT 10"#,
@@ -176,3 +177,6 @@ impl LibraryStatsRepository {
         .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+mod tests;

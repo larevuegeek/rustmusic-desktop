@@ -302,7 +302,8 @@ impl LibraryTrackRepository {
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             -- Fichier déjà connu (rescan, tags écrits) : ce que dit le fichier remplace l'ancien.
-            -- Restent ceux de l'utilisateur : note, écoutes, favori, date d'ajout.
+            -- Restent ceux de l'utilisateur : écoutes, favori, date d'ajout, et la note s'il l'a changée
+            -- (elle diffère alors de celle lue dans le fichier au passage précédent).
             ON CONFLICT(library_id, file_id) DO UPDATE SET
                 cache_id = excluded.cache_id,
                 artist_id = excluded.artist_id,
@@ -315,6 +316,8 @@ impl LibraryTrackRepository {
                 duration = excluded.duration,
                 bitrate = excluded.bitrate,
                 sample_rate = excluded.sample_rate,
+                rating = CASE WHEN library_tracks.rating IS json_extract(library_tracks.tags, '$.rating')
+                              THEN excluded.rating ELSE library_tracks.rating END,
                 updated_at = CURRENT_TIMESTAMP
             RETURNING *
             "#
@@ -400,6 +403,23 @@ impl LibraryTrackRepository {
             .execute(exec)
             .await?;
         Ok(())
+    }
+
+    /// La note relue dans le fichier, si la piste porte encore celle qu'on y avait mal lue.
+    pub async fn correct_file_rating<'e, E>(exec: E, file_id: &str, wrong: f64, rating: Option<f64>) -> Result<u64, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query(
+            "UPDATE library_tracks SET rating = ?1, tags = json_set(tags, '$.rating', ?1), updated_at = CURRENT_TIMESTAMP
+             WHERE file_id = ?2 AND rating = ?3 AND json_extract(tags, '$.rating') = ?3",
+        )
+        .bind(rating)
+        .bind(file_id)
+        .bind(wrong)
+        .execute(exec)
+        .await
+        .map(|done| done.rows_affected())
     }
 
     /// Note et J'aime de `from` repris par `to`, sans effacer les siens.
@@ -740,7 +760,7 @@ impl LibraryTrackRepository {
             LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
             WHERE lt.library_id = ?1
               AND lt.id IN (
-                SELECT id FROM library_tracks WHERE artist_id = ?2 AND library_id = ?1
+                SELECT id FROM library_tracks WHERE artist_id = ?2 AND +library_id = ?1
                 UNION
                 SELECT library_track_id FROM library_track_artists WHERE artist_id = ?2 AND library_id = ?1
               )
@@ -792,7 +812,7 @@ impl LibraryTrackRepository {
             LEFT JOIN library_albums la ON la.id = lt.library_album_id
             LEFT JOIN artists a ON a.id = lt.artist_id
             LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
-            WHERE lt.library_id = ?1
+            WHERE +lt.library_id = ?1
               AND (lt.artist_id = ?2 OR lt.id IN (
                 SELECT lta.library_track_id FROM library_track_artists lta WHERE lta.artist_id = ?2
               ))
@@ -820,7 +840,7 @@ impl LibraryTrackRepository {
             r#"
             SELECT COUNT(DISTINCT lt.id)
             FROM library_tracks lt
-            WHERE lt.library_id = ?1
+            WHERE +lt.library_id = ?1
               AND (lt.artist_id = ?2 OR lt.id IN (
                 SELECT lta.library_track_id FROM library_track_artists lta WHERE lta.artist_id = ?2
               ))
@@ -1198,7 +1218,18 @@ impl LibraryTrackRepository {
             _ => return Ok(Vec::new()),
         };
 
+        // Le tirage d'abord, sur les seuls identifiants : tirer des lignes entières relisait les
+        // tags de toute la bibliothèque pour chaque mix.
         let sql = format!(r#"
+            WITH picked AS MATERIALIZED (
+                SELECT lt.id
+                FROM library_tracks lt
+                LEFT JOIN library_cache lc ON lc.id = lt.cache_id
+                LEFT JOIN library_albums la ON la.id = lt.library_album_id
+                WHERE lt.library_id = ? AND {criterion}
+                ORDER BY RANDOM()
+                LIMIT ?
+            )
             SELECT
                 lt.id AS id, lt.title AS title, lt.title_normalized AS title_normalized,
                 COALESCE(lt.track_number, lc.track_number) AS track_number,
@@ -1216,15 +1247,14 @@ impl LibraryTrackRepository {
                 lc.album_artist, lc.year, lc.genre,
                 lc.bits_per_sample, lc.channels, lc.audio_format, lc.mime_type,
                 lc.file_size, lc.extra_tags, lc.thumbnail_path, lc.last_scanned_at
-            FROM library_tracks lt
+            FROM picked p
+            CROSS JOIN library_tracks lt ON lt.id = p.id
             INNER JOIN library_files lf ON lf.id = lt.file_id
             LEFT JOIN library_cache lc ON lc.id = lt.cache_id
             LEFT JOIN library_albums la ON la.id = lt.library_album_id
             LEFT JOIN artists a ON a.id = lt.artist_id
             LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
-            WHERE lt.library_id = ? AND {criterion}
             ORDER BY RANDOM()
-            LIMIT ?
         "#);
 
         let mut query = sqlx::query_as::<_, TrackListRow>(sqlx::AssertSqlSafe(sql)).bind(library_id);

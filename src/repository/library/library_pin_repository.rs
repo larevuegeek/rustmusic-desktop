@@ -28,7 +28,7 @@ impl LibraryPinRepository {
                         SELECT lc.thumbnail_path
                         FROM library_tracks lt
                         INNER JOIN library_cache lc ON lc.id = lt.cache_id
-                        WHERE lt.artist_id = ar.id AND lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
+                        WHERE lt.artist_id = ar.id AND +lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
                         LIMIT 1
                      ))
                 END AS cover

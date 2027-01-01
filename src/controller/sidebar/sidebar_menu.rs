@@ -33,6 +33,14 @@ pub(crate) fn set_pinned(me: &mut MusicApp, kind: PinKind, library: i64, id: Str
     );
 }
 
+/// L'album ou l'artiste du menu.
+fn pin_source(kind: PinKind, id: String) -> crate::models::library::CollectionSource {
+    match kind {
+        PinKind::Album => crate::models::library::CollectionSource::Album { id, artist: None },
+        PinKind::Artist => crate::models::library::CollectionSource::Artist(id),
+    }
+}
+
 impl MusicApp {
     /// `title` : connu de l'appelant (fiche, carte) ; sinon l'épinglé de ce nom.
     pub(crate) fn sidebar_item_open(&mut self, at: TrackMenuAt, kind: PinKind, id: String, title: Option<String>) -> bool {
@@ -76,14 +84,12 @@ impl MusicApp {
                     },
                 );
             }
+            ItemMsg::Mix => self.play_collection_mix(pin_source(m.kind, m.id), m.title),
             ItemMsg::Open => return self.handle(Msg::Go(MusicApp::sidebar_pin_route(m.kind.key(), &m.id))),
             ItemMsg::Pin => set_pinned(self, m.kind, m.library_id, m.id, !m.pinned, m.title),
             ItemMsg::Check => return self.artist_check_update(ArtistCheckMsg::One(m.title)),
             ItemMsg::Portrait => return self.portrait_open(m.id, m.title),
-            ItemMsg::Reveal => self.reveal_collection(match m.kind {
-                PinKind::Album => crate::models::library::CollectionSource::Album { id: m.id, artist: None },
-                PinKind::Artist => crate::models::library::CollectionSource::Artist(m.id),
-            }),
+            ItemMsg::Reveal => self.reveal_collection(pin_source(m.kind, m.id)),
             ItemMsg::Close => {}
         }
         true

@@ -25,6 +25,37 @@
   confirmation, et rien n'était supprimé. « Se désabonner » ouvre maintenant une fenêtre de
   confirmation, depuis une carte comme depuis la page du podcast. Même correction pour supprimer une
   playlist de serveur depuis son menu. Merci à @aef100.
+- **Playlists intelligentes : comparer l'année** (#136) : « supérieur à », « au moins », « inférieur à »,
+  « au plus » et « entre » s'ajoutent aux opérateurs du champ Année. « Année entre 1945 et 1969 » tient
+  en une seule condition. Merci à @Santyjazz.
+- **Lancer un mix** depuis un morceau, un album ou un artiste (#138) : dans leur menu « … », et par un
+  bouton sur la page de l'artiste. RustMusic tire 50 titres proches de votre bibliothèque, d'après les
+  genres, l'époque et l'artiste. Un genre rare compte plus qu'un genre très répandu. Merci à
+  @Santyjazz.
+- **Lecture sans fin** (#139) : au dernier titre de la file, RustMusic ajoute 20 titres proches de
+  votre bibliothèque, et ainsi de suite. Ils s'affichent dans la file, qui reste modifiable. Un titre
+  déjà dans la file ne revient pas tant qu'il en reste d'autres. À activer par le bouton ∞ du panneau
+  File, ou dans Paramètres › Général › Lecture. Merci à @Santyjazz.
+- **Ajouter le titre en cours à une playlist** : le bouton du lecteur devient un petit « + », après
+  l'année et le genre. Son menu montre les pochettes des playlists. À partir de huit, les dernières
+  utilisées passent en tête et un champ de recherche apparaît : quelques lettres, puis Entrée.
+- **Playlists intelligentes : la fenêtre restait sur son sablier** (#137) quand la bibliothèque
+  contenait plusieurs centaines de tags différents ; impossible d'en créer ou d'en modifier une. Les
+  tags les plus répandus sont maintenant proposés, ainsi que ceux de la playlist. Merci à @Santyjazz.
+- **Démarrage lent des grandes bibliothèques** (#137) : l'accueil relisait les tags de tous les
+  morceaux, soit presque toute la base. Il ne lit plus que l'essentiel, et ses blocs se chargent en
+  même temps. Au premier lancement, la base se prépare une fois, en quelques secondes. Merci à
+  @Santyjazz.
+- **Pochettes illisibles** (#137) : une image précédée de sa description dans le fichier est
+  retrouvée. Des données qui ne sont pas une image sont ignorées, et la pochette du dossier est prise
+  à la place. Merci à @Santyjazz.
+- **Statistiques** : le classement des morceaux les plus écoutés restait toujours vide.
+- **Notes des fichiers FLAC et Ogg importés avec la 0.5** : une note `RATING` de 1 à 5, comme
+  l'écrivent dBpoweramp et Mp3tag, y était lue sur 100. « 5 » donnait une demi-étoile et le reste
+  zéro. Elles sont corrigées une fois, en arrière-plan, sans nouvelle analyse ; celles données dans
+  RustMusic ne changent pas.
+- **Note changée dans le fichier** par un autre logiciel : l'analyse la reprend, sauf si le morceau a
+  été noté dans RustMusic.
 - **Morceaux de plusieurs heures** (#132) : quand un fichier n'annonce pas sa durée ou en annonce
   une fausse (MP3 ou Ogg mis bout à bout, MP3 sans index, FLAC et WAV enregistrés en direct), elle
   est retrouvée en quelques lectures. Le temps s'affiche, le morceau n'est plus coupé et la barre

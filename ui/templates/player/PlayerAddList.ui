@@ -1,0 +1,47 @@
+<div class="flex flex-col">
+    {#if !add.searching}
+        <button role="menuitem" class="group w-full h-11 shrink-0 flex items-center gap-3 px-2 rounded-[11px] text-left cursor-pointer transition-colors
+                       hover:bg-(--lc-survol) focus-visible:bg-(--lc-survol)"
+                onclick={Msg::TrackMenu(TrackMenuMsg::NewPlaylist)}>
+            <div class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg bg-(--rg-g)/12 text-(--rg-gtx) transition-colors group-hover:bg-(--rg-g)/20">
+                <Icon icon="material-symbols:add-rounded" width={18} />
+            </div>
+            <div class="flex-1 min-w-0 truncate text-[13.5px] font-semibold">{t("playlist.new")}</div>
+        </button>
+    {:else if add.groups.iter().all(|g| g.rows.is_empty())}
+        <div class="px-2 pt-2 pb-3 text-[13px] text-(--lc-mu)">{t("menu.playlist_no_match")}</div>
+    {/if}
+    <div class="flex flex-col overflow-y-auto scrollbar-app" style:max_height={add.room}>
+        {#each add.groups as (g, group) (g)}
+            {#if let Some(title) = &group.title}
+                <div class="shrink-0 px-2 pt-2 pb-1 text-[11px] font-semibold text-(--lc-mu)">{title}</div>
+            {/if}
+            {#each group.rows as (_i, r) (r.id)}
+                <button role="menuitem" class="group w-full h-11 shrink-0 flex items-center gap-3 px-2 rounded-[11px] text-left cursor-pointer transition-colors
+                               hover:bg-(--lc-survol) focus-visible:bg-(--lc-survol)"
+                        class:player-add-active={r.active} style:scroll_into_view={r.active}
+                        onclick={Msg::TrackMenu(TrackMenuMsg::AddTo(r.id))}>
+                    <div class="relative w-8 h-8 shrink-0 rounded-lg overflow-hidden playlist-backdrop" style:--c={hex(&r.color)}>
+                        {#if let Some(four) = mosaic(&r.covers)}
+                            <div class="absolute inset-0 grid grid-cols-2 grid-rows-2">
+                                {#each four as c (c.as_str())}<img class="w-full aspect-square object-cover" src={cx.resources.cover_small_path(&c)} alt="">{/each}
+                            </div>
+                        {:else if let Some(cover) = r.covers.first()}
+                            <img class="absolute inset-0 w-full h-full object-cover" src={cx.resources.cover_small_path(cover)} alt="">
+                        {:else}
+                            <div class="absolute inset-0 flex items-center justify-center text-white/90"><Icon icon={r.icon.clone()} width={16} /></div>
+                        {/if}
+                        <div class="absolute inset-0 rounded-lg ring-1 ring-inset ring-black/8 dark:ring-white/8 pointer-events-none"></div>
+                    </div>
+                    <div class="flex-1 min-w-0 truncate text-[13.5px] font-semibold">{r.name[0].clone()}<span class="text-(--rg-gtx)">{r.name[1].clone()}</span>{r.name[2].clone()}</div>
+                    {#if r.active}
+                        <div class="shrink-0 px-1.75 py-0.5 rounded-md border border-(--lc-menu-bd) text-[10.5px] font-bold text-(--lc-mu)">{t("genres_view.key_enter")}</div>
+                    {:else}
+                        <div class="shrink-0 text-[11.5px] tabular-nums text-(--lc-mu) group-hover:hidden">{r.count.clone()}</div>
+                        <div class="shrink-0 hidden group-hover:flex text-(--rg-gtx)"><Icon icon="material-symbols:add-rounded" width={18} /></div>
+                    {/if}
+                </button>
+            {/each}
+        {/each}
+    </div>
+</div>

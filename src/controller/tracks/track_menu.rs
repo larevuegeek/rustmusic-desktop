@@ -12,7 +12,7 @@ impl MusicApp {
     pub(crate) fn track_menu_open(&mut self, at: TrackMenuAt, track: TrackListRow, nav: bool) -> bool {
         self.menu = None;
         let path = track.path.clone();
-        self.views.track_menu = Some(TrackMenu { at, track, sub: false, nav, remove: None, writable: false, playlists_only: false });
+        self.views.track_menu = Some(TrackMenu { at, track, sub: false, nav, remove: None, writable: false, playlist_query: String::new(), playlist_cursor: None });
         self.check_writable(path.clone(), move |me, ok| {
             let Some(m) = me.views.track_menu.as_mut().filter(|m| m.track.path == path) else { return false };
             m.writable = ok;
@@ -23,9 +23,14 @@ impl MusicApp {
 
     pub(crate) fn track_menu_update(&mut self, msg: TrackMenuMsg) -> bool {
         let Some(m) = self.views.track_menu.as_mut() else { return false };
-        if msg == TrackMenuMsg::Sub {
-            m.sub = !m.sub;
-            return true;
+        match msg {
+            TrackMenuMsg::Sub => {
+                m.sub = !m.sub;
+                return true;
+            }
+            TrackMenuMsg::PlaylistQuery(text) => return self.player_add_search(text),
+            TrackMenuMsg::PlaylistKey(key) => return self.player_add_key(key),
+            _ => {}
         }
         let Some(m) = self.views.track_menu.take() else { return false };
         let x = m.track;
@@ -42,6 +47,7 @@ impl MusicApp {
                 self.enqueue_views(std::slice::from_ref(&x));
                 self.toast(ToastKind::Success, t("notify.queued"), Some(t("notify.track_queued")));
             }
+            TrackMenuMsg::Mix => self.play_related_mix(crate::core::smart_playlist::related_mix::MixSeed::Track(x.id), x.title),
             TrackMenuMsg::Like => return self.handle(Msg::Like(x.path)),
             TrackMenuMsg::AddTo(id) => {
                 let name = self.data.playlists.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
@@ -82,7 +88,7 @@ impl MusicApp {
                 }
             }
             TrackMenuMsg::Remove => return self.playlist_remove_track(x),
-            TrackMenuMsg::Close | TrackMenuMsg::Sub => {}
+            TrackMenuMsg::Close | TrackMenuMsg::Sub | TrackMenuMsg::PlaylistQuery(_) | TrackMenuMsg::PlaylistKey(_) => {}
         }
         true
     }

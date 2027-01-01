@@ -1,0 +1,27 @@
+{#if let Some(m) = self.views.track_menu.as_ref().filter(|_| self.player_add_open())}
+    {@const add = self.player_add_menu()}
+    {#if add.search}
+        <k-popover anchor={m.at.anchor()} placement="top-start" offset="8" aria-label={t("menu.add_to_playlist")}
+                   onclose={Msg::TrackMenu(TrackMenuMsg::Close)}
+                   class="menu lecteur-menu w-76 p-1.5 rounded-[18px] border overflow-hidden
+                          bg-(--lc-menu) border-(--lc-menu-bd) shadow-[0_18px_40px_rgba(0,0,0,0.35)] text-(--lc-tx)">
+            {@include "PlayerAddHead.ui"}
+            <div class="rg-field h-9 mx-2 mt-0.5 mb-1.5 px-2.5 flex items-center gap-2 rounded-[10px] border border-(--lc-menu-bd) bg-(--lc-survol) text-(--lc-mu)">
+                <div class="flex shrink-0"><Icon icon="material-symbols:search-rounded" width={17} /></div>
+                <input id="player.add.search" autofocus type="text" value={m.playlist_query.as_str()} maxlength="80"
+                       class="flex-1 min-w-0 h-8 p-0 border-0 outline-0 bg-transparent text-[13px] font-medium text-(--lc-tx) placeholder:text-(--rg-ph)"
+                       placeholder={t("menu.playlist_search")} aria-label={t("menu.playlist_search")}
+                       oninput={|v: String| Msg::TrackMenu(TrackMenuMsg::PlaylistQuery(v))} onkeydown={|k: Key| Msg::TrackMenu(TrackMenuMsg::PlaylistKey(k))}>
+            </div>
+            {@include "PlayerAddList.ui"}
+        </k-popover>
+    {:else}
+        <k-popover anchor={m.at.anchor()} menu placement="top-start" offset="8" aria-label={t("menu.add_to_playlist")}
+                   onclose={Msg::TrackMenu(TrackMenuMsg::Close)}
+                   class="menu lecteur-menu w-76 p-1.5 rounded-[18px] border overflow-hidden
+                          bg-(--lc-menu) border-(--lc-menu-bd) shadow-[0_18px_40px_rgba(0,0,0,0.35)] text-(--lc-tx)">
+            {@include "PlayerAddHead.ui"}
+            {@include "PlayerAddList.ui"}
+        </k-popover>
+    {/if}
+{/if}

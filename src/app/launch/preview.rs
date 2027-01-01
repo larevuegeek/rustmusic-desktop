@@ -254,9 +254,12 @@ pub fn export(
             }));
         }
     }
-    // Bouton « Ajouter à une playlist » du lecteur, menu ouvert.
-    if value("--open").as_deref() == Some("player-add") {
+    // Bouton « Ajouter à une playlist » du lecteur, menu ouvert (« --open player-add[:recherche] »).
+    if let Some(query) = value("--open").and_then(|o| o.strip_prefix("player-add").map(|q| q.trim_start_matches(':').to_string())) {
         music.export_msgs.push(crate::models::app::Msg::PlayerAddToPlaylist(String::new()));
+        if !query.is_empty() {
+            music.export_msgs.push(crate::models::app::Msg::TrackMenu(crate::models::tracks::TrackMenuMsg::PlaylistQuery(query)));
+        }
     }
     // Nouveautés (« --open whats-new[:diapo] »).
     if let Some(i) = value("--open").and_then(|v| v.strip_prefix("whats-new").map(|r| r.trim_start_matches(':').parse().unwrap_or(0))) {

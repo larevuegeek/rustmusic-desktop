@@ -7,6 +7,17 @@
         </div>
     </div>
     <div class="flex items-center gap-1 shrink-0">
+        {#if self.data.flag("endless_play")}
+            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-accent-300 hover:text-accent-200 hover:bg-white/10 transition-colors"
+                    aria-pressed="true" aria-label={t("settings.endless_play")} title={t("settings.endless_play_desc")} onclick={Msg::Settings(SettingsMsg::Set("endless_play", "false".into()))}>
+                <Icon icon="lucide:infinity" width={18} />
+            </button>
+        {:else}
+            <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    aria-pressed="false" aria-label={t("settings.endless_play")} title={t("settings.endless_play_desc")} onclick={Msg::Settings(SettingsMsg::Set("endless_play", "true".into()))}>
+                <Icon icon="lucide:infinity" width={18} />
+            </button>
+        {/if}
         {@include "StageToggle.ui"}
         {#if q.has_tracks}
             <button class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-red-300 hover:bg-red-500/15 transition-colors"

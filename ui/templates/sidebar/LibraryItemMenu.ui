@@ -12,6 +12,10 @@
             <div class="flex opacity-60"><Icon icon="lucide:play" width={14} /></div><div>{t("sidebar.play")}</div>
         </button>
         <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
+                onclick={Msg::Sidebar(SidebarMsg::Item(ItemMsg::Mix))}>
+            <div class="flex opacity-60"><Icon icon="lucide:wand-sparkles" width={14} /></div><div>{t("mix_view.start")}</div>
+        </button>
+        <button role="menuitem" class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"
                 onclick={Msg::Sidebar(SidebarMsg::Item(ItemMsg::Open))}>
             <div class="flex opacity-60"><Icon icon="lucide:arrow-up-right" width={14} /></div><div>{t("sidebar.open")}</div>
         </button>

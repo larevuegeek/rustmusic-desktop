@@ -107,6 +107,7 @@ impl MusicApp {
                     row("single_click_play", "single_click_play", "single_click_play_desc", ""),
                     row("resume_playback", "resume_playback", "resume_playback_desc", ""),
                     row("gapless", "gapless", "gapless_desc", "gapless"),
+                    row(crate::controller::player::endless::KEY, "endless_play", "endless_play_desc", "autoplay radio mix suite continue infini endless"),
                     row("prevent_sleep", "prevent_sleep", "prevent_sleep_desc", "veille sleep suspend"),
                     matches(search, &threshold.title, &threshold.desc, "écoute compteur pourcentage play count").then_some(threshold),
                 ],

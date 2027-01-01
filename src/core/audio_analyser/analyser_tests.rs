@@ -107,14 +107,28 @@ fn a_windows_1251_title_is_repaired() {
 #[test]
 fn every_image_for_the_editor_only_the_cover_for_the_scan() {
     let apic = |kind: u8, data: &[u8]| frame(4, "APIC", &[&b"\x00image/jpeg\0"[..], &[kind, 0], data].concat());
-    let file = Mp3::new("images", tag(4, &[apic(5, b"LIVRET"), apic(3, b"POCHETTE")]));
+    let cover = b"\xFF\xD8\xFFPOCHETTE";
+    let file = Mp3::new("images", tag(4, &[apic(5, b"\xFF\xD8\xFFLIVRET"), apic(3, cover)]));
     let all = file.read().tags.attached_images;
     assert_eq!(all.len(), 2);
     assert!(matches!(all[0].image_type, Some(ImageType::LeafletPage)));
     assert!(all[1].image_src.starts_with("data:image/jpeg;base64,"));
     let scan = AudioAnalyser::analyse_for_import(&file.0).unwrap().tags.attached_images;
     assert_eq!(scan.len(), 1);
-    assert_eq!((scan[0].image_data.as_slice(), scan[0].image_src.as_str()), (&b"POCHETTE"[..], ""));
+    assert_eq!((scan[0].image_data.as_slice(), scan[0].image_src.as_str()), (&cover[..], ""));
+}
+
+/// Du texte rangé à la place d'une image (#137) : la suivante, sinon la pochette du dossier.
+#[test]
+fn a_picture_that_is_not_an_image_leaves_its_place() {
+    let apic = |kind: u8, data: &[u8]| frame(4, "APIC", &[&b"\x00image/jpeg\0"[..], &[kind, 0], data].concat());
+    let image_of = |file: &Mp3| AudioAnalyser::analyse_for_scan(&file.0).unwrap().tags.attached_images.pop().map(|image| image.image_data);
+    let leaflet = b"\xFF\xD8\xFFLIVRET";
+    assert_eq!(image_of(&Mp3::new("image-suivante", tag(4, &[apic(3, b"Rip"), apic(5, leaflet)]))).as_deref(), Some(&leaflet[..]));
+    let file = Mp3::new("image-dossier", tag(4, &[apic(3, b"Rip")]));
+    assert_eq!(image_of(&file), None);
+    std::fs::write(file.0.with_file_name("cover.jpg"), b"\xFF\xD8\xFFDOSSIER").unwrap();
+    assert_eq!(image_of(&file).as_deref(), Some(&b"\xFF\xD8\xFFDOSSIER"[..]));
 }
 
 #[test]

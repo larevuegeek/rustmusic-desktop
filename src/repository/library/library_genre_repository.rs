@@ -6,14 +6,16 @@ use crate::helper::library::genre_split::genre_split_sql;
 /// de la casse : l'orthographe la plus fréquente, à égalité celle à majuscule (« Classical »
 /// plutôt que « classical »). `LOWER` comme le filtre des morceaux, sinon une carte n'ouvrirait
 /// pas ce qu'elle annonce. Une piste compte pour chacun de ses genres (`library_track_genres`).
+///
+/// `CROSS JOIN` impose l'ordre : les pistes par `idx_lt_scan`, puis leurs genres par la clé.
 pub(crate) const GENRE_NAMES: &str = "
     tagged AS MATERIALIZED (
         SELECT g.name AS genre, g.k AS k, lt.id AS track_id, la.id AS album_id,
                lt.artist_id AS artist_id, lt.last_played_at AS last_played_at
-        FROM library_track_genres g
-        INNER JOIN library_tracks lt ON lt.id = g.track_id
+        FROM library_tracks lt
+        CROSS JOIN library_track_genres g ON g.track_id = lt.id
         LEFT JOIN library_albums la ON la.id = lt.library_album_id
-        WHERE g.library_id = ?
+        WHERE lt.library_id = ?
     ),
     spelled AS (SELECT k, genre, COUNT(*) AS c FROM tagged GROUP BY k, genre),
     names AS (
@@ -80,10 +82,10 @@ impl LibraryGenreRepository {
             SELECT k, name FROM (
                 SELECT g.k AS k, a.name AS name,
                        ROW_NUMBER() OVER (PARTITION BY g.k ORDER BY COUNT(*) DESC, a.name) AS rang
-                FROM library_track_genres g
-                JOIN library_tracks lt ON lt.id = g.track_id
+                FROM library_tracks lt
+                CROSS JOIN library_track_genres g ON g.track_id = lt.id
                 JOIN artists a ON a.id = lt.artist_id
-                WHERE g.library_id = ?
+                WHERE lt.library_id = ?
                 GROUP BY g.k, a.id
             )
             WHERE rang <= 3
@@ -98,10 +100,14 @@ impl LibraryGenreRepository {
     /// Genres assez fournis pour un mix : (genre, titres, artistes), les plus fournis d'abord.
     pub async fn find_mix_genres(pool: &SqlitePool, library_id: i64, min_tracks: i64, min_artists: i64) -> Result<Vec<(String, i64, i64)>, sqlx::Error> {
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "WITH {GENRE_NAMES}
-             SELECT n.name, COUNT(*) AS c, COUNT(DISTINCT g.artist_id) FROM tagged g
-             JOIN names n ON n.k = g.k
-             GROUP BY g.k HAVING c >= ? AND COUNT(DISTINCT g.artist_id) >= ? ORDER BY c DESC"
+            "WITH {GENRE_NAMES},
+             per_k AS (
+                 SELECT k, COUNT(*) AS c, COUNT(DISTINCT artist_id) AS artists
+                 FROM tagged GROUP BY k HAVING c >= ? AND artists >= ?
+             )
+             SELECT n.name, p.c, p.artists FROM per_k p
+             JOIN names n ON n.k = p.k
+             ORDER BY p.c DESC, p.k"
         )))
         .bind(library_id)
         .bind(min_tracks)

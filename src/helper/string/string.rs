@@ -231,6 +231,25 @@ pub fn search_fold(text: &str) -> String {
     text.to_lowercase().replace(['’', '‘', 'ʼ', '`', '´'], "'")
 }
 
+/// Où se trouve `wanted` dans `text`, sans tenir compte des majuscules, des accents latins ni du
+/// genre d'apostrophe : les octets à surligner.
+pub fn find_folded(text: &str, wanted: &str) -> Option<std::ops::Range<usize>> {
+    let fold = |t: &str| fold_latin(&search_fold(t));
+    let wanted = fold(wanted.trim());
+    if wanted.is_empty() {
+        return None;
+    }
+    // Chaque octet du texte replié garde la place de sa lettre d'origine (« œ » en donne deux).
+    let mut folded = String::with_capacity(text.len());
+    let mut origin = Vec::with_capacity(text.len());
+    for (at, letter) in text.char_indices() {
+        folded.push_str(&fold(&text[at..at + letter.len_utf8()]));
+        origin.resize(folded.len(), at..at + letter.len_utf8());
+    }
+    let start = folded.find(&wanted)?;
+    Some(origin[start].start..origin[start + wanted.len() - 1].end)
+}
+
 /// Motif LIKE `%texte%` : l'apostrophe y devient `_` (un caractère), pour trouver « ' » comme « ’ ».
 pub fn search_like(text: &str) -> String {
     format!("%{}%", search_fold(text.trim()).replace('\'', "_"))
@@ -245,6 +264,18 @@ mod display_tests {
         assert_eq!(search_fold("D’Angelo"), search_fold("d'angelo"));
         assert_eq!(search_like(" D'Angelo "), "%d_angelo%");
         assert_eq!(search_like("Nirvana"), "%nirvana%");
+    }
+
+    #[test]
+    fn a_text_is_found_whatever_its_case_and_accents() {
+        let found = |text: &'static str, wanted: &str| find_folded(text, wanted).map(|r| &text[r]);
+        assert_eq!(found("Été 2026", "ete"), Some("Été"));
+        assert_eq!(found("Pour la route", " ROU "), Some("rou"));
+        assert_eq!(found("Chœurs", "oeu"), Some("œu"));
+        assert_eq!(found("L’été", "l'e"), Some("L’é"));
+        assert_eq!(found("東京の夜", "京"), Some("京"));
+        assert_eq!(found("Jazz", "rock"), None);
+        assert_eq!(found("Jazz", "  "), None);
     }
 
     #[test]

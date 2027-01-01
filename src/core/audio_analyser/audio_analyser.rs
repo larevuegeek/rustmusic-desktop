@@ -410,7 +410,10 @@ fn to_audio_tags(tags: &Tags) -> AudioTags {
 
 /// Images du fichier : toutes avec base64, ou la seule pochette sans base64 (scan).
 fn embedded_images(path: &Path, tags: &Tags, scan: bool) -> Vec<AttachedImage> {
-    let pictures: Vec<&Picture> = if scan { tags.front_cover().into_iter().collect() } else { tags.pictures.iter().collect() };
+    let mut pictures: Vec<&Picture> = tags.pictures.iter().collect();
+    if let Some(front) = tags.front_cover().filter(|_| scan) {
+        pictures.sort_by_key(|p| !std::ptr::eq(*p, front));
+    }
     if pictures.is_empty() {
         return Vec::new();
     }
@@ -420,6 +423,10 @@ fn embedded_images(path: &Path, tags: &Tags, scan: bool) -> Vec<AttachedImage> {
         .into_iter()
         .filter_map(|picture| {
             let data = load_picture(&mut source, picture).ok()?;
+            // Sans image lisible, la suivante ou la pochette du dossier prend la suite.
+            if scan && crate::helper::library::image_fetch::readable_image(&data).is_none() {
+                return None;
+            }
             let mime_type = if picture.mime.is_empty() { "image/unknown".to_string() } else { picture.mime.clone() };
             let image_src = if scan { String::new() } else { format!("data:{};base64,{}", mime_type, general_purpose::STANDARD.encode(&data)) };
             Some(AttachedImage {
@@ -430,6 +437,7 @@ fn embedded_images(path: &Path, tags: &Tags, scan: bool) -> Vec<AttachedImage> {
                 image_src,
             })
         })
+        .take(if scan { 1 } else { usize::MAX })
         .collect()
 }
 

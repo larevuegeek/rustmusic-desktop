@@ -3,6 +3,8 @@ pub enum CollectionMenuMsg {
     PlayAll,
     PlayNext,
     Enqueue,
+    /// « Lancer un mix » (album, artiste).
+    Mix,
     SubPlaylists,
     SubCover,
     AddTo(i64),

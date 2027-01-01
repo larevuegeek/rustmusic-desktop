@@ -1,6 +1,8 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum ItemMsg {
     Play,
+    /// « Lancer un mix ».
+    Mix,
     Open,
     Pin,
     Check,

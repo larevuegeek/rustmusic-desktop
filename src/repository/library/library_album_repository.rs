@@ -189,14 +189,16 @@ impl LibraryAlbumRepository {
             WITH parts AS (
                 SELECT lt.library_album_id AS id, COALESCE({rank}, 0) AS rank, UPPER(COALESCE(lc.audio_format, '')) AS format,
                        COALESCE(lc.bits_per_sample, 0) AS bits, COALESCE(lt.sample_rate, lc.sample_rate, 0) AS rate,
-                       CAST(ROUND(AVG(COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0))) AS INTEGER) AS kbps, COUNT(*) AS tracks
+                       CAST(ROUND(AVG(COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0))) AS INTEGER) AS kbps, COUNT(*) AS tracks,
+                       SUM(lt.duration) AS duration, MAX(lc.bits_per_sample) AS max_bits, MAX(COALESCE(lt.sample_rate, lc.sample_rate)) AS max_rate
                 FROM library_tracks lt
                 LEFT JOIN library_cache lc ON lc.id = lt.cache_id
                 WHERE lt.library_id = ? AND lt.library_album_id IS NOT NULL
                 GROUP BY lt.library_album_id, 2, 3, 4, 5
             ),
             qualities AS (
-                SELECT id, GROUP_CONCAT(rank || '|' || format || '|' || bits || '|' || rate || '|' || kbps || '|' || tracks, ';') AS list
+                SELECT id, GROUP_CONCAT(rank || '|' || format || '|' || bits || '|' || rate || '|' || kbps || '|' || tracks, ';') AS list,
+                       SUM(tracks) AS tracks, SUM(duration) AS duration, MAX(max_bits) AS max_bits, MAX(max_rate) AS max_rate
                 FROM parts GROUP BY id
             )
             SELECT
@@ -214,11 +216,11 @@ impl LibraryAlbumRepository {
                 la.year,
                 la.genre,
                 la.cover_url,
-                COUNT(lt.id)                   AS total_tracks,
-                COALESCE(SUM(lt.duration), 0.0)  AS total_duration,
+                COALESCE(q.tracks, 0)          AS total_tracks,
+                COALESCE(q.duration, 0.0)      AS total_duration,
                 la.notes,
-                MAX(lc.bits_per_sample)                        AS max_bits,
-                MAX(COALESCE(lt.sample_rate, lc.sample_rate))  AS max_sample_rate,
+                q.max_bits                     AS max_bits,
+                q.max_rate                     AS max_sample_rate,
 
                 COALESCE(q.list, '')                           AS qualities,
 
@@ -230,12 +232,9 @@ impl LibraryAlbumRepository {
 
             FROM library_albums la
             LEFT JOIN artists a ON a.id = la.artist_id
-            LEFT JOIN library_tracks lt ON lt.library_album_id = la.id
-            LEFT JOIN library_cache lc ON lc.id = lt.cache_id
             LEFT JOIN qualities q ON q.id = la.id
             WHERE la.library_id = ? {where_query}
-            GROUP BY la.id
-            ORDER BY la.title_normalized ASC
+            ORDER BY la.title_normalized ASC, la.id
             "#, rank = Self::TRACK_QUALITY_RANK);
 
 
